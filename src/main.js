@@ -5,6 +5,7 @@ import { BOATS } from './boats/registry.js';
 import { Navigator } from './nav.js';
 import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
+import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -77,6 +78,7 @@ async function selectBoat(id) {
 }
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
+mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 $('boat').onchange = async () => {
   const want = $('boat').value;
   $('hint').textContent = 'Loading…';

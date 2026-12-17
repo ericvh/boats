@@ -23,7 +23,7 @@ export function bestAngles(id, tws) {
   for (let a = 38; a <= 170; a++) { const m = polarSpeed(id, tws, a) * Math.cos((a * Math.PI) / 180); if (m > hi) { hi = m; up = a; } if (m < lo) { lo = m; down = a; } }
   return { up, down };
 }
-function bestSail(id, tws, twa) { const i = Math.round(cell(TWS, tws).reduce((a, b) => a + b)), j = Math.round(cell(TWA, Math.abs(twa)).reduce((a, b) => a + b)); return polars(id).sail[i][j]; }
+function bestSail(id, tws, twa, n = 9) { const i = Math.round(cell(TWS, tws).reduce((a, b) => a + b)), j = Math.round(cell(TWA, Math.abs(twa)).reduce((a, b) => a + b)); return Math.min(n - 1, polars(id).sail[i][j]); }   // n: how many headsails she has (borrowed polars may know more)
 
 export class Crew {
   constructor(boat) { this.boat = boat; this.autoSail = true; this.mate = true; this.want = boat.c.headsail; this.tws = null; this.twa = 90; this.aws = 0; this.wish = 0; }
@@ -31,7 +31,7 @@ export class Crew {
   /** Set out with the right sails already up. */
   prepare(tws) {
     const b = this.boat; this.tws = tws; this.twa = b.out.twa;
-    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa); b.prepare(tws);
+    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, b.spec.headsails.length); b.prepare(tws);
   }
 
   hand() { this.boat.c.helm = 'hand'; }
@@ -67,7 +67,7 @@ export class Crew {
     if (this.tws == null) { this.tws = o.tws; this.twa = o.twa; this.aws = o.aws; }
     this.tws += (o.tws - this.tws) * k; this.twa = wrap(this.twa + wrap(o.twa - this.twa) * k); this.aws += (o.aws - this.aws) * Math.min(1, dt / 4);
     if (this.autoSail) {
-      const J = b.spec.headsails, now = J[this.want]; let best = bestSail(b.id, this.tws, this.twa);
+      const J = b.spec.headsails, now = J[this.want]; let best = bestSail(b.id, this.tws, this.twa, J.length);
       if (now && this.aws > KINDS[now.kind].strong) best = J.reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
       this.wish = best !== this.want && Math.abs(this.twa) > 30 ? this.wish + dt : 0;
       if (this.wish > 9 || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }

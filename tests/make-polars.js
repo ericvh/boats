@@ -1,9 +1,14 @@
 // Writes src/sail/polars.js:   tests/run.sh make-polars.js > src/sail/polars.js
-import { SAILING } from '../src/sail/specs.js';
+// or, for a boat in a folder of its own (see boat-template/AGENTS.md):
+//   tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js       (path relative to this repository)
+import { SAILING as OURS } from '../src/sail/specs.js';
 import { settle } from '../src/sail/polar.js';
 import { KINDS } from '../src/sail/aero.js';
-const log = globalThis.print || console.log;
 const TWS = [6, 8, 10, 12, 16, 20, 25], TWA = [40, 45, 52, 60, 75, 90, 105, 120, 135, 150, 165];
+const args = globalThis.arguments || globalThis.process?.argv.slice(2) || [], dir = args[0]?.replace(/\/+$/, '');
+const SAILING = dir ? { boat: (await import(`../${dir}/sailing.js`)).SAILING } : OURS;
+const log = dir ? collect : globalThis.print || console.log, out = [];
+function collect(line) { out.push(line); }
 log('// Made by tests/make-polars.js from the simulator\'s own physics; do not edit by hand.\n// Boat speed in knots, best headsail for each wind, flat water. speed[wind][angle], sail[wind][angle] = index of the headsail.');
 log(`export const TWS = ${JSON.stringify(TWS)}, TWA = ${JSON.stringify(TWA)};\nexport const POLARS = {`);
 for (const [id, spec] of Object.entries(SAILING)) {
@@ -25,3 +30,7 @@ for (const [id, spec] of Object.entries(SAILING)) {
   log(`  ${id}: { speed: ${JSON.stringify(speed)}, sail: ${JSON.stringify(pick)} },`);
 }
 log('};');
+if (dir) {   // one boat: its own file, exporting POLARS = { speed, sail }
+  const line = out.find((l) => l.startsWith('  boat: ')), print = globalThis.print || console.log;
+  print(`// Made by tests/make-polars.js from the simulator's own physics; do not edit by hand.\n// Boat speed in knots, best headsail for each wind, flat water, at the winds and angles of src/sail/polars.js.\nexport const POLARS = ${line.slice(8, -1)};`);
+}

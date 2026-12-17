@@ -51,7 +51,7 @@
   @media (max-width: 560px) { #hud { top: auto; bottom: 12px; left: 12px; width: calc(100vw - 24px); } }
 </style>
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/", "boats/": "./src/" } }
 </script>
 </head>
 <body>
@@ -64,6 +64,7 @@
     <input id="height" type="range" step="0.01">
     <p id="eye-text"></p>
     <label class="check"><input id="fit" type="checkbox"><span>Use this height in a headset too<br><small>Otherwise the headset measures how tall you are.</small></span></label>
+    <div id="imports"></div>
   </section>
   <select id="boat" title="Choose a boat" aria-label="Boat"></select>
   <button id="vr" disabled>Enter VR</button>

@@ -1,5 +1,9 @@
 # Building a boat
 
+A boat can also live in a git repository of its own and be imported from the
+site's settings; start from `boat-template/` and its `AGENTS.md`. This file is for
+boats built into this repository.
+
 Each boat is a folder `src/boats/<id>/` whose `index.js` exports `build(M)`.
 The viewer loads it through `src/boats/registry.js` (`?boat=<id>` in the URL,
 or the boat picker). Its place in that list is its berth in the row of boats

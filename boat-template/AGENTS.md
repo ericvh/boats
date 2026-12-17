@@ -1,0 +1,175 @@
+# Adding a boat: instructions for coding agents (and people)
+
+This folder is a complete, working boat (an invented 9.2 m / 30 ft sloop, the
+"Example 30"). Copy it, then change it into the boat you want. A copy can live:
+
+- **in its own git repository**, which anyone can import from the site's
+  settings: *Settings → Boats from git*, then paste `github.com/<owner>/<repo>`.
+  This is the usual way, and needs no change to the main repository.
+- **or in the main repository**, as `src/boats/<id>/`, listed in
+  `src/boats/registry.js`, with its spec in `src/sail/specs.js`. Read
+  `src/boats/README.md` there first; its rules apply.
+
+Both pages use the boat: the walkthrough (`index.html`), where you walk around
+and through it, and the sailing simulator (`sail.html`), which floats it, rigs
+it and sails it on the physics in `sailing.js`.
+
+## Files
+
+| File | What it is | Change it? |
+|---|---|---|
+| `boat.json` | `id`, `name`, and `files`: every `.js` file of the boat | Yes: a new `id`, and list any file you add |
+| `index.js` | Exports `build(M)`, `PLACES`, `SAILING`, `POLARS` | Places, and the parts it calls |
+| `lines.js` | Dimensions, hull lines, the heights and stations of the layout. Imports nothing | Yes, first |
+| `sailing.js` | The physics: displacement, hull, keel, rudder, sails, windage, engine, `fit` | Yes |
+| `polars.js` | Speeds the crew sails to. Generated, never written by hand | Regenerate |
+| `hull.js` | Hull skin, transom, toe rail, keel, rudder | Yes |
+| `deck.js` | Decks, cockpit, cabin trunk, windows, lifelines | Yes |
+| `cabin.js` | Interior, and the `dry` outline for the sea mask | Yes |
+| `rig.js` | Mast, rigging, boom, stowed sails, wheel, traveller | Yes |
+| `NOTES.md` | Sources, and what is traced, estimated or left out | Fill it in |
+
+## The contract
+
+`index.js` must export:
+
+- `build(M)`: builds the boat with `Kit` and returns
+  `{ ...K.build(), places, spec, dry }`. `M` holds the shared materials (see
+  `src/materials.js` in the main repository: `gel`, `gel2`, `nonskid`,
+  `antifoul`, `teak`, `glass`, `darkGlass`, `steel`, `alu`, `black`, `canvas`,
+  `sail`, `rope`, `oak`, `oak2`, `sole`, `liner`, `liner2`, `counter`,
+  `fabric`, `fabricDark`, `linen`, `ceramic`, `appliance`, `mirror`, `lamp`, …).
+- `spec`: `{ name, short, loa, beam, draft, layout }`, and `stoop: true` if
+  an adult cannot stand up below.
+- `places`: 8 to 16 `{ id, label, t, s, y, heading }`. The first is where a
+  visitor starts. The simulator looks for `helm` (where the helmsman
+  stands) and `saloon` (or `dinette` or `galley`).
+- `SAILING`: the sailing specification (below). Leave it out and the boat
+  appears in the walkthrough only.
+- `POLARS`: generated (below), or `null`.
+
+## Imports
+
+- Between the boat's own files: relative paths with the extension, written
+  as a plain string: `import { hb } from './lines.js'`. Every file must be
+  listed in `boat.json`. No circular imports.
+- Shared code from the site: `three`, `three/addons/...`, and
+  `boats/<path>` for anything under the site's `src/`, such as
+  `import { Kit } from 'boats/kit.js'`. Use only `kit.js` and
+  `materials.js` (its texture helpers); other files change without notice.
+- Nothing else: no network fetches, no other packages, no images. Textures
+  are drawn in code (see `tex` and `planks` in `src/materials.js`).
+
+## Coordinates
+
+Metres. `t` is to starboard of the centreline (port negative), `y` is up from
+the waterline, `s` is forward of the stern (stern at 0, bow at LOA). Kit
+calls take `[t, y, s]` and turn them into three.js `(x, y, z) = (t, y, -s)`.
+If you build geometry yourself (as `hull.js` does with `V`), make that
+conversion. **Sail points in `sailing.js` are `[y, s]`**: height first.
+
+## Making the model
+
+1. Put the published numbers in `lines.js`: LOA, beam, draft, LWL,
+   displacement. Note the source of each in `NOTES.md`.
+2. Shape the hull: `DECK_HALF` (deck-edge half-breadth), `SHEER` (deck-edge
+   height), `KEEL_LINE` (bottom of the canoe body, then up the stem), and the
+   section exponents `N_S` and `M_S`. `hb(s, y)` turns these into the skin.
+   `WATERLINE` is where `KEEL_LINE` crosses zero, aft and forward.
+   Trace them from a published profile and plan if you can (see "Method" in
+   `src/boats/README.md`).
+3. Set the vertical stack in `Y` and the stations in `S`: sole, berths,
+   cockpit, seats, cabin top, gooseneck. Check headroom against published figures.
+4. Build outside in: hull, deck, cockpit and trunk, interior, rig. Keep the
+   layout's numbers in `lines.js`, not scattered through the code.
+5. Mark every surface a visitor may stand on with `{ walk: true }`.
+6. Inside a hull, cover the skin with an inward-facing liner (`cabin.js`
+   does this). Otherwise its back faces vanish and the sea shows through.
+   If any cabin floor is below the waterline, return `dry` (the waterplane
+   outline just inside the hull) so the sea is not drawn inside.
+7. Avoid two surfaces in the same place facing the same way (they flicker).
+   Nothing may poke out through the hull: shape furniture to `hb` or `lin`.
+8. Budget: under about 150 000 triangles and 40 materials. Geometry is merged
+   per material, so reuse `M` where it fits.
+
+### Parts the simulator moves
+
+Build these inside `K.as(name, () => { ... }, data)`. The walkthrough ignores the names.
+
+| Name | What | Data |
+|---|---|---|
+| `boom` | Boom and kicker; swings about the mast | none |
+| `mainStow` | Mainsail flaked on the boom, its cover; hidden under sail | none |
+| `jibStow`, or `jibStow_<sail id>` | Furled headsail(s); hidden when set | none |
+| `wheel`, `wheel2` | Wheels; turn with the helm | `{ at: [t, y, s], r, tilt }` |
+| `rudder` | Transom-hung rudder and tiller (instead of a wheel) | `{ at: [t, y, s] }` |
+| `keel` | Swing keel | `{ root }` |
+| `board0`, `board1` | Port and starboard daggerboards | `{ at: [t, deck y, s], top, tip }` |
+
+Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
+`K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.
+
+## The sailing specification (`sailing.js`)
+
+The same fields as every entry in `src/sail/specs.js` of the main repository;
+compare with the boat there most like yours (`catalina25` is the monohull;
+`fp48` a cruising catamaran; `balance502` one with daggerboards). Notes:
+
+- **Hull, monohull**: `mono: true`, and `hull` holds `keelLine`, `deckHalf`,
+  `nS`, `mS`, `deck`, `ends`: the same knots the model uses. The physics finds
+  the draft itself from `displacement`.
+- **Hull, catamaran**: leave `mono` out. `hull.c` is each hull's centreline
+  distance off the boat's; `wl` the waterline half-breadth and `yk` the
+  canoe-body depth of one hull, as `[s, value]` knots; `deck` the deck height.
+- `kg`: centre of gravity above the waterline (negative if below; a deep
+  ballast keel puts it there).
+- `keel`: `kind` is `fixed`, `swing` (add `draftUp`) or `board` (daggerboards,
+  add `draftUp`); `draft`, mean `chord`, and `s` of its centre.
+- `main`: `area`, and `neck` (gooseneck), `clew`, `head` as `[y, s]`;
+  `boomMax` in degrees.
+- `headsails`: each `{ id, name, kind, area, tack, head, clew }`. Kinds are
+  `jib`, `genoa`, `code0`, `gennaker`, `spinnaker`; the first is the working
+  sail.
+- `fit` (monohulls): traveller position and half-length, sheet-lead position,
+  a point on the shroud, roll radius, and where "below" begins. Missing
+  values fall back to the Catalina 25's.
+
+Mark each value `pub` (and where it was published), `model` or `est`.
+
+## Checking it
+
+Run a static web server at the main repository's top (`python3 serve.py`
+there, or `python3 -m http.server`), with this folder inside it (copy or link
+it there), and open:
+
+- `index.html`, then *Settings → Boats from git*, and import
+  `./<this folder>/` (a folder of the site works as well as a repository).
+- Walk every place; stand in every room; look at the hull from outside, from
+  below the waterline, and from inside every cabin.
+- `sail.html?boat=<id>`: does she sail? The heel, the speed upwind (compare
+  published figures), the helm (a few degrees of weather helm upwind), how
+  the sheets lead, whether the boom clears the helmsman's head.
+
+From the console: `app.nav.standAt(t, y, -s, heading)` in the walkthrough;
+`sim.boat.out` in the simulator.
+
+### Polars
+
+The crew sails to the boat's polars. Make them from the physics whenever
+`sailing.js` changes, from the main repository's top:
+
+```sh
+tests/run.sh make-polars.js path/to/your-boat > path/to/your-boat/polars.js
+```
+
+It takes a few seconds and needs only macOS (JavaScriptCore) or Node.
+
+## Publishing
+
+Commit the folder to a public git repository with `boat.json` at the top, or
+in a subfolder (then share the link to that folder:
+`github.com/<owner>/<repo>/tree/<branch>/<folder>`). Anyone can then import it.
+The site keeps a copy in their browser until they press *Update*.
+
+Do not commit builder artwork, renders, photographs or 3D files you have no
+right to. Trace dimensions from published drawings and write the model in code.

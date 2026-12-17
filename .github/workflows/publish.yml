@@ -29,13 +29,13 @@ jobs:
           bad=0
           while IFS= read -r f; do
             node --input-type=module --check - < "$f" || { echo "::error file=$f::does not parse"; bad=1; }
-          done < <(find src -name '*.js')
+          done < <(find src boat-template -name '*.js')
           exit $bad
 
       - name: Gather the files the page needs
         run: |
           mkdir site
-          cp -R index.html sail.html src vendor site/
+          cp -R index.html sail.html src vendor boat-template site/
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

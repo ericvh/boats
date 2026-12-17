@@ -269,6 +269,29 @@ again after you sit down or stand up). The sailing simulator uses the same
 height; there it is on the *View* page of the menu. Settings are kept in the
 browser, so a headset and a desktop each have their own.
 
+### More boats, from git
+
+Anyone can add a boat without changing this repository. Put it in a git
+repository of its own, starting from [`boat-template/`](boat-template/): a complete,
+invented 9.2 m sloop with an [`AGENTS.md`](boat-template/AGENTS.md) that walks a
+coding agent (or a person) through turning it into another boat. Then, on either
+page, open *Settings* (the gear in the walkthrough, *Settings* under the sailing
+panel), find *Boats from git*, and paste the repository's link:
+`github.com/owner/repo`, `owner/repo`, a link to a folder in one
+(`github.com/owner/repo/tree/main/sloop`), GitLab and Codeberg links, or any
+address that serves the raw files. `./boat-template/` imports the template from
+this site, to try it.
+
+The boat's `boat.json` lists its files. They are fetched once and kept in the
+browser, so the boat stays as it was until you press *Update*; *Remove* takes it
+away. A boat with a sailing specification can also be sailed; one without
+appears in the walkthrough only. If it brings no polars, the crew borrows those
+of the most similar boat here. **Importing runs that repository's code in the
+page, so import only boats from people you trust.**
+
+For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
+makes its polars from the physics.
+
 ### 360-degree photos
 
 `?photos` lays 360-degree photos of the real boat over the model. Each surface takes

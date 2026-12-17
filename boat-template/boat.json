@@ -1,0 +1,5 @@
+{
+  "id": "example30",
+  "name": "Example 30 (template)",
+  "files": ["index.js", "lines.js", "sailing.js", "polars.js", "hull.js", "deck.js", "cabin.js", "rig.js"]
+}

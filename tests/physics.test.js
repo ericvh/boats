@@ -6,6 +6,9 @@ import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
 import { shapeOf, sailForce } from '../src/sail/aero.js';
+import { rawBase, checkSailing } from '../src/boats/imported.js';
+import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
+import { POLARS as TEMPLATE_POLARS } from '../boat-template/polars.js';
 import { sunAt, moonAt, lit, height, bearing, when, turnSky, apply, stars } from '../src/sail/heavens.js';
 
 const log = globalThis.print || console.log;
@@ -75,6 +78,26 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const vang = go('fp48', 16, (c) => { c.car = 0; c.vang = 1; }); check('the vang holds the leech closed when the traveller is down', vang.twist < down.twist * 0.4, `${vang.twist.toFixed(1)} against ${down.twist.toFixed(1)} deg`);
   const C = { mainSheet: 20, jibSheet: 12, car: 20, vang: 0.5, outhaul: 0, backstay: 0, cunningham: 0 }, fwd = shapeOf({ ...C, lead: 1 }).jib, aft = shapeOf({ ...C, lead: -1 }).jib; check('headsail cars aft flatten the foot and open the leech; forward does the opposite', aft.twist > 0 && fwd.twist < 0 && aft.depth < fwd.depth);
   const o = {}, bare0 = sailForce('main', 30, 16, 1, o).luff, cun = sailForce('main', 30, 16, 1, {}, 0, 1); check('a Cunningham pulled on lets the main fill at a smaller angle', cun.luff < bare0, `luff ${bare0.toFixed(2)} to ${cun.luff.toFixed(2)}`); }
+
+// boats imported from git, and the template for them
+{ const want = {
+    'github.com/someone/my-boat': 'https://raw.githubusercontent.com/someone/my-boat/HEAD/',
+    'https://github.com/someone/my-boat.git': 'https://raw.githubusercontent.com/someone/my-boat/HEAD/',
+    'git@github.com:someone/my-boat.git': 'https://raw.githubusercontent.com/someone/my-boat/HEAD/',
+    'someone/my-boat': 'https://raw.githubusercontent.com/someone/my-boat/HEAD/',
+    'https://github.com/someone/boats/tree/dev/boats/sloop': 'https://raw.githubusercontent.com/someone/boats/dev/boats/sloop/',
+    'https://github.com/someone/boats/blob/main/sloop/boat.json': 'https://raw.githubusercontent.com/someone/boats/main/sloop/',
+    'https://gitlab.com/someone/my-boat': 'https://gitlab.com/someone/my-boat/-/raw/HEAD/',
+    'https://example.org/boats/sloop/boat.json': 'https://example.org/boats/sloop/',
+  };
+  const wrong = Object.entries(want).filter(([k, v]) => rawBase(k) !== v);
+  check('links to a repository become the address of its raw files', !wrong.length, wrong.map(([k]) => `${k} -> ${rawBase(k)}`).join('; '));
+  check('the boat template\'s sailing specification is complete', checkSailing(TEMPLATE) === null, checkSailing(TEMPLATE));
+  check('a specification with a part missing is refused', checkSailing({ ...TEMPLATE, keel: undefined }) !== null && checkSailing({ ...TEMPLATE, headsails: [{ ...TEMPLATE.headsails[0], kind: 'kite' }] }) !== null);
+  const r = settle('example30', TEMPLATE, { tws: 12, angle: 45, set: 'genoa', seconds: 70 });
+  check('the template boat sails to windward like a 30-footer', r.bsp > 5 && r.bsp < 6.8 && Math.abs(r.heel) > 8 && Math.abs(r.heel) < 25, `${r.bsp.toFixed(2)} kn, heel ${Math.abs(r.heel).toFixed(0)} deg`);
+  check('and her polars agree with her physics', Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25, `${TEMPLATE_POLARS.speed[3][1]} against ${r.bsp.toFixed(2)} kn` + (Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25 ? '' : ': make them again (boat-template/AGENTS.md)'));
+}
 
 // tides, and taking the ground
 { const d = new Tide(0); d.setRange(4); let lo = 9, hi = -9; for (let t = 0; t < 45000; t += 60) { lo = Math.min(lo, d.at(t)); hi = Math.max(hi, d.at(t)); } check('a 4 m tide rises and falls 4 m', Math.abs(hi - lo - 4) < 0.01);

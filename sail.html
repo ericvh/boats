@@ -37,7 +37,7 @@
   .items { display: flex; flex-wrap: wrap; gap: 5px; }
   .items button { flex: 1 1 auto; padding: 5px 7px; font-size: 12.5px; }
   #foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; }
-  #foot a, #keys-toggle { color: var(--dim); background: none; border: 0; padding: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  #foot a, #keys-toggle, #settings-toggle { color: var(--dim); background: none; border: 0; padding: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   #keys { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; color: var(--dim); }
   #keys dt { color: var(--ink); } #keys dd { margin: 0; }
   #dials { position: fixed; right: 16px; bottom: 16px; width: min(480px, calc(100vw - 32px)); pointer-events: none; }
@@ -49,7 +49,7 @@
   @media (max-width: 760px) { #hud { top: auto; bottom: 10px; left: 10px; width: calc(100vw - 20px); max-height: 46vh; } #dials { top: 10px; bottom: auto; right: 10px; width: min(330px, calc(100vw - 20px)); } #note { top: 45vh; } }
 </style>
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/", "boats/": "./src/" } }
 </script>
 </head>
 <body>
@@ -63,7 +63,8 @@
   <div id="views"><button data-mode="chase">From outside</button><button data-mode="deck">On board</button></div>
   <div id="tabs"></div>
   <div id="rows"></div>
-  <div id="foot"><button id="keys-toggle" aria-expanded="false" aria-controls="keys">Keys</button><a id="walk" href="./index.html">Boat walkthrough</a></div>
+  <div id="foot"><button id="keys-toggle" aria-expanded="false" aria-controls="keys">Keys</button><button id="settings-toggle" aria-expanded="false" aria-controls="imports">Settings</button><a id="walk" href="./index.html">Boat walkthrough</a></div>
+  <div id="imports" hidden></div>
   <dl id="keys" hidden>
     <dt>A D or &larr; &rarr;</dt><dd>Steer (the pilot takes over when you let go)</dd>
     <dt>&uarr; &darr;</dt><dd>Mainsheet in, out</dd>

@@ -5,7 +5,9 @@ import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
-import { SAILING } from './specs.js';
+import { SAILING, LIKE } from './specs.js';
+import { POLARS } from './polars.js';
+import { mountImporter } from '../boats/import-ui.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -244,7 +246,15 @@ app.advance = (seconds, each) => { for (let t = 0; t < seconds; t += 1 / 30) { t
 let quiet = 0;
 function say(text, seconds = 0) { $('note').textContent = text; $('note').hidden = !text; clearTimeout(quiet); if (seconds) quiet = setTimeout(() => say(''), seconds * 1000); }
 function refresh() { if (!app.player) return; for (const b of $('views').children) b.classList.toggle('on', b.dataset.mode === app.player.mode); }
+/** An imported boat sails on its own SAILING spec, and its own polars if it brought them; if not, those of the most like it of the site's boats. */
+for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
+  SAILING[b.id] = b.sailing;
+  if (b.polars?.speed && b.polars?.sail) POLARS[b.id] = b.polars;
+  else LIKE[b.id] = Object.keys(POLARS).filter((id) => !!SAILING[id]?.mono === !!b.sailing.mono).sort((x, y) => Math.abs(SAILING[x].lwl - b.sailing.lwl) - Math.abs(SAILING[y].lwl - b.sailing.lwl))[0];
+}
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
+mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+$('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
 $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);
 $('hide').onclick = () => document.body.classList.toggle('compact');

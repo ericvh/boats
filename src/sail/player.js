@@ -88,7 +88,7 @@ export class Player {
   _stern = new THREE.Vector3(); _wt = { h: 0, hd: 0, u: 0, w: 0 };
 
   /** Down below, or on deck? Used to muffle the wind. */
-  get inside() { const y = this.pos.y, spec = this.app.boat.spec; return this.mode === 'deck' && (spec.mono ? y < 0.2 && this.pos.z < -2.3 : y < 0.6 || (y < 1.5 && this.pos.z < -5 && this.pos.z > -9 && Math.abs(this.pos.x) < 2.4)) ? 1 : 0; }
+  get inside() { const y = this.pos.y, spec = this.app.boat.spec; return this.mode === 'deck' && (spec.mono ? y < (spec.fit?.below?.[0] ?? 0.2) && this.pos.z < -(spec.fit?.below?.[1] ?? 2.3) : y < 0.6 || (y < 1.5 && this.pos.z < -5 && this.pos.z > -9 && Math.abs(this.pos.x) < 2.4)) ? 1 : 0; }
 
   // --------------------------------------------------------------- desktop
 

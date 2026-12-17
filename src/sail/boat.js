@@ -41,7 +41,7 @@ export class Boat {
       a22 += sway; a33 += heave; a22zz += sway * z * z; a33zz += heave * z * z; a33xx += heave * (q.x * q.x + 0.1 * q.b * q.b);
     }
     this.a22 = a22;
-    const half = spec.mono ? 1.1 : spec.hull.c, roll = spec.mono ? 0.95 : 0.85 * half, rig = spec.main.head[0];
+    const half = spec.mono ? 1.1 : spec.hull.c, roll = spec.mono ? (spec.fit?.roll ?? 0.95) : 0.85 * half, rig = spec.main.head[0];
     this.M = [m * 1.0 + a22 + 0.05 * m, m + a33, m * 1.04];
     this.I = [m * (0.25 * L) ** 2 + a33zz, m * (0.25 * L) ** 2 + a22zz, m * roll * roll + a33xx + 0.012 * m * (rig * 0.5) ** 2];
     const k = RHO * G * H.awp, mh = m + a33;

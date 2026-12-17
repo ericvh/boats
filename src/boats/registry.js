@@ -2,6 +2,8 @@
 // index.js exports `build(M)` (see src/boats/README.md). A boat whose folder
 // does not exist yet simply shows as "not built yet" in the viewer.
 
+import { importedEntries } from './imported.js';
+
 export const BOATS = [
   { id: 'aura51', name: 'Fountaine Pajot Aura 51', load: () => import('./aura51/index.js') },
   { id: 'fp48', name: 'Fountaine Pajot FP48', load: () => import('./fp48/index.js') },
@@ -14,3 +16,6 @@ export const BOATS = [
   { id: 'xquisitex54', name: 'Xquisite X54′ E-PLUS', load: () => import('./xquisitex54/index.js') },
   { id: 'catalina25', name: 'Catalina 25', load: () => import('./catalina25/index.js') },
 ];
+
+// Boats imported from git repositories into this browser (imported.js) come after the site's own.
+for (const e of importedEntries()) if (!BOATS.some((b) => b.id === e.id)) BOATS.push(e);

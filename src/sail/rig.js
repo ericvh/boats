@@ -125,17 +125,19 @@ export class Rig {
     const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !inPart(m, model)) solid.push(m); });
     const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
     model.group.updateMatrixWorld(true);
-    this.traveller = spec.mono ? new THREE.Vector3(0, 1.06, -0.07) : deckAt(0, M.clew[1] + 0.35, M.clew[0] - 0.25, 1);
-    const beam = spec.mono ? 1.0 : spec.hull.c; this.track = spec.mono ? 0.3 : spec.hull.c * 0.75;   // half the length of the traveller track
+    // A monohull may give these in spec.fit (boat coordinates); otherwise they are the Catalina's.
+    const F = spec.fit || {}, bv = (p) => new THREE.Vector3(p[0], p[1], -p[2]);
+    this.traveller = F.traveller ? bv(F.traveller) : spec.mono ? new THREE.Vector3(0, 1.06, -0.07) : deckAt(0, M.clew[1] + 0.35, M.clew[0] - 0.25, 1);
+    const beam = spec.mono ? 1.0 : spec.hull.c; this.track = spec.mono ? (F.track ?? 0.3) : spec.hull.c * 0.75;   // half the length of the traveller track
     this.leads = spec.headsails.map((h) => [-1, 1].map((sd) => {
-      const t = h.kind === 'jib' && !spec.mono ? 0.9 : h.kind === 'genoa' && !spec.mono ? 1.75 : beam * (spec.mono ? 0.95 : 1.12), s = h.kind === 'jib' && !spec.mono ? h.clew[1] - 0.25 : Math.max(spec.mono ? 1.9 : 2.2, h.clew[1] - (spec.mono ? 1 : 1.6));
+      const t = h.kind === 'jib' && !spec.mono ? 0.9 : h.kind === 'genoa' && !spec.mono ? 1.75 : spec.mono ? (F.lead ?? 0.95) : beam * 1.12, s = h.kind === 'jib' && !spec.mono ? h.clew[1] - 0.25 : Math.max(spec.mono ? (F.leadAft ?? 1.9) : 2.2, h.clew[1] - (spec.mono ? 1 : 1.6));
       return deckAt(sd * t, s, h.clew[0] + (spec.mono ? 0.4 : 2.2), spec.hull.deck - 0.1);
     }));
 
     // telltales: wool on the luff of the headsail, on both sides, and on the shrouds near eye level
     this.wool = { lee: new THREE.MeshBasicMaterial({ color: 0x1f9d55, side: THREE.DoubleSide }), wind: new THREE.MeshBasicMaterial({ color: 0xd8342b, side: THREE.DoubleSide }) };
     this.tales = [0.14, 0.3, 0.5, 0.7].flatMap((v) => ['wind', 'lee'].map((which) => ({ v, which, mesh: this._yarn(this.wool[which]), ph: Math.random() * 9 })));
-    const shroud = spec.mono ? [[0.93, 2.3, 4.4]] : [[spec.hull.c * 1.12, spec.hull.deck + 2.1, M.neck[1] - 1.7]];
+    const shroud = F.shroud ? [F.shroud] : spec.mono ? [[0.93, 2.3, 4.4]] : [[spec.hull.c * 1.12, spec.hull.deck + 2.1, M.neck[1] - 1.7]];
     this.yarns = [-1, 1].map((sd) => ({ at: new THREE.Vector3(sd * shroud[0][0], shroud[0][1], -shroud[0][2]), mesh: this._yarn(this.wool.wind), ph: sd }));
 
     // arrow at the masthead that points into the apparent wind
@@ -147,7 +149,7 @@ export class Rig {
 
     // steering gear
     this.wheels = Object.entries(model.parts).filter(([n]) => n.startsWith('wheel')).map(([, p]) => ({ at: new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), r: p.r, tilt: p.tilt || 0, group: p.group }));
-    this.tiller = model.parts.rudder ? { at: new THREE.Vector3(model.parts.rudder.at[0], 1.07, -model.parts.rudder.at[2]), length: 1.17, group: model.parts.rudder.group } : null;
+    this.tiller = model.parts.rudder ? { at: new THREE.Vector3(model.parts.rudder.at[0], F.tiller?.[0] ?? 1.07, -model.parts.rudder.at[2]), length: F.tiller?.[1] ?? 1.17, group: model.parts.rudder.group } : null;
     for (const w of this.wheels) { // a ribbon on the king spoke shows where amidships is
       w.mark = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.0235, 8, 8, 0.24).rotateZ(Math.PI / 2 - 0.12).rotateX(w.tilt).translate(w.at.x, w.at.y, w.at.z), new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.8 }));
       w.group.add(w.mark);
