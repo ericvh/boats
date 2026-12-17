@@ -225,14 +225,16 @@ The swing keel cannot be raised in the model. The keel winch is simplified.
   (10.07 m) were measured again from the mesh and have not changed.
 - Viewed on a desktop screen. **Not tested in a headset.**
 
-## Suggestions for the shared viewer (nothing changed)
+## Suggestions for the shared viewer (the first is done)
 
-1. **Desktop eye height.** `EYE` in `src/nav.js` is fixed at 1.65 m. Headroom
-   here is 1.52 to 1.62 m outside the pop-top, so the Head and V-berth places
-   put a desktop visitor's eyes above the deck. An optional `eye` per place
-   (about 1.35 for `head`, 1.2 for `vberth`), or limiting eye height to just
-   below the ceiling overhead, would fix it. The main cabin places work because
-   they stand under the pop-top.
+1. **Desktop eye height.** Done: headroom here is 1.52 to 1.62 m outside the
+   pop-top, and the Head and V-berth places used to put a desktop visitor's
+   eyes above the deck. The boat now sets `spec.stoop`, so on the desktop the
+   eyes stay 0.2 m under the deck overhead: for a visitor 1.76 m tall, 1.55 m
+   by the port settee, 1.52 m at *Cabin, looking aft*, 1.43 m in the head and
+   1.39 m in the V-berth, about 15 cm under the lining. Under the open companionway hatch they stay
+   at full height. The sailing simulator already lowered the eyes in this
+   cabin and is unchanged.
 2. **Sitting.** On a boat this size people mostly sit. A seated eye height
    (about 0.75 m above the seat) would show the cockpit and dinette properly.
 3. **Headset users** taller than the headroom will put their heads through the

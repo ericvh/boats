@@ -22,7 +22,11 @@ const MINI_LENGTH = 0.7; // length of the table-top model, metres
 const ZOOM = [6, 140];   // nearest and farthest outside view, metres
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
-const DOWN = new THREE.Vector3(0, -1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), _s = new THREE.Vector3();
+// Stooping on the desktop, for boats that ask for it (spec.stoop): walkable decks less than `above` over the
+// floor are seats and steps, higher ones are a roof; the eyes stay `under` below its top (deck, lining and
+// the top of the head), and never drop below `lowest`. Metres.
+const STOOP = { above: 1.2, under: 0.2, lowest: 1.0 };
 
 export class Navigator {
   constructor(app) {
@@ -241,9 +245,19 @@ export class Navigator {
     c.lookAt(o.target);
   }
 
+  /** Eye height above the floor on the desktop: the visitor's own, unless the boat is too low to stand up in. */
+  _eye() {
+    const eye = eyeLevel(settings.height), b = this.app.boat, p = this.rig.position;
+    if (!b?.spec.stoop || this.mini) return eye;
+    this.ray.set(_s.set(p.x, p.y + STOOP.above, p.z), UP);
+    this.ray.far = eye + STOOP.under - STOOP.above;
+    const h = this.ray.intersectObject(b.navMesh, false)[0];
+    return h ? Math.max(STOOP.lowest, Math.min(eye, h.point.y - p.y - STOOP.under)) : eye;
+  }
+
   _applyWalk() {
     this.rig.rotation.set(0, this.look.yaw, 0);
-    this.camera.position.set(0, eyeLevel(settings.height), 0);
+    this.camera.position.set(0, this._eye(), 0);
     this.camera.rotation.set(this.look.pitch, 0, 0, 'YXZ');
   }
 
@@ -312,7 +326,9 @@ export class Navigator {
     if (turn) { this.look.yaw -= turn * 1.6 * dt; this._applyWalk(); }
     if (!f && !r) return;
     const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.2 : 1.5) * dt;
-    this._glide(this.rig.position, this.look.yaw, f * speed, r * speed, this.rig.position);
+    if (this._glide(this.rig.position, this.look.yaw, f * speed, r * speed, this.rig.position) && this.app.boat.spec.stoop) {
+      this.camera.position.y += (this._eye() - this.camera.position.y) * Math.min(1, dt * 8);   // duck under a deck edge, not jump
+    }
   }
 
   /** Move along the floor; refuses steps that would leave a walkable surface. */

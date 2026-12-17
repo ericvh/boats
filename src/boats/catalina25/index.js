@@ -45,5 +45,5 @@ export function build(M) {
   buildInterior(K, M, C, DINETTE ? 'dinette' : 'settees');
   const out = K.build();
   out.group.name = 'catalina25';
-  return { ...out, places: PLACES, spec: { ...SPEC, layout: `swing keel, standard rig, pop-top, ${DINETTE ? 'dinette' : 'two-settee'} interior`, short: 'Catalina 25' }, dry: [dryOutline()] };
+  return { ...out, places: PLACES, spec: { ...SPEC, layout: `swing keel, standard rig, pop-top, ${DINETTE ? 'dinette' : 'two-settee'} interior`, short: 'Catalina 25', stoop: true }, dry: [dryOutline()] };
 }

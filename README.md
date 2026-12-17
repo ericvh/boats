@@ -260,7 +260,8 @@ works too, which helps in tight cabins.
 ### Your height
 
 The gear button opens the settings, where you set how tall you are; your eyes are
-put 11 cm below that. A headset measures your height itself, so it ignores the
+put 11 cm below that. On the desktop you stoop in the Catalina 25's cabin, where
+there is not room to stand up. A headset measures your height itself, so it ignores the
 setting unless you ask for it: tick *Use this height in a headset too*, or open
 *Settings* in the headset menu, where − and + make you shorter or taller than you
 are now and *Always* gives you the chosen height even sitting down (choose it

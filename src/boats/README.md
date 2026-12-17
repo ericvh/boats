@@ -20,6 +20,9 @@ export function build(M) {            // M = shared materials from src/materials
 
 - `spec`: `{ name, short, loa, beam, draft, layout }` (metres; `short` is the
   menu title, `layout` a one-line description of the version modelled).
+  Add `stoop: true` for a boat too low to stand up in: on the desktop the
+  visitor's eyes then stay 0.2 m under any walkable deck 1.2 m or more above
+  the floor they stand on (`STOOP` in `src/nav.js`). Headsets are not changed.
 - `places`: 8 to 16 entries `{ id, label, t, s, y, heading }`. The first is
   where a visitor starts (make it the cockpit). `y` is the rough floor height
   there; the viewer snaps to the walk mesh. `heading` is degrees clockwise from
