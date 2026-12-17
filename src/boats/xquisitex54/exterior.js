@@ -82,9 +82,9 @@ function helmTop(K, M, F) {
 /** Helm instruments: 19-inch display (published), a row of four above it, engine lever and remote (photo 08). */
 function dash(put, M, F) {
   put(-2.06, -1.3, 0.02, 0.98, 0.006, F.charcoal);
-  put(-1.93, -1.45, 0.05, 0.62, 0.014, M.appliance);
+  put(-1.93, -1.45, 0.05, 0.62, 0.014, M.appliance, 'chart');
   put(-1.41, -1.33, 0.12, 0.5, 0.016, M.appliance); put(-2.03, -1.96, 0.2, 0.55, 0.03, M.steel);
-  for (let i = 0; i < 4; i++) put(-1.93 + i * 0.155, -1.8 + i * 0.155, 0.71, 0.94, 0.014, M.appliance);
+  for (let i = 0; i < 4; i++) put(-1.93 + i * 0.155, -1.8 + i * 0.155, 0.71, 0.94, 0.014, M.appliance, 'num');
 }
 
 function rig(K, M, F) {

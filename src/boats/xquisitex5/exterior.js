@@ -258,7 +258,7 @@ function helm(K, M, F, V) {
   // upstand between the console and the edge of the roof opening
   const up = prof.slice(1, 5).map(([s, y]) => [s, y, roofY(CUT[0], s)]);
   K.band(up.map(([s, y, r]) => [CUT[0], Math.min(y, r), s]), up.map(([s, , r]) => [CUT[0], r, s]), M.gel2, { face: [-1, 0, 0] });
-  V.dash((t0, t1, v0, v1, d, mat) => { const q = (t, v) => [t, lerp(3.12, 3.48, v) + d * 0.7, lerp(5.72, 6.08, v) - d * 0.7]; K.quad([q(t0, v0), q(t1, v0), q(t1, v1), q(t0, v1)], mat, { face: [0, 0.7, 0.7] }); }, M, F);
+  V.dash((t0, t1, v0, v1, d, mat, screen) => { const q = (t, v) => [t, lerp(3.12, 3.48, v) + d * 0.7, lerp(5.72, 6.08, v) - d * 0.7]; K.quad([q(t0, v0), q(t1, v0), q(t1, v1), q(t0, v1)], mat, { face: [0, 0.7, 0.7], screen }); }, M, F);
   // winches on their pods either side of the wheel, rope clutches on the coaming
   for (const t of [-1.14, -2.26]) {
     K.rod([t, f, 5.56], [t, 3.12, 5.56], 0.17, M.gel, { seg: 20, r2: 0.15 });
@@ -282,10 +282,10 @@ function helm(K, M, F, V) {
   K.pipe([[-2.5, f, 4.55], [-2.5, f + 0.72, 4.55], [-2.5, f + 0.72, 5.0], [-2.5, f, 5.0]], 0.014, M.steel);
 }
 
-/** Instruments on the helm console; put(t0, t1, v0, v1, lift, material) lays a panel on its sloping face. */
+/** Instruments on the helm console; put(t0, t1, v0, v1, lift, material, screen) lays a panel on its sloping face. */
 function dash(put, M, F) {
-  put(-2.0, -1.3, 0.04, 0.96, 0.006, F.charcoal); put(-1.9, -1.5, 0.1, 0.62, 0.014, M.appliance);
-  for (let i = 0; i < 4; i++) put(-1.95 + i * 0.16, -1.82 + i * 0.16, 0.7, 0.92, 0.014, M.appliance);
+  put(-2.0, -1.3, 0.04, 0.96, 0.006, F.charcoal); put(-1.9, -1.5, 0.1, 0.62, 0.014, M.appliance, 'chart');
+  for (let i = 0; i < 4; i++) put(-1.95 + i * 0.16, -1.82 + i * 0.16, 0.7, 0.92, 0.014, M.appliance, 'num');
 }
 
 /** Over the helm: glass windscreen in a steel frame, and the folding bimini drawn on the builder's profile. */

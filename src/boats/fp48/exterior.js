@@ -205,7 +205,7 @@ function helm(K, M, cush) {
   // instrument pod with the wheel, winch table ahead of it
   K.rbox(1.85, 2.88, 4.93, 5.12, f, f + 0.82, M.gel, 0.05);
   K.quad([[1.95, f + 0.82, 4.95], [2.8, f + 0.82, 4.95], [2.8, f + 1.0, 5.1], [1.95, f + 1.0, 5.1]], M.gel2);
-  K.quad([[2.0, f + 0.84, 4.958], [2.42, f + 0.84, 4.958], [2.42, f + 0.985, 5.08], [2.0, f + 0.985, 5.08]], M.darkGlass, { face: [0, 0.5, 1] });
+  K.quad([[2.0, f + 0.84, 4.958], [2.42, f + 0.84, 4.958], [2.42, f + 0.985, 5.08], [2.0, f + 0.985, 5.08]], M.darkGlass, { face: [0, 0.5, 1], screen: 'chart' });
   K.as('wheel', () => {
     K.add(new THREE.TorusGeometry(0.4, 0.018, 8, 36).translate(2.28, f + 0.78, -4.8), M.black);
     K.rod([2.28, f + 0.78, 4.8], [2.28, f + 0.76, 4.95], 0.03, M.steel);

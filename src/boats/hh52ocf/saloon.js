@@ -52,9 +52,9 @@ function helm(K, M) {
   // console: walnut body, black sloping face with two large displays, white pedestal below
   slab(K, [[7.84, 1.42], [7.84, 2.0], [7.78, 2.03], [7.72, 2.0], [7.42, 1.66], [7.31, 1.62], [7.29, 1.52], [7.42, 1.42]], -0.45, 0.45, M.wal);
   const f = (a, d) => [lerp(7.72, 7.42, a) - 0.004 - d, lerp(2.0, 1.66, a) + 0.004 + d];
-  const face = (t0, t1, a, b, m, d = 0) => K.quad([[t0, f(b, d)[1], f(b, d)[0]], [t1, f(b, d)[1], f(b, d)[0]], [t1, f(a, d)[1], f(a, d)[0]], [t0, f(a, d)[1], f(a, d)[0]]], m, { face: [0, 0.6, 0.7] });
+  const face = (t0, t1, a, b, m, d = 0, screen) => K.quad([[t0, f(b, d)[1], f(b, d)[0]], [t1, f(b, d)[1], f(b, d)[0]], [t1, f(a, d)[1], f(a, d)[0]], [t0, f(a, d)[1], f(a, d)[0]]], m, { face: [0, 0.6, 0.7], screen });
   face(-0.44, 0.44, 0.0, 1.0, M.black);
-  face(-0.42, -0.01, 0.1, 0.72, M.screen, 0.003); face(0.01, 0.42, 0.1, 0.72, M.screen, 0.003);
+  face(-0.42, -0.01, 0.1, 0.72, M.screen, 0.003, 'chart'); face(0.01, 0.42, 0.1, 0.72, M.screen, 0.003, 'wind');
   K.quad([[-0.42, 1.665, 7.41], [0.42, 1.665, 7.41], [0.42, 1.63, 7.32], [-0.42, 1.63, 7.32]], M.black, { face: [0, 1, 0.4] });
   for (const t of [-0.3, -0.2, 0.2, 0.3]) K.rod([t, 1.64, 7.37], [t, 1.665, 7.37], 0.016, M.steel, { seg: 10 });
   K.rod([0.32, 1.65, 7.4], [0.32, 1.78, 7.36], 0.018, M.steel); K.rbox(0.28, 0.36, 7.33, 7.39, 1.77, 1.82, M.black, 0.015);      // engine controls
@@ -67,7 +67,7 @@ function helm(K, M) {
   K.rod([0, 1.62, 7.14], [0, 1.6, 7.36], 0.035, M.black, { seg: 14 });
   // instruments overhead
   K.rbox(-0.4, 0.4, 7.68, 7.83, 2.64, 2.84, M.black, 0.02);
-  for (const t of [-0.26, 0, 0.26]) K.box(t - 0.1, t + 0.1, 7.674, 7.68, 2.68, 2.8, M.screen);
+  for (const t of [-0.26, 0, 0.26]) { K.box(t - 0.1, t + 0.1, 7.674, 7.68, 2.68, 2.8, M.screen); K.screen('num', [[t - 0.1, 2.68, 7.674], [t + 0.1, 2.68, 7.674], [t + 0.1, 2.8, 7.674], [t - 0.1, 2.8, 7.674]], [0, 0, 1]); }
 
   // seat and worktop island
   K.box(-0.2, 0.74, 6.28, 6.58, y, TOP - 0.04, M.counter);
@@ -112,7 +112,7 @@ function navDesk(K, M) {
   // raised back: sloping instrument panel, then the shelf under the windscreen
   K.quad([[-2.17, d, 8.62], [-1.22, d, 8.62], [-1.22, hi, 8.76], [-2.17, hi, 8.76]], M.black, { face: [0, 0.5, 1] });
   const pt = (f, g) => [lerp(-2.1, -1.3, f), lerp(d, hi, g), lerp(8.62, 8.76, g) - 0.006];
-  for (const [a, b] of [[0, 0.26], [0.32, 0.58], [0.64, 0.98]]) K.quad([pt(a, 0.18), pt(b, 0.18), pt(b, 0.85), pt(a, 0.85)], M.screen, { face: [0, 0.5, 1] });
+  for (const [a, b] of [[0, 0.26], [0.32, 0.58], [0.64, 0.98]]) K.quad([pt(a, 0.18), pt(b, 0.18), pt(b, 0.85), pt(a, 0.85)], M.screen, { face: [0, 0.5, 1], screen: a < 0.1 ? 'num' : a < 0.5 ? 'wind' : 'chart' });
   K.quad([[-2.17, d, 8.62], [-2.17, hi, 8.76], [-2.17, hi, s0], [-2.17, d, s0]], M.wal, { face: [1, 0, 0] });
   K.quad([[-2.52, d, s0], [-2.17, d, s0], [-2.17, hi, s0], [-2.52, hi, s0]], M.wal, { face: [0, 0, 1] });
   shelf(K, M, -1, [[2.17, s0], [2.17, 8.76], [1.21, 8.76]], hi);

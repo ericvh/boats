@@ -64,6 +64,7 @@ export class Kit {
     this.bins = new Map(); // material -> geometry[]
     this.nav = [];         // geometry the visitor may stand on
     this.parts = {};       // moving parts by name, when Kit.split is on
+    this.screens = [];     // panels the sailing simulator puts live pages on
   }
 
   /**
@@ -129,8 +130,15 @@ export class Kit {
     for (const k of sides) this.quad(q[k][0], mat, { ...o, face: q[k][1] });
   }
 
-  /** Four-cornered panel. pts are [t, y, s]; o.face is the wanted world normal. */
+  /**
+   * Marks four corners [t, y, s] as a display that the sailing simulator lights up. It draws nothing itself.
+   * kind: 'chart', 'wind' or 'data' (the page it starts on), or 'num' for a small one-number display.
+   */
+  screen(kind, pts, face) { this.screens.push({ kind, pts, face }); }
+
+  /** Four-cornered panel. pts are [t, y, s]; o.face is the wanted world normal; o.screen marks it as a display. */
   quad(pts, mat, o = {}) {
+    if (o.screen) this.screen(o.screen, pts, o.face);
     const v = pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2]));
     let order = [0, 1, 2, 0, 2, 3];
     _n.crossVectors(_ab.subVectors(v[1], v[0]), _ac.subVectors(v[2], v[0]));
@@ -277,7 +285,7 @@ export class Kit {
     const navMesh = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
     navMesh.name = 'nav';
     group.add(navMesh);
-    return { group, navMesh, tris, draws: this.bins.size, parts };
+    return { group, navMesh, tris, draws: this.bins.size, parts, screens: this.screens };
   }
 }
 

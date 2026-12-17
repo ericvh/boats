@@ -89,6 +89,8 @@ function berthAndChart(K, M, W) {
   K.prism([[-1.75, 5.82], [-1.5, 5.82], [-1.5, 6.04], [-1.75, 6.04]], y0, y0 + 0.67, W.walnut);
   // instrument panel on the cabinet, leaning back against the window
   K.quad([[-2.2, TOP, 5.3], [-2.2, TOP, 6.2], [-2.4, TOP + 0.3, 6.2], [-2.4, TOP + 0.3, 5.3]], M.appliance, { face: [1, 0.5, 0] });
+  const on = (s, v) => [-2.2 - 0.2 * v, TOP + 0.3 * v, s];
+  for (const [kind, a, b, c, d] of [['chart', 5.34, 5.82, 0.1, 0.92], ['wind', 5.86, 6.16, 0.5, 0.92], ['num', 5.86, 6.0, 0.1, 0.45], ['num', 6.02, 6.16, 0.1, 0.45]]) K.screen(kind, [on(a, c), on(b, c), on(b, d), on(a, d)], [1, 0.5, 0]);
   for (const s of [5.3, 6.2]) K.quad([[-2.2, TOP, s], [-2.4, TOP + 0.3, s], [-2.62, TOP + 0.3, s], [-2.62, TOP, s]], W.trim2);
   K.quad([[-2.4, TOP + 0.3, 5.3], [-2.4, TOP + 0.3, 6.2], [-2.62, TOP + 0.3, 6.2], [-2.62, TOP + 0.3, 5.3]], W.trim, { face: [0, 1, 0] });
 }
@@ -112,7 +114,8 @@ function bulkhead(K, M, W, win) {
     K.box(0.0, 0.07, BH + d - 0.015, BH + d + 0.015, y0, yd, W.trim);
   }
   K.box(0, 1.08, BH - 0.03, BH + 0.03, y0 + 0.75, y0 + 0.81, W.trim);
-  K.box(-2.3, -1.4, BH - 0.07, BH - 0.025, 2.3, 2.86, M.appliance);                                   // television
+  K.box(-2.3, -1.4, BH - 0.07, BH - 0.025, 2.3, 2.86, M.appliance);                                   // television, repeating the plotter
+  K.screen('chart', [[-2.28, 2.32, BH - 0.07], [-1.42, 2.32, BH - 0.07], [-1.42, 2.84, BH - 0.07], [-2.28, 2.84, BH - 0.07]], [0, 0, 1]);
   if (!win) return;
   K.quad(WIN.map(([t, y]) => [t, y, BH]), M.glass);
   for (const t of [wa, wb]) K.box(t - 0.018, t + 0.018, BH - 0.03, BH + 0.03, wl - 0.018, wh + 0.018, W.trim);
@@ -150,6 +153,7 @@ function forwardCockpit(K, M, W) {
     // chart plotter on its arm
     K.rod([sd * 2.28, S0, 7.95], [sd * 2.2, S0 + 0.16, 7.95], 0.015, M.black);
     K.box(sd * 1.98, sd * 2.34, 7.93, 7.97, S0 + 0.12, S0 + 0.36, M.appliance);
+    K.screen('chart', [[sd * 1.99, S0 + 0.13, 7.93], [sd * 2.33, S0 + 0.13, 7.93], [sd * 2.33, S0 + 0.35, 7.93], [sd * 1.99, S0 + 0.35, 7.93]], [0, 0, 1]);
   }
   // centre console with the winches, and the steps through it to the foredeck
   K.prism([[-0.95, 8.42], [-0.5, 8.2], [0.22, 8.2], [0.22, 9.04], [-0.95, 9.04]], y0, D, M.gel);

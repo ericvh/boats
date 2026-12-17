@@ -84,7 +84,7 @@ function saloon(K, M, X) {
   K.quad([[0.46, Y.ledge + 0.02, 8.5], [1.72, Y.ledge + 0.02, 8.5], [1.72, Y.ledge, 8.6], [0.46, Y.ledge, 8.6]], M.counter, { face: [0, 1, 0] });
   for (const t of [0.46, 1.72]) K.prism([[t - 0.012, n0 - 0.02], [t + 0.012, n0 - 0.02], [t + 0.012, 8.58], [t - 0.012, 8.58]], dk + 0.03, dk + 0.1, M.counter);
   for (const t of [0.46, 1.72]) K.quad([[t, dk, 8.28], [t, dk, 8.58], [t, Y.ledge, 8.58], [t, Y.ledge, 8.48]], M.liner2);
-  for (const [a, b] of [[0.52, 0.94], [1.0, 1.42]]) { const q = (f) => [dk + 0.1 + (Y.ledge + 0.02 - dk - 0.1) * f, 8.295 + 0.2 * f]; const [ya, sa] = q(0.14), [yb, sb] = q(0.88); K.quad([[a, ya, sa], [b, ya, sa], [b, yb, sb], [a, yb, sb]], X.screen, { face: [0, 0.4, 1] }); }
+  for (const [a, b] of [[0.52, 0.94], [1.0, 1.42]]) { const q = (f) => [dk + 0.1 + (Y.ledge + 0.02 - dk - 0.1) * f, 8.295 + 0.2 * f]; const [ya, sa] = q(0.14), [yb, sb] = q(0.88); K.quad([[a, ya, sa], [b, ya, sa], [b, yb, sb], [a, yb, sb]], X.screen, { face: [0, 0.4, 1], screen: a < 0.9 ? 'chart' : 'wind' }); }
   plinth([[0.45, 8.57], [0.45, n0 - 0.005], [1.72, n0 - 0.005]]);
   // tall locker between the console and the windscreen corner, at the head of the owner's stairs
   K.faces(1.74, 2.47, SS[1], 8.4, y - 0.05, Y.ledge - 0.03, X.veneer, ['aft']);
@@ -248,7 +248,7 @@ function portHull(K, M, X) {
   T.led([[2.1, 4.11], [3.2, 4.11]]);
   // desk inboard, with overhead lockers and a louvred door
   H.box(2.04, 2.46, 4.1, 5.17, 0.56, 0.6, X.veneer); H.wallU(2.46, 4.1, 5.17, 0.48, 0.56, 1, X.veneer);
-  H.box(2.3, 2.52, 4.55, 4.87, 0.6, 0.612, M.alu); H.quad([[2.3, 0.612, 4.55], [2.3, 0.612, 4.87], [2.2, 0.83, 4.87], [2.2, 0.83, 4.55]], X.screen, { face: [1, 0.3, 0] }); H.quad([[2.297, 0.612, 4.55], [2.297, 0.612, 4.87], [2.197, 0.83, 4.87], [2.197, 0.83, 4.55]], M.alu, { face: [-1, 0, 0] }); // laptop
+  H.box(2.3, 2.52, 4.55, 4.87, 0.6, 0.612, M.alu); H.quad([[2.3, 0.612, 4.55], [2.3, 0.612, 4.87], [2.2, 0.83, 4.87], [2.2, 0.83, 4.55]], X.screen, { face: [1, 0.3, 0], screen: 'data' }); H.quad([[2.297, 0.612, 4.55], [2.297, 0.612, 4.87], [2.197, 0.83, 4.87], [2.197, 0.83, 4.55]], M.alu, { face: [-1, 0, 0] }); // laptop
   for (const [a, b] of [[2.04, 2.36]]) { H.wallU(b, a0, 5.17, 1.14, cIn + 0.005, 1, X.veneer); H.ceil(a, b, a0, 5.17, 1.14, X.veneer); }
   H.box(2.355, 2.372, a0, 5.17, 1.125, 1.145, M.black);
   T.doors(2.36, [3.65, 4.15, 4.65], 1.16, cIn - 0.01, 1); T.louvre(2.36, 4.72, 5.1, 1.24, 1.6, 1);

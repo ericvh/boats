@@ -96,6 +96,24 @@ the Windelo going upwind in 12 knots takes her leeway from about 4 to 13 degrees
 Up, they save a little drag downwind (about 0.1 knot) and let her into shallow
 water. The other boats have fixed keels.
 
+### Screens on board
+
+The boats' own displays are live: chart plotters, the instruments round each
+helm and nav station, the Windelos' television and the laptop on the Balance
+464's desk. The Catalina 25 has none. Point at one and pull the trigger (or look
+and pinch, or click) to use it:
+
+- Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
+  range and *Head up* / *North up*. It shows the islands, the 2, 5 and 10 m
+  depth contours, your track, the dashed line of where you will be in two
+  minutes, and on a race course the marks and the laylines (green on starboard
+  tack, red on port). It warns when the water gets shallow.
+- Small displays show one reading; each press steps to the next.
+
+What each screen shows is this simulator's own layout, not a copy of any maker's.
+In VR an extra instrument panel floats at helms with fewer than two screens of
+their own in reach; *View* in the menu shows or hides it.
+
 ### What the physics does
 
 The boat is a rigid body free to move in all six directions, and every force
@@ -236,6 +254,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   player.js, hud.js, controls.js           hands, instruments, menus
+  screens.js              the live displays and chart plotters on the boats
 tests/run.sh            the physics checks
 src/boats/README.md     how a boat is built: contract, rules, method
 src/boats/aura51/       the worked example

@@ -47,6 +47,7 @@ export function rows(page, app) {
   const P = app.player, C = app.chart.course, places = app.model.places, out = [
     { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
+    { label: 'Extra instrument panel at the helm, in VR', items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.hud.podOn === on, act: go(() => { app.hud.pod = on; }) })) },
     { label: 'When I let go of the helm', items: [{ text: 'Pilot takes over', on: crew.mate, act: go(() => { crew.mate = true; }) }, { text: 'Wheel stays put', on: !crew.mate, act: go(() => { crew.mate = false; }) }] },
     { label: 'View', items: [{ text: 'Turn left', act: go(() => P.turn(-30)) }, { text: 'Turn right', act: go(() => P.turn(30)) }, { text: 'Sound', on: app.sound.on, act: go(() => app.sound.toggle()) }, { text: 'Start again', act: go(() => app.restart()) }] },
   ];

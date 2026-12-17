@@ -5,11 +5,11 @@ import { PAGES, rows } from './controls.js';
 import { polarSpeed } from './crew.js';
 import { wrap } from './boat.js';
 
-const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif', DEG = Math.PI / 180;
+export const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif', DEG = Math.PI / 180;
 const W = 1024, H = 1240, WIDE = 0.62;
-const C = { ink: '#f4f6f7', dim: 'rgba(244,246,247,.62)', bg: 'rgba(12,18,24,.94)', accent: '#38d6c4', aw: '#ffb03b', tw: '#62c8ff', port: '#e5483d', star: '#2fb66a', warn: '#ffcf5a', bad: '#ff7a66' };
+export const C = { ink: '#f4f6f7', dim: 'rgba(244,246,247,.62)', bg: 'rgba(12,18,24,.94)', accent: '#38d6c4', aw: '#ffb03b', tw: '#62c8ff', port: '#e5483d', star: '#2fb66a', warn: '#ffcf5a', bad: '#ff7a66' };
 
-function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function sheet(cw, ch, width) {
   const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -23,6 +23,7 @@ export class Hud {
     this.app = app; this.v = null; this.beat = 0; this.slow = 0;
     this.dials = sheet(1024, 520, 0.46); this.dials.mesh.name = 'instruments';
     this.page = 'sail'; this.open = false; this.buttons = [];
+    this.pod = null; this.spare = false;   // pod: show the extra panel? null = only where the boat's own screens are not enough
     this.group = new THREE.Group(); this.group.visible = false;
     this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17);
     for (const s of [this.menu, this.pill]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
@@ -41,7 +42,7 @@ export class Hud {
   _read(dt) {
     const o = this.app.boat.out, v = (this.v ||= { ...o }), k = Math.min(1, dt / 0.9);
     for (const q of ['bsp', 'aws', 'tws', 'vmg', 'heel', 'sog', 'leeway']) v[q] += (o[q] - v[q]) * k;
-    for (const q of ['awa', 'twa', 'heading', 'cog']) v[q] = wrap(v[q] + wrap(o[q] - v[q]) * k);
+    for (const q of ['awa', 'twa', 'twd', 'heading', 'cog']) v[q] = wrap(v[q] + wrap(o[q] - v[q]) * k);
   }
 
   _dials() {
@@ -85,6 +86,8 @@ export class Hud {
     tex.needsUpdate = true;
   }
 
+  get podOn() { return this.pod ?? !this.spare; }
+
   // ------------------------------------------------------------------ menus
 
   setOpen(open) { this.open = open; this.snap = true; this.menu.mesh.visible = open; this.pill.mesh.visible = !open; if (open) this._menu(); }
@@ -119,7 +122,7 @@ export class Hud {
   refresh() { if (this.open && this.app.player.inXR) this._menu(); if (!this.app.player.inXR) this._panel(); }
 
   update(dt) {
-    this.dials.mesh.visible = this.app.player.inXR; this._read(dt); this.beat += dt; this.slow += dt;
+    this.dials.mesh.visible = this.app.player.inXR && this.podOn; this._read(dt); this.beat += dt; this.slow += dt;
     if (this.beat > 0.2) { this.beat = 0; this._dials(); }
     if (this.slow > 0.5) { this.slow = 0; this.refresh(); }
   }

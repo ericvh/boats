@@ -80,11 +80,11 @@ function saloon(K, M) {
   // --- starboard aft: full-height oak column with the instruments, fridge and freezer
   S.wallU(1.1, 5.8, 6.82, y, Y.ceil, -1, M.oak);
   S.wallS(6.82, 1.1, 2.15, y, Y.ceil, 1, M.oak); S.sheet(6.82, [[2.15, ceilY(6.8)], [2.92, ceilY(6.8)], [2.93, Y.sill], [2.84, Y.winTop], [2.81, Y.ceil], [2.15, Y.ceil]], M.oak2);
-  const face = (s0, s1, y0, y1, mat, d = 0.004) => K.quad([[1.1 - d, y0, s0], [1.1 - d, y0, s1], [1.1 - d, y1, s1], [1.1 - d, y1, s0]], mat, { face: [-1, 0, 0] });
+  const face = (s0, s1, y0, y1, mat, screen, d = 0.004) => K.quad([[1.1 - d, y0, s0], [1.1 - d, y0, s1], [1.1 - d, y1, s1], [1.1 - d, y1, s0]], mat, { face: [-1, 0, 0], screen });
   const line = (s0, s1, y0, y1) => K.box(1.094, 1.1, s0, s1, y0, y1, M.black);
   line(6.395, 6.401, y + 0.08, y + 1.22); line(5.95, 6.8, y + 1.215, y + 1.221); line(5.95, 6.8, y + 0.84, y + 0.846); line(5.95, 6.8, y + 0.08, y + 0.086);
   for (const s of [6.36, 6.43]) K.box(1.075, 1.1, s - 0.012, s + 0.012, y + 0.95, y + 1.15, M.steel);
-  face(6.46, 6.76, y + 1.5, y + 1.7, M.darkGlass); face(6.46, 6.76, y + 1.26, y + 1.42, M.darkGlass);
+  face(6.46, 6.76, y + 1.5, y + 1.7, M.darkGlass, 'chart'); face(6.46, 6.76, y + 1.26, y + 1.42, M.darkGlass, 'wind');
   K.box(1.06, 1.1, 6.3, 6.4, y + 1.36, y + 1.52, M.black); face(6.05, 6.22, y + 1.45, y + 1.6, M.black);
   K.box(1.06, 1.1, 6.12, 6.2, y + 1.28, y + 1.36, M.black);
   K.rbox(1.0, 1.09, 5.8, 5.98, y + 0.03, y + 1.95, M.curtain, 0.03);       // curtain drawn back beside the door

@@ -15,6 +15,7 @@ import { Crew, bestAngles } from './crew.js';
 import { Sound } from './sound.js';
 import { Hud } from './hud.js';
 import { Player } from './player.js';
+import { Screens, Track } from './screens.js';
 
 Kit.split = true;                                        // keep booms, stowed sails and wheels as separate pieces
 
@@ -40,7 +41,7 @@ const HELM = { windelo54: 'wheel', windelo54l: 'wheel', catalina25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered' });
 
-const app = { renderer, scene, camera, rig, env, sea, chart, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, ready: false,
+const app = { renderer, scene, camera, rig, env, sea, chart, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   load, restart, race, setWind, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 window.sim = app;
 
@@ -55,7 +56,7 @@ async function load(id) {
   try { k = built.get(id) || make(id, (await entry.load()).build(materials)); } catch (err) { console.error(err); say(`The ${entry.name} could not be loaded.`); return false; }
   built.set(id, k); if (turn !== asked) return true;
   if (app.model) scene.remove(app.model.group);
-  Object.assign(app, { model: k.model, gear: k.gear, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat);
+  Object.assign(app, { model: k.model, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat);
   scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
@@ -69,25 +70,26 @@ async function load(id) {
 
 function make(id, model) {
   const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ';
-  const gear = new Rig(model, spec, materials), skip = new Set();
+  const gear = new Rig(model, spec, materials), screens = new Screens(app, model, quest), skip = new Set(); gear.group.add(screens.group);
   gear.group.traverse((m) => skip.add(m)); for (const p of Object.values(model.parts)) p.group.traverse((m) => skip.add(m));
   model.group.traverse((m) => { if (m.isMesh) m.frustumCulled = m.frustumCulled && !m.material.transparent; });
-  return { model, gear, map: hullMap(model.group, skip) };
+  return { model, gear, screens, map: hullMap(model.group, skip) };
 }
 
 /** Instruments: just ahead of the wheel, or on the cabin bulkhead of the little keelboat. */
 function mountDials(steer) {
   const g = app.gear, floor = app.player.pos.y, eye = new THREE.Vector3(app.player.pos.x, floor + app.player.eye, app.player.pos.z), w = g.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
   const at = w ? new THREE.Vector3(w.at.x, Math.min(w.at.y + w.r + 0.08, eye.y - 0.2), w.at.z - 0.34) : new THREE.Vector3(0.0, 1.62, -2.35);
+  app.hud.spare = app.screens.list.filter((s) => s.at.distanceTo(eye) < 1.6).length >= 2;             // two or more of her own screens in front of the helm
   app.hud.dials.mesh.scale.setScalar(0.78); app.hud.mount(app.model, at, eye);
 }
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart() {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); wx.waveFrom = from; wx._waves(1);
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; wx.waveFrom = from; wx._waves(1);
   b.reset({ x: 0, z: 0, heading: (from - 70 + 360) % 360, speed: Math.min(3, wx.tws * 0.35) });
   b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); app.crew.holdWind(70);
-  for (let i = 0; i < 60 * 12; i++) tick(1 / 60); if (app.hud) app.hud.v = null;
+  for (let i = 0; i < 60 * 12; i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
 }
 function race() { chart.lay(app.boat, wx); say('Course laid. Sail to the mark under the orange beam.', 8); }
 function setWind(knots, from) {
@@ -102,6 +104,7 @@ function tick(dt) {
   wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
   const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
   if (d < 0.2) { const b = app.boat, gx = depthAt(b.p[0] + 4, b.p[2]) - depthAt(b.p[0] - 4, b.p[2]), gz = depthAt(b.p[0], b.p[2] + 4) - depthAt(b.p[0], b.p[2] - 4), n = Math.hypot(gx, gz) || 1; b.p[0] += (gx / n) * dt * 0.8; b.p[2] += (gz / n) * dt * 0.8; } // never up the beach
+  app.track.add(app.boat.p[0], app.boat.p[2]);
   const ev = chart.update(dt, app.boat, wx); if (ev) say(ev === 'finish' ? 'Finished!' : `Round the ${chart.course.names[chart.course.next].toLowerCase()} next.`, 7);
 }
 
@@ -143,13 +146,14 @@ function wakeStamps(b, dt) {
   const th = Math.max(...b.c.throttle.map(Math.abs)); if (th > 0.02) for (const sd of b.hull.sides) at(sd * S.hull.c, -0.9, half * 1.8, th * 0.12);
 }
 
+const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 let timer = performance.now(), fps = 60;
 renderer.setAnimationLoop((time, frame) => {
   const now = performance.now(), dt = Math.min((now - timer) / 1000, 0.1); timer = now; if (!app.ready) return;
   app.player.update(dt, frame);
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
   place(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
-  sea.drawWake(renderer, stamps, dt); app.hud.update(dt); sound.update(dt, app.boat, app.player.inside);
+  sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); sound.update(dt, app.boat, app.player.inside);
   renderer.render(scene, camera);
   fps = fps * 0.95 + 0.05 * (1 / Math.max(dt, 1e-3));
 });

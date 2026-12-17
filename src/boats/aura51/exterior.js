@@ -148,6 +148,7 @@ export function buildExterior(K, M) {
       for (const a of [0, 2.094, 4.189]) K.rod([2.25, f + 0.92, 5.12], [2.25 + 0.42 * Math.sin(a), f + 0.92 + 0.42 * Math.cos(a), 5.12], 0.012, M.steel);
     }, { at: [2.25, f + 0.92, 5.12], r: 0.42 });
     K.box(1.6, 1.98, 5.36, 5.42, f + 0.9, f + 1.16, M.appliance);         // chart plotter, inboard of the wheel
+    K.screen('chart', [[1.61, f + 0.91, 5.36], [1.97, f + 0.91, 5.36], [1.97, f + 1.15, 5.36], [1.61, f + 1.15, 5.36]], [0, 0, 1]);
     K.box(2.62, 2.78, 5.3, 5.42, f + 0.8, f + 0.98, M.black);             // engine controls
     K.box(1.45, 2.95, 5.74, 5.82, f, Y.roof + 0.06, M.gel);               // forward wall of the helm well
     for (const t of [1.6, 2.1, 2.6]) K.rod([t, Y.roof, 6.19], [t, Y.roof + 0.17, 6.19], 0.085, M.black, { seg: 16, r2: 0.065 });

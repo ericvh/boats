@@ -5,12 +5,15 @@ import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
 const SHELVE = 1 / 11;                                    // slope of the bottom off the beaches
-const ISLANDS = [
+export const ISLANDS = [
   { x: -1250, z: -1500, r: 330, h: 74, a: 0.7 }, { x: 1750, z: -700, r: 420, h: 96, a: 2.1 },
   { x: 1050, z: 1500, r: 210, h: 38, a: 4.4 }, { x: -1700, z: 900, r: 260, h: 52, a: 5.2 }, { x: 250, z: -2500, r: 520, h: 120, a: 3.3 },
 ];
 const shore = (o, th) => o.r * (1 + 0.2 * Math.sin(2 * th + o.a) + 0.1 * Math.sin(3 * th + 2 * o.a) + 0.05 * Math.sin(7 * th + o.a * 3));
 const rough = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) * 0.5 + Math.sin(x * 0.053 + z * 0.041) * 0.3 + Math.cos(x * 0.11 - z * 0.093) * 0.16;
+
+/** Outline [x, z] of an island where the water is d metres deep (0 = the shore). */
+export const contour = (o, d, n = 120) => Array.from({ length: n }, (_, i) => { const th = (i / n) * Math.PI * 2, r = shore(o, th) + d / SHELVE; return [o.x + r * Math.cos(th), o.z + r * Math.sin(th)]; });
 
 /** Water depth at a place (no bottom to speak of away from the islands). */
 export function depthAt(x, z) {

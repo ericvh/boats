@@ -100,6 +100,7 @@ export class Player {
     el.addEventListener('pointerup', (e) => {
       const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR) return;
       const r = el.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.app.camera);
+      const screen = this.mode === 'deck' && this.app.screens.raycast(this.ray); if (screen) return screen.act?.();
       const hit = this._floorHit(this.ray, 200); if (!hit) return;
       const look = this.mode === 'chase' ? 0 : null; this.mode = 'deck'; this._stand(hit.x, hit.y, hit.z, look); this.app.changed();
     });
@@ -137,7 +138,7 @@ export class Player {
   /** Does a boat-space ray point at a wheel or the tiller? */
   _pointsAt(o, d) {
     const R = this.app.gear;
-    for (const w of R.wheels) { _v.copy(o).sub(w.at).applyAxisAngle(_x, -w.tilt); _w.copy(d).applyAxisAngle(_x, -w.tilt); if (Math.abs(_w.z) < 0.05) continue; const t = -_v.z / _w.z; if (t < 0 || t > 4) continue; const r = Math.hypot(_v.x + _w.x * t, _v.y + _w.y * t); if (r < w.r + 0.09) return { kind: 'wheel', w, t }; }
+    for (const w of R.wheels) { _v.copy(o).sub(w.at).applyAxisAngle(_x, -w.tilt); _w.copy(d).applyAxisAngle(_x, -w.tilt); if (Math.abs(_w.z) < 0.05) continue; const t = -_v.z / _w.z; if (t < 0 || t > 4) continue; const r = Math.hypot(_v.x + _w.x * t, _v.y + _w.y * t); if (r < w.r + 0.09) return { kind: 'wheel', w, t, rim: r > w.r - 0.1 }; }
     const T = R.tiller; if (T && Math.abs(d.y) > 0.02) { const t = (T.at.y - o.y) / d.y; if (t > 0 && t < 4) { _v.copy(o).addScaledVector(d, t).sub(T.at).applyAxisAngle(UP, -this.app.boat.rudder); if (Math.abs(_v.x) < 0.13 && _v.z < 0 && _v.z > -T.length - 0.1) return { kind: 'tiller', t }; } }
     return null;
   }
@@ -186,7 +187,7 @@ export class Player {
     xr.addEventListener('sessionstart', () => {
       const s = (this.session = xr.getSession()); this.aims.clear(); this.grab = null; this.mode = 'deck'; this.app.sound.start();
       s.addEventListener('selectstart', (e) => this._press(e.inputSource, e.frame)); s.addEventListener('selectend', (e) => this._lift(e.inputSource, e.frame));
-      s.addEventListener('squeezestart', (e) => { const p = this._grip(e.inputSource, e.frame); if (!p || this.grab) return; const g = this._within(p); if (g) return this._take(e.inputSource, g, p, true); const a = this._aim(e.inputSource, e.frame); if (a.kind === 'helm') this._take(e.inputSource, a.helm, p, false); });
+      s.addEventListener('squeezestart', (e) => { const p = this._grip(e.inputSource, e.frame); if (!p || this.grab) return; const g = this._within(p); if (g) return this._take(e.inputSource, g, p, true); const a = this._aim(e.inputSource, e.frame); if (a.helm) this._take(e.inputSource, a.helm, p, false); });
       s.addEventListener('squeezeend', (e) => { if (this.grab?.src === e.inputSource) this._release(); });
       s.addEventListener('inputsourceschange', (e) => { for (const q of e.removed) { this.aims.delete(q); if (this.grab?.src === q) this._release(); } });
       this.app.camera.position.set(0, 0, 0); this.app.camera.rotation.set(0, 0, 0); this.app.hud.setOpen(false);
@@ -207,10 +208,13 @@ export class Player {
     let a = this.aims.get(src); if (!a) this.aims.set(src, (a = { down: false, kind: null, origin: new THREE.Vector3(), dir: new THREE.Vector3(), point: new THREE.Vector3() }));
     const m = this._matrix(src.targetRaySpace, frame); if (!m) return a;
     this.app.rig.updateMatrixWorld(true); _m.fromArray(m).premultiply(this.app.rig.matrixWorld); a.origin.setFromMatrixPosition(_m); a.dir.set(0, 0, -1).transformDirection(_m);
-    this.ray.set(a.origin, a.dir); this.ray.far = 50; a.kind = null;
+    this.ray.set(a.origin, a.dir); this.ray.far = 50; a.kind = null; a.helm = null;
     const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.point.copy(ui.point); return a; }
     _m.copy(this.group.matrixWorld).invert(); const o = a.origin.clone().applyMatrix4(_m), d = a.dir.clone().transformDirection(_m), hit = this._floorHit(this.ray, REACH), helm = this._pointsAtBoard(o, d, hit ? hit.distanceTo(o) + 0.3 : 8) || this._pointsAt(o, d);
-    if (helm) { a.kind = 'helm'; a.helm = helm; a.point.copy(a.origin).addScaledVector(a.dir, helm.t); return a; }
+    // a screen seen through the spokes: the trigger works its buttons, the grip still takes the wheel
+    a.helm = helm; const screen = helm && helm.kind !== 'wheel' ? null : this.app.screens.raycast(this.ray);
+    if (screen && (screen.act || !helm?.rim) && (!hit || screen.distance < hit.distanceTo(o) + 0.05)) { a.kind = 'ui'; a.act = screen.act; a.point.copy(screen.point); return a; }
+    if (helm) { a.kind = 'helm'; a.point.copy(a.origin).addScaledVector(a.dir, helm.t); return a; }
     if (hit) { a.kind = 'floor'; a.local = hit; a.point.copy(hit).applyMatrix4(this.group.matrixWorld); }
     return a;
   }

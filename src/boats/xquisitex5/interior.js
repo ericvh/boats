@@ -98,8 +98,8 @@ function saloon(K, M, F, V) {
   front2(K, M, F, 't', -1.83, b, 9.27, y, desk - 0.04, 1, 2, M.oak);
   K.box(-0.64, -0.58, 9.3, 10.0, y, desk - 0.04, M.oak); K.quad([[-1.83, y, 9.95], [-0.6, y, 9.95], [-0.6, desk, 9.95], [-1.83, desk, 9.95]], M.oak, { face: [0, 0, 1] });
   K.quad([[-1.83, y, 9.27], [-1.83, y, 9.95], [-1.83, desk, 9.95], [-1.83, desk, 9.27]], M.oak, { face: [1, 0, 0] });
-  const dash = (t0, t1, v0, v1, d, mat) => { const q = (t, v) => [t, lerp(desk, desk + 0.22, v) + d, lerp(9.74, 9.86, v) - d]; K.quad([q(t0, v0), q(t1, v0), q(t1, v1), q(t0, v1)], mat, { face: [0, 0.5, 0.9] }); };
-  dash(-2.2, -0.66, 0, 1, 0, F.inox); for (const p of V.navPanels) dash(...p, 0.005, M.appliance);
+  const dash = (t0, t1, v0, v1, d, mat, screen) => { const q = (t, v) => [t, lerp(desk, desk + 0.22, v) + d, lerp(9.74, 9.86, v) - d]; K.quad([q(t0, v0), q(t1, v0), q(t1, v1), q(t0, v1)], mat, { face: [0, 0.5, 0.9], screen }); };
+  dash(-2.2, -0.66, 0, 1, 0, F.inox); V.navPanels.forEach((p, i) => dash(...p, 0.005, M.appliance, i === 2 ? 'chart' : 'num'));
   K.quad([[-2.2, desk + 0.22, 9.86], [-0.66, desk + 0.22, 9.86], [-0.66, desk + 0.18, 10.05], [-2.2, desk + 0.18, 10.05]], M.black, { face: [0, 1, 0] });
   K.rod([-1.23, y, 8.87], [-1.23, y + 0.05, 8.87], 0.28, M.black, { seg: 18 }); K.rod([-1.23, y, 8.87], [-1.23, y + 0.42, 8.87], 0.03, M.steel);
   K.rbox(-1.47, -0.99, 8.63, 9.1, y + 0.42, y + 0.5, M.black, 0.04); K.rbox(-1.45, -1.01, 8.58, 8.65, y + 0.55, y + 1.0, M.black, 0.03);

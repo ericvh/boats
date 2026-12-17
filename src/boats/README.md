@@ -44,6 +44,12 @@ export function build(M) {            // M = shared materials from src/materials
   `src/sail/specs.js`; after adding one, run
   `tests/run.sh make-polars.js` and save its output as `src/sail/polars.js`.
 
+- Displays: give a panel's `K.quad` the option `screen: 'chart'` (or `'wind'`,
+  `'data'`, or `'num'` for a small one-number display), or call
+  `K.screen(kind, [four corners], face)` for a display let into a box or a larger
+  panel. `face` must point at the viewer. The simulator puts a live page there;
+  the walkthrough shows the plain panel.
+
 ## Coordinates
 
 Boat coordinates, metres: `t` to starboard of the centreline (port negative),

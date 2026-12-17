@@ -1,0 +1,144 @@
+// The boats' own screens, switched on: a chart plotter, the wind page and number displays.
+//
+// Where the screens are comes from the boat models (K.screen, or `screen` on a K.quad). Each has its own
+// canvas and its own page, like separate units on one network. Point at a screen and pull the trigger (or
+// pinch, or click) to use its buttons; a small display steps to the next reading.
+
+import * as THREE from 'three';
+import { C, FONT, rr, clock } from './hud.js';
+import { wrap } from './boat.js';
+import { polarSpeed } from './crew.js';
+import { ISLANDS, contour } from './chart.js';
+
+const DEG = Math.PI / 180, NM = 1852, RANGES = [0.06, 0.125, 0.25, 0.5, 1, 2], SHADES = [[10, '#bcd9ec'], [5, '#93c4e4'], [2, '#69a9d6'], [0, '#e6d29b']];
+const PAGES = [['chart', 'Chart'], ['wind', 'Wind'], ['data', 'Data']], REACH = 3;
+const pad = (a) => String(Math.round((a + 360) % 360) % 360).padStart(3, '0') + '°';
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _f = new THREE.Vector3();
+
+const READ = { // name, value, unit, colour
+  bsp: (v) => ['Speed', v.bsp.toFixed(1), 'kn', C.accent], depth: (v, a) => ['Depth', depth(a), 'm', shoal(a) ? C.bad : C.ink],
+  aws: (v) => ['App. wind', v.aws.toFixed(0), 'kn', C.aw], awa: (v) => ['App. angle', `${Math.abs(v.awa).toFixed(0)}°`, v.awa < 0 ? 'P' : 'S', C.aw],
+  tws: (v) => ['True wind', v.tws.toFixed(0), 'kn', C.tw], twa: (v) => ['True angle', `${Math.abs(v.twa).toFixed(0)}°`, v.twa < 0 ? 'P' : 'S', C.tw],
+  hdg: (v) => ['Heading', pad(v.heading), '', C.ink], sog: (v) => ['SOG', v.sog.toFixed(1), 'kn', C.ink], cog: (v) => ['COG', pad(v.cog), '', C.ink],
+  vmg: (v) => ['VMG wind', v.vmg.toFixed(1), 'kn', C.ink], heel: (v) => ['Heel', `${Math.abs(v.heel).toFixed(0)}°`, Math.abs(v.heel) < 0.5 ? '' : v.heel < 0 ? 'P' : 'S', C.ink],
+  leeway: (v) => ['Leeway', `${Math.abs(v.leeway).toFixed(0)}°`, '', C.ink],
+  polar: (v, a) => { const p = polarSpeed(a.boat.id, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
+};
+const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel'];
+const depth = (a) => { const d = a.boat.depth ?? 40; return d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };
+const shoal = (a) => (a.boat.depth ?? 40) < a.boat.draftNow + 1.5;
+
+/** Write as large as fits. */
+function fit(g, text, x, y, size, room, weight = 700) { let s = size; g.font = `${weight} ${s}px ${FONT}`; const w = g.measureText(text).width; if (w > room) { s *= room / w; g.font = `${weight} ${s}px ${FONT}`; } g.fillText(text, x, y); return g.measureText(text).width; }
+function cell(g, [name, val, unit, col], x, y, w, h) {
+  const p = Math.min(w, h) * 0.09, big = Math.min(h * 0.6, w * 0.42), small = Math.max(9, big * 0.36); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = C.dim; fit(g, name, x + p, y + p + small * 0.85, small, w - 2 * p, 500);
+  g.fillStyle = col; const u = unit ? small * (unit.length > 1 ? 1.35 : 0.85) : 0, n = fit(g, val, x + p, y + h - p * 1.2, big, w - 2 * p - u); if (unit) { g.font = `600 ${small}px ${FONT}`; g.fillText(unit, x + p + n + small * 0.2, y + h - p * 1.2); }
+}
+
+/** Where you have been. Shared by every plotter on board. */
+export class Track {
+  constructor() { this.pts = []; }
+  add(x, z) { const p = this.pts, e = p[p.length - 1], d = e ? Math.hypot(x - e[0], z - e[1]) : 1e9; if (e && d > 250) p.length = 0; else if (d < 8) return; p.push([x, z]); if (p.length > 900) p.splice(0, 100); }
+}
+
+let paths = null;
+const shapes = () => (paths ||= SHADES.map(([d, col]) => ({ col, d, path: ISLANDS.reduce((P, o) => { contour(o, d).forEach(([x, z], i) => (i ? P.lineTo(x, z) : P.moveTo(x, z))); P.closePath(); return P; }, new Path2D()) })));
+
+export class Screens {
+  constructor(app, model, small) {
+    this.app = app; this.group = new THREE.Group(); this.group.name = 'screens'; this.list = []; let count = 0;
+    for (const q of model.screens || []) {
+      const v = q.pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2])), n = new THREE.Vector3().crossVectors(_a.subVectors(v[1], v[0]), _b.subVectors(v[2], v[0])).normalize();
+      if (n.dot(_a.fromArray(q.face)) < 0) n.negate();
+      // upright for whoever stands in front of it
+      const right = new THREE.Vector3(0, 1, 0).cross(n).normalize(), up = new THREE.Vector3().crossVectors(n, right), mid = v.reduce((m, p) => m.add(p), new THREE.Vector3()).multiplyScalar(0.25);
+      const w = 2 * Math.max(...v.map((p) => Math.abs(_a.subVectors(p, mid).dot(right)))), h = 2 * Math.max(...v.map((p) => Math.abs(_a.subVectors(p, mid).dot(up)))), num = q.kind === 'num';
+      const canvas = document.createElement('canvas'), most = small ? 768 : 1024; canvas.width = Math.round(Math.min(most, Math.max(num ? 220 : 480, w * 2400))); canvas.height = Math.round((canvas.width * h) / w);
+      const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false })); mesh.name = `screen-${q.kind}`;
+      mesh.matrixAutoUpdate = false; mesh.matrix.makeBasis(right, up, n).setPosition(mid.addScaledVector(n, 0.004)); this.group.add(mesh);
+      const s = { kind: q.kind, page: q.kind, read: num ? (q.read ? ORDER.indexOf(q.read) : count++ % ORDER.length) : 0, range: 4, north: false, canvas, g: canvas.getContext('2d'), tex, mesh, at: mid.clone(), n: n.clone(), keys: [], age: 99, period: num ? 0.5 : q.kind === 'wind' ? 0.25 : 0.5 };
+      mesh.userData.screen = s; this.list.push(s);
+    }
+    this.small = small;
+  }
+
+  /** Redraw at most one screen a frame, and only those the viewer could be reading. */
+  update(dt, eye, look) {
+    if (!this.list.length || !this.app.hud?.v) return;
+    _a.copy(eye).applyMatrix4(_m.copy(this.group.matrixWorld).invert()); _f.copy(look).transformDirection(_m); let pick = null, most = 1;
+    for (const s of this.list) { s.age += dt; _b.subVectors(_a, s.at); const d = _b.length(); if (d > 7 || _b.dot(s.n) < 0 || _f.dot(_b) > 0.3 * d) continue; const late = s.age / (s.period * (this.small ? 2 : 1)); if (late > most) { most = late; pick = s; } }
+    if (pick) this.draw(pick);
+  }
+
+  /** Put something on every screen at once (on loading a boat or starting again). */
+  fresh() { if (this.app.hud?.v) for (const s of this.list) this.draw(s); }
+
+  draw(s) {
+    const { g, canvas: { width: W, height: H } } = s, v = this.app.hud.v; s.age = 0; s.keys.length = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, H);
+    if (s.kind === 'num') { cell(g, READ[ORDER[s.read]](v, this.app), 0, 0, W, H); s.keys.push({ x: 0, y: 0, w: W, h: H, act: () => { s.read = (s.read + 1) % ORDER.length; } }); } else {
+      const bar = Math.round(Math.max(H * 0.13, 34)); this[`_${s.page}`](s, g, 0, bar, W, H - bar, v); this._bar(s, g, W, bar);
+    }
+    s.tex.needsUpdate = true;
+  }
+
+  _bar(s, g, W, h) {
+    const chart = s.page === 'chart', items = [...PAGES.map(([id, name]) => [name, () => { s.page = id; }, s.page === id, 1.5]), ...(chart ? [[s.north ? 'North up' : 'Head up', () => { s.north = !s.north; }, false, 2], ['−', () => { s.range = Math.min(RANGES.length - 1, s.range + 1); }, false, 1], ['+', () => { s.range = Math.max(0, s.range - 1); }, false, 1]] : [])];
+    const gap = h * 0.1, all = chart ? 8.5 : 4.5, unit = Math.min((W - gap * (items.length + 1)) / all, h * 1.9); g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, h); let x = gap; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [text, act, on, k] of items) { const w = unit * k; rr(g, x, gap, w, h - 2 * gap, h * 0.18); g.fillStyle = on ? C.accent : 'rgba(255,255,255,.15)'; g.fill(); g.fillStyle = on ? '#06241f' : '#fff'; fit(g, text, x + w / 2, h / 2 + 1, h * 0.46, w - gap * 2, 600); s.keys.push({ x, y: 0, w, h, act }); x += w + gap; }
+  }
+
+  _grid(g, names, x, y, w, h, cols, v) {
+    const rows = Math.ceil(names.length / cols), cw = w / cols, ch = h / rows; g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2;
+    names.forEach((n, i) => { const a = x + (i % cols) * cw, b = y + Math.floor(i / cols) * ch; cell(g, typeof n === 'string' ? READ[n](v, this.app) : n, a, b, cw, ch); g.strokeRect(a, b, cw, ch); });
+  }
+  _data(s, g, x, y, w, h, v) { this._grid(g, ['bsp', 'sog', 'depth', 'aws', 'awa', 'vmg', 'tws', 'twa', 'polar', 'hdg', 'cog', 'heel'], x, y, w, h, w / h > 1.5 ? 4 : 3, v); }
+  _wind(s, g, x, y, w, h, v) { // the same dial as the instrument panel, with more readings if there is room under it
+    const src = this.app.hud.dials.canvas, k = Math.min(w / src.width, h / src.height), iw = src.width * k, ih = src.height * k, rest = h - ih, more = rest > h * 0.16; g.drawImage(src, x + (w - iw) / 2, more ? y : y + rest / 2, iw, ih);
+    if (more) this._grid(g, ['depth', 'sog', 'cog', 'leeway'], x, y + ih, w, rest, 4, v);
+  }
+
+  _chart(s, g, X, Y, W, H, v) {
+    const app = this.app, b = app.boat, K = app.chart.course, live = K && !K.done && K.bearing != null, wide = W / H > 1.45, [bx, , bz] = b.p;
+    const side = wide ? W * 0.25 : 0, foot = wide ? 0 : H * 0.2, w = W - side, h = H - foot, R = RANGES[s.range] * NM, k = Math.min(w, h) / 2 / R, turn = s.north ? 0 : -v.heading * DEG, cx = X + w / 2, cy = Y + h * (s.north ? 0.5 : 0.62), px = 1 / k, u = Math.min(W, H) / 400;
+    const put = (x, z) => { const dx = (x - bx) * k, dz = (z - bz) * k; return [cx + dx * Math.cos(turn) - dz * Math.sin(turn), cy + dx * Math.sin(turn) + dz * Math.cos(turn)]; };
+    g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.fillStyle = '#e3edf4'; g.fillRect(X, Y, w, h);
+    g.save(); g.translate(cx, cy); g.rotate(turn); g.scale(k, k); g.translate(-bx, -bz); g.lineJoin = 'round';
+    for (const S of shapes()) { g.fillStyle = S.col; g.fill(S.path); g.strokeStyle = S.d ? 'rgba(52,104,146,.55)' : '#7d6a3c'; g.lineWidth = (S.d ? 1 : 2) * u * px; g.stroke(S.path); }
+    const T = app.track.pts; if (T.length > 1) { g.strokeStyle = '#b3402a'; g.lineWidth = 1.8 * u * px; g.setLineDash([5 * u * px, 3 * u * px]); g.beginPath(); T.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.lineTo(bx, bz); g.stroke(); g.setLineDash([]); }
+    if (K) {
+      g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.marks.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke();
+      if (live) {
+        const [mx, mz] = K.marks[K.next], off = Math.abs(wrap(K.bearing - v.twd)), { up } = app.best();
+        if (off < 80) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { const a = (v.twd + q * up + 180) * DEG; g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
+        g.setLineDash([]); g.strokeStyle = '#a3159b'; g.lineWidth = 2.4 * u * px; g.beginPath(); g.moveTo(bx, bz); g.lineTo(mx, mz); g.stroke();
+      }
+    }
+    g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const o of ISLANDS) { const [x, y] = put(o.x, o.z); if (x < X - 60 || x > X + w + 60 || y < Y - 60 || y > Y + h + 60) continue; g.fillStyle = '#5b4a22'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(`▲ ${o.h} m`, x, y); }
+    if (K) K.marks.forEach(([x, z], i) => { const [a, c] = put(x, z); g.beginPath(); g.arc(a, c, 6 * u, 0, 7); g.fillStyle = i === K.next && !K.done ? '#ff6a1f' : 'rgba(255,106,31,.45)'; g.fill(); g.strokeStyle = '#402010'; g.lineWidth = 1.5 * u; g.stroke(); });
+    g.strokeStyle = 'rgba(40,60,80,.3)'; g.lineWidth = u; g.beginPath(); g.arc(cx, cy, R * k * 0.5, 0, 7); g.stroke();
+    // own ship: bow line, and where she will be in two minutes over the ground
+    const c = (v.cog * DEG) + turn, ahead = v.sog * 0.514444 * 120 * k; g.strokeStyle = '#0a7d5c'; g.lineWidth = 2.5 * u; g.setLineDash([6 * u, 4 * u]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(c) * ahead, cy - Math.cos(c) * ahead); g.stroke(); g.setLineDash([]);
+    g.save(); g.translate(cx, cy); g.rotate(v.heading * DEG + turn); g.strokeStyle = '#10181f'; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -w); g.stroke(); g.beginPath(); g.moveTo(0, -15 * u); g.quadraticCurveTo(9 * u, -2 * u, 6 * u, 11 * u); g.lineTo(-6 * u, 11 * u); g.quadraticCurveTo(-9 * u, -2 * u, 0, -15 * u); g.fillStyle = '#12202b'; g.fill(); g.strokeStyle = '#fff'; g.stroke(); g.restore();
+    // wind arrow, north, scale
+    const ax = X + w - 34 * u, ay = Y + 36 * u; g.save(); g.translate(ax, ay); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(0, 0, 26 * u, 0, 7); g.fill(); g.rotate(v.twd * DEG + turn); g.fillStyle = '#1b6fb0'; g.beginPath(); g.moveTo(0, 21 * u); g.lineTo(9 * u, 3 * u); g.lineTo(3 * u, 5 * u); g.lineTo(3 * u, -20 * u); g.lineTo(-3 * u, -20 * u); g.lineTo(-3 * u, 5 * u); g.lineTo(-9 * u, 3 * u); g.closePath(); g.fill(); g.restore();
+    const nx = X + 24 * u, ny = Y + 30 * u; g.save(); g.translate(nx, ny); g.rotate(turn); g.fillStyle = '#12202b'; g.beginPath(); g.moveTo(0, -20 * u); g.lineTo(7 * u, 4 * u); g.lineTo(-7 * u, 4 * u); g.closePath(); g.fill(); g.font = `700 ${14 * u}px ${FONT}`; g.fillText('N', 0, 13 * u); g.restore();
+    g.strokeStyle = g.fillStyle = '#12202b'; g.lineWidth = 2 * u; const sx = X + 12 * u, sy = Y + h - 12 * u, L = R * k * 0.5; g.beginPath(); g.moveTo(sx, sy - 5 * u); g.lineTo(sx, sy); g.lineTo(sx + L, sy); g.lineTo(sx + L, sy - 5 * u); g.stroke(); g.textAlign = 'left'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(R / 2 < 400 ? `${Math.round(R / 2)} m` : `${+(R / 2 / NM).toFixed(2)} NM`, sx + 5 * u, sy - 11 * u);
+    if (shoal(app)) { g.fillStyle = '#d5301f'; rr(g, X + w * 0.28, Y + 10 * u, w * 0.44, 30 * u, 8 * u); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, b.aground ? 'AGROUND' : 'SHALLOW WATER', X + w / 2, Y + 26 * u, 17 * u, w * 0.4); }
+    g.restore();
+    const mark = live ? [[['To mark', K.dist < 1000 ? `${Math.round(K.dist)}` : (K.dist / NM).toFixed(2), K.dist < 1000 ? 'm' : 'NM', '#ff9a5c']], [['Bearing', pad(K.bearing), '', '#ff9a5c']]] : null;
+    const names = ['sog', mark ? mark[1][0] : 'cog', 'depth', mark ? mark[0][0] : 'tws', ...(wide ? ['twa'] : [])]; if (wide) this._grid(g, names, X + w, Y, side, H, 1, v); else this._grid(g, names, X, Y + h, W, foot, 4, v);
+    if (K?.done) { g.fillStyle = '#12202b'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, `Finished in ${clock(K.time)}`, X + w / 2, Y + h * 0.16, 20 * u, w * 0.6); }
+  }
+
+  /** Is a scene ray on a screen within arm's reach or so? */
+  raycast(ray, far = REACH) {
+    const was = ray.far; ray.far = far; const h = this.list.length ? ray.intersectObjects(this.list.map((s) => s.mesh), false)[0] : null; ray.far = was; if (!h) return null;
+    const s = h.object.userData.screen, x = h.uv.x * s.canvas.width, y = (1 - h.uv.y) * s.canvas.height, key = s.keys.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+    return { point: h.point, distance: h.distance, act: key ? () => { key.act(); this.draw(s); } : null };
+  }
+}
+const _m = new THREE.Matrix4();

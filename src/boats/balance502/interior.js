@@ -70,7 +70,7 @@ function saloon(K, M, X) {
   K.quad([[0.15, y, 8.46], [1.12, y, 8.46], [1.12, dk, 8.46], [0.15, dk, 8.46]], X.walnut, { face: [0, 0, 1] });
   K.quad([[0.15, dk, 8.46], [1.86, dk, 8.46], [1.86, Y.ledge - 0.03, 8.46], [0.15, Y.ledge - 0.03, 8.46]], M.liner, { face: [0, 0, 1] });
   K.box(0.22, 1.8, 8.43, 8.455, dk + 0.05, dk + 0.3, M.black);
-  for (const [a, b] of [[0.26, 0.62], [0.68, 1.04], [1.1, 1.28], [1.32, 1.5], [1.54, 1.76]]) K.quad([[a, dk + 0.08, 8.428], [b, dk + 0.08, 8.428], [b, dk + 0.27, 8.428], [a, dk + 0.27, 8.428]], M.appliance, { face: [0, 0, 1] });
+  for (const [a, b] of [[0.26, 0.62], [0.68, 1.04], [1.1, 1.28], [1.32, 1.5], [1.54, 1.76]]) K.quad([[a, dk + 0.08, 8.428], [b, dk + 0.08, 8.428], [b, dk + 0.27, 8.428], [a, dk + 0.27, 8.428]], M.appliance, { face: [0, 0, 1], screen: a < 0.5 ? 'chart' : a < 1 ? 'wind' : 'num' });
   K.box(0.142, 0.158, 8.03, 8.52, y, Y.ledge - 0.03, X.walnut);                        // end panel between desk and lounge
   // chair, tucked in: the way to the owner's stairs runs behind it
   K.rbox(0.42, 0.88, 7.9, 8.32, y + 0.44, y + 0.48, M.gel, 0.02); K.rbox(0.42, 0.88, 7.87, 7.91, y + 0.5, y + 0.78, M.gel, 0.02);
