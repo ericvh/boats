@@ -9,22 +9,28 @@ export const ISLANDS = [
   { x: -1250, z: -1500, r: 330, h: 74, a: 0.7 }, { x: 1750, z: -700, r: 420, h: 96, a: 2.1 },
   { x: 1050, z: 1500, r: 210, h: 38, a: 4.4 }, { x: -1700, z: 900, r: 260, h: 52, a: 5.2 }, { x: 250, z: -2500, r: 520, h: 120, a: 3.3 },
 ];
+const STRAND = 1.4;                                       // height of the top of the beach
 const shore = (o, th) => o.r * (1 + 0.2 * Math.sin(2 * th + o.a) + 0.1 * Math.sin(3 * th + 2 * o.a) + 0.05 * Math.sin(7 * th + o.a * 3));
 const rough = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) * 0.5 + Math.sin(x * 0.053 + z * 0.041) * 0.3 + Math.cos(x * 0.11 - z * 0.093) * 0.16;
 
 /** Outline [x, z] of an island where the water is d metres deep (0 = the shore). */
 export const contour = (o, d, n = 120) => Array.from({ length: n }, (_, i) => { const th = (i / n) * Math.PI * 2, r = shore(o, th) + d / SHELVE; return [o.x + r * Math.cos(th), o.z + r * Math.sin(th)]; });
 
-let real = null;
+/** Height of an island's ground above mean sea level; f: 0 at its middle, 1 at the shore. Below, the sea bed. */
+const rise = (o, f, edge, x, z) => (f >= 1 ? -(f - 1) * edge * SHELVE : STRAND * Math.min(1, (1 - f) * 12) + o.h * Math.pow(1 - f * f, 1.5) * (1 + 0.55 * rough(x, z)));
+
+let real = null, level = 0;
+/** Tell the chart how high the tide stands, metres above mean sea level. */
+export const setLevel = (m) => { level = m; };
 /** Use the sea bed of a real place (place.js), or null for the islands here. */
 export const setPlace = (p) => { real = p; };
 
-/** Water depth at a place (no bottom to speak of away from the islands). */
+/** Water depth at a place with the tide as it is (no bottom to speak of away from the islands). */
 export function depthAt(x, z) {
-  if (real) return -real.ground(x, z);
+  if (real) return level - real.ground(x, z);
   let d = 40;
-  for (const o of ISLANDS) { const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz); if (r < o.r * 2.6) d = Math.min(d, (r - shore(o, Math.atan2(dz, dx))) * SHELVE); }
-  return d;
+  for (const o of ISLANDS) { const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz); if (r < o.r * 2.6) { const edge = shore(o, Math.atan2(dz, dx)); d = Math.min(d, -rise(o, r / edge, edge, x, z)); } }
+  return d + level;
 }
 
 export class Chart {
@@ -33,10 +39,9 @@ export class Chart {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3d5a36, roughness: 1 });
     const sand = new THREE.Color(0xd8c79f), rock = new THREE.Color(0x8d8576), grass = new THREE.Color(0x6f8250), c = new THREE.Color(), trees = [];
     for (const o of ISLANDS) {
-      const nA = 72, fr = [0, 0.12, 0.25, 0.38, 0.5, 0.6, 0.7, 0.78, 0.85, 0.91, 0.96, 1, 1.05, 1.15], pos = [], col = [], idx = [];
-      const hAt = (f, x, z) => f >= 1 ? -(f - 1) * o.r * SHELVE * 1.5 : 1.4 * Math.min(1, (1 - f) * 12) + o.h * Math.pow(1 - f * f, 1.5) * (1 + 0.55 * rough(x, z));
+      const nA = 72, fr = [0, 0.12, 0.25, 0.38, 0.5, 0.6, 0.7, 0.78, 0.85, 0.91, 0.96, 1, 1.06, 1.15, 1.45], pos = [], col = [], idx = [];
       fr.forEach((f) => { for (let i = 0; i < nA; i++) {
-        const th = (i / nA) * Math.PI * 2, r = shore(o, th) * f, x = r * Math.cos(th), z = r * Math.sin(th), y = hAt(f, o.x + x, o.z + z); pos.push(x, y, z);
+        const th = (i / nA) * Math.PI * 2, edge = shore(o, th), r = edge * f, x = r * Math.cos(th), z = r * Math.sin(th), y = rise(o, f, edge, o.x + x, o.z + z); pos.push(x, y, z);
         c.copy(sand).lerp(grass, THREE.MathUtils.smoothstep(y, 2.2, 6)).lerp(rock, THREE.MathUtils.smoothstep(rough(o.x + x * 2, o.z + z * 2), 0.25, 0.6) * (y > 3 ? 0.8 : 0)); col.push(c.r, c.g, c.b);
         if (f > 0.1 && f < 0.93 && y > 4) for (let k = 0; k < 2; k++) { const q = Math.sin(i * 12.9 + f * 78 + k * 37.7) * 43758.5, p = q - Math.floor(q); if (p < 0.4) trees.push([o.x + x * (0.97 + 0.1 * p), y - 1, o.z + z * (0.95 + 0.12 * p), 5 + 9 * p]); }
       } });
@@ -67,11 +72,11 @@ export class Chart {
   /** Bearing (true) and distance of the next mark. Returns an event name when one is rounded. */
   update(dt, boat, wx) {
     const C = this.course; if (!C) return null;
-    this.marks.forEach((m) => { const w = wx.water(m.position.x, m.position.z, this._w); m.position.y = w.h; m.rotation.set(w.u * 0.12, 0, -w.w * 0.12); });
+    this.marks.forEach((m) => { const w = wx.water(m.position.x, m.position.z, this._w); m.position.y = w.h + level; m.rotation.set(w.u * 0.12, 0, -w.w * 0.12); });
     if (C.done) return null;
     C.time += dt;
     const [mx, mz] = C.marks[C.next], dx = mx - boat.p[0], dz = mz - boat.p[2]; C.dist = Math.hypot(dx, dz); C.bearing = (Math.atan2(dx, -dz) / DEG + 360) % 360;
-    this.beam.position.set(mx, 0, mz); this.beam.visible = true;
+    this.beam.position.set(mx, level, mz); this.beam.visible = true;
     if (C.dist > 35) return null;
     if (++C.next < C.marks.length) return 'mark';
     C.done = true; C.next = C.marks.length - 1; this.beam.visible = false; return 'finish';

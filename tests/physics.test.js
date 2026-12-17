@@ -4,6 +4,7 @@ import { SAILING, TRIALS } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
+import { Tide } from '../src/sail/tide.js';
 
 const log = globalThis.print || console.log;
 let bad = 0, n = 0;
@@ -62,6 +63,22 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
 { const b = bare('fp48'), wx = calm(); wx.flow = [1, 0]; sail(b, wx, 60); check('a boat adrift goes with the current', Math.abs(b.p[0] - 60) < 3 && Math.abs(b.out.sog - 1 / KN) < 0.15 && Math.abs(b.out.cog - 90) < 4, `${b.p[0].toFixed(0)} m in 60 s at 1 m/s`);
   const go = (flow) => { const b = new Boat('fp48', SAILING.fp48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); wx.flow = flow; b.reset({ heading: 270, speed: 3 }); b.c.helm = 'heading'; b.c.target = 270; sail(b, wx, 90); return b.out; };
   const still = go([0, 0]), with_ = go([0, 1]), over = go([0, -1]); check('a current towards the wind freshens it, one away from it eases it', over.tws > still.tws + 1.5 && with_.tws < still.tws - 1.5, `${with_.tws.toFixed(1)}, ${still.tws.toFixed(1)}, ${over.tws.toFixed(1)} kn`); }
+
+// tides, and taking the ground
+{ const d = new Tide(0); d.setRange(4); let lo = 9, hi = -9; for (let t = 0; t < 45000; t += 60) { lo = Math.min(lo, d.at(t)); hi = Math.max(hi, d.at(t)); } check('a 4 m tide rises and falls 4 m', Math.abs(hi - lo - 4) < 0.01);
+  d.jump('high'); check('the tide clock finds high water, where the stream is slack', Math.abs(d.at(d.t) - 2) < 0.01 && d.stream().kn < 0.1 && d.next().high === false);
+  const level = Array.from({ length: 96 }, (_, i) => 3 * Math.sin((2 * Math.PI * i) / 12.42)), r = new Tide(0); r.follow({ t0: 1000, zone: 0, level, kn: null, to: null }, 1000 + 26.3 * 3600); check('predictions are followed between the hours', Math.abs(r.level - 3 * Math.sin((2 * Math.PI * 26.3) / 12.42)) < 0.06);
+  r.rate = 3600; for (let i = 0; i < 400; i++) r.step(1); check('a fast tide clock never runs off the end of the predictions', r.t < 1000 + 95 * 3600 && Math.abs(r.level) <= 3.1); }
+for (const id of Object.keys(SAILING)) {
+  const b = bare(id), wx = calm(); let depth = 4; wx.bed = () => -depth; sail(b, wx, 5); let peak = 0;
+  sail(b, wx, 150, () => { depth = Math.max(-0.3, depth - 4.3 / 100 / 60); peak = Math.max(peak, Math.hypot(...b.v)); }); const high = b.origin()[1], still = Math.hypot(...b.v) + Math.hypot(...b.w), heel = Math.abs(b.out.heel);
+  sail(b, wx, 160, () => { depth = Math.min(4, depth + 4.3 / 100 / 60); });
+  check(`${id} dries out ${b.spec.mono ? 'on her side' : 'upright'} and floats off again`, high > 0.2 && still < 0.05 && (b.spec.mono ? heel > 10 && heel < 80 : heel < 5) && Math.abs(b.origin()[1]) < 0.05 && Math.abs(b.out.heel) < 1, `stands ${high.toFixed(2)} m up, heeled ${heel.toFixed(0)} deg, peak speed ${peak.toFixed(2)} m/s`);
+}
+{ const b = new Boat('fp48', SAILING.fp48), wx = new Weather({ tws: 14 * KN, from: 0, gust: 0, flat: true }); wx.bed = (x) => Math.min(1.5, -4 + (-x - 40) / 11 + 0.0); b.reset({ heading: 270, speed: 4 }); b.c.helm = 'heading'; b.c.target = 270; let far = 0; sail(b, wx, 90, () => { b.aground = -wx.bed(b.p[0]) < b.draftNow; far = Math.max(far, -b.p[0]); });
+  check('a boat sailed at a beach stops on it', Math.hypot(...b.v) < 0.25 && far < 100 && !b.capsized, `${far.toFixed(0)} m, ${Math.hypot(...b.v).toFixed(2)} m/s`);
+  const g = bare('fp48'); g.reset({ heading: 270, speed: 0.6 }); Object.assign(g.c, { headsail: -1, mainUp: 0, autoTrim: false }); g.hoisted = g.unfurled = 0; const cw = calm(), touch = () => { g.aground = -cw.bed(g.p[0]) < g.draftNow; }; cw.bed = (x) => -1.6 + (-x - 6) / 30; g.c.throttle = [0.25, 0.25]; sail(g, cw, 40, touch); const on = -g.p[0], slow = Math.hypot(...g.v);
+  g.c.throttle = [-1, -1]; sail(g, cw, 60, touch); check('touching gently, she backs off under engine', slow < 0.2 && -g.p[0] < on - 8, `${on.toFixed(0)} m, then ${(-g.p[0]).toFixed(0)} m`); }
 
 log('\nPublished sailing tests against this physics (flat water, shared constants, nothing tuned per boat):');
 let inside = 0;

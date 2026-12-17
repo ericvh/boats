@@ -186,7 +186,7 @@ export class Boat {
     for (let i = 0; i < E.n; i++) {
       const th = c.throttle[i], x = E.n === 1 ? 0 : (i ? 1 : -1) * E.sep;
       const most = Math.min(E.kw * 135, (E.kw * 1000 * 0.52) / Math.max(0.5, Math.abs(U)));
-      const push = th * Math.abs(th) * most * (th < 0 ? 0.35 : 1), dragP = 0.5 * RHO * TUNE.props * U * Math.abs(U) * (S.mono ? 0 : 1);
+      const push = th * Math.abs(th) * most * (th < 0 ? 0.5 : 1), dragP = 0.5 * RHO * TUNE.props * U * Math.abs(U) * (S.mono ? 0 : 1);
       this._apply(F, T, 0, 0, -push + dragP, x, -0.5 - kg, this.lcg - (S.mono ? -0.3 : 2.2));
     }
 
@@ -195,7 +195,21 @@ export class Boat {
 
     // all the speeds here are through the water; the current carries boat and water along together
     const flow = wx.flow || [0, 0];
-    if (this.aground) { const fb = this.toBody(flow[0], 0, flow[1]); for (const i of [0, 2]) F[i] -= (v[i] + fb[i]) * this.mass * 1.5; T[1] -= w[1] * this.I[1] * 2; }
+    if (this.aground) { const fb = this.toBody(flow[0], 0, flow[1]); for (const i of [0, 2]) F[i] -= (v[i] + fb[i]) * this.mass * 0.3; T[1] -= w[1] * this.I[1] * 2; }
+
+    // ---------------------------------------------------------------- the bottom
+    // keels, rudders and the ends of the hulls rest on the ground when the water is too thin; wx.bed gives its height against the sea's surface
+    if (wx.bed && wx.bed(this.p[0], this.p[2]) > -(this.draftNow + 2.5)) {
+      const fb = this.toBody(flow[0], 0, flow[1]), share = H.sides.length * 2, k = (this.mass * G) / 0.12 / share, damp = 0.8 * Math.sqrt((k * this.mass) / share);
+      const rest = (x, y, s) => {
+        const z = this.lcg - s, o = this.toWorld(x, y - kg, z), pen = Math.min(0.3, wx.bed(this.p[0] + o[0], this.p[2] + o[2]) - this.p[1] - o[1]); if (pen <= 0) return;
+        const vx = v[0] + w[1] * z - w[2] * (y - kg), vy = v[1] + w[2] * x - w[0] * z, vz = v[2] + w[0] * (y - kg) - w[1] * x, N = Math.max(0, k * pen - damp * (vx * ux + vy * uy + vz * uz));
+        const gx = vx + fb[0], gz = vz + fb[2], rub = (0.3 * N) / Math.max(0.3, Math.hypot(gx, gz));
+        this._apply(F, T, N * ux - rub * gx, N * uy, N * uz - rub * gz, x, y - kg, z);
+      };
+      for (const sd of H.sides) { const x = sd * S.hull.c; rest(x, -this.draft(sd > 0 ? 1 : 0), S.keel.s); rest(x, -S.rudder.draft, S.rudder.s); for (const s of [0.1, 0.5, 0.88]) rest(x, -H.tMax * (s === 0.5 ? 1 : 0.6), s * S.lwl); }
+      if (S.mono) for (const e of [-1, 1]) for (const s of [0.3, 0.65]) rest(e * H.bMax * 0.85, 0, s * S.lwl);   // she lies over on her bilge
+    }
 
     // ---------------------------------------------------------------- motion
     const m = this.mass;

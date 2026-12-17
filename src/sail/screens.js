@@ -21,10 +21,11 @@ const READ = { // name, value, unit, colour
   tws: (v) => ['True wind', v.tws.toFixed(0), 'kn', C.tw], twa: (v) => ['True angle', `${Math.abs(v.twa).toFixed(0)}°`, v.twa < 0 ? 'P' : 'S', C.tw],
   hdg: (v) => ['Heading', pad(v.heading), '', C.ink], sog: (v) => ['SOG', v.sog.toFixed(1), 'kn', C.ink], cog: (v) => ['COG', pad(v.cog), '', C.ink],
   vmg: (v) => ['VMG wind', v.vmg.toFixed(1), 'kn', C.ink], heel: (v) => ['Heel', `${Math.abs(v.heel).toFixed(0)}°`, Math.abs(v.heel) < 0.5 ? '' : v.heel < 0 ? 'P' : 'S', C.ink],
+  tide: (v, a) => ['Tide', `${a.tide.level < -0.05 ? '−' : '+'}${Math.abs(a.tide.level).toFixed(1)}`, a.tide.on ? (a.tide.rising ? 'm ↑' : 'm ↓') : 'm', C.ink],
   leeway: (v) => ['Leeway', `${Math.abs(v.leeway).toFixed(0)}°`, '', C.ink],
   polar: (v, a) => { const p = polarSpeed(a.boat.id, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
 };
-const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel'];
+const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel', 'tide'];
 const depth = (a) => { const d = a.boat.depth ?? 40; return !a.place && d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };
 const shoal = (a) => (a.boat.depth ?? 40) < a.boat.draftNow + 1.5;
 
@@ -128,7 +129,9 @@ export class Screens {
     const ax = X + w - 34 * u, ay = Y + 36 * u; g.save(); g.translate(ax, ay); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(0, 0, 26 * u, 0, 7); g.fill(); g.rotate(v.twd * DEG + turn); g.fillStyle = '#1b6fb0'; g.beginPath(); g.moveTo(0, 21 * u); g.lineTo(9 * u, 3 * u); g.lineTo(3 * u, 5 * u); g.lineTo(3 * u, -20 * u); g.lineTo(-3 * u, -20 * u); g.lineTo(-3 * u, 5 * u); g.lineTo(-9 * u, 3 * u); g.closePath(); g.fill(); g.restore();
     const nx = X + 24 * u, ny = Y + 30 * u; g.save(); g.translate(nx, ny); g.rotate(turn); g.fillStyle = '#12202b'; g.beginPath(); g.moveTo(0, -20 * u); g.lineTo(7 * u, 4 * u); g.lineTo(-7 * u, 4 * u); g.closePath(); g.fill(); g.font = `700 ${14 * u}px ${FONT}`; g.fillText('N', 0, 13 * u); g.restore();
     g.strokeStyle = g.fillStyle = '#12202b'; g.lineWidth = 2 * u; const sx = X + 12 * u, sy = Y + h - 12 * u, L = R * k * 0.5; g.beginPath(); g.moveTo(sx, sy - 5 * u); g.lineTo(sx, sy); g.lineTo(sx + L, sy); g.lineTo(sx + L, sy - 5 * u); g.stroke(); g.textAlign = 'left'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(R / 2 < 400 ? `${Math.round(R / 2)} m` : `${+(R / 2 / NM).toFixed(2)} NM`, sx + 5 * u, sy - 11 * u);
-    if (real) { const [la, lo] = real.toLatLon(bx, bz), dm = (q, a, c) => `${Math.floor(Math.abs(q))}°${((Math.abs(q) % 1) * 60).toFixed(2)}′${q < 0 ? c : a}`, set = app.current.kn > 0.05 ? `  Current ${app.current.kn.toFixed(1)} kn ${pad(app.current.to)}` : ''; g.fillStyle = '#12202b'; g.textAlign = 'right'; fit(g, `${dm(la, 'N', 'S')} ${dm(lo, 'E', 'W')}${set}`, X + w - 8 * u, Y + h - 12 * u, 11.5 * u, w * 0.62, 600); }
+    const line = []; if (real) { const [la, lo] = real.toLatLon(bx, bz), dm = (q, a, c) => `${Math.floor(Math.abs(q))}°${((Math.abs(q) % 1) * 60).toFixed(2)}′${q < 0 ? c : a}`; line.push(`${dm(la, 'N', 'S')} ${dm(lo, 'E', 'W')}`); }
+    if (app.current.kn > 0.05) line.push(`Current ${app.current.kn.toFixed(1)} kn ${pad(app.current.to)}`); if (app.tide.on) line.push(`Tide ${READ.tide(v, app).slice(1, 3).join(' ')}`);
+    if (line.length) { g.fillStyle = '#12202b'; g.textAlign = 'right'; fit(g, line.join('   '), X + w - 8 * u, Y + h - 12 * u, 11.5 * u, w * 0.62, 600); }
     if (shoal(app)) { g.fillStyle = '#d5301f'; rr(g, X + w * 0.28, Y + 10 * u, w * 0.44, 30 * u, 8 * u); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, b.aground ? 'AGROUND' : 'SHALLOW WATER', X + w / 2, Y + 26 * u, 17 * u, w * 0.4); }
     g.restore();
     const mark = live ? [[['To mark', K.dist < 1000 ? `${Math.round(K.dist)}` : (K.dist / NM).toFixed(2), K.dist < 1000 ? 'm' : 'NM', '#ff9a5c']], [['Bearing', pad(K.bearing), '', '#ff9a5c']]] : null;

@@ -12,7 +12,7 @@ export const CREDIT = 'Coast © OpenStreetMap contributors, OpenMapTiles, OpenFr
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export const PLACES = [
-  ['Virgin Islands', 18.43, -64.62], ['Newport', 41.47, -71.36], ['Annapolis', 38.95, -76.43], ['San Francisco', 37.83, -122.43], ['Seattle', 47.63, -122.42], ['The Solent', 50.78, -1.29],
+  ['Virgin Islands', 18.43, -64.62], ['Newport', 41.47, -71.36], ['Annapolis', 38.95, -76.43], ['San Francisco', 37.83, -122.43], ['Seattle', 47.63, -122.42], ['Lake Travis', 30.405, -97.915], ['The Solent', 50.78, -1.29],
   ['Palma', 39.53, 2.63], ['Hvar', 43.15, 16.42], ['Cape Town', -33.88, 18.4], ['Sydney', -33.85, 151.25], ['Whitsundays', -20.26, 148.92], ['Auckland', -36.83, 174.82],
 ];
 
@@ -68,7 +68,7 @@ function away(set) {
 }
 
 /** Fetch everything and build the place. Throws if the coastline cannot be had. */
-export async function loadPlace(lat, lon, name, { light = false, progress } = {}) {
+export async function loadPlace(lat, lon, name, { light = false, progress, high = 1 } = {}) {
   lat = clamp(lat, -75, 75); lon = ((lon + 540) % 360) - 180;
   const k = Math.cos(lat * DEG), X0 = lon * DEG * EARTH, Y0 = EARTH * Math.log(Math.tan(Math.PI / 4 + (lat * DEG) / 2)), H = HALF / k, ring = 2 * Math.PI * EARTH;
   const zoom = (across, most) => Math.min(most, Math.round(Math.log2((ring * across) / (2 * H))));
@@ -102,24 +102,32 @@ export async function loadPlace(lat, lon, name, { light = false, progress } = {}
   paint.fillStyle = '#5c6a48'; paint.fillRect(0, 0, 2048, 2048);
   for (const t of over(zoom(light ? 4 : 6, 14))) job(async () => { const im = await picture(`${PHOTO}/${t.z}/${t.y}/${t.x}.jpg`); if (im) paint.drawImage(im, t.u * 2048, t.v * 2048, t.s * 2048 + 0.5, t.s * 2048 + 0.5); });
   await pool(jobs);
-  return new Place({ lat, lon, name, k, X0, Y0, sea: sea.getImageData(0, 0, G, G).data, bed: bed.filter((b) => b.any).map((b) => ({ d: b.d, a: b.g.getImageData(0, 0, G, G).data })), land, photo, names: names.sort((a, b) => a.rank - b.rank).slice(0, 60), light });
+  return new Place({ high: Math.max(0.5, await high), lat, lon, name, k, X0, Y0, sea: sea.getImageData(0, 0, G, G).data, bed: bed.filter((b) => b.any).map((b) => ({ d: b.d, a: b.g.getImageData(0, 0, G, G).data })), land, photo, names: names.sort((a, b) => a.rank - b.rank).slice(0, 60), light });
 }
 
 // ------------------------------------------------------------------ the place
 
+/** How high the water nearest the middle lies above sea level: 0 at sea, its own height for a lake. */
+function surface(land, wet) {
+  const near = []; for (let r = 0; r < G / 2 && near.length < 400; r += 2) for (let k = 0; k < 48; k++) { const a = (k / 48) * 2 * Math.PI, i = Math.round(G / 2 + r * Math.sin(a)) * G + Math.round(G / 2 + r * Math.cos(a)); if (i >= 0 && i < land.length && wet(i)) near.push(land[i]); }
+  const m = near.sort((a, b) => a - b)[near.length >> 1] || 0; return Math.abs(m) < 4 ? 0 : m;
+}
+
 export class Place {
-  constructor({ lat, lon, name, k, X0, Y0, sea, bed, land, photo, names, light }) {
-    Object.assign(this, { lat, lon, name, k, X0, Y0, names, light }); this.half = HALF;
+  /** high: how far the highest tide stands above mean sea level; maps draw the coast at about that line. */
+  constructor({ high, lat, lon, name, k, X0, Y0, sea, bed, land, photo, names, light }) {
+    Object.assign(this, { lat, lon, name, k, X0, Y0, names, light, high }); this.level = 0; this.half = HALF;
     const wet = (i) => sea[i * 4 + 3] > 127, offshore = (this.off = away((i) => !wet(i))), inland = away(wet), f = (this.field = new Float32Array(G * G));   // + height of the land, - depth of the water
     const to25 = bed[0]?.d === 25 ? away((i) => bed[0].a[i * 4 + 3] > 127) : null, deep = bed.map((b, j) => ({ d: b.d, a: b.a, next: bed[j + 1] ? away((i) => bed[j + 1].a[i * 4 + 3] > 127) : null, back: away((i) => b.a[i * 4 + 3] <= 127), to: bed[j + 1]?.d }));
+    const base = (this.surface = surface(land, wet));
     for (let i = 0; i < f.length; i++) {
       const w = sea[i * 4 + 3] / 255, o = offshore[i];
-      if (w > 0.03 && w < 0.97) { f[i] = (0.5 - w) * 2.4; continue; }
-      if (w < 0.5) { f[i] = Math.min(Math.max(land[i], 1.4), 1 + inland[i] * 1.2); continue; }
+      if (w > 0.03 && w < 0.97) { f[i] = high + 0.1 + (0.5 - w) * 0.8; continue; }
+      if (w < 0.5) { f[i] = Math.min(Math.max(land[i] - base, high + 0.6), high + inland[i] * 1.2); continue; }
       let d = Math.min(o * 0.03, 4 + 8 * (1 - Math.exp(-o / 1500)));                                // a gently shelving bottom where nothing better is known
       if (to25 && to25[i] < 1e5) d = Math.max(Math.min(d, 24), 25 * Math.pow(o / (o + to25[i]), 0.8));
       for (const b of deep) if (b.a[i * 4 + 3] > 127) d = b.next && b.next[i] < 1e5 ? b.d + (b.to - b.d) * (b.back[i] / (b.back[i] + b.next[i])) : b.d + Math.min(b.d * 0.5, b.back[i] * 0.01);
-      f[i] = -Math.min(d, 0.6 + o * 0.3);
+      f[i] = high * Math.exp(-o / (40 + 40 * high)) - Math.min(d, 0.6 + o * 0.3);                  // the beach between high and low water
     }
     this.group = new THREE.Group(); this.group.name = 'place'; this.chunks = new Map();
     const tex = (this.tex = new THREE.CanvasTexture(photo)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
@@ -135,7 +143,8 @@ export class Place {
         float n = lump(vAt.xz / 31.0) * 0.5 + lump(vAt.xz / 8.0 + vAt.y * 0.1) * 0.3 * smoothstep(5000.0, 800.0, away) + lump(vAt.xz / 2.1 + vAt.y * 0.4) * 0.3 * smoothstep(1200.0, 150.0, away);
         diffuseColor.rgb *= 0.72 + 0.62 * n;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.21, 0.19, 0.16) * (0.6 + 0.8 * n), smoothstep(0.22, 0.5, steep) * 0.6);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.36, 0.26) * (0.8 + 0.4 * n), smoothstep(2.6, 0.9, vAt.y) * 0.75);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.36, 0.26) * (0.8 + 0.4 * n), smoothstep(${(high + 1.8).toFixed(2)}, ${(high + 0.3).toFixed(2)}, vAt.y) * 0.75);
+        diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(${(high - 0.5).toFixed(2)}, ${(high + 0.1).toFixed(2)}, vAt.y));`);
     };
   }
 
@@ -153,7 +162,7 @@ export class Place {
     let open = 0, shut = 0, far = 0;
     for (const off of [-40, -20, 0, 20, 40]) {
       const th = (from + off) * DEG, sx = Math.sin(th), sz = -Math.cos(th), w = Math.cos(off * DEG) ** 2; let r = 60, hit = false;
-      while (this.inside(x + sx * r, z + sz * r)) { if (this.ground(x + sx * r, z + sz * r) > 0) { hit = true; break; } r += 60 + r * 0.02; }
+      while (this.inside(x + sx * r, z + sz * r)) { if (this.ground(x + sx * r, z + sz * r) > this.level) { hit = true; break; } r += 60 + r * 0.02; }
       if (hit) { shut += w; far += w * r; } else open += w;
     }
     return { open: open / (open + shut), length: shut ? Math.max(150, far / shut) : 20000 };
@@ -161,11 +170,11 @@ export class Place {
 
   /** A good spot to start near the middle: deep enough, clear of the land, with room ahead on one tack. */
   berth(from) {
-    let best = null;
+    let best = null; const low = Math.min(0, this.level);
     for (const [deep, clear] of [[6, 350], [4, 150], [2.5, 120]]) {
       for (let j = 8; j < G - 8; j += 3) for (let i = 8; i < G - 8; i += 3) {
-        const o = j * G + i; if (-this.field[o] < deep || this.off[o] < clear) continue; const x = (i + 0.5) * CELL - HALF, z = (j + 0.5) * CELL - HALF, r = Math.hypot(x, z); if (r > 9000 || (best && r > best.score)) continue;
-        for (const side of [-70, 70]) { const h = (from + side + 360) % 360; let room = 0; while (room < 1500 && -this.ground(x + Math.sin(h * DEG) * room, z - Math.cos(h * DEG) * room) > deep * 0.7) room += 50; const score = r + (1500 - room) * 1.5; if (!best || score < best.score) best = { x, z, heading: h, score }; }
+        const o = j * G + i; if (low - this.field[o] < deep || this.off[o] < clear) continue; const x = (i + 0.5) * CELL - HALF, z = (j + 0.5) * CELL - HALF, r = Math.hypot(x, z); if (r > 9000 || (best && r > best.score)) continue;
+        for (const side of [-70, 70]) { const h = (from + side + 360) % 360; let room = 0; while (room < 1500 && -this.ground(x + Math.sin(h * DEG) * room, z - Math.cos(h * DEG) * room) + low > deep * 0.7) room += 50; const score = r + (1500 - room) * 1.5; if (!best || score < best.score) best = { x, z, heading: h, score }; }
       }
       if (best) return best;
     }
@@ -186,12 +195,12 @@ export class Place {
     const n = SPAN / step, m = n + 3, pos = [], nor = [], uv = [], idx = [], F = this.field, at = (i, j) => F[clamp(j, 0, G - 1) * G + clamp(i, 0, G - 1)]; let dry = false;
     const high = (i, j) => { if (step === 1) return at(i, j); let s = 0, c = 0; const h = step >> 1; for (let b = -h; b <= h; b += h) for (let a = -h; a <= h; a += h) { s += at(i + a, j + b); c++; } return s / c; };
     for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) {
-      const i = i0 + clamp(a, 0, n) * step, j = j0 + clamp(b, 0, n) * step, skirt = a < 0 || b < 0 || a > n || b > n; let y = high(i, j); if (y > 0.4) dry = true; if (y < 0) y = Math.max(y * 2 - 0.4, step > 2 ? -2.5 : -8);
+      const i = i0 + clamp(a, 0, n) * step, j = j0 + clamp(b, 0, n) * step, skirt = a < 0 || b < 0 || a > n || b > n; let y = high(i, j); if (y > -this.high - 0.5) dry = true; y = Math.max(y, -8);
       pos.push((i + 0.5) * CELL - HALF, y - (skirt ? 25 : 0), (j + 0.5) * CELL - HALF); uv.push((i + 0.5) / G, (j + 0.5) / G);
       const gx = (at(i + step, j) - at(i - step, j)) / (2 * step * CELL), gz = (at(i, j + step) - at(i, j - step)) / (2 * step * CELL), l = Math.hypot(gx, 1, gz); nor.push(-gx / l, 1 / l, -gz / l);
     }
     if (!dry) return null;
-    for (let b = 0; b < m - 1; b++) for (let a = 0; a < m - 1; a++) { const p = b * m + a, q = p + m; if (Math.max(pos[p * 3 + 1], pos[p * 3 + 4], pos[q * 3 + 1], pos[q * 3 + 4]) < (step > 2 ? -2.4 : -7.9)) continue; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+    for (let b = 0; b < m - 1; b++) for (let a = 0; a < m - 1; a++) { const p = b * m + a, q = p + m; if (Math.max(pos[p * 3 + 1], pos[p * 3 + 4], pos[q * 3 + 1], pos[q * 3 + 4]) < -7.9) continue; idx.push(p, q, p + 1, p + 1, q, q + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const mesh = new THREE.Mesh(g, this.mat); mesh.name = 'land'; return mesh;
   }
@@ -200,7 +209,7 @@ export class Place {
   get map() {
     if (this._map) return this._map; const [c, g] = canvas(G), im = g.createImageData(G, G), F = this.field;
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
-      const o = j * G + i, y = F[o]; let q; if (y > 0) { const s = clamp((F[j * G + Math.min(i + 1, G - 1)] - y + (F[Math.min(j + 1, G - 1) * G + i] - y)) * 0.022, -0.16, 0.16); q = [230 * (1 - s), 210 * (1 - s), 155 * (1 - s)]; } else q = y > -2 ? [105, 169, 214] : y > -5 ? [147, 196, 228] : y > -10 ? [188, 217, 236] : y > -25 ? [210, 229, 242] : [232, 241, 247];
+      const o = j * G + i, y = F[o]; let q; if (y > 0 && this.off[o] > 0) q = [158, 190, 142]; else if (y > 0) { const s = clamp((F[j * G + Math.min(i + 1, G - 1)] - y + (F[Math.min(j + 1, G - 1) * G + i] - y)) * 0.022, -0.16, 0.16); q = [230 * (1 - s), 210 * (1 - s), 155 * (1 - s)]; } else q = y > -2 ? [105, 169, 214] : y > -5 ? [147, 196, 228] : y > -10 ? [188, 217, 236] : y > -25 ? [210, 229, 242] : [232, 241, 247];
       const p = o * 4; im.data[p] = q[0]; im.data[p + 1] = q[1]; im.data[p + 2] = q[2]; im.data[p + 3] = 255;
     }
     g.putImageData(im, 0, 0); return (this._map = c);

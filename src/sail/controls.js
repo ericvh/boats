@@ -39,7 +39,12 @@ export function rows(page, app) {
     return list;
   }
   const F = app.current, live = app.live && { label: `Live at ${app.live.time} local time`, items: [{ text: 'Live weather', on: true, act: go(() => app.setLive(true)) }, { text: 'I set it', on: false, act: go(() => app.setLive(false)) }] };
-  const current = { label: F.kn < 0.05 ? 'No current' : `Current ${F.kn.toFixed(1)} knots towards ${Math.round(F.to)}°`, items: [['None', 0], ['½ kn', 0.5], ['1 kn', 1], ['2 kn', 2]].map(([text, k]) => ({ text, on: near(F.kn, k, 0.04), act: go(() => app.setCurrent(k)) })).concat({ text: 'Turn 45°', act: go(() => app.setCurrent(F.kn, F.to + 45)) }) };
+  const current = { label: F.kn < 0.05 ? 'No current' : `Current ${F.kn.toFixed(1)} knots towards ${Math.round(F.to)}°`, items: [['None', 0], ['½ kn', 0.5], ['1 kn', 1], ['2 kn', 2]].map(([text, k]) => ({ text, on: !F.tidal && near(F.kn, k, 0.04), act: go(() => app.setCurrent(k)) })).concat(app.tide.on ? { text: 'Tidal', on: F.tidal, act: go(() => app.setCurrent(null)) } : [], { text: 'Turn 45°', act: go(() => app.setCurrent(F.kn, F.to + 45)) }) };
+  const D = app.tide, turn = D.next(), sign = (m) => `${m < 0 ? '−' : '+'}${Math.abs(m).toFixed(1)} m`, tide = [
+    ...(app.place ? [] : [{ label: 'Tide, from low to high water', items: [['None', 0], ['1 m', 1], ['3 m', 3], ['6 m', 6]].map(([text, m]) => ({ text, on: near(D.range, m, 0.01), act: go(() => app.setTide(m)) })) }]),
+    ...(D.on ? [{ label: `Tide ${sign(D.level)} and ${D.rising ? 'rising' : 'falling'}${turn ? `. ${turn.high ? 'High' : 'Low'} water ${sign(turn.level)} ${D.curve ? `at ${D.clock(turn.t)}, now ${D.clock()}` : `in ${((turn.t - D.t) / 3600).toFixed(1)} h`}` : ''}`,
+      items: [{ text: 'Next low', act: go(() => D.jump('low')) }, { text: 'Next high', act: go(() => D.jump('high')) }, { text: D.curve ? 'Now' : 'Real pace', on: D.rate === 1 && (!D.curve || Math.abs(D.t - Date.now() / 1000) < 90), act: go(() => D.real()) }, { text: '60 × faster', on: D.rate > 1, act: go(() => { D.rate = D.rate > 1 ? 1 : 60; }) }] }] : []),
+  ];
   if (page === 'place') {
     const P = app.place, out = [{ label: P ? `Sailing at ${P.name}${app.live ? `. Wind now ${Math.round(app.live.wind.kn)} kn from ${Math.round(app.live.wind.from)}°, waves ${wx.hs.toFixed(1)} m` : ''}` : 'Sail somewhere real, with its weather now', items: [{ text: 'Made-up islands', on: !P, act: go(() => P && app.goToIslands()) }, ...(P ? [{ text: 'Chart round the boat', act: go(() => { const [la, lo] = P.toLatLon(b.p[0], b.p[2]); app.goTo(la, lo, P.name); }) }] : [])] }];
     if (P) out.push(live || { label: 'Weather', items: [{ text: 'Live weather', on: false, act: go(() => app.setLive(true)) }, { text: 'I set it', on: true, act: go(() => {}) }] });
@@ -53,7 +58,7 @@ export function rows(page, app) {
     { label: 'Gusts', items: [['None', 0], ['Some', 0.5], ['Squally', 1.1]].map(([text, g]) => ({ text, on: near(wx.gust, g, 0.01), act: go(() => { wx.gust = g; }) })) },
     { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && wx.sea === s : wx.flat, act: go(() => { if (app.live) app.setLive(false); wx.flat = !s; if (s) wx.sea = s; }) })) },
     { label: 'How the seas run', items: [['Regular', 'regular'], ['Crossing swell', 'crossing'], ['Confused', 'confused']].map(([text, m]) => ({ text, on: wx.mix === m && !wx.flat, act: go(() => wx.setMix(m)) })) },
-    current,
+    ...tide, current,
   ];
   if (page === 'boat') return app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] }));
   const P = app.player, T = P.height, C = app.chart.course, places = app.model.places, out = [

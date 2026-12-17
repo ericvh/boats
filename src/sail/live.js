@@ -16,22 +16,29 @@ export async function findPlaces(name) {
 }
 
 /**
- * { time, wind: { kn, from, gust }, own, swell: { hs, period, from } or null, flow: { kn, to } or null }
+ * { time, wind: { kn, from, gust }, own, swell: { hs, period, from } or null, tide: for Tide.follow, or null }
  * Sea data is null where the wave models have none (well up a harbour, or on a lake).
  */
 export async function liveWeather(lat, lon) {
   const at = `latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&timezone=auto`;
   const [air, sea] = await Promise.all([
     ask(`https://api.open-meteo.com/v1/forecast?${at}&wind_speed_unit=kn&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m`),
-    ask(`https://marine-api.open-meteo.com/v1/marine?${at}&current=wind_wave_height,wind_wave_direction,wind_wave_peak_period,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,ocean_current_velocity,ocean_current_direction`).catch((e) => { console.warn('live:', e.message); return null; }),
+    ask(`https://marine-api.open-meteo.com/v1/marine?${at}&current=wind_wave_height,wind_wave_direction,wind_wave_peak_period,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,ocean_current_velocity,ocean_current_direction&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&timeformat=unixtime&past_days=1&forecast_days=3`).catch((e) => { console.warn('live:', e.message); return null; }),
   ]);
   const a = air.current, s = sea?.current || {}, ok = Number.isFinite, run = (hs, period, from) => (ok(hs) && ok(period) && ok(from) && period > 0.5 ? { hs, period, from } : null);
   if (!a || !ok(a.wind_speed_10m)) throw new Error('no wind in the reply');
   return {
     time: a.time.slice(11, 16), wind: { kn: a.wind_speed_10m, from: a.wind_direction_10m, gust: a.wind_gusts_10m || a.wind_speed_10m },
     own: run(s.wind_wave_height, s.wind_wave_peak_period || s.wind_wave_period, s.wind_wave_direction), swell: run(s.swell_wave_height, s.swell_wave_period, s.swell_wave_direction),
-    flow: ok(s.ocean_current_velocity) && ok(s.ocean_current_direction) ? { kn: (s.ocean_current_velocity * KMH) / 0.514444, to: s.ocean_current_direction } : null,
+    tide: tideOf(sea),
   };
+}
+/** The unbroken run of hourly levels and currents, if there is at least a day of it. */
+function tideOf(sea) {
+  const h = sea?.hourly, L = h?.sea_level_height_msl, good = (i) => Number.isFinite(L[i]); if (!L) return null;
+  let a = 0; while (a < L.length && !good(a)) a++; let b = a; while (b < L.length && good(b)) b++; if (b - a < 36) return null;
+  const v = h.ocean_current_velocity?.slice(a, b), to = h.ocean_current_direction?.slice(a, b), runs = v?.every(Number.isFinite) && to?.every(Number.isFinite);
+  return { t0: h.time[a], zone: sea.utc_offset_seconds || 0, level: L.slice(a, b), kn: runs ? v.map((x) => (x * KMH) / 0.514444) : null, to: runs ? to : null };
 }
 /** Velocity (x east, z south, m/s) of a current of so many knots towards a direction. */
 export const stream = (kn, to) => [kn * 0.514444 * Math.sin(to * DEG), -kn * 0.514444 * Math.cos(to * DEG)];

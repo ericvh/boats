@@ -84,7 +84,7 @@ The menu also has the choice of sails, wind, gusts, waves, current, engines, boa
 race course and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
-`&mix=regular|crossing|confused` and `&at=<latitude>,<longitude>&name=<name>`.
+`&mix=regular|crossing|confused` `&tide=<metres>` and `&at=<latitude>,<longitude>&name=<name>`.
 
 ### Daggerboards
 
@@ -118,9 +118,9 @@ their own in reach; *View* in the menu shows or hides it.
 ### Real places and live weather
 
 Type a town, a latitude and longitude, or paste a Google Maps link into *Sail at*
-(in a headset, pick one of twelve places under *Place*). The simulator fetches
-26 km square of the real coast, with its hills, and puts the boat afloat in it.
-It also fetches the wind, waves, swell and current there now, and looks again
+(in a headset, pick one of thirteen places under *Place*). The simulator fetches
+a 26 km square of the real coast, with its hills, and puts the boat afloat in it.
+It also fetches the wind, waves, swell, tide and current there now, and looks again
 every 15 minutes. Change the wind or waves by hand and it stops following them;
 *Live weather* starts it again. The chart plotters show the real chart. The
 address bar keeps the place, so a bookmark or a shared link goes straight there.
@@ -133,10 +133,19 @@ It needs the internet, but no account or key:
 | Height of the land | Mapterhorn, through VersaTiles |
 | Depth from 25 m down | VersaTiles sea bed contours |
 | Colour of the land | Sentinel-2 cloudless 2016, by EOX |
-| Wind, waves, swell, current, place names | Open-Meteo (free for non-commercial use) |
+| Wind, waves, swell, tide, current, place names | Open-Meteo (free for non-commercial use) |
+
+**Tides.** The water rises and falls as predicted for the place, beaches cover and
+uncover, and the stream turns with it. *Weather* shows the height, the next high
+or low water and its time there, and can jump to it or run the clock 60 times
+faster. The made-up islands can have a tide of 1, 3 or 6 m. Run aground on a
+falling tide and the boat settles on the bottom until the water comes back; the
+Catalina lies over on her side. Heights are against mean sea level, so the depth
+reading includes the tide but the chart's shading does not.
 
 **Not for navigation.** Between the shore and 25 m the depth is a guess from the
-distance to each, so rocks, banks and channels are missing. The weather is a model's
+distance to each, so rocks, banks and channels are missing. Lakes have no
+depth data at all: the guess there stops at 12 m, and lakes have no tide. The weather is a model's
 figure for an area kilometres across. Land shelters the water behind it from the
 waves, but does not bend or block the wind.
 
@@ -185,8 +194,7 @@ Two sail plans are listed for the HH52; the smaller is taken to be the OCF's. No
 sail areas were found for the X54, which carries the X5 Plus sails. There were
 no published test speeds to check the Balance 464 or the X54.
 
-Left out: spray, broken gear, the rise and fall of the tide, and what the shore
-does to the wind.
+Left out: spray, broken gear, and what the shore does to the wind.
 A game for learning and comparing, not a tool for planning a real passage.
 
 ## Getting around
@@ -305,6 +313,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
+  tide.js                 rise and fall of the water, and its streams
 tests/run.sh            the physics checks
 src/boats/README.md     how a boat is built: contract, rules, method
 src/boats/aura51/       the worked example
