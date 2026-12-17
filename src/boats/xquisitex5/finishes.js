@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { rng, tex, planks } from '../../materials.js';
+import { makeAtlas } from './atlas.js';
 
 export const PHOTO = {
   oak: '#c9b08d', oakDark: [126, 96, 62], oakLight: [240, 226, 200],   // veneer: pale oak, grain lying level
@@ -20,6 +21,9 @@ export const PHOTO = {
   seat: '#6f7276',                                                     // cockpit cushions and sunbed
   quilt: '#6e6866', pillow: '#84947f',                                 // pillows: sage in the port cabins, settee colour in the owner's
   cushDark: '#5b7b87', cushPale: '#a9bfba', leaf: ['#4fa3ad', '#9fb4b2', '#e4e8e4', '#5d6468'],
+  lining: '#d8d0c3',                                                   // padded panels round the windows and on the cabin sides: warm light grey
+  cover: '#3f434a',                                                    // sail covers, mainsail, canvas over the helm: dark grey
+  antifoul: '#17463b',                                                 // dark green on both X5 Plus boats photographed afloat
 };
 
 /**
@@ -77,24 +81,30 @@ const quiltMap = (base) => tex(256, 0.3, 0.52, (g, n) => {
   for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) cell(x * n, y * n);
 });
 
-/** Scatter cushion printed with pale leaves on black. */
-const leafMap = (P) => tex(256, 0.36, 0.36, (g, n) => {
-  const r = rng(17);
-  g.fillStyle = '#1d1f22'; g.fillRect(0, 0, n, n);
-  for (let k = 0; k < 26; k++) {
-    g.save(); g.translate(r() * n, r() * n); g.rotate(r() * Math.PI * 2);
-    g.fillStyle = P.leaf[k % P.leaf.length]; g.beginPath(); g.ellipse(0, 0, 34 + r() * 16, 9 + r() * 5, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#1d1f22'; g.lineWidth = 2; g.beginPath(); g.moveTo(-46, 0); g.lineTo(46, 0); g.stroke(); g.restore();
-  }
+/** Deck with moulded non-skid: a fine raised pattern, only seen from close by. */
+const gripMap = () => tex(128, 0.09, 0.09, (g, n) => {
+  g.fillStyle = '#e9e8e3'; g.fillRect(0, 0, n, n);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const a = x * 16 + (y % 2) * 8, b = y * 16; g.fillStyle = '#f3f2ee'; g.beginPath(); g.roundRect(a + 2, b + 2, 11, 11, 4); g.fill(); g.fillStyle = 'rgba(96,94,88,.2)'; g.fillRect(a + 3, b + 13, 9, 1.6); }
 });
+
+/** Shower glass: frosted to waist height and in one band above, clear elsewhere (Hancock 3.0). v is the height in metres. */
+const frostMap = () => {
+  const t = tex(256, 1, 2.4, (g, n) => {
+    const row = (a, b, alpha) => { g.fillStyle = `rgba(226,236,237,${alpha})`; g.fillRect(0, n * (1 - (b + 0.3) / 2.4), n, (n * (b - a)) / 2.4); }; // a..b metres above the water
+    g.clearRect(0, 0, n, n); row(-0.3, 2.1, 0.1); g.clearRect(0, n * (1 - 1.13 / 2.4), n, (n * 1.13) / 2.4); row(-0.3, 0.83, 0.74);
+    g.clearRect(0, n * (1 - 1.42 / 2.4), n, (n * 0.16) / 2.4); row(0.96, 1.12, 0.74);
+  });
+  t.offset.y = 0.3 / 2.4;
+  return t;
+};
 
 /** The shared materials with a boat's own veneer, worktop and table swapped in (M), and its other finishes (F). */
 export function paint(shared, photo = PHOTO, tag = 'x5') {
   const P = { ...photo };
-  for (const k of ['sole', 'table', 'worktop', 'settee', 'trim', 'padding', 'pillow', 'cushDark', 'cushPale']) P[k] = seen(P[k]);
+  for (const k of ['sole', 'table', 'worktop', 'settee', 'trim', 'padding', 'pillow', 'cushDark', 'cushPale', 'cover', 'antifoul']) P[k] = seen(P[k]);
   for (const k of ['seat', 'quilt']) P[k] = seen(P[k], 0);
   const std = (name, p) => Object.assign(new THREE.MeshStandardMaterial(p), { name: `${tag}-${name}`, shadowSide: THREE.DoubleSide });
-  const both = { side: THREE.DoubleSide }, oak = veneer(P), named = (m, name) => Object.assign(m, { name });
+  const both = { side: THREE.DoubleSide }, oak = veneer(P), atlas = makeAtlas(P, tag), clear = (m) => { m.userData.noShadow = m.userData.noReceive = true; return m; }, named = (m, name) => Object.assign(m, { name });
   const wood = std('table-wood', { roughness: 0.45, envMapIntensity: 0.5, map: tex(256, 1.2, 0.5, (g, n) => {
     const r = rng(31);
     g.fillStyle = P.table; g.fillRect(0, 0, n, n);
@@ -104,6 +114,8 @@ export function paint(shared, photo = PHOTO, tag = 'x5') {
     ...shared,
     oak: named(std('oak', { map: oak, roughness: 0.5 }), 'oak'), oak2: named(std('oak', { map: oak, roughness: 0.5, ...both }), 'oak-2s'),
     counter: named(std('worktop', { color: P.worktop, roughness: 0.4, envMapIntensity: 0.5 }), 'counter'), teak: wood,
+    nonskid: named(std('nonskid', { map: gripMap(), roughness: 0.9 }), 'nonskid'), antifoul: named(std('antifoul', { color: P.antifoul, roughness: 0.75 }), 'antifoul'),
+    showerGlass: clear(named(std('shower-glass', { map: frostMap(), roughness: 0.25, transparent: true, depthWrite: false, ...both }), 'shower-glass')),
   };
   const F = {
     deck: std('deck-teak', { map: tex(512, 0.42, 1.6, planks(512, 8, P.deck, P.deckSeam, 6, 7, 0.09)), roughness: 0.85 }),
@@ -112,15 +124,13 @@ export function paint(shared, photo = PHOTO, tag = 'x5') {
     padding: std('padding', { map: cloth(P.padding, 4, 0.05), roughness: 0.95, ...both }),
     hide: std('settee', { map: cloth(P.settee, 3, P.setteeGrain ?? 0.03), roughness: 0.85 }),
     seat: std('cockpit-cushion', { map: cloth(P.seat, 6, 0.05), roughness: 0.95 }),
-    davit: std('davit', { color: 0x8f9294, roughness: 0.5, ...both }),
+    atlas: atlas.mat, uv: atlas.uv,                                                  // small coloured and printed things; see atlas.js
+    lining: std('lining', { map: cloth(P.lining, 12, 0.018), roughness: 0.9, ...both }),
+    cover: std('cover', { map: cloth(P.cover, 14, 0.03), roughness: 0.95, ...both }),
+    davit: 'grey', boom: 'boom', pillow: 'pillow', hatchRim: M.alu,
     mirror: std('mirror', { color: 0xc9d2d6, roughness: 0.22, metalness: 0.35, envMapIntensity: 0.5 }),
     inox: std('brushed-steel', { color: 0xc2c5c6, roughness: 0.42, metalness: 0.55 }),
-    boom: M.gel,
     quilt: std('quilt', { map: quiltMap(P.quilt), roughness: 1 }),
-    pillow: std('pillow', { map: cloth(P.pillow, 8, 0.05), roughness: 1 }),
-    cushDark: std('cushion-dark', { map: cloth(P.cushDark, 10, 0.06), roughness: 1 }),
-    cushPale: std('cushion-pale', { map: cloth(P.cushPale, 11, 0.06), roughness: 1 }),
-    cushLeaf: std('cushion-leaf', { map: leafMap(P), roughness: 1 }),
   };
   return { M, F };
 }

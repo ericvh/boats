@@ -6,6 +6,7 @@ import { finishes } from './mats.js';
 import { buildHulls, range } from './hull.js';
 import { buildExterior } from './exterior.js';
 import { buildInterior } from './interior.js';
+import { cbox } from './parts.js';
 
 /** t = metres to starboard, s = metres forward of the stern, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
@@ -34,6 +35,7 @@ const dry = [-1, 1].map((sd) => {
 
 export function build(M) {
   const K = new Kit(), X = finishes(M), S = X.shared; // S: the common materials, a few swapped for this boat's
+  K.rbox = (t0, t1, s0, s1, y0, y1, mat, r = 0.05) => cbox(K, t0, t1, s0, s1, y0, y1, mat, r, 3);   // same shape as the kit's, a quarter of the triangles
   buildHulls(K, S, X);
   buildExterior(K, S, X);
   buildInterior(K, S, X);

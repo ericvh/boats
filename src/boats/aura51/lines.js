@@ -14,6 +14,24 @@
 //  * Hull section shape below the sheer is NOT published; it is a fair
 //    interpolation between the traced deck edge, an assumed waterline beam
 //    and the stated draft.
+//  * Detail from press photographs of hull 1 (March 2022), viewed online:
+//    yachtstyle.co/review-fountaine-pajot-aura-51/,
+//    cruisingworld.com/sailboats/review-fountaine-pajot-aura-51/,
+//    yachtingworld.com/reviews/boat-tests/aura-51-review-space-in-abundance,
+//    sailmagazine.com/boats/boat-review-fountaine-pajot-aura-51/.
+//    From them: stainless wheel, black winches with chrome tops, six clutches,
+//    instrument pod and plotter; piped cockpit cushions, table on two legs;
+//    hardtop and saloon ceilings with soffits and round downlights; white mast
+//    and boom, grey lazy bag, radar dome about 8 m up; white gloss galley
+//    drawers, oven under a three-burner hob, oak island doors; cabins with
+//    panelled grey headboards, dark grey bases, black reading lamps, oak rails
+//    along the hull windows; owner's lounge sofa (Maestro photo lf_0907).
+//  * Estimated, not seen: wheel spokes, masthead fittings, furler drum,
+//    anchor, line organiser on the roof, desk drawers and wardrobe doors.
+//    The bathrooms follow a photo of the successor FP51 (basin let into the
+//    top, wall mixer with hand shower); the Full Maestro forward bathroom,
+//    desk and wardrobes are from the plan only. No inside doors.
+//  * Model: about 78,000 triangles, 27 materials.
 //
 // Coordinates: t to starboard, y above the waterline, s forward of the stern.
 
@@ -68,10 +86,10 @@ export const yk = spline([
   [14.0, -0.42], [15.0, -0.3], [15.47, -0.25],
 ]);
 
-/** Sheer height: 1.9 m aft, 2.25 m amidships, 1.8 m at the stem; drops down the sugar scoops. */
+/** Sheer height: 1.9 m aft, 2.25 m amidships, 1.8 m at the stem, where the corner is rounded off; drops down the sugar scoops. */
 export const sheer = spline([
   [0.05, 0.47], [0.3, 0.75], [0.7, 1.35], [1.1, 1.85], [1.5, 1.92], [2.45, 1.97], [4.0, 2.12],
-  [6.0, 2.23], [8.0, 2.25], [10.0, 2.2], [12.0, 2.08], [14.0, 1.92], [15.5, 1.8],
+  [6.0, 2.23], [8.0, 2.25], [10.0, 2.2], [12.0, 2.08], [14.0, 1.92], [15.0, 1.84], [15.3, 1.77], [15.43, 1.66], [15.5, 1.5],
 ]);
 
 /** Top of the inboard skin at the sugar scoops (just under the transom steps). */

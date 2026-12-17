@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { rng, tex, planks } from '../../materials.js';
+import { picture, draw } from './atlas.js';
 
 export const PHOTO = {
   navy: '#17263d',      // hull topsides
@@ -18,14 +19,14 @@ export const PHOTO = {
   net: '#33393c',       // trampolines
   walnut: '#7b5544', walnutDark: [38, 20, 12], walnutLight: [168, 120, 92],  // joinery veneer
   sole: '#ab7340', soleSeam: '#5f3c20',                        // cabin sole: warm mid-brown planks
-  hide: '#decfba',      // saloon upholstery
-  hideOut: '#dccab2',   // cockpit upholstery
+  hide: '#e2cdab',      // saloon upholstery
+  hideOut: '#e0c8a8',   // cockpit upholstery (a touch warmer than measured: the sky light greys it)
   panel: '#7c6a57',     // padded panels along the cabin sides
   bed: '#e8dbc8', bedPrint: '#c9b9a3',                         // bedding with a scatter of small triangles
   navyPillow: '#363d4b', tanPillow: '#a8755a', print: '#d9d4ca', // printed pillows
   bluePillow: '#7c8199', // plain pillows in the saloon
   weave: '#857666', pink: '#eacfbb', cream: '#f4ece0',         // cockpit pillows
-  table: '#8a4e2a',     // varnished cockpit table
+  table: '#a4653a',     // varnished tables, cockpit and saloon (honey-brown at the edge, photo 2478)
   stone: '#1c1b1f',     // galley tops: black with a pale fleck (the target on screen; see black-stone)
   liner: '#f0e4d3',     // cabin linings and deckheads: warm white
   wet: '#e9e5dc',       // heads
@@ -83,36 +84,14 @@ const triangles = (base, ink, tile, size, count, seed) => tex(512, tile, tile, (
   }
 });
 
-/** Regular rows of little three-pointed stars (printed pillows). */
-const stars = (base, ink) => tex(256, 0.22, 0.22, (g, n) => {
-  g.fillStyle = base; g.fillRect(0, 0, n, n); g.fillStyle = ink;
-  const m = 4, w = n / m;
-  for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
-    const x = (i + (j % 2 ? 0.75 : 0.25)) * w, y = (j + 0.5) * w, up = (i + j) % 2 ? 1 : -1;
-    for (const q of [0, 2.094, 4.189]) {
-      g.beginPath();
-      const a = q + up * 1.571; g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a - 0.42) * w * 0.26, y + Math.sin(a - 0.42) * w * 0.26);
-      g.lineTo(x + Math.cos(a) * w * 0.4, y + Math.sin(a) * w * 0.4);
-      g.lineTo(x + Math.cos(a + 0.42) * w * 0.26, y + Math.sin(a + 0.42) * w * 0.26); g.fill();
-    }
-  }
-});
-
-/** Chunky basket weave (cockpit pillows). */
-const basket = (base) => tex(128, 0.09, 0.09, (g, n) => {
-  g.fillStyle = base; g.fillRect(0, 0, n, n);
+/** Twill of carbon fibre under clear lacquer: 5 mm tows, a little larger than life so that they read. */
+const twill = () => tex(64, 0.02, 0.02, (g, n) => {
+  g.fillStyle = '#101214'; g.fillRect(0, 0, n, n);
   const w = n / 4;
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    g.fillStyle = (i + j) % 2 ? 'rgba(255,240,220,.22)' : 'rgba(20,12,6,.34)';
-    if ((i + j) % 2) g.fillRect(i * w + 2, j * w + w * 0.2, w - 4, w * 0.6); else g.fillRect(i * w + w * 0.2, j * w + 2, w * 0.6, w - 4);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 4 < 2) {
+    const q = g.createLinearGradient(i * w, 0, (i + 1) * w, 0); q.addColorStop(0, '#1d2023'); q.addColorStop(0.5, '#34383c'); q.addColorStop(1, '#1d2023');
+    g.fillStyle = q; g.fillRect(i * w, j * w, w, w);
   }
-});
-
-/** Big soft loops in cream on blush (cockpit pillows). */
-const loops = (base, ink) => tex(256, 0.5, 0.36, (g, n) => {
-  g.fillStyle = base; g.fillRect(0, 0, n, n); g.strokeStyle = ink; g.lineWidth = 24;
-  for (const [x, y, rx, ry] of [[70, 90, 90, 46], [210, 200, 96, 52], [10, 240, 70, 50], [250, 40, 60, 60]]) { g.beginPath(); g.ellipse(x, y, rx, ry, 0.5, 0, 6.29); g.stroke(); }
 });
 
 export function finishes(M) {
@@ -126,10 +105,11 @@ export function finishes(M) {
     ...M,
     // exterior
     navy: std('hull-navy', { color: P.navy, roughness: 0.22, envMapIntensity: 0.8, ...both }),
+    ledge: std('hull-ledge', { color: 0x4a5a70, roughness: 0.16, envMapIntensity: 1.7 }),       // the sweep under the hull windows, which mirrors the sky
     roof: std('coachroof', { color: P.roof, roughness: 0.3 }),
     band: std('gloss-black', { color: 0x0a0c0f, roughness: 0.12 }),          // window band, hatches, screens' surrounds, appliances
-    // hull windows: nearly black from outside, clear from inside (the same panes, drawn once for each side)
-    hullGlass: flat(std('hull-glass-out', { color: 0x070b0e, roughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, envMapIntensity: 0.8 })),
+    // hull windows and the wrap-round saloon glass: nearly black from outside, clear from inside (the same panes, drawn once for each side)
+    hullGlass: flat(std('hull-glass-out', { color: 0x070b0e, roughness: 0.05, transparent: true, opacity: 0.92, depthWrite: false, envMapIntensity: 0.8 })),
     hullGlassIn: flat(std('hull-glass-in', { color: 0x10181c, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 0.4, side: THREE.BackSide })),
     boot: std('bottom-paint', { color: P.boot, roughness: 0.75 }),
     teak: std('teak-deck', { map: tex(512, 0.44, 1.7, planks(512, 8, P.teak, P.teakSeam, 5, 7, 0.1)), roughness: 0.82 }),
@@ -139,22 +119,24 @@ export function finishes(M) {
         g.beginPath(); g.moveTo(0, 0); g.lineTo(n, n); g.moveTo(n, 0); g.lineTo(0, n); g.stroke();
       }), alphaTest: 0.4, ...both, roughness: 0.9,
     })),
-    spar: std('spar', { color: 0x3a3e43, roughness: 0.45, metalness: 0.55 }),
-    sailbag: std('sail-bag', { color: 0x9a9ea2, roughness: 0.9, ...both }),
+    spar: std('spar', { color: 0x24272b, roughness: 0.4, metalness: 0.45 }),
+    sailbag: std('dark-sailcloth', { color: 0x2b2e31, roughness: 0.85, ...both }),                // stowed sails and their covers
+    carbon: std('carbon', { map: twill(), roughness: 0.22, envMapIntensity: 1.1, ...both }),
     black: std('satin-black', { color: 0x16181a, roughness: 0.5, ...both }),
     hideOut: std('cockpit-hide', { map: cloth(P.hideOut, 6, 0.03), roughness: 0.8 }),
-    weave: std('pillow-weave', { map: basket(P.weave), roughness: 1 }),
-    loops: std('pillow-loops', { map: loops(P.pink, P.cream), roughness: 1 }),
-    table: std('varnish', { roughness: 0.16, map: tex(256, 1.2, 0.5, (g, n) => {
+    table: std('varnish', { roughness: 0.14, envMapIntensity: 0.7, map: tex(256, 1.2, 0.5, (g, n) => {
       const r = rng(31);
       g.fillStyle = P.table; g.fillRect(0, 0, n, n);
-      for (let k = 0; k < 520; k++) { g.fillStyle = r() < 0.6 ? `rgba(34,12,2,${0.06 + r() * 0.14})` : `rgba(236,160,92,${0.04 + r() * 0.12})`; g.fillRect(r() * n - 40, r() * n, n * (0.2 + r()), 1 + r() * 1.5); }
+      for (let k = 0; k < 520; k++) { g.fillStyle = r() < 0.6 ? `rgba(50,18,4,${0.04 + r() * 0.1})` : `rgba(236,160,92,${0.04 + r() * 0.1})`; g.fillRect(r() * n - 40, r() * n, n * (0.2 + r()), 1 + r() * 1.5); }
     }) }),
     // interior
-    wal: std('walnut', { map: wal, roughness: 0.42 }),
-    wal2: std('walnut-2s', { map: wal, roughness: 0.42, ...both }),
+    wal: std('walnut', { map: wal, roughness: 0.42, envMapIntensity: 0.6 }),
+    wal2: std('walnut-2s', { map: wal, roughness: 0.42, envMapIntensity: 0.6, ...both }),
     liner: std('cream-liner', { color: P.liner, roughness: 0.95 }),
     liner2: std('cream-liner-2s', { color: P.liner, roughness: 0.95, ...both }),
+    // deckheads in the hulls: the photographs show them bright white under the downlights, which the viewer's light
+    // alone leaves grey, so they carry a little light of their own
+    deckhead: std('deckhead', { color: 0xf4f1ea, emissive: 0x6e6b66, roughness: 0.9 }),
     wet: std('head-moulding', { color: P.wet, roughness: 0.35 }),
     counter: std('white-lacquer', { color: 0xf3f0ea, roughness: 0.25 }),
     daylight: std('hatch-daylight', { color: 0xdfeaf2, emissive: 0xcfe2f2, emissiveIntensity: 0.9, roughness: 0.4 }),
@@ -168,14 +150,20 @@ export function finishes(M) {
     }) }),
     panel: std('padded-panel', { map: cloth(P.panel, 4, 0.03), roughness: 0.75, ...both }),
     bedding: std('bedding', { map: triangles(P.bed, P.bedPrint, 0.62, 30, 74, 13), roughness: 1 }),
-    pNavy: std('pillow-navy', { map: stars(P.navyPillow, P.print), roughness: 1 }),
-    pTan: std('pillow-tan', { map: stars(P.tanPillow, P.print), roughness: 1 }),
-    pBlue: std('pillow-blue', { map: cloth(P.bluePillow, 8, 0.06), roughness: 1 }),
-    inox: std('brushed-steel', { color: 0xb3a79b, roughness: 0.36, metalness: 0.7 }),
+    inox: std('brushed-steel', { roughness: 0.34, metalness: 0.55, envMapIntensity: 1.2, map: tex(256, 0.9, 0.42, (g, n) => {      // brushed across, with the soft bands a room throws on it
+      const q = g.createLinearGradient(0, 0, 0, n), r = rng(17); for (const [f, c] of [[0, '#b5a898'], [0.25, '#e6dccd'], [0.5, '#b9ab9a'], [0.72, '#d9cdbc'], [1, '#b5a898']]) q.addColorStop(f, c);
+      g.fillStyle = q; g.fillRect(0, 0, n, n);
+      for (let k = 0; k < 500; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(30,20,10,.06)'; g.fillRect(r() * n - 60, r() * n, 60 + r() * n, 1); }
+    }) }),
     looking: std('looking-glass', { color: 0xb9c3c8, roughness: 0.3, metalness: 0.4, envMapIntensity: 0.35 }),
   };
+  // Small painted parts and every printed cloth come from two atlases (atlas.js), one draw call each:
+  // F.ink.* plain colours and F.pic.* pictures (hard), F.cloth.* plain colours and prints (soft).
+  const hard = std('small-parts', { map: draw('hard', P), roughness: 0.42 }), soft = std('cloth-and-rope', { map: draw('soft', P), roughness: 1, ...both });
+  Object.assign(F, { ink: picture('hard', hard, true), pic: picture('hard', hard), cloth: picture('soft', soft) });
   // one material where two names would look the same: every extra one is another draw call
   return Object.assign(F, {
-    navy2: F.navy, black2: F.black, darkGlass: F.band, appliance: F.band, ceramic: F.counter, linen: F.bedding, wood: F.sole, rope: F.sail, walGloss: F.table, wet2: F.liner2,
+    navy2: F.navy, black2: F.black, darkGlass: F.band, appliance: F.band, ceramic: F.counter, linen: F.bedding, wood: F.sole, rope: F.cloth.white, walGloss: F.table, wet2: F.liner2,
+    pNavy: F.cloth.navyStars, pTan: F.cloth.tanStars, pBlue: F.cloth.blue, weave: F.cloth.weave, loops: F.cloth.loops,
   });
 }

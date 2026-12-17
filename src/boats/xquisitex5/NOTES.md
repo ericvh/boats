@@ -1,7 +1,8 @@
 # Xquisite X5 Plus
 
 Owner's version: owner's suite in the starboard hull, two guest cabins to port, 3 cabins and 3 heads.
-Loads at `?boat=xquisitex5`. About 53,000 triangles and 39 materials.
+Loads at `?boat=xquisitex5`. About 133,000 triangles and 36 materials (53,000 and 39 before the detail pass of
+December 2026).
 
 The builder lists the X5 Plus as retired and offers it pre-owned only. Its successor, the X54′ E-PLUS, is a
 separate model in `../xquisitex54/`.
@@ -55,6 +56,8 @@ Sources disagree on one figure: SAIL gives a length of 53 ft, the builder 54′7
 - Saloon door height (top 1.92 m above the floor) and the slope of the saloon side walls
 - Interior door openings: 0.60 m wide and about 1.85 m high in most places
 - Patterns: wood grain, plank layout, quilting and the leaf print on two cushions are drawn to look similar
+- Sizes and positions of the fittings added in December 2026 (taps, basins, mirror cabinets, steps, fans, vents,
+  winches, clutches, furlers): by eye from the photos, not measured
 
 ## Colours
 
@@ -91,12 +94,30 @@ The model therefore **understates** the aft berths by roughly 10 cm in length. M
 ## Left out or simplified
 
 - Doors are open doorways; none are drawn except the saloon's sliding door and window frame.
-- Steps up to the berths are on one side only. The real boat has them on both.
 - Not modelled: dinghy, boarding gate, canvas enclosure, curtains, TV and its lift, washing machine
   (closed cupboard door only), world-map pattern on the escape hatch and table.
 - Not modelled inside: engine rooms, forepeaks, technical spaces. Hatches over them are dark lids.
-- Berth fronts and some cabinet corners are squarer than on the real boat.
+- Some cabinet corners are squarer than on the real boat. Doors and drawers are drawn shut.
+- Not drawn in the heads: waste bin, soap and the like.
 - Sails are furled; running rigging is mostly left out.
+
+## Detail from photos (December 2026)
+
+From the builder's photos of *Aurelia* (page below; numbers are those in the picture file names):
+
+- Outside: helm console with screen, switch panels, throttles and electric winches with rope clutches and coloured
+  lines; mainsail head, headboard and slides at the mast; in-boom furling boom; genoa and staysail furlers with drums;
+  bow tripod, windlass and chain; window frames, vents, hatch hinges and latches, guard rails, step rails.
+- Saloon, galley and nav station: fittings, blinds, step lights.
+- Port heads (26): oak vanity with two doors and an open shelf, cream top, square white basin with a tall tap,
+  mirror cabinet of three doors lit underneath, toilet with flush plate, towel rail, roll holder, vent, ribbed white
+  floor, curved frosted shower screen, rain head and hand shower.
+- Owner's bath (22): long white basin on a three-door vanity with a spout from the wall, mirror cabinet, toilet,
+  teak-topped seat locker with a steel rail, shower door on hinges, floor hatch.
+- Cabins (24, 27): quarter-round oak steps at both corners of each berth, two drawers in the berth front,
+  rounded quilted mattress, socket and switch by the pillows, lip under the lockers, caged fans on the door trims.
+- Ceilings: downlights, panel joints, air outlets, trimmed hatches with pleated blinds.
+- Dressing room and wardrobe (19 to 21): settee cushions, drawers, books on a railed shelf, baskets, vents.
 
 ## Checks made
 
@@ -109,12 +130,18 @@ The model therefore **understates** the aft berths by roughly 10 cm in length. M
   decks, foredeck, both transoms. No holes; the highest step on them is 0.32 m. The step into the forward lounge is 0.35 m.
 - Helm, side decks and stern steps swept with sight lines for gaps and for cabin parts showing on the outside: none.
 - The `.glb` exporter runs on the model (5.4 MB).
+- December 2026, after the detail pass: loads with no console messages; all 16 places and close views of every
+  hull room checked; floor sampled along 7 routes through all hull cabins, heads and the owner's suite, no holes.
+  The sight-line and `.glb` checks above were not repeated.
 - **Not checked:** on a Vision Pro or Quest headset, or by someone who has been aboard.
 
 ## Files
 
-`lines.js` dimensions and hull lines · `hull.js` hulls and decks · `exterior.js` coachroof, cockpit, helm, rig ·
-`interior.js` saloon and cabins · `finishes.js` own materials · `util.js` curved panels · `index.js` places and assembly
+`lines.js` dimensions and hull lines · `hull.js` hulls and decks · `exterior.js` coachroof, cockpit, deck gear ·
+`helm.js` helm console, winches, canvas · `rigging.js` mast, boom, stays, furlers · `interior.js` saloon, galley, nav,
+stairs · `cabins.js` hull cabins, heads, owner's suite · `parts.js` fittings (tube, soft mouldings, taps, toilets,
+fans...) · `atlas.js` one texture for small prints and colours · `finishes.js` own materials · `util.js` curved panels ·
+`index.js` places and assembly
 
 `../xquisitex54/` builds on these modules and swaps in its own parts, so **a change here can change both boats**.
 

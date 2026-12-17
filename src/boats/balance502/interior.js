@@ -1,4 +1,4 @@
-// Saloon, galley, nav station and hull accommodation - three-cabin owner's version:
+// Companionways and hull accommodation - three-cabin owner's version (the saloon is in saloon.js):
 //   starboard hull: owner's suite (berth forward, dressing passage with desk, bathroom aft,
 //                   walk-in locker in the bow)
 //   port hull:      guest cabin forward, separate WC and shower rooms amidships, double aft
@@ -8,9 +8,12 @@
 import * as THREE from 'three';
 import { Y, Dr, sheer, tIn, tLin, roofLow } from './lines.js';
 import { range, uniq } from './hull.js';
-import { BH, CABIN_HATCH } from './exterior.js';
+import { CABIN_HATCH } from './exterior.js';
+import { saloon } from './saloon.js';
 import { CLOTH } from './mats.js';
 import { cushion, drape, panel, turned } from './soft.js';
+import { downlight, cbox, paint, slab, round, decal } from './parts.js';
+import { blinds, picture, vent, switchPlate, wallFan, readingLight, vanityTop, mixer, toilet, floorHatch } from './cabins.js';
 
 const SO = Y.hull, FC = 1.94;             // hull sole; deckhead under the raised foredeck
 const ceil = (s) => sheer(s) - 0.06;      // deckhead under the side decks
@@ -18,106 +21,11 @@ const DOOR = 1.74;                        // top of the hull doorways
 
 export function buildInterior(K, M, X) {
   saloon(K, M, X);
-  portHull(K, M, X);
-  stbdHull(K, M, X);
-}
-
-// ------------------------------------------------------------------ saloon
-
-function saloon(K, M, X) {
-  const y = Y.sole, top = Y.counter, A = BH + 0.04;
-  const cush = (t0, t1, s0, s1, y0, y1, r = 0.05) => K.rbox(t0, t1, s0, s1, y0, y1, X.cream, r);
-  const P = K.side(-1), S = K.side(1);
-  const plinth = (pts) => K.wall(pts, y + 0.02, y + 0.035, 0.01, X.led);
-
-  K.prism([[-1.77, BH], [1.85, BH], [1.85, 8.5], [-1.77, 8.5]], y - 0.05, y, X.weave, { walk: true });
-
-  // dash and side ledges inside the windows (they run over the hull passages)
-  const dash = [[-2.27, 6.92], [-2.27, 8.15], [-2.1, 8.38], [-1.9, 8.52], [0.15, 8.52], [0.15, 8.46], [1.86, 8.46], [1.86, 8.03], [2.45, 8.03],
-    [2.45, A], [2.85, A], [2.87, 7.3], [2.18, 8.53], [0.97, 9.03], [-0.97, 9.03], [-2.18, 8.53], [-2.87, 7.3], [-2.85, A], [-2.35, A], [-2.35, 6.92]];
-  K.prism(dash, Y.ledge - 0.03, Y.ledge, M.liner);
-  P.wallU(2.35, A, 6.92, 1.78, Y.ledge - 0.03, -1, M.liner); S.wallU(2.45, A, 8.03, 1.78, Y.ledge - 0.03, -1, M.liner);
-
-  // --- port: cold counter with the fridge drawers, against the cockpit bulkhead
-  K.box(-2.35, -0.6, A, 6.22, top - 0.04, top, M.counter);
-  K.quad([[-0.64, y, A], [-0.64, y, 6.19], [-0.64, top - 0.04, 6.19], [-0.64, top - 0.04, A]], X.walnut, { face: [1, 0, 0] });
-  K.quad([[-1.77, y, 6.19], [-0.64, y, 6.19], [-0.64, top - 0.04, 6.19], [-1.77, top - 0.04, 6.19]], X.walnut, { face: [0, 0, -1] });
-  for (const t of [-1.72, -1.17]) for (const [a, b] of [[0.1, 0.46], [0.49, 0.84]]) drawer(K, X, M, 's', 6.193, t, t + 0.52, y + a, y + b, -1);
-  plinth([[-0.64, A], [-0.64, 6.19], [-1.77, 6.19]]);
-
-  // --- starboard: U-shaped galley
-  K.prism([[0.4, A], [2.45, A], [2.45, 7.38], [0.74, 7.38], [0.74, 6.84], [1.88, 6.84], [1.88, 6.22], [0.4, 6.22]], top - 0.04, top, M.counter);
-  const g = [[0.44, A], [0.44, 6.19], [1.91, 6.19], [1.91, 6.87], [0.78, 6.87], [0.78, 7.35], [1.85, 7.35]];
-  const face = [[-1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]];
-  g.slice(0, -1).forEach(([t, s], i) => { const [t1, s1] = g[i + 1]; K.quad([[t, y, s], [t1, y, s1], [t1, top - 0.04, s1], [t, top - 0.04, s]], X.walnut, { face: face[i] }); });
-  plinth(g);
-  K.box(0.5, 1.08, 6.185, 6.2, y + 0.18, y + 0.8, M.appliance);                        // oven
-  for (const [a, b] of [[0.1, 0.46], [0.49, 0.84]]) drawer(K, X, M, 's', 6.193, 1.14, 1.82, y + a, y + b, -1);
-  for (const [a, b] of [[0.1, 0.33], [0.36, 0.59], [0.62, 0.84]]) drawer(K, X, M, 's', 6.867, 0.86, 1.82, y + a, y + b, 1);
-  K.box(1.96, 2.4, 6.24, 6.82, top, top + 0.006, M.appliance);                         // hob
-  for (const [t, s] of [[2.07, 6.39], [2.29, 6.39], [2.07, 6.67], [2.29, 6.67]]) K.add(new THREE.TorusGeometry(0.075, 0.003, 4, 28).rotateX(Math.PI / 2).translate(t, top + 0.007, -s), M.steel);
-  K.box(1.46, 1.9, 5.74, 6.14, top, top + 0.004, M.steel); K.box(1.49, 1.87, 5.77, 6.11, top + 0.004, top + 0.006, M.appliance); // sink
-  K.box(0.92, 1.38, 5.74, 6.14, top, top + 0.005, M.appliance);                        // drying rack
-  for (let i = 0; i < 9; i++) K.box(0.95 + i * 0.05, 0.96 + i * 0.05, 5.77, 6.11, top + 0.005, top + 0.014, M.steel);
-  K.pipe([[1.68, top, 5.66], [1.68, top + 0.32, 5.66], [1.68, top + 0.38, 5.74], [1.68, top + 0.33, 5.84], [1.68, top + 0.2, 5.85]], 0.012, M.black);
-
-  // --- nav station at the windscreen, starboard of centre
-  const dk = y + 0.74;
-  K.box(0.15, 1.86, 8.03, 8.47, dk - 0.035, dk, M.counter);
-  K.box(0.17, 1.1, 8.06, 8.45, dk - 0.14, dk - 0.035, X.walnut);
-  K.box(1.12, 1.85, 8.06, 8.45, y, dk - 0.035, X.walnut);
-  for (const [a, b] of [[0.06, 0.34], [0.37, 0.66]]) drawer(K, X, M, 's', 8.057, 1.16, 1.81, y + a, y + b, 1);
-  K.quad([[0.15, y, 8.46], [1.12, y, 8.46], [1.12, dk, 8.46], [0.15, dk, 8.46]], X.walnut, { face: [0, 0, 1] });
-  K.quad([[0.15, dk, 8.46], [1.86, dk, 8.46], [1.86, Y.ledge - 0.03, 8.46], [0.15, Y.ledge - 0.03, 8.46]], M.liner, { face: [0, 0, 1] });
-  K.box(0.22, 1.8, 8.43, 8.455, dk + 0.05, dk + 0.3, M.black);
-  for (const [a, b] of [[0.26, 0.62], [0.68, 1.04], [1.1, 1.28], [1.32, 1.5], [1.54, 1.76]]) K.quad([[a, dk + 0.08, 8.428], [b, dk + 0.08, 8.428], [b, dk + 0.27, 8.428], [a, dk + 0.27, 8.428]], M.appliance, { face: [0, 0, 1], screen: a < 0.5 ? 'chart' : a < 1 ? 'wind' : 'num' });
-  K.box(0.142, 0.158, 8.03, 8.52, y, Y.ledge - 0.03, X.walnut);                        // end panel between desk and lounge
-  // chair, tucked in: the way to the owner's stairs runs behind it
-  K.rbox(0.42, 0.88, 7.9, 8.32, y + 0.44, y + 0.48, M.gel, 0.02); K.rbox(0.42, 0.88, 7.87, 7.91, y + 0.5, y + 0.78, M.gel, 0.02);
-  for (const [t, s] of [[0.46, 7.92], [0.84, 7.92], [0.46, 8.28], [0.84, 8.28]]) K.rod([t, y, s], [0.65 + (t - 0.65) * 0.7, y + 0.45, 8.1 + (s - 8.1) * 0.7], 0.012, M.black);
-  for (const t of [0.45, 0.85]) K.rod([t, y + 0.46, 7.92], [t, y + 0.52, 7.89], 0.012, M.gel);
-
-  // --- lounge to port on its low platform
-  const pf = y + 0.14;
-  K.prism([[-2.25, 6.9], [0.15, 6.9], [0.15, 8.52], [-1.9, 8.52], [-2.25, 8.15]], y, pf, X.lounge, { walk: true });
-  K.quad([[-1.77, y, 6.895], [0.15, y, 6.895], [0.15, pf - 0.02, 6.895], [-1.77, pf - 0.02, 6.895]], X.walnut, { face: [0, 0, 1] });
-  K.quad([[0.155, y, 6.9], [0.155, y, 8.46], [0.155, pf - 0.02, 8.46], [0.155, pf - 0.02, 6.9]], X.walnut, { face: [1, 0, 0] });
-  plinth([[-1.77, 6.89], [0.16, 6.89], [0.16, 8.05]]);
-  cush(-2.22, -1.62, 6.94, 8.1, pf + 0.02, pf + 0.28); cush(-2.02, -1.6, 6.94, 7.9, pf + 0.28, pf + 0.43);
-  cush(-1.95, 0.13, 7.88, 8.45, pf + 0.02, pf + 0.28); cush(-2.02, 0.13, 7.86, 8.3, pf + 0.28, pf + 0.43);
-  cush(-0.52, 0.13, 6.92, 7.9, pf + 0.02, pf + 0.43);                                 // chaise
-  cush(-2.25, -2.02, 6.94, 8.12, pf + 0.2, 2.03); cush(-1.88, 0.14, 8.28, 8.5, pf + 0.2, 2.03);
-  K.prism([[-2.25, 8.05], [-2.02, 8.05], [-1.8, 8.28], [-1.8, 8.5], [-1.9, 8.5], [-2.1, 8.36], [-2.25, 8.15]], pf, 2.02, X.cream);
-  cush(-2.22, -1.62, 6.92, 7.06, pf + 0.3, pf + 0.62);
-  K.wall([[-2.27, 6.92], [-2.27, 8.15], [-2.1, 8.38], [-1.9, 8.52], [0.15, 8.52]], 1.9, Y.ledge - 0.02, 0.012, M.liner);
-  K.rbox(-1.48, -0.66, 7.12, 7.68, pf + 0.46, pf + 0.5, X.walnut, 0.015);             // table
-  K.rod([-1.07, pf, 7.4], [-1.07, pf + 0.46, 7.4], 0.05, M.black, { seg: 14 }); K.rod([-1.07, pf, 7.4], [-1.07, pf + 0.02, 7.4], 0.2, M.black, { seg: 22 });
-
-  // cushions, the throw across the chaise, a basket on the table and a vase on the ledge, as photographed
-  const st = pf + 0.43;
-  cushion(K, X, CLOTH.rust, [-1.71, st + 0.24, 8.13], 0.5, 0.5, 0.16, 160, 0.3);
-  cushion(K, X, CLOTH.orange, [-1.0, st + 0.135, 8.15], 0.42, 0.28, 0.13, 183, 0.35, 0.08);
-  cushion(K, X, CLOTH.rust, [-0.22, st + 0.26, 8.11], 0.56, 0.54, 0.17, 192, 0.35);
-  const over = [[-0.537, -0.16], [-0.534, -0.05], [-0.5, 0.004], [-0.2, 0.006], [0.1, 0.004], [0.136, -0.04], [0.143, -0.18], [0.146, -0.34]];
-  drape(K, X, CLOTH.throwStripe, over.map(([t, h]) => [[t, st + h, 7.16], [t, st + h, 7.36], [t, st + h, 7.56]]));
-  const fr = []; over.slice(0, -1).forEach(([t, h], i) => { const [t1, h1] = over[i + 1], n = Math.max(3, Math.round(Math.hypot(t1 - t, h1 - h) / 0.018)); for (let k = 0; k < n; k++) fr.push([t + ((t1 - t) * k) / n, st + h + ((h1 - h) * k) / n]); });
-  drape(K, X, CLOTH.orange, fr.map(([t, h], i) => [[t, h, i % 2 ? 7.1 : 7.15], [t, h, 7.165]]));     // fringe
-  turned(K, X, CLOTH.basket, [-1.0, pf + 0.5, 7.5], [[0.08, 0], [0.095, 0.05], [0.09, 0.1], [0.05, 0.118], [0.015, 0.125], [0, 0.15]]);
-  turned(K, X, CLOTH.basket, [-1.2, Y.ledge, 8.62], [[0.05, 0], [0.08, 0.06], [0.07, 0.12], [0.035, 0.18], [0.03, 0.23], [0, 0.23]]);
-
-  for (const [t, s] of [[-1.6, 6.0], [-0.1, 6.0], [1.5, 6.0], [-1.6, 6.8], [1.5, 6.8], [-1.3, 8.0], [0, 8.1], [1.2, 8.0]]) {
-    const z = roofLow(t, s); K.box(t - 0.04, t + 0.04, s - 0.04, s + 0.04, z - 0.01, z + 0.004, M.lamp);
-  }
-
   stairs(K, M, X, -1, 6.24, 6.9, [1.77, 1.77], [2.0, 1.89], [2.25, 2.13], [2.47, 2.47], 2.35);
   stairs(K, M, X, 1, 7.4, 8.01, [1.85, 1.85], [1.97, 2.08], [2.21, 2.12], [2.28, 2.34], 2.45);
-}
-
-/** Cabinet front let into a face at constant s ('s') or t ('t'): a thin dark reveal and a panel. dir = +1 faces aft, -1 forward. */
-function drawer(K, X, M, axis, at, a, b, y0, y1, dir) {
-  const f = dir > 0 ? [0, 0, 1] : [0, 0, -1], d = dir > 0 ? -1 : 1;
-  const q = (m, at2, i) => K.quad([[a + i, y0 + i, at2], [b - i, y0 + i, at2], [b - i, y1 - i, at2], [a + i, y1 - i, at2]], m, { face: f });
-  q(M.black, at + d * 0.003, 0); q(X.walnut, at + d * 0.006, 0.008);
+  portHull(K, M, X);
+  stbdHull(K, M, X);
+  blinds(K, M);
 }
 
 /**
@@ -207,12 +115,18 @@ function tools(K, M, X, sd) {
     doors(u, list, y0, y1, dir = -1) {
       for (const s of list) H.box(u + dir * 0.001, u + dir * 0.004, s - 0.003, s + 0.003, y0, y1, M.black);
     },
-    lamp(u, s, y) { const z = y ?? ceil(s); H.box(u - 0.04, u + 0.04, s - 0.04, s + 0.04, z - 0.012, z - 0.002, M.lamp); },
+    lamp(u, s, y) { downlight(K, M, sd * u, s, y ?? ceil(s), 0.036); },          // round, in a steel ring (gallery nos. 3, 29, 31)
     basin(u0, u1, s0, s1, y, tapOut = true) {
       H.rbox(u0, u1, s0, s1, y - 0.01, y + 0.07, M.ceramic, 0.03);
       H.quad([[u0 + 0.03, y + 0.072, s0 + 0.03], [u1 - 0.03, y + 0.072, s0 + 0.03], [u1 - 0.03, y + 0.072, s1 - 0.03], [u0 + 0.03, y + 0.072, s1 - 0.03]], M.wet, { face: [0, 1, 0] });
       const sm = (s0 + s1) / 2, ut = tapOut ? u1 + 0.03 : u0 - 0.03, d = tapOut ? -0.13 : 0.13;
       H.rod([ut, y, sm], [ut, y + 0.17, sm], 0.011, M.steel); H.rod([ut, y + 0.17, sm], [ut + d, y + 0.15, sm], 0.011, M.steel);
+    },
+    /** Vanity: walnut cabinet from u0 to the lining, moulded top with the basin in it, mixer behind, dark toe kick lit from under. */
+    vanity(u0, s0, s1, sink, tapU, doors) {
+      T.unit(u0, s0, s1, SO, 0.75, X.walnut, null); T.doors(u0, doors, SO + 0.08, 0.7);
+      vanityTop(K, M, sd, u0, s0, s1, 0.75, sink); mixer(K, M, sd, tapU, (sink[2] + sink[3]) / 2, 0.75, Math.min(0.12, tapU - (sink[0] + sink[1]) / 2));
+      H.wallU(u0 - 0.003, s0 + 0.01, s1 - 0.01, SO, SO + 0.065, -1, M.black); H.wallU(u0 - 0.004, s0 + 0.01, s1 - 0.01, SO + 0.058, SO + 0.066, -1, X.led);
     },
     showerHead(u, s, y0) {
       H.rod([u, y0 + 0.9, s], [u, ceil(s) - 0.12, s], 0.01, M.steel);
@@ -254,7 +168,7 @@ function forwardCabin(K, M, X, T, sd, closet) {
   // walls
   H.wallU(0.47, s0, 11.6, B, FC, 1, M.liner);
   T.bulk(s0, [...[SO, 0.1, 0.35, 0.6, 0.9].map((y) => [inner(s0, y) - 0.02, y]), [0.47, 0.9], [0.47, FC]], M.liner2, [[2.47, 3.1, DOOR]]);
-  H.wallS(11.16, 0.47, 1.9, B, FC, -1, X.walnut); H.box(1.18, 1.186, 11.15, 11.158, B, FC, M.black);
+  H.wallS(11.16, 0.47, 1.9, B, B + 0.3, -1, X.walnut); H.wallS(11.16, 0.47, 1.9, B + 0.3, FC, -1, M.liner);   // white above the berth (gallery nos. 4, 31)
   H.quad([[1.9, B, 11.16], [2.3, B, 11.6], [2.3, FC, 11.6], [1.9, FC, 11.16]], M.liner, { face: [1, 0, 1] }); // overlaps the bow skin so no slit shows
   const fp = []; for (let k = 0; k <= 6; k++) { const y = SO + ((ceil(s1) - SO) * k) / 6; fp.push([inner(s1, y) - 0.02, y]); }
   T.bulk(s1, fp, M.liner2, closet ? [[2.66, 3.06, 1.7]] : []);
@@ -278,8 +192,14 @@ function forwardCabin(K, M, X, T, sd, closet) {
     H.quad([[ua, ya, sa], [ub, yb, sb], [ub, B + 0.02, sb], [ua, B + 0.02, sa]], X.walnut, { face: [0.4, 0, e ? -1 : 1] });
   }));
   H.wallU(2.5, 9.655, 10.705, SO, B + 0.02, 1, X.walnut);
-  for (const y of [0.2, 0.52]) H.box(2.501, 2.504, 9.66, 10.7, y - 0.004, y + 0.004, M.black);
-  T.doors(2.5, [10.18], SO + 0.06, B, 1);
+  for (const y of [0.26, 0.6, 0.928]) H.box(2.5, 2.507, 9.66, 10.7, y - 0.006, y + 0.006, M.black);   // three full-width drawers, finger gap under the band (gallery nos. 3, 29, 35)
+  H.box(2.5, 2.507, 9.66, 10.7, SO, SO + 0.05, M.black);
+  // bedside boxes either side of the head, each with an open cubby facing the pillows, and a reading light above
+  for (const [a, b, f] of [[9.17, 9.315, 1], [11.045, 11.16, -1]]) {
+    cbox(K, sd * 0.475, sd * 0.93, a, b, B + 0.29, B + 0.5, X.walnut, 0.01);
+    H.wallS(f > 0 ? b + 0.001 : a - 0.001, 0.53, 0.87, B + 0.33, B + 0.46, f, M.black);
+    readingLight(K, M, [sd * 0.72, B + 0.7, f > 0 ? 9.162 : 11.158], [sd * 0.15, -0.55, f]);
+  }
 
   // steps up to the berth deck, either side
   const step = (a, b, us) => {
@@ -304,6 +224,13 @@ function forwardCabin(K, M, X, T, sd, closet) {
   H.rbox(ui(11.7, 0.36) + 0.02, (closet ? 2.6 : tLin(11.7, 0.36)) - 0.02, 11.4, s1 - 0.02, 0.34, 0.46, X.cream, 0.04);
 
   T.lamp(2.85, 9.6); T.lamp(2.9, 10.9); T.lamp(1.0, 9.6, FC); T.lamp(1.0, 10.8, FC);
+
+  // on the walls: a picture beside the door, vents high up, a switch plate, the fan over the window (gallery nos. 3, 4, 29, 31)
+  picture(K, M, X, closet ? 'hills' : 'rocks', sd, s0, closet ? 1.75 : 1.85, closet ? 2.35 : 2.25, closet ? 1.3 : 1.22, closet ? 1.633 : 1.62, 1);
+  if (!closet) picture(K, M, X, 'sunset', sd, s1, 2.75, 3.05, 0.95, 1.385, -1);
+  vent(K, M, X, sd, s1, 2.3, 2.52, 1.56, 1.67, -1); vent(K, M, X, sd, 11.16, 1.18, 1.42, 1.66, 1.78, -1);
+  switchPlate(K, M, X, 'rockers', sd, s0, 2.38, 1.2, 1);
+  if (!closet) wallFan(K, M, X, sd, 9.9, 1.68);
 }
 
 // -------------------------------------------------------------- port: guests
@@ -319,7 +246,8 @@ function portHull(K, M, X) {
   const w = [2.45, 3.05, 1.3, 1.6];
   T.bulk(3.05, [[2.02, B - 0.03], [1.9, 0.82], [1.9, ceil(3.05)]], M.liner2, [[w[0], w[1], w[3], w[2]]], false); T.reveal(3.0, 3.05, ...w);
   H.floor(2.0, 3.66, 3.05, 5.34, B, X.walnut, { walk: false });
-  H.rbox(2.02, 3.56, 3.1, 5.32, B, B + 0.2, M.linen, 0.05);
+  for (const [a, b] of [[2.02, 2.775], [2.825, 3.56]]) H.rbox(a, b, 3.1, 5.32, B, B + 0.2, M.linen, 0.05);
+  slab(K, 'sy', round([[3.12, B + 0.02], [5.31, B + 0.02], [5.31, B + 0.34], [5.02, B + 0.25], [3.12, B + 0.25]], 0.03, 2), -2.815, -2.785, X.walnut, { bevel: 0.006, steps: 1 }); // board between the berths (gallery no. 34)
   for (const [a, b] of [[2.06, 2.72], [2.87, 3.53]]) {                                  // photographed made up as two singles
     drape(K, X, CLOTH.plaid, [a, (a + b) / 2, b].map((u) => [[-u, B + 0.207, 4.45], [-u, B + 0.209, 4.8], [-u, B + 0.207, 5.15]]));
     cushion(K, X, CLOTH.navy, [-(a + b) / 2, B + 0.35, 3.62], 0.52, 0.34, 0.13, 0, 0.6);
@@ -331,6 +259,9 @@ function portHull(K, M, X) {
   T.bulk(5.335, [[2.2, SO], [2.05, B + 0.01]], X.walnut2); 
   T.bulk(5.36, [[2.2, SO], [1.97, 0.38], [1.9, 0.82], [1.9, ceil(5.36)]], M.liner2, [[2.4, 3.22, DOOR]]);
   T.lamp(2.7, 3.4); T.lamp(3.2, 4.8);
+  for (let k = 0; k < 6; k++) paint(H.box(2.2, 2.204, 3.7, 4.1, 1.42 + k * 0.035, 1.432 + k * 0.035, X.deco), 'louvre');   // louvred locker door
+  H.quad([[2.17, 1.199, 3.06], [2.19, 1.199, 3.06], [2.19, 1.199, 5.33], [2.17, 1.199, 5.33]], X.led, { face: [0, -1, 0] });   // strip light under the lockers
+  wallFan(K, M, X, -1, 5.22, 1.6);
 
   // --- passage, s 5.36..9.16
   T.floor(2.15, 5.33, 9.16);
@@ -345,9 +276,10 @@ function portHull(K, M, X) {
   // --- guest WC, s 5.95..7.03 (sliding door from the passage)
   T.partition(2.9, 5.95, 7.05, M.liner, M.liner, [6.5, 6.97]);
   T.bulk(5.96, [[2.9, SO], [2.9, ceil(5.96)]], M.liner2); T.bulk(7.04, [[2.9, SO], [2.9, ceil(7.04)]], M.liner2);
-  H.rbox(3.0, 3.38, 6.0, 6.46, SO, SO + 0.42, M.ceramic, 0.09); H.rbox(2.98, 3.4, 5.97, 6.1, SO + 0.1, SO + 0.46, M.ceramic, 0.04);
-  T.unit(3.45, 5.98, 7.02, SO, 0.75, X.walnut, M.counter); T.doors(3.45, [6.5], SO + 0.08, 0.7);
-  T.basin(3.5, 3.72, 6.52, 6.92, 0.75);
+  toilet(K, M, X, -1, 3.19, 5.961, SO, [0, 1]);
+  T.vanity(3.45, 5.98, 7.02, [3.49, 3.63, 6.52, 6.92], 3.665, [6.5]);
+  decal(K, X, 'wc', [-3.4465, 0.48, 6.56], [-3.4465, 0.48, 6.7], [-3.4465, 0.58, 6.7], [-3.4465, 0.58, 6.56]);        // flush plate on the vanity (gallery no. 33)
+  K.side(-1).box(3.52, 3.8, 6.0, 6.47, 1.06, 1.085, X.walnut);                                                          // shelf under the window
   T.unit(3.64, 6.5, 7.02, 1.02, null, X.mirror, null); H.ceil(3.64, 3.9, 6.5, 7.02, 1.02, X.walnut);
   T.lamp(3.2, 6.3);
 
@@ -358,10 +290,10 @@ function portHull(K, M, X) {
   T.partition(2.9, 7.76, 9.14, M.liner, M.liner, [8.0, 8.45]);
   T.bulk(7.77, [[2.9, SO], [2.9, ceil(7.77)]], M.liner2); T.bulk(9.12, [[2.9, SO], [2.9, ceil(9.12)]], M.liner2);
   H.floor(2.915, 3.45, 7.78, 9.11, SO + 0.012, M.wet);
-  T.unit(3.45, 7.79, 9.1, SO, 0.75, X.walnut, M.counter); T.doors(3.45, [8.2, 8.65], SO + 0.08, 0.7);
-  T.basin(3.48, 3.7, 7.92, 8.32, 0.75);
+  T.vanity(3.45, 7.79, 9.1, [3.47, 3.58, 7.94, 8.32], 3.612, [8.2, 8.65]);
   H.rod([3.2, ceil(8.8) - 0.03, 8.8], [3.2, ceil(8.8) - 0.015, 8.8], 0.1, M.steel, { seg: 18 }); T.showerHead(3.0, 9.08, SO);
   T.lamp(3.2, 8.2); T.lamp(2.6, 5.65); T.lamp(2.6, 7.4); T.lamp(2.6, 8.6);
+  floorHatch(K, X, -1, 2.42, 2.84, 7.12, 7.62, SO); floorHatch(K, X, -1, 2.42, 2.84, 8.58, 9.05, SO);
 
   forwardCabin(K, M, X, T, -1, false);
 }
@@ -390,12 +322,17 @@ function stbdHull(K, M, X) {
   T.bulk(4.28, [[2.24, SO], [2.24, 1.72]], M.showerGlass, [[2.55, 3.1, 1.68]], false);
   H.rod([2.24, 1.72, 4.28], [3.75, 1.72, 4.28], 0.012, M.steel); H.rod([3.06, 0.8, 4.25], [3.06, 1.0, 4.25], 0.01, M.steel);
   T.showerHead(2.26, 3.75, pan);
-  H.rbox(2.36, 2.78, 4.56, 4.94, SO, SO + 0.42, M.ceramic, 0.09); H.rbox(2.23, 2.42, 4.54, 4.96, SO + 0.02, SO + 0.46, M.ceramic, 0.04);
-  T.unit(3.17, 4.33, 5.35, SO, 0.75, X.walnut, M.counter); T.doors(3.17, [4.67, 5.01], SO + 0.08, 0.7);
-  T.basin(3.24, 3.5, 4.55, 5.05, 0.75);
+  toilet(K, M, X, 1, 2.221, 4.75, SO, [1, 0]);
+  decal(K, X, 'wc', [2.2225, 0.62, 4.68], [2.2225, 0.62, 4.82], [2.2225, 0.72, 4.82], [2.2225, 0.72, 4.68]);
+  T.vanity(3.17, 4.33, 5.35, [3.25, 3.52, 4.48, 5.14], 3.62, [4.67, 5.01]);                                       // long trough basin (gallery no. 37)
+  for (const y of [0.22, 1.32]) cbox(K, 3.085, 3.125, 4.27, 4.29, y, y + 0.075, M.steel, 0.004);                      // glass door hinges
+  K.rod([2.54, 0.85, 4.275], [2.54, 1.25, 4.275], 0.008, M.steel, { seg: 6 });
+  cbox(K, 2.66, 2.74, 3.61, 3.69, Y.pan, Y.pan + 0.004, M.steel, 0.002);                                            // drain
+  cbox(K, 2.4, 3.1, 3.056, 3.116, 1.625, 1.695, M.gel, 0.012);                                                      // blind over the aft window
   T.unit(3.58, 4.33, 5.35, 1.05, null, X.mirror, null); H.ceil(3.58, 3.9, 4.33, 5.35, 1.05, X.walnut); T.doors(3.58, [4.67, 5.01], 1.06, 1.72);
   T.bulk(5.38, [[2.2, SO], [2.2, ceil(5.38)]], M.liner2, [[2.5, 3.08, DOOR]]);
   T.lamp(2.6, 3.6, up); T.lamp(2.9, 4.6); T.lamp(2.9, 5.15);
+  K.side(1).box(3.555, 3.6, 4.33, 5.35, 1.03, 1.055, X.walnut);                                                      // walnut ledge under the mirror
 
   // --- dressing passage, s 5.38..9.16
   T.floor(2.15, 5.38, 9.16);
@@ -417,6 +354,9 @@ function stbdHull(K, M, X) {
   H.sheet(7.77, [[3.17, 0.75], [3.17, ceil(7.77)], [tLin(7.77, 1.8) + 0.02, ceil(7.77)], [tLin(7.77, 1.3) + 0.02, 1.3], [tLin(7.77, 0.75) + 0.02, 0.75]], M.liner2);
   T.unit(3.17, 8.47, 9.14, SO, null, X.walnut, null); T.doors(3.17, [8.8], SO + 0.08, 1.75);
   T.lamp(2.8, 5.8); T.lamp(2.8, 6.9); T.lamp(2.8, 8.4);
+  picture(K, M, X, 'tree', 1, 5.38, 3.2, 3.48, 1.0, 1.378, 1);                                                      // gallery no. 36
+  for (const [a, b] of [[5.38, 6.0], [6.0, 6.6], [6.6, 7.395]]) for (let k = 0; k < 6; k++) paint(K.box(2.4505, 2.455, a + 0.06, b - 0.06, 0.56 + k * 0.05, 0.572 + k * 0.05, X.deco), 'louvre');
+  floorHatch(K, X, 1, 2.55, 3.08, 6.75, 7.25, SO); floorHatch(K, X, 1, 2.55, 3.08, 8.55, 9.0, SO);
 
   forwardCabin(K, M, X, T, 1, true);
 

@@ -17,17 +17,56 @@ The builder's other galley is modelled as a second boat, `windelo54l`: see
 forward part of the starboard hull, forward cockpit and finishes, all in this folder. What depends on
 the galley is in `saloon.js` and `aftcabin.js`, once here and once in `../windelo54l/`; `index.js` holds
 each version's cockpit doors, stairs and places, and `assemble.js` puts a version together. A change to
-any other file here changes both boats.
+any other file here changes both boats. Small parts (winches, cleats, taps, lamps, cushions) are in
+`bits.js`, joinery and berths in `furniture.js`, and every small printed or coloured thing draws from one
+generated texture, `atlas.js`, so they cost a single material.
+
+## Detail added from photos (December 2026)
+
+Two passes, the second finishing the first. Triangles went from 61,871 to **117,246**; materials stayed at **38**.
+
+- **Deck and hull:** mooring cleats, rubbing strake on the transoms, a dark line under the sheer; stanchion bases, gates with pelican hooks and black rail
+  pieces; flush hatches with frames, smoked panes and catches; trampoline webbing and lacing; self-tacking track;
+  life-raft canister; sunbathing cushions; cockpit floor lids with ring-pulls; lifting arms and tackles of the
+  after platform; folding swim ladder; rubber pads on the transom; nav and stern lights; non-skid panels with margins.
+- **Rig:** halyards and reefs in coloured braid, mast winches, blocks at the foot, radar and steaming light,
+  masthead wind wand and VHF whip, spreaders with tips, chainplates and rigging screws, furler drum and cage,
+  mainsail bag with zip and lazy jacks, mainsheet tackle. The furled gennaker shows mostly its dark UV strip,
+  as on *ZIG-ZIG*.
+- **Superstructure and cockpits:** solar film panels with margins, mainsheet beam and grab rails, door tracks,
+  handles and lock, drains, lamps, speakers and floodlights under the overhang; in the forward cockpit seamed
+  cushions, five-spoke wheels, instrument pods, plotter arm, throttles, four winches with clutches, coloured
+  lines and a rope bag, push-buttons, rolled clear blinds.
+- **Saloon, chart table and galley:** cushions with piping, striped backs on flip-over brackets, loose cushions,
+  pedestal table legs, place mats; chart desk with leather inset and raised lip, switch panels, handset, screen;
+  cabinet fronts with dark reveals and the slanted finger slots of the real doors, quartz tops with rounded
+  edges, recessed sinks, mixer, induction hob, oven, fridge, sockets, things on the worktop.
+- **Cabins and bathrooms:** mattresses with seams, sheets, quilted throws, pillows, lit walnut ledges, reading
+  lamps, fans, sockets, hatches seen from below, blinds, portlights, books and shelves, washing machine;
+  vanity with black bowl and wall mixer, mirror cabinet, shower with rain head, hand shower, seat and a round
+  mirror on its glass door, toilets with flush panels, towels and bottles.
+- **Finishes:** mirrors carry a soft painted impression of a white room with a diagonal sheen (bright, as in
+  the bathroom photo) instead of plain grey; throws are stitched in squares; extinguishers have their label.
+
+**Photos used** (the first pass did not record which photo each part came from; these are the pages it and
+the second pass opened): the Blue Wave photos on the builder's page (saloon and galley, forward cockpit,
+nacelle, chart table, owner's cabin, both guest cabins, bathroom, drone view), the builder's guided-tour and
+owner-interview posts, the *Svag & Co* listing on the builder's site, the 360-degree tour, the Cruising World,
+Boatnews and Yacht Insider reviews, and the *Apollo* and *ZIG-ZIG* photos on justcatamarans.net (URLs below).
+
+**Estimated, not seen in a photo:** what stands on worktops and shelves, the books, the bottles; the laundry and
+the guest shower's fittings; positions of the deck lights, speakers and push-buttons; the colours of the lines.
 
 ## Status
 
-Checked on 16 December 2026 in the viewer, in a desktop browser. **Not tried in a headset.** The model
-was briefly converted to the L-shaped galley and then restored. The restored boat has the same triangles
-as the one checked below, except two ceiling lamps by the stairs, moved 20 cm.
+Checked on 16 December 2026 with the offline renderer (same lighting as the viewer): all 15 places and the
+outside views, console clean, five walking routes (cockpit to both hulls, through both hulls, saloon to the
+forward cockpit) without holes or steps. **Not tried in a headset.** The table below is from the first check,
+before the detail was added; the walkable area has not changed since.
 
 | Check | Result |
 | --- | --- |
-| Loads, console clean | Yes: about 62,000 triangles, 38 materials |
+| Loads, console clean | Yes: 117,246 triangles, 38 materials (was about 62,000) |
 | Places | All 15 stood at and looked at; nine screenshots in `docs/windelo54/`. After restoring: the saloon, galley, cockpit doors and starboard after cabin looked at again, and all 15 still reachable on foot from the cockpit (tested on the walk mesh with the viewer's step rule) |
 | Walking | 12 routes walked with the viewer's own movement code: from the aft cockpit to the galley, every cabin, the toilets and showers, the wheels, the foredeck and trampoline, along the side deck to the bow, and down both transoms. Done before the finishes were changed; the walkable area has not changed since |
 | Walls | Six attempts to walk through walls, glass, furniture or off the deck were all stopped |
@@ -114,10 +153,9 @@ Photos depend on their lighting, so treat these as a close match, not a paint co
   roof and windscreen) follows photos and the brochure text. The step sizes are estimated.
 - A tall cupboard in the owner's bathroom stands where the plan shows an unlabelled square.
 - Left out: dinghy, propellers and drives, engine rooms, sail locker and crash compartment
-  interiors, round portholes on the inner hull sides, loose canvas, electronics detail, and
-  access to the roof.
-- Mirrors have a soft sheen and do not reflect the room. A true mirror here reflects only the sky,
-  which looks like a hole in the wall.
+  interiors, loose canvas, and access to the roof.
+- Mirrors do not reflect the room: they show a fixed, painted impression of one. A true mirror here
+  reflects only the sky, which looks like a hole in the wall.
 - Hull windows are dark from outside and lightly tinted from inside. The real tint is not known.
 - On deck, the walking route ducks under the roof edge and passes close to the shrouds.
 
@@ -137,7 +175,11 @@ Photos depend on their lighting, so treat these as a close match, not a paint co
 - https://www.multihulls-world.com/technical-specifications/windelo-catamaran/new-windelo-54 (introduction only, paywalled)
 - https://www.sail-world.com/news/256759/Introducing-the-Windelo-54-Adventure-B-Cube
 - https://sailwiki.com/?p=13103
-- https://justcatamarans.net/catamaran-listing/windelo-54-apollo/
+- https://justcatamarans.net/catamaran-listing/windelo-54-apollo/ (and its *ZIG-ZIG* photo: https://justcatamarans.net/wp-content/uploads/2024/01/2021-Windelo-54-ZIG-ZIG-15.jpg)
+- https://windelo-catamaran.com/en/windelo-blog/guided-tour-of-the-new-windelo-54-yachting
+- https://windelo-catamaran.com/en/2024-windelo-54-for-sale-svag-co-eco-conscious-performance-catamaran
+- https://www.boatnews.com/story/40852/windelo-54-a-cruising-catamaran-that-does-nothing-like-the-others
+- https://www.theyachtinsider.com/post/windelo-54-yachting-sustainable-sophistication-of-the-new-windelo-54-sailing-catamaran
 
 No builder drawings, photos or 3D assets are stored in this project.
 

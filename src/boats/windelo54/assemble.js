@@ -14,6 +14,8 @@ import { range } from './util.js';
 import { finishes } from './finishes.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
+import { buildRig } from './rig.js';
+import { buildDeck } from './deck.js';
 import { buildNacelle } from './nacelle.js';
 import { buildCabins } from './cabins.js';
 
@@ -21,6 +23,8 @@ export function assemble(M, V) {
   const K = new Kit(), W = finishes();
   buildHulls(K, M, W);
   buildExterior(K, M, W, V);
+  buildRig(K, M, W);
+  buildDeck(K, M, W);
   buildNacelle(K, M, W, V);
   buildCabins(K, M, W, V);
   const out = K.build();

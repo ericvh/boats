@@ -329,15 +329,23 @@ not the builder's CAD.
   photographs. The bench length and plancha position are measured from a stern
   photograph (about ±10 cm): the plan shows a gap between the two, the boat
   does not have one.
-  The boat in that tour is the five-cabin Maestro, so the owner's lounge, desk
-  and forward bathroom of the Full Maestro are modelled from the plan alone.
+  The boat in that tour is the five-cabin Maestro, so the desk, wardrobes and
+  forward bathroom of the Full Maestro are modelled from the plan alone; the
+  owner's lounge sofa follows a review photograph of a Maestro owner's hull.
+- **Detail from press and review photographs** (sources in `lines.js`): helm
+  wheel and instrument pod, winches, clutches and lines, cockpit cushions and
+  table, hardtop lights, the masthead, spreaders, lazy bag and a radar dome,
+  galley fronts and hob, cabin headboards and reading lights, saloon ceiling
+  lights. The heads follow a photograph of the later FP51. Wheel spokes, the
+  masthead fittings, the anchor and how the lines are led are estimated.
 - **Estimated, not published**: the hull section shape below the deck edge, and
   with it the exact floor width in the hull cabins (the modelled cabin soles are
   somewhat narrower than the plans suggest); the height of the cabin sole
   relative to the waterline; how deep the berth-head alcoves are under the
   saloon and cockpit seating; headroom in the hull passages beside the saloon.
 - **Not modelled**: keels, rudders and anything below the waterline; inside
-  doors (doorways are left open); the aft-cabin hatches are shown closed; davits, helm bimini, electronics; soft furnishings
+  doors (doorways are left open); the aft-cabin hatches are shown closed; davits, helm bimini, electronics
+  other than the screens, instrument pod and radar dome; soft furnishings
   beyond cushions, curtains and bedding; engine rooms and forepeak lockers.
 - **Finishes** use colours measured from the tour photographs (a patch of
   each surface, corrected for lighting against a white surface in the same

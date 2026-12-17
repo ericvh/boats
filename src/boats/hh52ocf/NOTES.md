@@ -1,7 +1,7 @@
 # HH52-OCF (HH Catamarans)
 
 Standard three-cabin layout: the owner's suite fills the port hull; two guest cabins share a head to starboard.
-Loads at `?boat=hh52ocf`. About 91,000 triangles and 41 materials. 16 places.
+Loads at `?boat=hh52ocf`. 113,218 triangles and 40 materials (before the detail pass: 90,820 and 41). 16 places.
 
 ## Which boat this is
 
@@ -73,7 +73,7 @@ surface, corrected against something white in the same photo. The values are at 
 
 - **Layout:** the three-cabin version on the builder's drawing. Two-cabin, workshop and pullman options exist and are not modelled.
 - **Aft tiller seats:** shown on the builder's drawing, so they are modelled. They are optional equipment.
-- **Aft sofa** on the cockpit beam follows the drawing. "Taboo II" has a grill and sink there.
+- **Aft cockpit beam:** the drawing shows a sofa there; the model follows "Taboo II", which has a grill and sink counter.
 - **No solar panels:** the builder's table says they are not included on OC boats.
 - **Mast and boom** are dark grey. The OC is described as having an alloy rig; its finish was not found.
 - **Forward doors** beside the wheel are drawn folded back. How they really stow was not established.
@@ -83,8 +83,9 @@ surface, corrected against something white in the same photo. The values are at 
 
 ## Left out or simplified
 
-- Interior doors are open doorways. Only the saloon's sliding door, the galley windows and the forward doors are drawn.
-- Not modelled: engine rooms, forepeaks, lazarettes, dinghy, sail handling lines, curtains, shower doors' hardware.
+- Interior doors are open doorways. Only the saloon's sliding door, the galley windows, the forward doors and the two
+  shower doors (drawn swung open into the shower) are drawn.
+- Not modelled: engine rooms, forepeaks, lazarettes, dinghy, curtains, the pullman bunks that "Taboo II" has.
 - Lockers and drawers are fronts only.
 - Sails are stowed: main in its bag, staysail and solent furled.
 
@@ -99,13 +100,61 @@ surface, corrected against something white in the same photo. The values are at 
 - 12 routes walked both ways with the viewer's own walking code at three step lengths: every cabin and head, galley,
   forward cockpit on both sides, foredeck, both side decks to the bows, both transoms. All arrive.
 - Compared with the builder's photos of the saloon, galley, dinette, cockpit, stern and broadside by eye.
+- After the detail pass: loads with no console messages; six routes walked again (both stairs to every cabin, head
+  and shower; cockpit to forward cockpit); every place viewed; vanity fronts kept 25 cm from the head standing spots.
+  The gap test was not repeated.
 - **Not checked:** on a headset, the `.glb` export, or by anyone who has been aboard.
+
+## Detail from photographs
+
+A second pass added fittings, joinery and soft goods from the photographs listed under Sources. All of it is drawn
+procedurally; small coloured parts, dials and cloth prints come from two texture atlases (`atlas.js`).
+
+Outside, deck, rig and saloon (first part of the pass):
+
+- Hull: the pale sweep under the window band (a ledge facing the sky), stern lights, grab rails, transom lockers with
+  fillers, drains and courtesy lights in the steps, swim-platform hatch.
+- Deck: toe bulwarks, stanchions with three wires, horn cleats, flush smoked hatches, self-tacking track, longeron,
+  sprit with its struts, anchor, laced trampolines.
+- Forward cockpit (`pit.js`): console under the mast with winches, clutches, sheave banks, rope bags and winch handles.
+- Aft cockpit (`cockpit.js`): grill and sink counter on the aft beam, davits, piped settee cushions, folding table on
+  two pedestals, steps to the side decks, quarter glass, tiller seats with their control pods.
+- Rig: gooseneck and sheaves, rigid vang, boom cover with zip and webbing, lazy jacks, turnbuckle covers, furling
+  drums, gennaker stay.
+- Inside helm and saloon (`helm.js`): carbon wheel with forked spokes, overhead pod with radios, leaning seat, chart
+  desk with breakers, downlights with steel rings, deckhead joints, blind cords, galley oven, hob, steel refrigerator
+  drawers, spring tap, stone tops.
+
+Cabins and heads (second part, `fittings.js` and `cabins.js`):
+
+- Padded hull-side panels in a grid with sunk seams, beside every berth, on both sides (photos 2564, 2572).
+- An opening port with its catches in every hull window and in the aft windows; cream pilasters between the windows
+  of the cabins; black sash frames and catches in the deck hatches (2564, 2572; Denison no. 38).
+- Reading lights either side of the forward berth's headboard, as at the aft berths; a panel joint in the white
+  lining beside it (tour, forward cabin).
+- Warm strip lights under the berth fronts, the owner's sideboard and the starboard dresser (Denison no. 31, 37).
+- Floor hatches with ring pulls in the cabin soles (Denison no. 31).
+- Deckheads in the hulls are a little self-lit, so that they read as white as in the photographs.
+- Both heads (tour, starboard head and owner's head): white moulded top bowed out at the front with the basin let
+  into it, single-lever mixer, soap bottle; toilet with oval pan, seat, lid, housing and flush plate; frameless shower
+  door with clamp hinges and bar handle; rail shower with mixer, hand set, hose and overhead rose; floor drain; towel
+  on a bar; drawer joints; bottles on the owner's shelf.
+
+Versions: the tour is a render of the **SCF** with an older, light-oak finish. Only the arrangement of shared parts
+was taken from it (heads, forward cabin); finishes stay those of "Taboo II". The Denison photographs are of "Taboo II"
+(a forward-helm HH52, listed as a 56-footer) and were used only inside the hulls.
+
+Estimated, not seen: shower fittings' heights, toilet size, port sizes (about 0.44 by 0.18 m), which windows have
+ports, the curve of the vanity fronts. The galley vent flap the first part meant to remove was not identified.
+Colour changes: cockpit upholstery set a little warmer and the tables a little more honey-brown, against photo 2478.
 
 ## Files
 
-`lines.js` dimensions and hull lines · `hull.js` hulls, decks, transoms, trampolines · `deckhouse.js` coachroof, glass,
-cockpits, deck gear · `rig.js` mast, boom, sails · `saloon.js` saloon, galley, helm, stairs · `cabins.js` hull interiors ·
-`finishes.js` own materials · `util.js` curved panels and cushions · `index.js` places and assembly
+`lines.js` dimensions and hull lines · `hull.js` hulls, decks, transoms, trampolines · `deckhouse.js` coachroof, glass ·
+`deck.js` deck gear · `pit.js` forward cockpit · `cockpit.js` aft cockpit · `gear.js` deck hardware · `rig.js` mast,
+boom, sails · `saloon.js` saloon, galley, stairs · `helm.js` inside helm, chart desk · `cabins.js` hull interiors ·
+`fittings.js` heads, ports, padded panels · `finishes.js` own materials · `atlas.js` small parts and prints ·
+`util.js` curved panels and cushions · `index.js` places and assembly
 
 ## Sources
 
@@ -121,7 +170,9 @@ Builder (images are under `https://images.squarespace-cdn.com/content/v1/62a5cfd
 - Saloon: `e696b613-3cc8-4e31-92e2-a59ddae86cfb/HH+52-2768+copy.jpg`; galley: `c7647a10-a023-4b0a-8bce-437dd06c1157/HH+52-2750+copy.jpg`;
   dinette: `e4ad4d89-9967-451c-a3de-3e3604a0a2a2/HH+52-2773+copy.jpg`; helm: `2ebd08c8-5342-4c87-a280-585dd8042959/HH+52-2754+copy.jpg`
 - Aft cabins: `3b1f28b8-d7a7-4497-8c61-b4bcbbe9aafe/HH+52-2564+copy.jpg`, `315efd32-5d08-40bc-84cb-9d709df97e95/HH+52-2572+copy.jpg`
-- Virtual tour (a render of the SCF, not a real boat): https://kuula.co/share/5NzSv/collection/7FV0S
+- Virtual tour (a render of the SCF, not a real boat): https://kuula.co/share/5NzSv/collection/7FV0S (panoramas
+  "Starboard Head", "Master Cabin", "Starboard Forward Cabin" used for the heads and forward cabin)
+- Broker's set of "Taboo II", 46 photographs (numbered in page order): https://www.denisonyachtsales.com/yachts-for-sale/taboo-ii-56-hh-catamarans
 
 Independent:
 

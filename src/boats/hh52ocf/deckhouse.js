@@ -1,9 +1,12 @@
-// Hardtop, saloon glazing, forward cockpit, aft cockpit with its furniture, tiller chairs, foredeck gear.
+// Hardtop, saloon glazing and the bulkhead between saloon and cockpit; the cockpits and the deck gear have their own files.
 
 import { lerp } from '../../kit.js';
-import { range, uniq, roundPoly, shell, fence, scatter } from './util.js';
-import { Y, Do, sheer, FOOT, HEAD, ROOF, roofU, roofY, ceilY, pitU } from './lines.js';
-import { bulwark, inBulwark } from './hull.js';
+import { range, uniq, roundPoly, shell, trace, tube, turned, strut, ball } from './util.js';
+import { Y, FOOT, HEAD, ROOF, roofU, roofY, ceilY } from './lines.js';
+import { forwardCockpit } from './pit.js';
+import { cockpit } from './cockpit.js';
+import { deckGear, foredeck, bowGear } from './deck.js';
+import { handle, padeye, sheave, rope } from './gear.js';
 
 const SKY = { s0: 6.15, s1: 7.3, t: 0.95 };       // the big opening hatch over the saloon
 export const DOOR = { t0: -1.0, t1: -0.07, s: 5.0 };
@@ -14,8 +17,8 @@ export function buildDeckhouse(K, M) {
   aftBulkhead(K, M);
   forwardCockpit(K, M);
   cockpit(K, M);
-  for (const sd of [-1, 1]) { tillerChair(K, M, sd); deckGear(K, M, sd); }
-  foredeck(K, M);
+  for (const sd of [-1, 1]) deckGear(K, M, sd);
+  foredeck(K, M); bowGear(K, M);
 }
 
 // ------------------------------------------------------------------ hardtop
@@ -28,7 +31,7 @@ function hardtop(K, M) {
   shell(K, ss.map((s) => ts(s).map((t) => [t, ceilY(t, s), s])), [0, -1, 0], (i, j) => (open(i, j) ? null : M.gel));
   // fascia round the edge: navy above, black lip below
   for (const sd of [-1, 1]) K.band(ss.map((s) => [sd * roofU(s), roofY(roofU(s), s), s]), ss.map((s) => [sd * (roofU(s) - 0.03), ceilY(roofU(s), s), s]), M.black, { face: [sd, 0, 0] });
-  const ta = range(-1.4, 1.4, 0.35), end = (s, l, face) => K.band(l.map((t) => [t, roofY(t, s), s]), l.map((t) => [t, ceilY(t, s), s]), M.black, { face });
+  const ta = range(-1.4, 1.4, 0.35), end = (s, l, face) => K.band(l.map((t) => [t, roofY(t, s), s]), l.map((t) => [Math.sign(t) * Math.min(Math.abs(t), roofU(s) - 0.03), ceilY(t, s), s]), M.black, { face });
   end(ROOF[0], ta, [0, 0, 1]); end(8.15, range(-1.1, 1.1, 0.275), [0, 0, -1]);
   for (const sd of [-1, 1]) {
     end(ROOF[1], [sd * 1.1, sd * 1.15], [0, 0, -1]);
@@ -39,9 +42,43 @@ function hardtop(K, M) {
   K.band(loop.map(([a, s]) => [a, ceilY(a, s) - 0.004, s]), loop.map(([a, s]) => [a, y1, s]), M.liner2);
   for (const [a0, a1, b0, b1] of [[-t - 0.06, -t + 0.03, s0 - 0.06, s1 + 0.06], [t - 0.03, t + 0.06, s0 - 0.06, s1 + 0.06], [-t, t, s0 - 0.06, s0 + 0.03], [-t, t, s1 - 0.03, s1 + 0.06]]) K.box(a0, a1, b0, b1, y1 - 0.06, y1, M.gel);
   K.box(-t, t, s0, s1, y1 - 0.025, y1 - 0.015, M.glass);
-  for (const sd of [-1, 1]) K.box(sd * 0.71, sd * 0.79, 4.55, s0 - 0.06, roofY(0.75, 5.3) - 0.01, roofY(0.75, 5.3) + 0.03, M.gel);   // hatch runners
-  // downlights over the cockpit
-  for (const [a, s] of [[-1.3, 2.5], [1.3, 2.5], [-1.5, 3.7], [0, 3.7], [1.5, 3.7], [0, 2.2]]) K.rod([a, ceilY(a, s) - 0.006, s], [a, ceilY(a, s) + 0.002, s], 0.04, M.lamp, { seg: 14 });
+  // seen from below: black slides along both sides, blind cassettes fore and aft, a steel catch
+  for (const sd of [-1, 1]) { K.box(sd * (t - 0.035), sd * (t - 0.002), s0, s1, y1 - 0.075, y1 - 0.05, M.black); K.box(sd * (t - 0.02), sd * (t - 0.002), s0, s1, y1 - 0.1, y1 - 0.085, M.ink.grey); }
+  for (const [a, b] of [[s0 + 0.003, s0 + 0.05], [s1 - 0.05, s1 - 0.003]]) K.rbox(-t + 0.04, t - 0.04, a, b, y1 - 0.1, y1 - 0.045, M.gel, 0.01);
+  handle(K, M, [-0.09, y1 - 0.1, s0 + 0.028], [0.09, y1 - 0.1, s0 + 0.028], [0, -0.03, 0], 0.008, M.steel, { k: 0.16 });
+  // rails it slides back on, stood off the roof on little feet
+  for (const sd of [-1, 1]) {
+    const r = (q, h = 0.035) => [sd * 0.75, roofY(0.75, q) + h, q];
+    strut(K, r(4.5), r(s0 - 0.07), [0.026, 0.012], [0.026, 0.012], M.gel, { p: 5 }); K.box(sd * 0.737, sd * 0.763, 4.52, s0 - 0.07, roofY(0.75, 5.3) + 0.046, roofY(0.75, 5.3) + 0.049, M.steel);
+    for (const q of [4.54, 5.05, 5.56, 6.02]) K.rbox(sd * 0.75 - 0.035, sd * 0.75 + 0.035, q - 0.03, q + 0.03, roofY(0.75, q) - 0.005, roofY(0.75, q) + 0.026, M.gel, 0.006);
+  }
+  // joints of the roof moulding, and a raised rim that keeps rain off the doors
+  const on = (t, s, h = 0) => [t, roofY(t, s) + h, s], up = [0, 1, 0];
+  for (const sd of [-1, 1]) {
+    trace(K, range(2.0, 8.0, 0.5).map((s) => on(sd * Math.min(1.32, roofU(s) - 0.35), s)), 0.007, M.black, up, { lift: 0.003 });
+    tube(K, range(1.75, 8.0, 0.52).map((s) => on(sd * (roofU(s) - 0.1), s, 0.004)), 0.013, M.roof, { n: 24, seg: 6 });
+    for (const s of [3.4, 7.75]) padeye(K, M, on(sd * (roofU(s) - 0.28), s), up, 0.024);
+  }
+  for (const s of [3.35, 4.35, 7.5]) trace(K, [-1.3, -0.95, -0.5, 0, 0.5, 0.95, 1.3].map((t) => on(t, s)), 0.007, M.black, up, { lift: 0.003 });
+  // mainsheet track across the after part of the roof, bowed slightly forward at its ends, with the car and its lines
+  const trk = (t) => 2.5 + 0.1 * (t / 0.95) ** 2, tt = range(-0.95, 0.95, 0.19);
+  shell(K, tt.map((t) => [[-0.028, 0], [-0.02, 0.034], [0.02, 0.034], [0.028, 0]].map(([d, h]) => on(t, trk(t) + d, h + 0.004))), up, () => M.black);
+  trace(K, tt.map((t) => on(t, trk(t), 0.038)), 0.014, M.inox, up);
+  for (const t of [-0.8, -0.4, 0.4, 0.8]) K.rbox(t - 0.03, t + 0.03, trk(t) - 0.05, trk(t) + 0.05, roofY(t, trk(t)) - 0.01, roofY(t, trk(t)) + 0.012, M.black, 0.006);
+  K.rbox(-0.11, 0.11, 2.455, 2.545, roofY(0, 2.5) + 0.03, roofY(0, 2.5) + 0.075, M.black, 0.015);
+  for (const sd of [-1, 1]) {
+    sheave(K, M, on(sd * 1.02, trk(0.95)), 0.04, 0.055);
+    rope(K, [[sd * 0.1, roofY(0, 2.5) + 0.055, 2.45], on(sd * 0.98, trk(0.95) - 0.045, 0.04), on(sd * 1.07, trk(0.95), 0.04), on(sd * 1.0, trk(0.95) + 0.06, 0.03), on(sd * 0.95, 4.5, 0.018), on(sd * 1.1, 6.6, 0.018), on(sd * 1.02, 8.1, 0.018)], M.cloth.grey, 0.006, { n: 16 });
+  }
+  // under the hardtop: joints in the white deckhead, downlights in steel rings, eyes for a lantern
+  const dn = [0, -1, 0], cl = (t, s) => [t, ceilY(t, s), s];
+  for (const s of [3.28]) trace(K, [-2.3, -1.6, -0.8, 0, 0.8, 1.6, 2.3].map((t) => cl(t, s)), 0.006, M.ink.seam, dn, { lift: 0.003 });
+  trace(K, range(1.6, 4.9, 0.55).map((s) => cl(0.12, s)), 0.006, M.ink.seam, dn, { lift: 0.003 });
+  for (const [a, s] of [[-1.3, 2.5], [1.3, 2.5], [-1.5, 3.7], [0, 3.7], [1.5, 3.7], [0, 2.2]]) {
+    turned(K, [a, ceilY(a, s) + 0.002, s], dn, [[0.05, 0], [0.05, 0.006], [0.036, 0.009], [0.034, 0.004]], M.steel, 14);
+    K.rod([a, ceilY(a, s) - 0.003, s], [a, ceilY(a, s) + 0.002, s], 0.035, M.lamp, { seg: 12 });
+  }
+  for (const [t, s] of [[-0.9, 2.9], [0.75, 3.0], [-0.35, 4.3]]) padeye(K, M, cl(t, s), dn, 0.016);
 }
 
 // ------------------------------------------------------------------ glazing
@@ -50,7 +87,7 @@ function glazing(K, M) {
   const yF = Y.foot, yH = (u, s) => ceilY(u, s) + 0.01;
   for (const sd of [-1, 1]) {
     const foot = FOOT.map(([u, s]) => [sd * u, yF, s]), head = HEAD.map(([u, s]) => [sd * u, yH(u, s), s]);
-    K.band(foot, head, M.glass);
+    for (const m of [M.hullGlass, M.hullGlassIn]) K.band(foot, head, m, { face: [sd, 0.2, 0] });
     const mid = (i, f, lift = 0) => foot[i].map((v, k) => lerp(v, head[i][k], f) + (k === 0 ? sd * lift : 0));
     // frames: raked corner pillar, aft post, sill bead, forward edge beside the pit
     const bar = (a, b, w, d = 0.05) => K.band([[a[0], a[1], a[2] - w / 2], [b[0], b[1], b[2] - w / 2]], [[a[0], a[1], a[2] + w / 2], [b[0], b[1], b[2] + w / 2]], M.black2, { d });
@@ -123,178 +160,6 @@ function aftBulkhead(K, M) {
     const r = (p, q) => K.rod([p[0], p[1] - 0.1, p[2]], [q[0], q[1] - 0.1, q[2]], 0.022, M.black, { seg: 6 });
     r(P(a + 0.02, 0), P(b - 0.02, 0)); r(P(a + 0.02, 1), P(b - 0.02, 1)); r(P(a + 0.02, 0), P(a + 0.02, 1)); r(P(b - 0.02, 0), P(b - 0.02, 1));
     for (const t of [a + 0.03, b - 0.03]) K.rod([t, 2.15, s - 0.02], [t, 2.75, s - 0.55], 0.009, M.steel);
-    K.box((a + b) / 2 - 0.07, (a + b) / 2 + 0.07, s - 0.83, s - 0.78, 2.72, 2.76, M.black);
+    handle(K, M, [(a + b) / 2 - 0.1, 2.765, s - 0.87], [(a + b) / 2 + 0.1, 2.765, s - 0.87], [0, -0.035, 0.1], 0.012, M.black, { k: 0.16 });
   }
-}
-
-// ----------------------------------------------------------- forward cockpit
-
-function forwardCockpit(K, M) {
-  const y = Y.sole;
-  K.prism([[-0.42, 7.87], [0.42, 7.87], [1.08, 7.97], [pitU(8.9), 8.9], [-pitU(8.9), 8.9], [-1.08, 7.97]], y - 0.05, y, M.teak, { walk: true });
-  for (const sd of [-1, 1]) {
-    const H = K.side(sd);
-    K.band([[sd * 1.08, y, 7.98], [sd * pitU(9.13), y, 9.13]], [[sd * 1.08, Y.foot, 7.98], [sd * pitU(9.13), Y.foot, 9.13]], M.gel, { face: [-sd, 0, 0] });
-    K.band([[sd * pitU(9.13), 1.85, 9.13], [sd * 1.35, 1.85, 9.5]], [[sd * pitU(9.13), Y.foot, 9.13], [sd * 1.35, Y.foot, 9.5]], M.gel, { face: [-sd, 0, 0] });
-    // two teak-topped steps up to the foredeck
-    [[8.64, 8.9, 1.28], [8.9, 9.13, 1.61]].forEach(([a, b, yT]) => {
-      const u0 = a < 8.8 ? 0.82 : 0.7;
-      H.prism([[u0, a + 0.02], [0.7, 8.9], [0.7, b], [pitU(b) - 0.004, b], [pitU(a) - 0.004, a + 0.02]], y, yT - 0.03, M.gel);
-      H.prism([[u0 - 0.01, a], [0.69, 8.9], [0.69, b], [pitU(b) - 0.004, b], [pitU(a) - 0.004, a]], yT - 0.03, yT, M.teak, { walk: true });
-    });
-    K.quad([[sd * 0.7, 1.3, 9.13], [sd * pitU(9.13), 1.3, 9.13], [sd * pitU(9.13), 1.93, 9.13], [sd * 0.7, 1.93, 9.13]], M.gel, { face: [0, 0, 1] });
-    H.wallU(0.7, 8.9, 9.13, 1.3, 1.93, 1, M.gel);
-    // primary winches, a smaller pair inboard, clutches and the rope bins in the bulkhead
-    winch(K, M, sd * 0.6, 1.93, 9.02, 0.095, 0.2);
-    winch(K, M, sd * 0.33, 1.93, 8.98, 0.06, 0.14);
-    K.rbox(sd * 0.2, sd * 0.58, 8.885, 8.905, 1.12, 1.62, M.black, 0.01);
-    for (let k = 0; k < 4; k++) K.box(sd * (0.1 + 0.055 * k), sd * (0.14 + 0.055 * k), 8.83, 8.9, 1.72, 1.86, M.black);
-    K.pipe([[sd * 0.55, 1.95, 9.55], [sd * 0.55, 2.28, 9.5], [sd * 0.42, 2.28, 9.47]], 0.013, M.steel);
-  }
-  K.quad([[-0.7, y, 8.9], [0.7, y, 8.9], [0.7, 1.9, 8.9], [-0.7, 1.9, 8.9]], M.gel, { face: [0, 0, 1] });
-  winch(K, M, 0, 1.45, 8.83, 0.07, 0.15, true);       // captive winch on the bulkhead
-}
-
-/** Two-tone black winch with a steel cap. */
-function winch(K, M, t, y, s, r, h, facingAft = false) {
-  const at = facingAft ? (a) => [t, y, s + 0.07 - a] : (a) => [t, y + a, s];
-  K.rod(at(0), at(0.18 * h), r * 1.18, M.black, { seg: 18 });
-  K.rod(at(0.18 * h), at(0.7 * h), r * 0.86, M.black, { seg: 18 });
-  K.rod(at(0.7 * h), at(h), r * 1.05, M.black, { seg: 18, r2: r * 0.95 });
-  K.rod(at(h), at(h + 0.006), r * 0.45, M.steel, { seg: 12 });
-}
-
-// -------------------------------------------------------------- aft cockpit
-
-function cockpit(K, M) {
-  const y = Y.sole, seat = Y.seat, hide = M.hideOut;
-  const ub = (s) => bulwark(s) + 0.005;
-  // sole, carried out to the bulwarks over the engine rooms
-  K.prism([[-ub(1.95), 1.74], [-ub(2.5), 2.5], [-ub(3.2), 3.22], [-1.85, 3.22], [-1.85, 5.0], [1.85, 5.0], [1.85, 3.22], [ub(3.2), 3.22], [ub(2.5), 2.5], [ub(1.95), 1.74],
-    [2.75, 1.845], [inBulwark - 0.02, 1.74], [inBulwark - 0.02, 2.09], [2.0, 2.42], [-2.0, 2.42], [-inBulwark + 0.02, 2.09], [-inBulwark + 0.02, 1.74], [-2.75, 1.845]], y - 0.05, y, M.teak, { walk: true });
-  K.box(-0.98, -0.09, 4.62, 4.86, y, y + 0.006, M.black);              // drain grate at the door
-  for (let k = 0; k < 14; k++) K.box(-0.96 + k * 0.063, -0.93 + k * 0.063, 4.63, 4.85, y + 0.006, y + 0.012, M.teak);
-
-  // aft beam: white top and forward face, sofa let into it
-  for (const sd of [-1, 1]) {
-    const H = K.side(sd);
-    H.prism(roundPoly([[1.27, 2.085], [inBulwark - 0.02, 2.085], [inBulwark - 0.02, 2.3], [2.0, 2.42], [1.27, 2.42]], [0, 0, 0.1, 0.06, 0]), y, Y.beam, M.gel);
-    H.rbox(1.82, 2.04, 2.12, 2.26, Y.beam, Y.beam + 0.03, M.black, 0.01);
-    // davits
-    H.rbox(1.2, 1.42, 2.06, 2.42, Y.beam, Y.beam + 0.09, M.gel, 0.02);
-    K.rod([sd * 1.32, Y.beam + 0.05, 2.2], [sd * 1.02, Y.beam + 0.12, 0.33], 0.055, M.gel, { seg: 10, r2: 0.04 });
-    K.rod([sd * 1.03, Y.beam + 0.06, 0.4], [sd * 1.03, Y.beam - 0.06, 0.4], 0.03, M.steel);
-  }
-  K.box(-1.27, 1.27, 2.085, 2.16, y, Y.beam + 0.03, M.gel);
-  K.rbox(-1.25, 1.27, 2.16, 2.72, y, y + 0.33, M.gel, 0.04);
-  for (const [a, b] of [[-1.24, 0.0], [0.01, 1.26]]) {
-    K.rbox(a, b, 2.3, 2.74, y + 0.33, y + 0.45, hide, 0.045);
-    K.rbox(a, b, 2.165, 2.31, y + 0.43, y + 0.86, hide, 0.05);
-  }
-  scatter(K, M.weave, -0.85, seat, 2.36, 0, 0.42); scatter(K, M.loops, -0.45, seat, 2.38, 6, 0.4, 0.35, 0.28);
-
-  // port settee
-  // (the seat fronts are open shells: the shelves beside the aft berths run underneath)
-  const front = (pts, r) => fence(K, roundPoly(pts, r), y, y + 0.34, M.gel2);
-  front([[-1.85, 3.22], [-1.0, 3.22], [-1.0, 4.97]], [0, 0.35, 0]);
-  K.prism(roundPoly([[-1.72, 3.19], [-0.97, 3.19], [-0.97, 3.98], [-1.72, 3.98]], [0.05, 0.36, 0.03, 0.03]), y + 0.33, y + 0.45, hide);
-  K.prism(roundPoly([[-1.72, 4.0], [-0.97, 4.0], [-0.97, 4.82], [-1.72, 4.82]], 0.03), y + 0.33, y + 0.45, hide);
-  for (const [a, b] of [[3.2, 4.0], [4.01, 4.92]]) K.rbox(-1.845, -1.7, a, b, y + 0.43, y + 0.93, hide, 0.05);
-  K.rbox(-1.69, -0.98, 4.79, 4.94, y + 0.43, y + 0.9, hide, 0.05);
-  scatter(K, M.weave, -1.55, seat, 4.6, 130, 0.45); scatter(K, M.loops, -1.5, seat, 4.2, 95, 0.4, 0.4, 0.28);
-
-  // starboard L-shaped settee
-  front([[1.85, 3.22], [1.1, 3.22], [1.1, 4.28], [-0.05, 4.28], [-0.05, 4.97]], [0, 0.3, 0.02, 0.04, 0]);
-  K.prism(roundPoly([[1.07, 3.19], [1.72, 3.19], [1.72, 4.25], [1.07, 4.25]], [0.32, 0.04, 0.02, 0.02]), y + 0.33, y + 0.45, hide);
-  K.prism(roundPoly([[-0.07, 4.25], [1.72, 4.25], [1.72, 4.82], [-0.07, 4.82]], 0.03), y + 0.33, y + 0.45, hide);
-  for (const [a, b] of [[3.2, 4.0], [4.01, 4.92]]) K.rbox(1.7, 1.845, a, b, y + 0.43, y + 0.93, hide, 0.05);
-  for (const [a, b] of [[-0.06, 0.82], [0.83, 1.69]]) K.rbox(a, b, 4.79, 4.94, y + 0.43, y + 0.9, hide, 0.05);
-  K.rbox(-0.02, 0.18, 4.268, 4.275, y + 0.08, y + 0.2, M.black, 0.004);
-  scatter(K, M.weave, 1.38, seat, 4.6, 215, 0.45); scatter(K, M.loops, 1.5, seat, 4.12, 265, 0.42, 0.4, 0.3);
-
-  // varnished table on two black pedestals
-  K.prism(roundPoly([[-0.07, 3.5], [1.07, 3.5], [1.07, 4.22], [-0.07, 4.22]], 0.08), y + 0.68, y + 0.725, M.table);
-  for (const t of [0.2, 0.8]) { K.rod([t, y, 3.86], [t, y + 0.03, 3.86], 0.15, M.black, { seg: 20 }); K.rod([t, y, 3.86], [t, y + 0.68, 3.86], 0.045, M.black, { seg: 12 }); }
-  K.rod([0.42, y + 0.725, 3.86], [0.42, y + 0.86, 3.86], 0.05, M.glass, { seg: 14, r2: 0.035 });
-
-  for (const sd of [-1, 1]) {
-    const H = K.side(sd);
-    // consoles over the aft berths: inner face, aft face with the window above the berth heads
-    K.band([[sd * 1.85, y, 3.2], [sd * 1.85, y, 4.97]], [[sd * 1.85, sheer(3.2), 3.2], [sd * 1.85, sheer(4.97), 4.97]], M.gel, { face: [-sd, 0, 0] });
-    const ue = bulwark(3.2) + 0.02, yt = sheer(3.2);
-    H.sheet(3.2, [[1.85, y], [ue, y], [ue, yt], [1.85, yt]], M.gel2, { holes: [roundPoly([[2.32, 1.03], [3.16, 1.03], [3.16, 1.62], [2.32, 1.62]], 0.06)] });
-    H.sheet(3.185, roundPoly([[2.28, 0.99], [3.2, 0.99], [3.2, 1.66], [2.28, 1.66]], 0.08), M.glass);
-    // three cantilevered treads up to the side deck
-    [[2.25, 2.62, 1.175], [2.62, 2.89, 1.395], [2.89, 3.16, 1.615]].forEach(([a, b, yT], i) => {
-      H.prism(roundPoly([[2.63 + 0.02 * (2 - i), a], [bulwark(a) + 0.01, a], [bulwark(b) + 0.01, b], [2.63 + 0.02 * (2 - i), b]], [0.04, 0, 0, 0.04]), yT - 0.045, yT - 0.012, M.gel);
-      H.prism([[2.67, a + 0.002], [bulwark(a) + 0.005, a + 0.002], [bulwark(b) + 0.005, b + 0.004], [2.67, b + 0.004]], yT - 0.012, yT, M.teak, { walk: true });
-    });
-    // primary winch on the console
-    winch(K, M, sd * 2.08, sheer(3.55) + 0.0, 3.55, 0.12, 0.26);
-    // raked black post carrying the aft corner of the hardtop
-    const p0 = [sd * 1.98, Y.beam, 2.25], p1 = [sd * 1.72, ceilY(1.7, 1.95) + 0.02, 1.98];
-    for (const [d0, d1] of [[-0.075, 0.075]]) K.band([[p0[0] + d0, p0[1], p0[2]], [p1[0] + d0, p1[1], p1[2]]], [[p0[0] + d1, p0[1], p0[2]], [p1[0] + d1, p1[1], p1[2]]], M.black2);
-    K.rod(p0, p1, 0.045, M.black, { seg: 8 });
-    // curved quarter glass between the hardtop and the side deck
-    const f = range(0, 1, 0.125), curve = f.map((k) => { const s = lerp(4.9, 2.95, k), g = Math.pow(1 - k, 0.42); return [s, g]; });
-    const hi = curve.map(([s]) => [sd * (roofU(s) - 0.05), ceilY(roofU(s) - 0.05, s) + 0.01, s]);
-    const lo = curve.map(([s, g], i) => { const yb = lerp(hi[i][1] - 0.02, 2.0, Math.max(0, 1 - Math.pow(1 - g, 0.9)) * (1 - Math.pow(f[i], 1.6))); const q = (hi[i][1] - yb) / (hi[i][1] - 2.0); return [hi[i][0] + sd * 0.26 * q, yb, s]; });
-    K.band(hi, lo, M.glass);
-    K.pipe(lo, 0.014, M.black, { seg: 6 });
-    K.rod([sd * 2.79, 1.95, 4.93], [sd * 2.5, ceilY(2.5, 4.93), 4.93], 0.045, M.black, { seg: 8 });
-  }
-}
-
-/** Optional aft steering seat: swung out over the topsides, with its pod and tiller. */
-function tillerChair(K, M, sd) {
-  const d = sheer(3.3), T = (u) => sd * u, w = M.gel;
-  K.pipe([[T(3.42), d, 3.35], [T(3.52), d + 0.2, 3.25]], 0.055, w, { seg: 10 });
-  K.rod([T(3.4), d, 3.35], [T(3.4), d + 0.02, 3.35], 0.12, w, { seg: 16 });
-  // bucket seat: pan, back and arm rests, facing forward
-  const rows = range(0, 1, 0.1).map((f) => {
-    const s = f < 0.5 ? lerp(3.55, 3.1, f / 0.5) : lerp(3.1, 2.86, (f - 0.5) / 0.5), y = f < 0.5 ? lerp(2.24, 2.18, f / 0.5) : lerp(2.18, 2.66, Math.pow((f - 0.5) / 0.5, 1.15));
-    const hw = f < 0.5 ? 0.24 : lerp(0.25, 0.17, (f - 0.5) / 0.5);
-    return [-1, -0.8, -0.4, 0, 0.4, 0.8, 1].map((e) => [T(3.6) + e * hw, y + 0.05 * Math.pow(Math.abs(e), 4), s + (f >= 0.5 ? 0.06 * e * e : 0)]);
-  });
-  for (const off of [0, 1]) shell(K, rows.map((r) => r.map(([t, y, s]) => [t, y - 0.025 * off, s - 0.02 * off])), off ? [0, -1, 0.6] : [0, 1, -0.6], () => w);
-  for (const e of [-1, 1]) K.pipe([[T(3.6) + e * 0.27, 2.46, 2.96], [T(3.6) + e * 0.28, 2.42, 3.35], [T(3.6) + e * 0.25, 2.25, 3.5]], 0.018, w, { seg: 8 });
-  // control pod on its own stalk, screen facing the seat
-  K.rod([T(3.36), sheer(3.75), 3.75], [T(3.36), 2.5, 3.72], 0.04, w, { seg: 10 });
-  const P = (t, y, s) => [T(3.36) + t, 2.58 + y, 3.72 + s];
-  K.quad([P(-0.17, -0.1, -0.1), P(0.17, -0.1, -0.1), P(0.17, 0.12, 0.02), P(-0.17, 0.12, 0.02)], M.black2, { face: [0, 0.4, 1], screen: 'chart' });
-  K.quad([P(-0.19, -0.12, -0.085), P(0.19, -0.12, -0.085), P(0.19, 0.14, 0.04), P(-0.19, 0.14, 0.04)], M.gel2);
-  K.quad([P(-0.19, 0.14, 0.04), P(0.19, 0.14, 0.04), P(0.14, -0.08, 0.12), P(-0.14, -0.08, 0.12)], M.gel2);
-  for (const e of [-1, 1]) K.quad([P(e * 0.19, -0.12, -0.085), P(e * 0.19, 0.14, 0.04), P(e * 0.14, -0.08, 0.12), P(e * 0.14, -0.12, 0.0)], M.gel2);
-  // the curved white tiller, which doubles as the grab bar beside the steps
-  K.pipe([[T(3.22), 0.97, 1.62], [T(3.2), 1.3, 1.7], [T(3.17), 1.8, 1.85], [T(3.13), 2.2, 2.05], [T(3.11), 2.42, 2.35], [T(3.11), 2.5, 2.7], [T(3.13), 2.5, 3.1]], 0.04, w, { seg: 10 });
-  K.rod([T(3.22), 0.95, 1.6], [T(3.22), 1.05, 1.63], 0.06, M.black, { seg: 12 });
-}
-
-/** Side deck: lifelines, hatches, tracks, chainplate. */
-function deckGear(K, M, sd) {
-  const posts = [3.38, 5.1, 7.2, 9.25, 11.26, 13.47], u = (s) => Do(s) - 0.07, top = (s) => sheer(s) + (s < 4 ? 1.0 : 0.96);
-  posts.forEach((s, i) => K.rod([sd * u(s), sheer(s), s], [sd * u(s), top(s), s], i ? 0.014 : 0.025, i ? M.black : M.gel, { seg: 8 }));
-  const bow = (h) => [sd * (Do(14.7) - 0.05), sheer(14.7) + h, 14.7], ib = (h) => [sd * 2.66, sheer(14.7) + h, 14.72];
-  K.rod(bow(0), bow(0.94), 0.016, M.black); K.rod(ib(0), ib(0.94), 0.016, M.black); K.rod(bow(0.94), ib(0.94), 0.016, M.black);
-  for (const h of [0.33, 0.63, 0.94]) K.pipe([...posts.map((s) => [sd * u(s), sheer(s) + h, s]), bow(h)], 0.0045, M.steel, { seg: 5 });
-  const hatch = (a, b, s0, s1) => { const y = sheer((s0 + s1) / 2); K.box(sd * a, sd * b, s0, s1, y - 0.02, y + 0.022, M.gel); K.rbox(sd * (a + 0.025), sd * (b - 0.025), s0 + 0.025, s1 - 0.025, y + 0.01, y + 0.034, M.darkGlass, 0.008); };
-  hatch(2.83, 3.33, 4.0, 4.5);
-  hatch(3.06, 3.38, 6.96, 7.28);
-  if (sd > 0) { hatch(3.07, 3.39, 6.2, 6.53); hatch(2.55, 3.06, 10.7, 11.2); } else { hatch(2.53, 3.04, 9.73, 10.25); hatch(2.62, 2.95, 10.87, 11.2); }
-  // genoa / gennaker track and chainplate
-  K.band([4.2, 5.6, 7].map((s) => [sd * (Do(s) - 0.2), sheer(s) + 0.02, s]), [4.2, 5.6, 7].map((s) => [sd * (Do(s) - 0.165), sheer(s) + 0.02, s]), M.black, { face: [0, 1, 0] });
-  K.rbox(sd * 3.5, sd * 3.6, 7.35, 7.65, 1.9, 1.96, M.black, 0.02);
-  for (const s of [2.75, 8.6, 14.2]) { K.rbox(sd * (Do(s) - 0.16), sd * (Do(s) - 0.1), s - 0.12, s + 0.12, sheer(s) + 0.03, sheer(s) + 0.055, M.steel, 0.01); }
-}
-
-function foredeck(K, M) {
-  for (const sd of [-1, 1]) {
-    K.box(sd * 0.06, sd * 0.68, 9.82, 10.34, 1.91, 1.952, M.gel);
-    K.rbox(sd * 0.085, sd * 0.655, 9.845, 10.315, 1.94, 1.965, M.darkGlass, 0.008);
-  }
-  // curved track of the self-tacking staysail
-  const f = range(-1, 1, 0.1), P = (e, y, d) => [1.95 * e, y, 9.67 + 0.36 * e * e + d];
-  K.band(f.map((e) => P(e, 1.975, -0.03)), f.map((e) => P(e, 1.975, 0.03)), M.black, { face: [0, 1, 0] });
-  K.band(f.map((e) => P(e, 1.93, -0.032)), f.map((e) => P(e, 1.975, -0.03)), M.black2); K.band(f.map((e) => P(e, 1.93, 0.032)), f.map((e) => P(e, 1.975, 0.03)), M.black2);
-  K.rbox(-0.12, 0.12, 9.6, 9.74, 1.97, 2.03, M.black, 0.02);
 }

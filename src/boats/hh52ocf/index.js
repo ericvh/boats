@@ -8,7 +8,7 @@ import { buildDeckhouse } from './deckhouse.js';
 import { buildSaloon } from './saloon.js';
 import { buildCabins } from './cabins.js';
 import { buildRig } from './rig.js';
-import { range } from './util.js';
+import { range, outfit } from './util.js';
 
 /** t = metres to starboard, s = metres forward of the transom, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
@@ -37,7 +37,7 @@ const dry = [-1, 1].map((sd) => {
 });
 
 export function build(shared) {
-  const K = new Kit(), M = finishes(shared);
+  const K = outfit(new Kit()), M = finishes(shared);
   buildHulls(K, M);
   buildDeckhouse(K, M);
   buildRig(K, M);

@@ -15,9 +15,14 @@ The builder's page shows no deck options for the FP48, so there was no deck vers
 
 Checked on 16 December 2026 in the viewer, in a desktop browser. **Not tried in a headset.**
 
+Detail pass, 17 December 2026: rebuilt and rendered at all 15 places, from outside, and from about 40 close views,
+each set beside the photos. 14 walking routes re-checked, none blocked. The interior-against-hull test and the
+six-way gap search below were **not** repeated for the new parts; they were looked at by eye only. The screenshots
+in `docs/fp48/` are from before this pass.
+
 | Check | Result |
 | --- | --- |
-| Loads, console clean | Yes: about 95,000 triangles, 43 materials (slightly over the README's guideline of about 40) |
+| Loads, console clean | Yes: about 120,000 triangles, 30 materials |
 | Places | All 15 stood at and looked at. Six screenshots in `docs/fp48/` |
 | Walking | 18 routes walked in both directions with the viewer's own movement code, none blocked |
 | Walking into things | **Not stopped.** You can walk through the sofa, berths and the partitions inside a hull. Galley blocks, the fridge column, the hull sides and the deck edge do stop you, because the floor ends there |
@@ -72,6 +77,9 @@ Saloon ceiling, window sill and head, counter, sofa, table and locker heights, a
 | Foredeck seating depth | floor about 0.3 m below the deck | |
 | Position of each cabin window in the dark band | | Outside, only the dark band can be seen |
 | Tender platform height, helm seat moulding, bimini shape | | Judged from photos |
+| Size of the hull chine | a small step, largest at the bow, gone amidships | Seen in photos 7 and 10, not measured |
+| Sizes of deck hardware | winches, clutches, hatches, cleats, swim ladder | Scaled by eye from the photos |
+| Fittings in the guest heads, guest forward cabin and both bow WCs | as in the photographed rooms | No photo of these rooms was found |
 
 Berths as traced: owner 1.65 x 2.10 m, starboard aft 1.63 x 2.06 m, starboard forward 1.51 x 2.00 m.
 All three have cut corners at the foot.
@@ -87,19 +95,41 @@ light against a white surface in the same picture. Textures are drawn in code; n
 - Beige ceiling panels, cream bimini and boom cover, beige curtains.
 - Cushions in sage, cream, tan and rust; throws in rust (owner) and navy (guests), as in the photos.
 
+Cushions, cloth and some painted parts share four base materials; their shades are carried in vertex colours,
+which is how the boat stays at 30 materials.
+
 Differences from the photos: hull walls look slightly cool, because the viewer lights them with the blue sky.
-Ceilings have a little self-light to make up for missing bounced light.
+Ceilings have some self-light to make up for missing bounced light; it was raised in the detail pass, because
+the photos show near-white ceilings. The warm light under the cabin lockers is a painted wash, not a real light.
 
 ## Left out or simplified
 
 - Keels, rudders, propellers, engine rooms. The hulls stop at the canoe body.
-- The stepped chine that widens the hulls forward. They are smooth here.
 - The owner's private steps to the cockpit are shown, but the hatch is shut and they cannot be walked.
 - Cabin doors: open doorways, no door leaves. The saloon door stands open.
 - Sails are stowed. No second headstay. Running rigging is only hinted at.
 - The bow space beyond the starboard forward cabin stops at s 12.2.
-- Switches, sockets, handles, most deck fittings, and the contents of lockers.
+- The contents of lockers.
 - The heads' mirrors are blurred: the viewer can only reflect the sky, which looked like a window.
+
+## Detail and the photos it follows
+
+"Photo N" in the code is the builder's `photo-exterior-N` or `photo-interior-N`; "YACHT" is the YACHT reviews.
+
+- Outside: chine and window crease, ports and outlets, blue line and dark band (photos 1, 4, 7, 10, 12); deck
+  non-skid panels, hatches, cleats, chainplates, winches and clutches, mast base and radar (design photo 2,
+  photos 5, 7, 10); lazy bag and boom cover (photos 5, 6, 10); sprit, net lacing and anchor (photo 18, YACHT);
+  hardtop solar panels, grab rails and lounge cushions (photos 6, 10, 11).
+- Stern: teak steps with white noses, drain, a lid on the port bottom step, the swim ladder on the starboard
+  bottom step, tender platform, transom lounger and helm seat (photo 6, interior photo 24).
+- Cockpit and helm: table on steel posts, stools, cushions with welts round the top, helm pod, wheel, vents,
+  hatch over the owner's steps (photos 6, 12, 15, 16; interior 24, 25, 29; YACHT cockpit).
+- Saloon and galley: island on two levels, hob, sink and tap, knife block, microwave, drawer box under the
+  windows, floating stair treads, curtains, rolled blind (interior photos 19 to 23, 25, 26, 28, 30; YACHT galley).
+- Cabins: oak batten where the hull side meets the ceiling, curtains hung from it, ceiling panel joints, washes
+  of light below the lockers, drawers and knobs, piped bed linen, round bolster on the starboard aft berth,
+  sockets, reading lights (interior photos 32 to 35; YACHT owner's cabin and dressing room).
+- Owner's bathroom: cream quartz worktop, shower bench along the hull side (YACHT bathroom).
 
 ## Could not be verified
 
@@ -129,7 +159,9 @@ Nothing outside this folder and `docs/fp48/` was changed.
   - saloon and cockpit: `2025/07/FP48-VUE-SALON-1.png`
   - lounge deck and foredeck: `2025/07/FP48-FlY-resized.png`
   - side profile: `2025/09/FP48-final-3-e1781187659897.png`
-- Photos, same site, for colours only: `2025/09/Fountaine-pajot-FP-48-sailing-catamaran-photo-interior-19` to `-35.jpg`,
-  and the `photo-exterior` and `design` series
+- YACHT, interior and cabins (German): <https://www.yacht.de/yachten/katamarane/fountaine-pajot-fp48-innenraum-kabinen/>
+- Photos on the builder's site, for colours and fittings: `2025/09/Fountaine-pajot-FP-48-sailing-catamaran-photo-exterior`,
+  `-photo-exterior-1` to `-18`, `-photo-interior-19` to `-35.jpg`, and the `design` series. All show the FP48 (the
+  builder's FP48 page); none was taken from a listing that might show an Elba 45, Saona 47 or Aura 51.
 
 Plans and photos were viewed for reference. None of them is in this repo.

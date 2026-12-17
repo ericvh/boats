@@ -6,6 +6,7 @@ import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
 import { buildInterior } from './interior.js';
 import { auraFinishes } from './finishes.js';
+import { paints } from './paint.js';
 
 /** t = metres to starboard, s = metres forward of the stern, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
@@ -28,6 +29,7 @@ export const PLACES = [
 export function buildAura51(M) {
   const K = new Kit();
   const F = auraFinishes(M);   // colours measured from photographs of the real boat
+  paints(K, F.atlas);
   buildHulls(K, F);
   buildExterior(K, F);
   buildInterior(K, F);

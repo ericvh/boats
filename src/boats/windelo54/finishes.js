@@ -5,6 +5,7 @@
 // elsewhere, so wood grain is horizontal on upright panels, as on the real furniture.
 
 import * as THREE from 'three';
+import { atlas } from './atlas.js';
 
 function rng(seed) {
   let a = seed;
@@ -106,6 +107,34 @@ function cloth(seed, rgb, tile, depth) {
   });
 }
 
+/** Plain cloth stitched in squares of `cell` metres, each square a little puffed (the throws in the cabin photos). */
+function quilt(seed, rgb, tile, depth, cell) {
+  const base = cloth(seed, rgb, tile, depth), src = base.image, n = src.width, g = src.getContext('2d'), im = g.getImageData(0, 0, n, n), d = im.data, k = tile / cell;
+  for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
+    const a = (x / n) * k % 1, b = (y / n) * k % 1, e = Math.min(a, 1 - a, b, 1 - b), f = e < 0.012 ? 0.7 : 0.86 + 0.14 * Math.min(1, e / 0.22) ** 0.6;
+    d[o] *= f; d[o + 1] *= f; d[o + 2] *= f;
+  }
+  g.putImageData(im, 0, 0); base.needsUpdate = true;
+  return base;
+}
+
+/**
+ * Mirror: a soft impression of a white cabin, ceiling above and furniture below, with diagonal sheen.
+ * It hangs only in the hulls, so v is height above the hull sole (the tile is 3.2 m high).
+ */
+function sheen() {
+  const blur = noise(81, 3, 8), H = 3.2, mixc = (a, b, f) => a.map((c, i) => c + (b[i] - c) * f);
+  const ceil = [228, 226, 220], wall = [214, 214, 212], win = [150, 166, 178], wood = [158, 134, 114], trim = [96, 98, 102];
+  return paint(256, 512, 1.6, H, (u, v, out) => {
+    const y = (1 - v) * H, s = (a, b) => Math.min(1, Math.max(0, (y - a) / (b - a)));
+    let c = mixc(wood, wall, s(0.82, 1.0));
+    c = mixc(c, win, (s(1.42, 1.5) - s(1.72, 1.8)) * (0.35 + 0.4 * blur(u, v)));
+    c = mixc(c, trim, s(1.86, 1.9) - s(1.94, 1.98)); c = mixc(c, ceil, s(1.96, 2.02));
+    const streak = ((u * 1.6 + y * 0.55) / 0.85) % 1, hi = streak < 0.1 ? 15 * Math.sin(streak / 0.1 * Math.PI) : 0;
+    for (let i = 0; i < 3; i++) out[i] = Math.min(255, 0.72 * c[i] + 0.28 * 206 + hi);
+  });
+}
+
 /** Upper lining: fine horizontal ribs. */
 function ribs(rgb) {
   const soft = noise(41, 4, 4), yarn = noise(42, 24, 160);
@@ -150,6 +179,17 @@ function studs(rgb) {
   });
 }
 
+/** Flexible solar film: dark matt cells, 16 cm square, with fine dashed lines between them. */
+function film() {
+  const soft = noise(71, 6, 6);
+  return paint(512, 512, 0.64, 0.64, (u, v, out) => {
+    const f = 1 + 0.16 * (soft(u, v) - 0.5), x = (u * 4) % 1, y = (v * 4) % 1, edge = Math.min(x, 1 - x, y, 1 - y) < 0.012;
+    const dash = Math.min(Math.abs(x - 0.33), Math.abs(x - 0.67)) < 0.006 && ((v * 64) % 1) < 0.55;
+    const c = edge ? [60, 64, 72] : dash ? [96, 102, 112] : [34, 37, 45];
+    for (let k = 0; k < 3; k++) out[k] = c[k] * f;
+  });
+}
+
 export function finishes() {
   const std = (name, p) => Object.assign(new THREE.MeshStandardMaterial(p), { name: `w54-${name}`, shadowSide: THREE.DoubleSide });
   const both = { side: THREE.DoubleSide };
@@ -160,7 +200,7 @@ export function finishes() {
   };
   const wood = { map: walnut(), roughness: 0.6 }, upper = { map: ribs([238, 227, 212]), roughness: 0.95 };
   const cream = basket(), denim = cloth(31, [72, 124, 143], 0.42, 0.09), lower = cloth(34, [221, 205, 190], 0.5, 0.018);
-  const deck = studs([172, 172, 169]);
+  const deck = studs([196, 196, 191]);
   const net = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9 }); // blended, so it does not sparkle at a distance
   {
     const c = document.createElement('canvas'), n = 64;
@@ -198,22 +238,26 @@ export function finishes() {
     cream: std('upholstery', { map: cream, bumpMap: cream, bumpScale: 1.4, roughness: 1 }),
     denim: std('cockpit-upholstery', { map: denim, bumpMap: denim, bumpScale: 0.6, roughness: 0.95 }),
     sheet: std('sheet', { map: cloth(44, [242, 234, 226], 0.6, 0.02), roughness: 1 }),
-    throw: std('throw', { map: cloth(47, [176, 158, 144], 0.5, 0.13), roughness: 1 }),
+    throw: std('throw', { map: quilt(47, [176, 158, 144], 0.5, 0.13, 0.125), roughness: 1 }),
     rust: std('rust', { map: cloth(50, [170, 58, 46], 0.5, 0.1), roughness: 1 }),
     // wet rooms
     gloss: std('gloss', { color: 0xf0e9e0, roughness: 0.16 }),
+    // A true mirror can only reflect the sky here, which reads as a hole in the wall: paint a soft
+    // impression of the room instead, bright as in the bathroom photo, and keep only a little sheen.
+    mirror: std('mirror', { map: sheen(), roughness: 0.3, metalness: 0.1 }),
+    // small coloured and printed things: one texture for all of them, see atlas.js
+    print: std('print', { map: atlas(), roughness: 0.62 }),
   }, 0.2);
   return {
     ...inside,
-    // A true mirror can only reflect the sky here, which reads as a hole in the wall: use a soft sheen.
-    mirror: std('mirror', { color: 0xb9b8b4, roughness: 0.32, metalness: 0.35 }),
     // frames
     trim: std('trim', { color: 0x1f2022, roughness: 0.5 }), trim2: std('trim-2s', { color: 0x1f2022, roughness: 0.5, ...both }),
     // Hull windows: dark from outside, only lightly tinted from inside.
     paneOut: pane('window-out', 0.72), paneIn: pane('window-in', 0.2),
     // on deck
     deck: std('deck', { map: deck, bumpMap: deck, bumpScale: 1, roughness: 0.9 }),
-    canvas: std('sail-cover', { map: cloth(57, [122, 122, 122], 0.6, 0.12), roughness: 0.95 }),
+    canvas: std('sail-cover', { map: cloth(57, [139, 133, 125], 0.6, 0.1), roughness: 0.95 }),
     net,
+    film: std('solar-film', { map: film(), roughness: 0.5 }),
   };
 }

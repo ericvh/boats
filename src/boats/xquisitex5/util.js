@@ -21,7 +21,7 @@ export function pillow(K, c, a, b, th, mat) {
     const x = i * (1 - 0.07 * (1 - j * j)), y = j * (1 - 0.07 * (1 - i * i)), h = (th / 2) * ((1 - i ** 4) * (1 - j ** 4)) ** 0.5;
     return C.clone().addScaledVector(A, x).addScaledVector(B, y).addScaledVector(N, d * h);
   };
-  for (const d of [1, -1]) K.grid(k.map((i) => k.map((j) => at(i, j, d))), mat, { face: [N.x * d, N.y * d, N.z * d] });
+  return [1, -1].map((d) => K.grid(k.map((i) => k.map((j) => at(i, j, d))), mat, { face: [N.x * d, N.y * d, N.z * d] }));
 }
 
 /** Round the corners of a closed outline. */

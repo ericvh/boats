@@ -4,16 +4,22 @@
 import * as THREE from 'three';
 import { Y, Dr, sheer, tIn, tLin } from './lines.js';
 import { range } from './hull.js';
+import { FIT, bevel, bowl, card, cardS, cardT, line, loft, rr, spot, toilet, tube, turned } from './parts.js';
 
 export const SO = Y.hull;                        // hull sole
 export const ceil = (s) => sheer(s) - 0.06;      // deckhead under the side decks
 export const DOOR = 1.7;                         // top of the hull doorways (1.83 m clear)
 
-/** Cabinet front let into a face at constant s ('s') : a thin dark reveal and a panel. dir = +1 faces aft, -1 forward. */
+/** Drawer or door front in a face at constant s. Fronts have no handles: each stops short of the one above, leaving a black finger groove. dir = +1 faces aft, -1 forward. */
 export function drawer(K, X, M, at, a, b, y0, y1, dir) {
   const f = dir > 0 ? [0, 0, 1] : [0, 0, -1], d = dir > 0 ? -1 : 1;
-  const q = (m, at2, i) => K.quad([[a + i, y0 + i, at2], [b - i, y0 + i, at2], [b - i, y1 - i, at2], [a + i, y1 - i, at2]], m, { face: f });
-  q(M.black, at + d * 0.003, 0); q(X.veneer, at + d * 0.006, 0.008);
+  K.quad([[a, y0, at + d * 0.003], [b, y0, at + d * 0.003], [b, y1, at + d * 0.003], [a, y1, at + d * 0.003]], M.black, { face: f });
+  K.box(a + 0.004, b - 0.004, at, at + d * 0.016, y0 + 0.004, y1 - 0.022, X.veneer);
+}
+/** The same in a fore-and-aft face at u; dir = +1 looks outboard, -1 inboard. */
+export function drawerU(H, X, M, u, a, b, y0, y1, dir, mat = X.veneer) {
+  H.wallU(u + dir * 0.003, a, b, y0, y1, dir, M.black);
+  H.box(u, u + dir * 0.016, a + 0.004, b - 0.004, y0 + 0.004, y1 - 0.022, mat);
 }
 
 /**
@@ -45,9 +51,12 @@ export function stairs(K, M, X, sd, s0, s1, lines, uWall, cheekTop) {
     if (lines[n - 1][e] > uWall) H.quad([[uWall - 0.01, SO, s], [lines[n - 1][e] - 0.02, SO, s], [lines[n - 1][e] - 0.02, SO + rise, s], [uWall - 0.01, SO + rise, s]], M.gel2);
     H.sheet(s, pts, M.liner2);
   }
-  const hs = s1 - 0.03;                                                              // handrail
-  H.rod([uWall - 0.1, 1.0, hs], [lines[0][0] + 0.2, 1.75, hs], 0.015, M.black);
-  H.rod([uWall - 0.1, 1.0, hs], [uWall - 0.1, 0.98, s1 + 0.004], 0.012, M.black); H.rod([lines[0][0] + 0.2, 1.75, hs], [lines[0][0] + 0.2, 1.74, s1 + 0.004], 0.012, M.black);
+  // round black handrail with its ends turned into the wall, a courtesy light and the switch plate at the foot
+  const hs = s1 - 0.035, hr = [[uWall - 0.06, 0.96, s1 + 0.004], [uWall - 0.06, 0.96, hs], [lines[0][0] + 0.16, 1.78, hs], [lines[0][0] + 0.16, 1.78, s1 + 0.004]];
+  tube(K, hr.map(([u, y, s]) => [sd * u, y, s]), 0.015, M.black, { bend: 0.06, n: 3 });
+  for (const i of [0, 3]) turned(K, [sd * hr[i][0], hr[i][1], s1 + 0.004], [[0.03, 0], [0.028, 0.006], [0.015, 0.008]], M.black, 10, [0, 0, -1]);
+  turned(K, [sd * (uWall - 0.16), 0.45, s0 - 0.004], [[0.028, 0], [0.026, 0.006], [0.018, 0.007], [0, 0.005]], M.gel, 10, [0, 0, 1]);
+  H.quad([[uWall - 0.2, 0.62, s1 + 0.002], [uWall - 0.11, 0.62, s1 + 0.002], [uWall - 0.11, 0.7, s1 + 0.002], [uWall - 0.2, 0.7, s1 + 0.002]], M.gel, { face: [0, 0, 1] });
 }
 
 export function tools(K, M, X, sd) {
@@ -85,6 +94,7 @@ export function tools(K, M, X, sd) {
       run(s0, door[0], SO); run(door[1], s1, SO); run(door[0], door[1], DOOR);
       for (const s of door) H.box(u - 0.025, u + 0.025, s - 0.02, s + 0.02, SO, DOOR + 0.02, X.veneer);
       H.box(u - 0.025, u + 0.025, door[0], door[1], DOOR - 0.02, DOOR + 0.02, X.veneer);
+      for (const y of [0.9, 1.5]) H.box(u - 0.012, u + 0.012, door[0] + 0.019, door[0] + 0.023, y - 0.05, y + 0.05, M.steel);   // striker and bolts in the frame
     },
     /** Inboard edge of a bulkhead, from y0 to yTop: just behind the lining that skin() makes with the same uMin. */
     edge(s, uMin, yTop, y0 = SO) {
@@ -109,7 +119,7 @@ export function tools(K, M, X, sd) {
       T.wall(u0, s0, s1, y0, y1 == null ? null : y1, -1, front);
       if (top) {
         K.band(ss.map((s) => [sd * (u0 - 0.02), yTop, s]), ss.map((s) => [sd * (tLin(s, yTop) + 0.02), yTop, s]), top, { face: [0, 1, 0] });
-        H.wallU(u0 - 0.02, s0, s1, yTop - 0.035, yTop, -1, top); H.ceil(u0 - 0.02, u0, s0, s1, yTop - 0.035, top);
+        H.wallU(u0 - 0.02, s0, s1, yTop - 0.022, yTop, -1, top); H.ceil(u0 - 0.02, u0, s0, s1, yTop - 0.022, top); H.wallU(u0 - 0.0015, s0, s1, yTop - 0.05, yTop - 0.02, -1, M.black); // 2 cm top over a black shadow gap
       }
       for (const s of [s0, s1]) {
         const yt = y1 ?? ceil(s), pts = [[u0, y0], [u0, yt]];
@@ -122,24 +132,74 @@ export function tools(K, M, X, sd) {
     /** Louvred vent in a fore-and-aft face. */
     louvre(u, s0, s1, y0, y1, dir) { const n = Math.round((y1 - y0) / 0.035); for (let i = 0; i < n; i++) { const y = y0 + i * 0.035; H.box(u + dir * 0.001, u + dir * 0.004, s0, s1, y, y + 0.014, M.black); } },
     led(pts, y = SO) { K.wall(pts.map(([u, s]) => [sd * u, s]), y + 0.015, y + 0.03, 0.01, X.led); },
-    lamp(u, s, y) { const z = y ?? ceil(s); H.box(u - 0.035, u + 0.035, s - 0.035, s + 0.035, z - 0.01, z - 0.002, M.lamp); },
-    basin(u0, u1, s0, s1, y, tapOut = true) {
-      H.rbox(u0, u1, s0, s1, y - 0.01, y + 0.07, M.ceramic, 0.03);
-      H.quad([[u0 + 0.03, y + 0.072, s0 + 0.03], [u1 - 0.03, y + 0.072, s0 + 0.03], [u1 - 0.03, y + 0.072, s1 - 0.03], [u0 + 0.03, y + 0.072, s1 - 0.03]], M.wet, { face: [0, 1, 0] });
-      const sm = (s0 + s1) / 2, ut = tapOut ? u1 + 0.03 : u0 - 0.03, d = tapOut ? -0.13 : 0.13;
-      H.rod([ut, y, sm], [ut, y + 0.17, sm], 0.011, M.black); H.rod([ut, y + 0.17, sm], [ut + d, y + 0.15, sm], 0.011, M.black);
+    lamp(u, s, y) { spot(K, M, [sd * u, (y ?? ceil(s)) - 0.001, s], 0.034); },
+    /** Printed fitting on a fore-and-aft wall at u (dir +1 looks outboard) or a transverse one at s (dir +1 looks forward). */
+    cardU(cell, u, s0, s1, y0, y1, dir, ...n) { cardT(K, X, cell, sd * (u + dir * 0.003), s0, s1, y0, y1, sd * dir, ...n); },
+    cardS(cell, s, u0, u1, y0, y1, dir, ...n) { cardS(K, X, cell, s + dir * 0.003, sd > 0 ? u0 : -u1, sd > 0 ? u1 : -u0, y0, y1, dir, ...n); },
+    /** Panel joint between two [u, y, s] points on a surface facing n. */
+    joint(a, b, n, w = 0.005) { line(K, X, [sd * a[0], a[1], a[2]], [sd * b[0], b[1], b[2]], [sd * n[0], n[1], n[2]], w); },
+    /** Round chrome lock on a fore-and-aft face, or (dirS) a transverse one. */
+    lock(u, s, y, dir, dirS) { const d = dirS ? [0, 0, dirS] : [sd * dir, 0, 0]; turned(K, [sd * u, y, s], [[0.026, 0], [0.025, 0.006], [0.015, 0.008], [0.014, 0.004], [0, 0.004]], M.steel, 12, d); },
+    /** Coat knob on a transverse (dirS) or fore-and-aft wall. */
+    knob(u, s, y, dir, dirS) { turned(K, [sd * u, y, s], [[0.012, 0], [0.008, 0.015], [0.016, 0.028], [0.014, 0.04], [0, 0.042]], M.steel, 8, dirS ? [0, 0, dirS] : [sd * dir, 0, 0]); },
+    /** Pleated blind drawn part of the way down a hull window, under a white head rail. */
+    blind(s0, s1, y0, y1 = 1.47) {
+      const n = Math.max(1, Math.round((s1 - s0) / 0.45)), at = (s, y) => [sd * (tLin(s, y) - 0.028), y, s];
+      for (let i = 0; i < n; i++) { let [a, b] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n]; if (sd > 0) [a, b] = [b, a]; card(K, X, FIT.blind, [at(b, y0), at(a, y0), at(a, y1), at(b, y1)], 1, Math.max(1, Math.round((y1 - y0) / 0.06))); }
+      for (const [y, r] of [[y1 + 0.012, 0.02], [y0 - 0.004, 0.009]]) tube(K, range(s0 - 0.02, s1 + 0.02, 0.5).map((s) => at(s, y)), r, M.gel, { seg: 6 });
     },
-    showerHead(u, s, y0, yTop = ceil(s)) {
-      H.rod([u, y0 + 0.9, s], [u, yTop - 0.12, s], 0.01, M.black);
-      H.rod([u, yTop - 0.12, s], [u + 0.06, yTop - 0.15, s], 0.04, M.black, { seg: 14 });
-      H.box(u - 0.02, u + 0.03, s - 0.07, s + 0.07, y0 + 0.95, y0 + 1.0, M.black);
+    /** White case of the daggerboard, rounded in plan, from y0 up to the deckhead. */
+    boardCase(u, y0) {
+      const o = (s) => tLin(s, 1.2) + 0.04, p = [[o(6.92), 6.92], [u + 0.1, 6.925], [u + 0.035, 6.95], [u + 0.006, 7.01], [u, 7.1], [u, 7.57], [u + 0.006, 7.66], [u + 0.035, 7.72], [u + 0.1, 7.745], [o(7.75), 7.75]];
+      const run = (q) => K.band(q.map(([a, s]) => [sd * a, y0, s]), q.map(([a, s]) => [sd * a, ceil(s) + 0.005, s]), M.liner2, { face: [-sd, 0, 0] });
+      run(p);
+    },
+    /** Moulded basin standing a little above its top, with a chrome mixer. */
+    basin(u0, u1, s0, s1, y, tapOut = true) {
+      const a = sd > 0 ? u0 : -u1, b = sd > 0 ? u1 : -u0, e = (d, yy) => rr(a - d, b + d, s0 - d, s1 + d, 0.06 + d, 3).map(([t, s]) => [t, yy, s]);
+      loft(K, [e(0, y - 0.005), e(0.012, y + 0.05), e(0.014, y + 0.062)], M.ceramic, { caps: false, smooth: true });
+      K.prism(rr(a - 0.014, b + 0.014, s0 - 0.014, s1 + 0.014, 0.074, 3), y + 0.0615, y + 0.066, M.ceramic, { holes: [rr(a + 0.012, b - 0.012, s0 + 0.012, s1 - 0.012, 0.05, 3)] });
+      bowl(K, a + 0.012, b - 0.012, s0 + 0.012, s1 - 0.012, y + 0.065, 0.058, M.ceramic, 0.05, M.steel);
+      T.tap(tapOut ? u1 + 0.045 : u0 - 0.045, (s0 + s1) / 2, y, tapOut ? -1 : 1);
+    },
+    /** Single-lever mixer; dir = the way it reaches across the boat. */
+    tap(u, s, y, dir, h = 0.16) {
+      turned(K, [sd * u, y, s], [[0.026, 0], [0.025, 0.006], [0.019, 0.01], [0.018, h - 0.02], [0.02, h], [0, h + 0.004]], M.steel, 12);
+      tube(K, [[sd * u, y + h - 0.05, s], [sd * (u + dir * 0.07), y + h - 0.035, s], [sd * (u + dir * 0.125), y + h - 0.045, s], [sd * (u + dir * 0.13), y + h - 0.065, s]], 0.011, M.steel, { bend: 0.03, n: 2 });
+      tube(K, [[sd * u, y + h + 0.004, s], [sd * (u + dir * 0.015), y + h + 0.02, s], [sd * (u + dir * 0.075), y + h + 0.035, s]], 0.006, M.steel, { seg: 6 });
+    },
+    /** Chrome shower set on a transverse wall at s (dir = the way the wall faces): rail, handset, hose and two round mixers. */
+    shower(u, s, y0, dir, h = 0.62) {
+      const at = (du, y, d) => [sd * (u + du), y, s + dir * d];
+      K.rod(at(0, y0 + 0.95, 0.045), at(0, y0 + 0.95 + h, 0.045), 0.01, M.steel); for (const y of [y0 + 0.97, y0 + 0.93 + h]) K.rod(at(0, y, 0), at(0, y, 0.05), 0.013, M.steel);
+      const top = y0 + 0.95 + h - 0.08; K.rod(at(0, top, 0.03), at(0.02, top + 0.02, 0.1), 0.014, M.steel); turned(K, at(0.025, top + 0.035, 0.12), [[0.012, -0.03], [0.045, -0.006], [0.045, 0.004], [0, 0.005]], M.steel, 14, [0, -0.75, dir * 0.65]);
+      tube(K, Array.from({ length: 15 }, (_, k) => { const f = k / 14; return at(0.02 + 0.11 * Math.sin(f * Math.PI), top - 0.02 - (top - y0 - 0.62) * f - 0.16 * Math.sin(f * Math.PI), 0.06 - 0.03 * f); }), 0.006, M.steel, { seg: 5 });
+      for (const [du, y] of [[0, 0.62], [0, 0.78]]) { turned(K, at(du, y0 + y, 0), [[0.042, 0], [0.04, 0.008], [0.022, 0.012], [0.022, 0.035], [0, 0.037]], M.steel, 14, [0, 0, dir]); K.rod(at(du, y0 + y, 0.03), at(du + 0.05, y0 + y + 0.01, 0.035), 0.006, M.steel, { seg: 6 }); }
+    },
+    /** Towel over a rail along u, hung on a transverse wall facing dir. */
+    towel(s, u0, u1, y, dir, cell, l = 0.4) {
+      const d = dir * 0.055; K.rod([sd * (u0 - 0.04), y, s + d], [sd * (u1 + 0.04), y, s + d], 0.008, M.steel); for (const u of [u0 - 0.04, u1 + 0.04]) K.rod([sd * u, y, s], [sd * u, y, s + d], 0.008, M.steel, { seg: 6 });
+      T.cardS(cell, s + dir * 0.066, u0, u1, y - l, y + 0.006, dir); T.cardS(cell, s + dir * 0.04, u0, u1, y - l * 0.8, y + 0.006, dir);
+      H.quad([[u0, y + 0.009, s + dir * 0.041], [u1, y + 0.009, s + dir * 0.041], [u1, y + 0.009, s + dir * 0.069], [u0, y + 0.009, s + dir * 0.069]], X.sofa, { face: [0, 1, 0] });
+    },
+    /** Wire shelf with two bottles on a transverse wall. */
+    caddy(s, u, y, dir) {
+      const at = (a, yy, d) => [sd * (u + a), yy, s + dir * d];
+      for (const yy of [y, y + 0.05]) tube(K, [at(-0.12, yy, 0.004), at(-0.12, yy, 0.1), at(0.12, yy, 0.1), at(0.12, yy, 0.004)], 0.004, M.steel, { seg: 5, bend: 0.02, n: 2 });
+      for (let k = 0; k < 6; k++) K.rod(at(-0.1 + k * 0.04, y, 0), at(-0.1 + k * 0.04, y, 0.1), 0.0025, M.steel, { seg: 4 });
+      for (const a of [-0.05, 0.05]) turned(K, at(a, y + 0.004, 0.05), [[0.026, 0], [0.028, 0.01], [0.028, 0.12], [0.012, 0.135], [0.012, 0.16], [0, 0.162]], M.linen, 10);
+    },
+    /** Flush hatch in the sole with a drop ring. */
+    floorHatch(u0, u1, s0, s1) {
+      const g = 0.004, y = SO + 0.0025, q = (a, b, c, d) => H.quad([[a, y, c], [b, y, c], [b, y, d], [a, y, d]], M.black, { face: [0, 1, 0] });
+      q(u0, u1, s0, s0 + g); q(u0, u1, s1 - g, s1); q(u0, u0 + g, s0, s1); q(u1 - g, u1, s0, s1);
+      turned(K, [sd * (u0 + 0.1), SO, (s0 + s1) / 2], [[0.032, 0.001], [0.03, 0.004], [0.02, 0.004], [0.018, 0.0015], [0, 0.0015]], M.steel, 14);
     },
     /** Sides of an opening through a transverse bulkhead. */
     reveal(s0, s1, [u0, u1, y0, y1]) {
       H.floor(u0, u1, s0, s1, y0, M.liner, { walk: false }); H.ceil(u0, u1, s0, s1, y1, M.liner);
       H.wallU(u0, s0, s1, y0, y1, 1, M.liner); H.wallU(u1, s0, s1, y0, y1, -1, M.liner);
     },
-    pillow(u0, u1, s0, s1, y, h = 0.14) { H.rbox(u0, u1, s0, s1, y, y + h, M.linen, 0.06); },
   };
   return T;
 }

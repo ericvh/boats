@@ -7,6 +7,7 @@ import {
   C, Y, Do, Di, wl, yk, sheer, rake, uOut, uIn, tOut, tLin, tLinIn, STEPS, ROW, OPENINGS, SIDE, FRONT,
 } from './lines.js';
 import { range, uniq, flat, walk, walkRect } from './util.js';
+import { catchFrame, loft, oval, rrect, tube, facing } from './bits.js';
 
 const KI = 7;   // rows on the inboard side above the waterline
 const NB = 5;   // rows per side below the waterline
@@ -130,20 +131,22 @@ export function buildHulls(K, M, W) {
       if (to > O.fwd.s[1]) strip(tf, O.fwd.s[1], to, lo, hi, skin, dir);
     };
     row(tOut, 1, M.gel, M.black, 1.35, 12.05);
+    // a small opening port in the after and the forward window: frame on both sides of the pane
+    for (const s of [3.72, 11.2]) for (const dir of [-1, 1]) catchFrame(K, M, W, [sd * (tOut(s, 1.42) + (dir > 0 ? 0.004 : -0.012)), 1.42, s], facing(sd, dir), 0.5, 0.26);
     // narrow strips behind the seams, so no daylight shows where the subdivisions differ
     const seam = (off, dir, mat, s0, s1) => { for (const y of ROW) strip((s, h) => tOut(s, h) - off, s0, s1, () => y - 0.012, () => y + 0.012, mat, dir); };
     seam(0.012, 1, M.gel, 1.36, 12.04); seam(0.038, -1, W.trim, CABIN_AFT + 0.03, 12.53);
 
-    // ---- interior lining, outboard side: woven cloth with a metal joint below the windows;
+    // ---- interior lining, outboard side: woven cloth, a dark joint below the windows and paler ribbed lining above it;
     // walnut up to the mattress beside the berths
     const L0 = CABIN_AFT + 0.03, L1 = 12.53, ls = uniq([...range(L0, L1, 0.25)]);
     const lin = (ys) => ls.map((s) => ys(s).map((y) => new THREE.Vector3(sd * tLin(s, y), y, -s)));
     const low = [0, 0.15, 0.35, 0.6, 0.85, ROW[0] + 0.004], berth = (i, j) => j < 4 && (ls[i + 1] < 5.3 + 1e-6);
     K.grid(lin(() => low), W.cabin, { flip: !flip, only: (i, j) => !berth(i, j) });
     K.grid(lin(() => low), W.walnut, { flip: !flip, only: berth });
-    strip((s, y) => tLin(s, y) - 0.004, L0, L1, () => ROW[0] - 0.05, () => ROW[0] - 0.038, W.joint, -1);
-    K.grid(lin((s) => [ROW[1] - 0.004, (ROW[1] + sheer(s) - 0.08) / 2, sheer(s) - 0.08]), W.cabin, { flip: !flip });
-    row(tLin, -1, W.cabin, W.cabin, L0, L1);
+    strip((s, y) => tLin(s, y) - 0.004, L0, L1, () => ROW[0] - 0.05, () => ROW[0] - 0.04, W.trim, -1);
+    K.grid(lin((s) => [ROW[1] - 0.004, (ROW[1] + sheer(s) - 0.08) / 2, sheer(s) - 0.08]), W.lining, { flip: !flip });
+    row(tLin, -1, W.lining, W.lining, L0, L1);
     // inboard lining where the hulls stand free of the bridgedeck (shower to port, berth to starboard)
     const li = sd < 0 ? range(11.36, L1, 0.2) : [10.2, 10.4, 10.568, 10.605, ...range(10.7, 12.26, 0.2)];
     K.grid(li.map((s) => [0, 0.2, 0.42, 0.5, 0.62, 0.8, 1.4, sheer(s) - 0.08].map((y) => new THREE.Vector3(sd * tLinIn(s, y), y, -s))),
@@ -161,8 +164,8 @@ export function buildHulls(K, M, W) {
       K.band(q.map((s) => [sd * inn(s), sheer(s) + 0.004, s]), q.map((s) => [sd * (Do(s) - 0.1), sheer(s) + 0.004, s]), W.deck, { face: [0, 1, 0] });
     }
     // walkable part: clear of the cabin side, the daggerboard, the mast and the edge
-    const clear = (s) => (s > 7.42 && s < 8.42 ? 3.14 : s <= FRONT.s0 ? SIDE + 0.22 : s <= FRONT.s1 ? deckInner(s) + 0.3 : s < 9.6 ? 0.3 : deckInner(s));
-    const ns = uniq([...ds, 7.42, 8.42, 9.6]).filter((s) => s <= 15.6);
+    const clear = (s) => (sd > 0 && s > 10.7 && s < 11.58 ? 2.72 : s > 7.42 && s < 8.42 ? 3.14 : s <= FRONT.s0 ? SIDE + 0.22 : s <= FRONT.s1 ? deckInner(s) + 0.3 : s < 9.6 ? 0.3 : deckInner(s));
+    const ns = uniq([...ds, 7.42, 8.42, 9.6, 10.7, 11.58]).filter((s) => s <= 15.6);
     for (let i = 0; i < ns.length - 1; i++) {
       const a = ns[i], b = ns[i + 1];
       if (b - a < 0.01) continue;
@@ -222,19 +225,15 @@ export function buildHulls(K, M, W) {
 
     // ---- daggerboard (part lowered, as in the builder's side view) and rudder
     K.as(sd < 0 ? 'board0' : 'board1', () => K.add(foil(0.75, 0.1, 4.45).translate(sd * 2.95, 0.72, -7.93), M.gel), { at: [sd * 2.95, sheer(7.9) + 0.03, 7.93], top: 2.945, tip: -1.505 });
-    H.box(2.86, 3.04, 7.5, 8.36, sheer(7.9) - 0.01, sheer(7.9) + 0.03, M.black);
     K.add(foil(0.4, 0.07, 1.0).translate(sd * C, -0.55, -0.8), M.antifoul);
   }
 
   // ---- cockpit floor, one level with the saloon; the aft platform continues it
   flat(K, [[-BULWARK, 0.93], [-2.08, 0.93], [-2.08, 1.92], [2.08, 1.92], [2.08, 0.93], [BULWARK, 0.93], [BULWARK, 2.82], [-BULWARK, 2.82]], Y.sole, W.deck);
-  K.box(-2.05, 2.05, 1.03, 1.905, Y.sole - 0.12, Y.sole, W.deck);
+  K.prism(rrect(-2.05, 2.05, 1.03, 1.905, 0.14, 4), Y.sole - 0.12, Y.sole, W.deck);
   walk(K, [[-3.48, 0.9], [-2.18, 0.9], [-2.0, 1.12], [2.0, 1.12], [2.18, 0.9], [3.48, 0.9], [3.48, 2.66], [-3.48, 2.66]], Y.sole);
-  K.box(-2.5, 2.5, 2.52, 2.7, Y.sole, Y.sole + 0.004, M.alu);               // drain grating ahead of the doors
-  for (const t of [-0.72, 0.7]) {                                          // davit arms under the platform
-    K.box(t - 0.05, t + 0.05, 0.0, 1.95, Y.sole - 0.27, Y.sole - 0.125, M.gel);
-  }
-  for (const t of [-1.2, 0, 1.2]) K.box(t - 0.004, t + 0.004, 1.95, 2.5, Y.sole, Y.sole + 0.003, M.black); // locker lids
+
+  for (const sd of [-1, 1]) K.quad([[sd * 2.082, Y.sole - 0.08, 0.93], [sd * 2.082, Y.sole - 0.08, 1.95], [sd * 2.082, Y.sole - 0.001, 1.95], [sd * 2.082, Y.sole - 0.001, 0.93]], M.gel, { face: [-sd, 0, 0] }); // closes the slot beside the platform
 
   // ---- bridgedeck: underside and ends
   K.quad([[-1.36, Y.under, 1.93], [1.36, Y.under, 1.93], [1.36, Y.under, NOSE], [-1.36, Y.under, NOSE]], M.gel, { face: [0, -1, 0] });
@@ -260,7 +259,7 @@ export function buildHulls(K, M, W) {
   const ns = range(10.6, 15.12, 0.3);
   for (const sd of [-1, 1]) {
     const yN = (s) => sheer(s) - 0.07;
-    K.band(ns.map((s) => [sd * 0.25, yN(s), s]), ns.map((s) => [sd * (Di(s) - 0.02), yN(s), s]), W.net, { face: [0, 1, 0] });
+    K.band(ns.map((s) => [sd * 0.33, yN(s), s]), ns.map((s) => [sd * (Di(s) - 0.09), yN(s), s]), W.net, { face: [0, 1, 0] });
   }
   for (let i = 0; i < ns.length - 1; i++) {
     const a = ns[i] - (i ? 0 : 0.08), b = ns[i + 1], ta = Di(a) + 0.1, tb = Di(b) + 0.1; // overlaps the foredeck
@@ -273,12 +272,13 @@ export function buildHulls(K, M, W) {
   K.band(beam(-0.2, -0.3), beam(0.2, -0.3), M.gel, { face: [0, -1, 0] });
   for (const sd of [-1, 1]) K.band(beam(sd * 0.2, -0.3), beam(sd * 0.27, -0.05), M.gel, { face: [sd, 0, 0] });
   K.rod([-2.62, yB, 15.25], [2.62, yB, 15.25], 0.11, M.gel, { seg: 14 });
-  K.rod([0, yB, 15.25], [0, 2.03, 17.28], 0.065, M.gel, { seg: 12, r2: 0.045 });
+  loft(K, M.gel, [[15.2, 0.12, 0.1], [16.2, 0.1, 0.085], [17.18, 0.075, 0.055], [17.28, 0.06, 0.04]].map(([s, a, b]) => oval([0, yB + (2.03 - yB) * (s - 15.25) / 2.03, s], a, b, 12, 0.4)), { ends: true }); // bowsprit: a flat-topped box
+  K.rod([0, 2.0, 17.13], [0, 2.2, 17.13], 0.014, M.steel);
   K.rod([0, 2.0, 17.2], [0, 0.95, 15.5], 0.006, M.steel);                  // bobstay (to its bridle)
   for (const sd of [-1, 1]) {
     K.rod([0, 0.95, 15.5], [sd * 2.8, 0.75, 16.05], 0.006, M.steel);
-    K.rod([sd * 0.45, yB, 15.25], [0, 3.2, 15.35], 0.055, M.gel, { seg: 12 }); // striker over the beam
   }
+  tube(K, M.gel, [[-0.5, yB, 15.25], [-0.36, 2.55, 15.28], [-0.2, 3.0, 15.33], [-0.09, 3.17, 15.35], [0.09, 3.17, 15.35], [0.2, 3.0, 15.33], [0.36, 2.55, 15.28], [0.5, yB, 15.25]], 0.05, { n: 26, seg: 10 }); // striker over the beam
 }
 
 /** Vertical foil: chord along s, centred on the origin. */

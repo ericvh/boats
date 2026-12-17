@@ -101,7 +101,34 @@ Independent:
 - https://www.multihull.fr/en/pages/multihulls-for-sale/balance-464.html
 - https://www.balancecatamarans.fr/pages/modeles/balance-464.html
 
-No 360-degree tour was found, so the interior was checked against still photos only.
+Builder's video walk-through of hull no. 1 (Balance Catamarans channel, 52 min, filmed in a marina):
+https://www.youtube.com/watch?v=0B6ZyzDZkrU . Times quoted in the code as "(video, mm:ss)" refer to it.
+No 360-degree tour was found.
+
+## Detail added from the photos and the video
+
+Two rounds of work, in December 2026; both used the sources above and nothing else.
+
+Outside: guard rails with gate hoops, pelican hooks and a moulded seat in each pulpit; cleats, chainplates
+and diesel fillers; the trampolines with bolt ropes and lacing, the carbon longeron with its slatted chain
+cover, anchor, furler drum and bridle; deck hatches with frames, hinges and handles, the curved self-tacking
+track with its car, covered winches, clutches and the halyards led aft over the coachroof; the pair of saloon
+roof hatches, and the hatch over the cockpit table, whose smoked lens now shows the sky from below; solar panels;
+davits with falls and cleats; the aft decks as white non-skid with a flush engine hatch, the slanted engine
+vent and two open treads up to the side deck (video, 49:30-50:45: the earlier teak here was wrong); stern
+shower, grab handle and folded swim ladder; opening hull ports with black frames; softened cockpit seat bases.
+
+Inside: criss-cross stair nosings (photo port-1-3); handle-less veneer fronts with finger grooves and amber
+plinth lights; the office in the port aft cabin with its louvred locker, laptop and bag (photo port-1-8),
+and its deckhead stepping down as one boxed moulding (photo port-1-45); the owner's desk and drawers (photo
+starboard-1-31), systems cupboard (starboard-1-10), berths with turned-down duvets, pillows and the fringed
+throw (starboard-1-39); both heads with basin, tap, soap, tumbler, towels, WC, shower set and frosted light
+wells (video, 19:10-19:55 and 32:15-33:15); the bow lockers with the port in a raised moulding, a moulded
+step above it, shock cord on small hooks and the hatch in a white light well that shows the sky (video,
+35:04-35:40); white plinths under the saloon lounge (photo salon-1-43).
+
+Estimated, not seen in any source: the shelves at the forward end of the bow lockers, the anchor's shape and
+the steel band round the longeron, the number and size of the solar panels, the colours of the mainsheet.
 
 ## Colours
 
@@ -127,20 +154,22 @@ No measurement was recorded for the antifouling, sail bag, headlining and net; t
 
 ## Left out
 
-- The second saloon roof hatch: the builder's text says two, the photo shows one, one is modelled.
 - The aft cabin's conversion to a double, the grill with its lid open, the pop-up transom gate.
-- Anchor, windlass and chain; tender; name and logos; wet locker vent; the "skylight" in the saloon
-  floor that the builder mentions.
-- Whatever is behind locker fronts. The position of the washer-dryer, switchboard and systems
-  cupboard is inferred from text and photos.
+- Windlass; tender; name and logos; wet locker vent; the "skylight" in the saloon floor that the builder
+  mentions.
+- Whatever is behind locker fronts, except the systems cupboard (photo starboard-1-10). The position of
+  the washer-dryer and switchboard is inferred from text and photos.
 
 ## Checks
 
-- Loads with no console output: 72,000 triangles, 36 materials, 16 places.
+- Loads with no console output: 122,300 triangles, 38 materials, 16 places, 7 screens (72,100 and 36 before
+  the detail rounds).
 - Every place viewed from its starting position; the hull rooms and both stairs in several directions; the
   underside of the bridgedeck from ahead and astern.
 - 17 routes walked by script in both directions: cockpit, saloon, both hulls, every cabin and head,
-  both bow lockers, upper helm, both side decks, trampoline, bows, both transoms.
+  both bow lockers, upper helm, both side decks, trampoline, bows, both transoms. After the detail rounds
+  the seven main routes (cockpit to nav station, down both stairs, along both hulls to the bow lockers,
+  into the guest head, to the transom) were walked again: no holes, no steps over 0.36 m.
 - Every interior surface below the bridgedeck, from the aft cabins to the bow lockers, compared by script
   with the hull shape: nothing pokes through.
 - Not checked in a headset.

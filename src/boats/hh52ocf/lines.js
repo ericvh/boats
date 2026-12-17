@@ -78,6 +78,11 @@ export function tOut(s, y) {
   if (y <= b) { const r = Math.min(1, (b - y) / (b - yk(s))); return c + w * Math.sqrt(Math.max(0, 1 - r * r)); }
   return c + w + (Do(s) - c - w) * Math.pow(Math.min(1, (y - b) / (sheer(s) - b)), 0.6);
 }
+/** Height of the ledge under the window band, and how far the foot of the band is let in (judged from photographs; the lining is 5 cm in). */
+export const ledge = spline([[1.45, 0], [2.3, 0.1], [3.4, 0.16], [6, 0.2], [9, 0.175], [11, 0.11], [13.0, 0]]);
+export const letIn = (s) => 0.036 * Math.min(1, ledge(s) / 0.1);
+/** Plane of the hull windows. */
+export const tPane = (s, y) => tOut(s, y) - letIn(s) * lerp(1, 0.4, Math.min(1, Math.max(0, (y - win0(s)) / (win1(s) - win0(s))))) - 0.002;
 /** Interior lining on the outboard side. */
 export const tLin = (s, y) => tOut(s, y) - 0.05;
 

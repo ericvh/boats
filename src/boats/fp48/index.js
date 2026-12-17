@@ -4,8 +4,10 @@ import { Kit } from '../../kit.js';
 import { SPEC } from './lines.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
+import { buildDeck } from './deck.js';
 import { buildInterior, dryOutlines } from './interior.js';
 import { fpFinishes } from './finishes.js';
+import { tune } from './parts.js';
 
 /** t = metres to starboard, s = metres forward of the stern, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
@@ -27,10 +29,11 @@ export const PLACES = [
 ];
 
 export function build(M) {
-  const K = new Kit();
+  const K = tune(new Kit());
   const F = fpFinishes(M);   // colours measured from photographs of the real boat
   buildHulls(K, F);
   buildExterior(K, F);
+  buildDeck(K, F);
   buildInterior(K, F);
   const out = K.build();
   out.group.name = 'fp48';

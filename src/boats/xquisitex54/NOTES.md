@@ -1,7 +1,8 @@
 # Xquisite X54′ E-PLUS
 
 Owner's version: owner's suite in the starboard hull, two guest cabins to port, 3 cabins and 3 heads.
-Loads at `?boat=xquisitex54`. About 55,000 triangles and 39 materials.
+Loads at `?boat=xquisitex54`. About 137,000 triangles and 37 materials (55,000 and 39 before the detail pass of
+December 2026).
 
 **The evidence for this boat is thin.** The builder has published no plan or side view drawn for the X54.
 Its X54 site shows the 2016 plans of the original X5. The overall size is published. The outside is traced from
@@ -93,6 +94,11 @@ Estimated:
 
 The limits listed in `../xquisitex5/NOTES.md` apply here too, including aft berths about 10 cm short.
 
+The December 2026 detail inside the hulls (heads, owner's bath, berths, ceilings, dressing room; see
+`../xquisitex5/NOTES.md`) is drawn from photos of *Aurelia*, an X5 Plus, and is shared with this boat. Of it, only the
+curved frosted shower screen with a steel top rail is seen on *Hancock 3.0* (sea-trial photo 04), and which head that
+photo shows is not clear. Helm winches, clutches, furlers and the mainsail head also come from the shared modules.
+
 ## Colours
 
 Measured the same way as for the X5 Plus (see `../xquisitex5/NOTES.md`), from the builder's photos of *Hancock 3.0*.
@@ -149,6 +155,8 @@ The pillows use the settee cloth as a stand-in.
 - 900 sight lines from each of 12 spots in the hulls: none escape except through glass.
 - The `.glb` exporter runs on the model (5.6 MB).
 - The X5 Plus geometry, places and figures are unchanged by sharing its code (compared before and after).
+- December 2026, after the detail pass: loads with no console messages; all 16 places and close views of every
+  hull room checked; floor sampled along 7 routes through the hull rooms, no holes. Sight-line and `.glb` checks not repeated.
 - **Not checked:** on a Vision Pro or Quest headset, or by someone who has been aboard an X54.
 
 ## Files
@@ -158,6 +166,8 @@ The boat is built by the modules in `../xquisitex5/`, with these parts replaced.
 `lines.js` dimensions, stern levels, sea mask · `hull.js` stern, steps, rails, vents · `exterior.js` solar, davits, hardtop,
 helm instruments, rig · `interior.js` table, displays, television lift · `finishes.js` colours, black rig, dark sails ·
 `index.js` places and assembly
+
+Shared from `../xquisitex5/`: `cabins.js` (hull rooms), `parts.js`, `atlas.js`, `helm.js`, `rigging.js`.
 
 ## Sources
 

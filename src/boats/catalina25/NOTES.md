@@ -1,7 +1,8 @@
 # Catalina 25: sources, choices and accuracy
 
 Open with `?boat=catalina25`, or `?boat=catalina25&layout=dinette` for the other
-common interior. Screenshots (default interior) are in `docs/catalina25/`.
+common interior. The screenshots in `docs/catalina25/` show the model before the
+detail pass described below.
 All geometry is procedural; no builder artwork is stored here.
 
 ## Version modelled
@@ -114,10 +115,13 @@ photograph is used in the model.
 | Bulkheads and locker doors | red-brown teak `#aa6645` | 91064, 3 patches |
 | Post, table leg, trim | lighter teak `#cc8d6f` | 91064 |
 | Folding table | yellow-oak laminate `#c79b6b` | 91064, 2 frames |
-| Galley counter | brown woodgrain laminate `#79623d` | 97344 |
+| Galley counter | golden woodgrain laminate `#b3935c` | 106895, 113942, 92013, by eye (97344 is browner) |
 | Cabin sides and deckhead | cream `#dfcca9` | 91064, 2 patches |
 | Sole and seat fronts | bare off-white moulding `#e6decf` | 91064 and 106895 |
-| Cushions | brown plaid, average `#8e796e` | 96060; 92013 gives nearly the same |
+| Cushions | woven stripe: rust `#8e5133`, tan `#a58a68`, light `#cdbb9a`, dark `#3a2a22` | 106895 V-berth and quarter berth, by eye |
+| Teak strips in the sole | `#6a4b44` | 106895 |
+| Non-skid panels | tan `#e3d9c6` | 106895, 105854; nearly white on other boats |
+| Window curtains | `#e3dccc` | 113942 |
 | Exterior teak | weathered `#867265` | between oiled 93667 and greyed 113942 |
 | Sail cover | royal blue `#0c5eb8` | 113942 and 91064 |
 | Boot stripe | faded blue `#7a90a6` | 113942 |
@@ -126,12 +130,12 @@ photograph is used in the model.
 - **Cushions vary most.** Brown plaid or stripe is on four of these boats (1983 to
   1985) and in the brochure, so it is probably original. Many others have been
   re-covered: navy, royal blue, maroon, white. 91064 itself has a blue-grey plaid.
-- **The hull and deck really are nearly white** in the photos, with the non-skid
-  about the same off-white as the smooth gelcoat. That is judged by eye: the
-  patches differed by only a few percent, but the gelcoat patch was not clean
-  enough to quote. The viewer's standard off-whites are used for both.
-- **Weaker correction for the plaid:** 96060 has no white object beside the seat, so
-  its white-painted cabin side was used, which is lit a little differently.
+  The cloth now follows the brown woven stripe still on 106895's V-berth and
+  quarter berth (an earlier version used a plaid averaged from 96060). Its colours
+  and 0.36 m repeat are by eye.
+- **Hull and smooth deck are nearly white** in the photos; the viewer's standard
+  off-whites are used. The non-skid panels are a pale tan on 106895 and 105854 and
+  nearly white on others; the tan is used.
 - **Not light-corrected:** pillows, stowed bags, folded blue cloth. The sheer stripe is
   too thin in the photos to measure, so its navy was darkened by eye.
 - Pattern size of the plaid, and all wood grain, are estimates.
@@ -147,18 +151,67 @@ teak edging on the cockpit seats, not seen on any of these boats, is gone. Brown
 carpet was replaced by the bare moulded sole most of them show; three (92013,
 101351, 113942) do have carpet.
 
+## Detail pass (December 2026)
+
+Added from owners' photos (listing numbers as below; each part's comment in the
+code names its photos):
+
+- **Hull and deck:** double boot and sheer stripes (106895, 113942); aluminium rub
+  rail with a dark insert over a moulded toe rail (93667, 113948); perforated genoa
+  tracks with sheet blocks on cars (93667, 113185); tan non-skid panels with white
+  margins (106895, 92013, 105854); mooring cleats, deck fills, side lights;
+  stemhead fitting; anchor-well lid with hinges and hasp (106895, 92013); transom
+  drains, gudgeons and the rail across the tiller cut-out (94826); folded boarding
+  ladder (94826, 91064, 113942); stainless traveller bar (94826, 113942).
+- **Cabin top and cockpit:** framed windows screwed on outside and in (113185,
+  113948, 91064); seven-bay teak handrails (93667, 113185); cambered sliding hatch
+  with ribs, teak runners and grab handle (93667, 105854); teak trim on the aft
+  face and companionway jambs (93667, 94826); forehatch with gasket, hinges and
+  latches (106895, 113948); oval seat-back lockers with teak rings (106895,
+  113942); sheet winches on pads with cam cleats (113942, 113948); blue cockpit
+  cushions (106895; an owner's item); bilge-pump socket (105854).
+- **Rig:** hinged mast step (94826); halyard winch, cleats and coiled halyards
+  (94826, 90407); spreader brackets, turnbuckles, vang (90407); sail cover laced
+  under the boom with a collar at the mast (90407, 94826, 113942); furler drum,
+  furling line, genoa sheets to the winches; stern and masthead lights.
+- **Below:** striped cushions with piping, back cushions piped top and bottom
+  (106895, 113948, 91064); spindle rails (106895); companionway steps with ribbed
+  treads and the keel winch behind them (106895, 91064, 96060); raised-panel
+  locker and drawer fronts (106895, 113942); galley sink, hand pump, icebox lid,
+  black stove front (94826, 106895); breaker panel, battery switch and outlet
+  (97344, 113942, 91064); louvred seat-front vents (113948); compression-post
+  plinth (106895, 113948); grooved sole with screwed teak strips (106895, 113948);
+  cap nuts and lamps under the batten (113948); deckhead rib and pop-top legs,
+  dog and studs (91064, 97344); forepeak hatch with catch (106895); head locker
+  door and bin (91064); vanity tap and door (97344); brass clock and barometer
+  (93667).
+
+**Instruments.** One bulkhead compass, to starboard of the companionway, where
+92013 has one (94826 shows its back from inside). An earlier draft of this pass
+put two round digital instruments to starboard, copied from 97344; 92013 has a
+similar pair to port. Both pairs are LCD units of a much later type, fitted by
+owners, so they were removed: they do not belong on a boat of the early 1980s.
+The model therefore has no `screen` displays, as before.
+
+**Estimated, not seen in any photo:** masthead wind vane, steaming light, stern
+light position, furling-line lead, sizes of most small fittings. The outboard
+shape follows 93667; its size is estimated.
+
 ## Left out
 
 Pop-top raised position and its canvas, hatchboards, the folding table set up
 for use, inside of lockers and cockpit lazarettes, plumbing, batteries and fuel
-tank, running rigging other than the mainsheet and topping lift, lifeline gate,
-boarding ladder, anchor, instruments.
+tank, lifeline gate, anchor, electronic instruments (see above).
 The swing keel cannot be raised in the model. The keel winch is simplified.
 
 ## Checks run on the finished model
 
-- Loads with no console errors: 30,980 triangles, 34 materials (dinette option:
-  30,862 and 34).
+- Loads with no console errors: 64,822 triangles, 36 materials, no screens
+  (dinette option: 63,340 and 36). Before the detail pass: 30,980 and 34.
+- Detail pass: rays from 8 points below decks in all directions (19,200, both
+  interiors) found sky only through the companionway and the open hatch slot; walk
+  routes cockpit to V-berth (both interiors) and cockpit to foredeck by both side
+  decks pass; eye-level clearance at every place is unchanged.
 - See-through test: 5,000 rays in all directions from each of 11 points below
   decks (55,000). 503 got out, every one through the companionway or the open
   sliding hatch. With the liner hidden as a control, 320 of 1,500 got out.
@@ -216,6 +269,7 @@ Owners' photos, for arrangement, proportions and colour measurement (none are
 stored here). All are at `https://www.sailboatlistings.com/photographs/` followed
 by the listing number:
 - Main interior reference: 91064 (1983, tall rig, swing keel).
-- Colours also from 92013 (1984), 93667 (1985), 94826 (1984), 96060 (1985, swing
-  keel), 97344 (1984), 106895 (1983), 113942 (1983).
+- Colours and detail also from 92013 (1984), 93667 (1985), 94826 (1984), 96060
+  (1985, swing keel), 97344 (1984), 105854, 106895 (1983), 113185, 113942 (1983),
+  113948 (1983).
 - Exterior check: 90407 (1980, fixed keel). Layout count: the table above.

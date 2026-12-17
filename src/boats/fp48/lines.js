@@ -93,6 +93,18 @@ export const tLin = (s, y) => tOut(s, y) - 0.05;
 /** Foot of the coachroof (|t| at station s): the inner edge of the side deck. */
 export const houseFoot = spline([[5.75, 3.0], [6.2, 3.0], [7.0, 2.95], [7.8, 2.9], [8.5, 2.78], [9.3, 2.62]]);
 
+// Room levels and the openings where the stairs pass, shared by the saloon and the hull rooms.
+export const SOLE = Y.hullSole, BED = Y.bed;
+export const ALC = 1.34;              // alcove ceiling under the cockpit seats
+export const LOW = 1.82;              // headroom limit beneath the galley counter and sofa shelf
+export const DOOR = 1.8;              // top of the hull doorways
+export const LEDGE = 1.97;            // oak ledge round the saloon, just over the hull deckheads
+export const SIDE = 2.55;             // inner face of the saloon sides
+export const PS = { s0: 7.64, s1: 8.34, us: [1.28, 1.6, 1.83, 2.07, 2.3] };   // port stairs
+export const SS = { s0: 6.82, s1: 7.52, us: [1.4, 1.6, 1.8, 1.98, 2.15] };    // starboard stairs
+export const SLOT = [6.82, 8.2];      // starboard passage open to the saloon above
+export const ceilY = (s) => Math.min(sheer(s) - 0.1, LEDGE - 0.035);
+
 /** Port settee, hatch and deck edges shared between files. */
 export const COAM = 1.95;            // inboard face of the cockpit coamings
 export const PIT = { s0: 11.5, s1: 12.35, half: 1.72 };  // foredeck footwell

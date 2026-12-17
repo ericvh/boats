@@ -14,11 +14,13 @@ export const PHOTO = {
   settee: '#a89e99', setteeGrain: 0.1,                                 // mid-grey woven cloth
   trim: '#353335', padding: '#34363b',                                 // darker and cooler than on Aurelia
   seat: '#33353b',                                                     // render 02; not on the photographed boat
+  antifoul: '#1b1e22',
+  cover: '#2c2e33',                                                    // dark sails and canvas
 };
 
 export function paint(shared) {
   const { M, F } = paint5(shared, PHOTO, 'x54');
   const std = (name, p) => Object.assign(new THREE.MeshStandardMaterial(p), { name: `x54-${name}`, shadowSide: THREE.DoubleSide });
   const black = std('satin-black', { color: 0x1d1e21, roughness: 0.45, side: THREE.DoubleSide });
-  return { M, F: { ...F, pillow: F.hide, black, spar: black, boom: black, davit: black, archEdge: black, sail: std('dark-sail', { color: 0x34363a, roughness: 0.9 }) } };
+  return { M, F: { ...F, pillow: F.hide, black, spar: black, boom: black, davit: black, archEdge: black, hatchRim: black } };
 }

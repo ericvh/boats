@@ -97,11 +97,13 @@ Figures on which the sources disagree:
 - The saloon table is sized from photos and is smaller than on the plan.
 - The nav chair is tucked under its desk; the way to the owner's stairs runs behind it.
 - The port aft berth is a double. The builder also offers it as twins.
-- Mirrors are plain pale panels. A true mirror material reflects the outdoor sky map, not the
-  room, and looks like a hole in the wall.
+- Mirrors are pale panels with soft diagonal bands of light (`X.mirror`). A true mirror material
+  reflects the outdoor sky map, not the room, and looks like a hole in the wall.
 - The window band along the hulls ends square; on the real boat the ends are slanted.
-- The port aft berth is dressed as two singles, as photographed, but the board between them is left out.
-- The forward berths have flat pillows behind the patterned ones; the pictures on the cabin walls are left out.
+- The port aft berth is dressed as two singles with a walnut board between them, as photographed (no. 34).
+- The forward berths have flat pillows behind the patterned ones. The pictures on the cabin walls are
+  generic sunsets, hills, rocks and a tree drawn in `parts.js`, in the sizes and places of the photos,
+  not copies of the real prints.
 
 ## Colours
 
@@ -143,12 +145,46 @@ top of `mats.js`; every texture is drawn procedurally and no photograph is in th
 ## Left out
 
 Keels, rudders and the boards below the water; interior doors (openings left clear for walking);
-dinghy; screecher; washer/dryer; small electronics and switch panels; opening ports in the
-bridgedeck front. Solar panels and the upper helm pod are placed from aerial photos.
+screecher; washer/dryer; thermostats, towel rails and most small fittings in the heads; opening
+ports in the bridgedeck front. Solar panels and the upper helm pod are placed from aerial photos.
+
+## Detail pass
+
+Added in two stages after the first build. Shapes and sizes of fittings are scaled from photos, about
++/- 5 cm, unless a drawing above gives them.
+
+Outside and saloon (first stage): both helm positions and the swinging wheel arm (`helm.js`), mast,
+boom, bag and rigging (`rig.js`), saloon, galley and nav station fittings (`saloon.js`), deck gear,
+winches, clutches and coloured lines, cockpit furniture, grill, dinghy on the davits, hardtop edges,
+lights and solar panels. Small shared shapes and the picture atlas are in `parts.js`.
+
+Hull cabins and heads (second stage, `cabins.js` and `interior.js`): blind boxes over every hull
+window; round downlights; pictures, vents, switch plates, reading lights and wall fans where the photos
+show them; drawers and walnut bedside boxes in the forward cabins; the board between the aft twins and
+louvred locker doors; floor-standing toilets, vanities with moulded basins and single-lever mixers in
+all three heads, flush plates, shelves, glass shower door hinges and handle; floor hatch seams in the
+passages and owner's dressing area. Also a darker console top and black strip along the after edge of
+the helm opening, and a softer walnut figure.
+
+Photos used (all checked to show a 502, hull no. 1 *Tiger Lily* or the review boat):
+- Designer's gallery, https://dutoityachtdesign.co.za/Projects/balance-502-sailing-catamaran/ (files as
+  under Colours): nos. 1, 3, 4, 6, 8-27, 29, 31-38.
+- BoatMart review, https://www.boatmart.com/blog/2026/09/11/balance-502-review/: lower helm, helm dash,
+  upper helm and winches, nav desk, mast winches, owner's head.
+- Builder's walkthrough and launch photos (Sources above).
+
+Estimated, not seen: the inside of the port shower room (no photo found), the exact pictures and
+fabrics, the fan and reading-light shapes, the lowered wheel's exact stop.
+
+Size: 115,546 triangles and 38 materials (first build 68,290 and 36; after the first stage 109,398 and 38).
 
 ## Checks
 
-Done in the viewer at http://localhost:8790/?boat=balance502, on desktop only:
+Detail pass, with the shot renderer rather than the viewer: builds with no errors or bad geometry; all
+places and the before shots looked at again; 10 walking routes through every hull room and both helms
+pass with no holes or steps over 0.36 m. New solids stay at least 0.3 m from every standing place.
+
+First build, done in the viewer at http://localhost:8790/?boat=balance502, on desktop only:
 
 - Loads with no console errors: about 68,000 triangles and 36 materials by the viewer's own
   count, after the colour pass.

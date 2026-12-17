@@ -1,16 +1,21 @@
 // Hulls, interior hull lining, bridgedeck, side decks, sugar scoops, trampolines.
+// The hull windows, boot stripe and stanchions were measured from a side photograph through a fitted camera (about +/-10 cm).
 
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
-import { C, Y, Do, Di, wl, yk, sheer, scoopTop, stepY, uOut, tLin } from './lines.js';
+import { C, Y, Do, Di, wl, yk, sheer, scoopTop, stepY, uOut, tOut, tLin } from './lines.js';
+import { tube, disc, slab, rr, stanchion, cleat, block } from './fittings.js';
 
 const KI = 7;  // rows on the inboard side above the waterline
 const NB = 5;  // rows per side below the waterline
-export const HULL_WINDOWS = [[3.3, 7.9], [8.15, 12.0]];
+export const HULL_WINDOWS = [[2.9, 8.4], [8.95, 11.7]];   // full-height glass; the slanted ends beyond it are painted black
 /** Companionway from the aft deck down to each aft cabin: |t| range, forward end, and its sill above the cockpit sole. */
 export const ENTRY = { u0: 2.26, u1: 2.8, s0: 2.45, s1: 3.53, sill: 0.1 };
-export const WIN_Y = [1.0, 1.5];   // tinted band outside; inside, only the upper part is open
-const WIN_IN = 1.22;
+export const WIN_Y = [1.07, 1.5];  // tinted band outside; inside, only the upper part is open
+export const WIN_IN = 1.22;
+export const PORTLIGHTS = [4.95, 6.4, 10.9];      // centres of the opening lights
+export const PANES = [3.46, 5.83, 10.3];          // joints between the panes
+const STRIPE = [0.3, 0.45];                       // boot stripe
 
 export const range = (a, b, step) => {
   const out = [];
@@ -22,10 +27,11 @@ export const uniq = (arr) => [...new Set(arr.map((x) => +x.toFixed(4)))].sort((a
 
 const inWindow = (a, b) => HULL_WINDOWS.some(([w0, w1]) => a >= w0 - 1e-6 && b <= w1 + 1e-6);
 
-function outLevels(sh) {
-  return sh > 1.75
-    ? [0.06, 0.3, 0.58, WIN_Y[0], WIN_Y[1], (WIN_Y[1] + sh) / 2, sh]
-    : [0.035, 0.17, 0.33, 0.49, 0.72, 0.86, 1].map((f) => f * sh);
+/** Lower edge of the window band: it rises a little towards the pointed after end. */
+const winLow = (s) => WIN_Y[0] + 0.1 * (1 - smooth(2.6, 7, s));
+function outLevels(s) {
+  const sh = sheer(s), lv = [winLow(s), WIN_Y[1], (WIN_Y[1] + 1.92) / 2];
+  return [0.12, ...STRIPE, ...(sh > 1.75 ? [lv[0], lv[1], (lv[1] + sh) / 2] : lv.map((y) => lerp(STRIPE[1], sh, (y - STRIPE[1]) / (1.92 - STRIPE[1])))), sh];
 }
 
 /** Point on the inboard skin above the waterline, f = 0 (waterline) .. 1 (top). */
@@ -66,6 +72,25 @@ function fan(K, ring, mat, faceZ) {
   K.add(g, mat);
 }
 
+/** Flat shape laid on the outboard topside, from an outline of [s, y] points, standing `off` proud of it. */
+function patch(K, sd, outline, mat, off = 0.004) {
+  const P = outline.map(([s, y]) => new THREE.Vector3(sd * (tOut(s, y) + off), y, -s)), pos = [];
+  const ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outline.map(([s, y]) => new THREE.Vector2(s, y)), [])) {
+    const n = ab.subVectors(P[b], P[a]).cross(ac.subVectors(P[c], P[a]));
+    for (const k of n.x * sd > 0 ? [a, b, c] : [a, c, b]) pos.push(P[k].x, P[k].y, P[k].z);
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  K.add(g, mat);
+}
+
+/** Moulding swept along a deck edge: prof = [[inwards, up], ...] measured from the edge u(s) at deck height. */
+function lip(K, sd, ss, u, prof, mat, dir = 1) {
+  const k = (s) => 1 - 0.85 * smooth(15.2, 15.5, s);             // dying away towards the stem
+  K.grid(ss.map((s) => prof.map(([d, y]) => new THREE.Vector3(sd * (u(s) - dir * d * k(s)), sheer(s) + y * k(s), -s))), mat, { face: [0, 1, 0] });
+}
+
 function deckInner(s) {
   if (s < 5.74) return 2.05;                                  // cockpit coaming
   if (s <= 9.75) return 2.76;                                 // foot of the saloon sides
@@ -77,12 +102,13 @@ function deckInner(s) {
 
 export function buildHulls(K, M) {
   const st = uniq([
-    ...range(0.05, 15.45, 0.22), 0.3, 0.55, 0.8, 1.05, ...HULL_WINDOWS.flat(), 12.45, 12.85, 15.2, 15.35, 15.5,
+    ...range(0.05, 15.45, 0.22), 0.3, 0.55, 0.8, 1.05, ...HULL_WINDOWS.flat(), 12.45, 12.85, 15.2, 15.3, 15.38, 15.46, 15.5,
   ]);
   const jOut = KI + 2 * NB + 1; // first outboard row above the waterline
   const jWin = jOut + 3;        // cell between the window-bottom and window-top rows
 
   for (const sd of [-1, 1]) {
+    const H = K.side(sd);
     // ---- outer skin
     const P = st.map((s) => {
       const w = wl(s), kd = yk(s), row = [];
@@ -91,16 +117,48 @@ export function buildHulls(K, M) {
         const a = (Math.PI * j) / (2 * NB);
         row.push([-w * Math.cos(a), kd * Math.sin(a)]);
       }
-      for (const y of outLevels(sheer(s))) row.push([uOut(s, y), y]);
+      for (const y of outLevels(s)) row.push([uOut(s, y), y]);
       return row.map(([u, y]) => new THREE.Vector3(sd * (C + u), y, -s));
     });
     const flip = sd < 0;
     const win = (i, j) => j === jWin && inWindow(st[i], st[i + 1]);
-    const wet = (j) => j >= KI - 1 && j < jOut;
+    const wet = (j) => j >= KI - 1 && j < jOut, boot = (j) => j === jOut + 1;
     K.grid(P, M.antifoul, { flip, only: (i, j) => wet(j) });
-    K.grid(P, M.gel, { flip, only: (i, j) => !wet(j) && !win(i, j) });
-    K.grid(P, M.hullGlass, { flip, only: win });
-    fan(K, P[0], M.gel, 1);
+    K.grid(P, M.gel, { flip, only: (i, j) => !wet(j) && !boot(j) && !win(i, j) });
+    K.grid(P, M.stripe, { flip, only: (i, j) => boot(j) });
+    K.grid(P, M.winGlass, { flip, only: win });
+    fan(K, P[0], M.gel, 1); fan(K, P[P.length - 1], M.gel, -1);
+    // the stripe comes round the inboard side of the bow only
+    const bowIn = (s, y) => { const f = (y / sheer(s)) * KI, k = Math.floor(f), a = inboard(s, k / KI), b = inboard(s, (k + 1) / KI); return sd * (C + lerp(a[0], b[0], f - k) - 0.004); };
+    const bs0 = st.filter((s) => s >= 12.85 && s <= 15.46);
+    K.grid(bs0.map((s) => [STRIPE[0], sheer(s) * (2 / KI) - 0.002, STRIPE[1] + 0.03].map((y) => new THREE.Vector3(bowIn(s, y), y, -s))), M.stripe, { face: [-sd, 0, 0] });
+
+    // ---- hull windows: dark film on the glass, pointed black ends, joints, and the rims of the opening lights
+    for (const [a, b] of HULL_WINDOWS) {
+      const ss = st.filter((s) => s >= a - 1e-6 && s <= b + 1e-6), at = (s, y) => [sd * (tOut(s, y) + 0.003), y, s];
+      K.band(ss.map((s) => at(s, winLow(s))), ss.map((s) => at(s, WIN_Y[1])), M.tint, { face: [sd, 0, 0] });
+    }
+    const [[a0, a1], [b0, b1]] = HULL_WINDOWS, lo = WIN_Y[0], hi = WIN_Y[1];
+    patch(K, sd, [[a0 + 0.02, winLow(a0)], [a0 + 0.02, hi], [2.6, hi - 0.006], [2.3, hi - 0.02], [2.28, hi - 0.045], [2.5, 1.3], [2.68, 1.2], [2.78, winLow(2.8)]], M.hatch);
+    patch(K, sd, [[a1 - 0.02, winLow(a1)], [a1 + 0.12, lo], [a1 + 0.16, lo + 0.03], [a1 + 0.03, hi], [a1 - 0.02, hi]], M.hatch);
+    patch(K, sd, [[b0 + 0.02, lo], [b0 + 0.02, hi], [b0 - 0.27, hi], [b0 - 0.1, lo + 0.04], [b0 - 0.05, lo]], M.hatch);
+    patch(K, sd, [[b1 - 0.02, lo], [b1 - 0.02, hi], [b1 + 0.24, hi], [b1 + 0.07, lo + 0.07], [b1 + 0.02, lo]], M.hatch);
+    for (const s of PANES) patch(K, sd, [[s - 0.005, winLow(s)], [s + 0.005, winLow(s)], [s + 0.005, hi], [s - 0.005, hi]], M.crease, 0.006);
+    for (const s of PORTLIGHTS) {
+      const q = rr(s - 0.27, s + 0.27, 1.21, 1.43, 0.06, 3);
+      tube(K, q.map(([a, y]) => [sd * (tOut(a, y) + 0.005), y, a]), 0.008, M.wire, { closed: true, seg: 4 });
+    }
+    const cs0 = range(b1 + 0.3, 14.05, 0.3);                     // fine crease running forward from the window's top corner
+    K.band(cs0.map((s) => [sd * (tOut(s, 1.46) + 0.003), 1.458, s]), cs0.map((s) => [sd * (tOut(s, 1.47) + 0.003), 1.458 + 0.011 * (1 - (s - b1) / 3), s]), M.crease, { face: [sd, 0, 0] });
+    // exhaust and skin fittings, all just under the stripe
+    for (const [s, y, r] of [[0.75, 0.2, 0.05], [1.9, 0.22, 0.018], [3.7, 0.23, 0.014], [3.95, 0.23, 0.014], [8.6, 0.23, 0.014], [8.75, 0.23, 0.014], [8.9, 0.23, 0.014]]) {
+      disc(K, [sd * (tOut(s, y) - 0.01), y, s], r, 0.02, M.black, [sd, 0.1, 0], 10);
+      disc(K, [sd * (tOut(s, y) - 0.01), y, s], r * 1.35, 0.014, M.steel, [sd, 0.1, 0], 10);
+    }
+    // chainplate: half-round stainless plate bolted to the topside under the deck edge
+    const sc = 7.34, yc = sheer(sc) - 0.005;
+    patch(K, sd, [[sc + 0.1, yc], ...Array.from({ length: 9 }, (_, k) => [sc + 0.1 * Math.cos((k * Math.PI) / 8), yc - 0.13 - 0.09 * Math.sin((k * Math.PI) / 8)]), [sc - 0.1, yc]], M.steel, 0.008);
+    for (const [ds, dy] of [[-0.05, -0.04], [0.05, -0.04], [-0.05, -0.12], [0.05, -0.12], [0, -0.18]]) disc(K, [sd * (tOut(sc + ds, yc + dy) + 0.004), yc + dy, sc + ds], 0.014, 0.012, M.alu, [sd, 0, 0], 6);
 
     // ---- interior lining (outboard side of the accommodation)
     const ls = uniq([...range(2.45, 13.05, 0.25), ...HULL_WINDOWS.flat()]);
@@ -110,83 +168,147 @@ export function buildHulls(K, M) {
         .map((y) => new THREE.Vector3(sd * tLin(s, y), y, -s));
     });
     K.grid(L, M.liner, { flip: !flip, only: (i, j) => !(j === 3 && inWindow(ls[i], ls[i + 1])) });
-    // oak trim rails above and below the window line, as in the cabins
-    for (const [y0, y1] of [[1.08, 1.16], [1.56, 1.64]]) {
-      K.band(ls.map((s) => [sd * (tLin(s, y0) - 0.012), y0, s]), ls.map((s) => [sd * (tLin(s, y1) - 0.012), y1, s]), M.oak, { face: [-sd, 0, 0] });
+    // returns closing the gap between lining and skin round the window openings
+    for (const [a, b] of HULL_WINDOWS) {
+      const ss = ls.filter((s) => s >= a - 1e-6 && s <= b + 1e-6);
+      for (const [y, up] of [[WIN_IN, 1], [WIN_Y[1], -1]]) K.band(ss.map((s) => [sd * tLin(s, y), y, s]), ss.map((s) => [sd * (tOut(s, y) - 0.002), y, s]), M.black, { face: [0, up, 0] });
+      for (const [s, f] of [[a, 1], [b, -1]]) H.wallS(s, tLin(s, 1.36), tOut(s, 1.36), WIN_IN, WIN_Y[1], f, M.black);
     }
 
     // ---- side deck, foredeck and bow decks (one ribbon)
-    const ds = uniq([...range(2.45, 15.5, 0.3), ENTRY.s1, 5.74, 5.7401, 9.75, 9.9, 10.5, 10.5001, 12.8, 12.8001]);
-    const deck = (from, to, uIn, uOut) => {
+    const ds = uniq([...range(2.45, 15.5, 0.3), ENTRY.s1, 5.74, 5.7401, 9.75, 9.9, 10.5, 10.5001, 12.8, 12.8001, 15.3, 15.38, 15.46]);
+    const deck = (from, to, uIn, uOut, mat = M.nonskid, up = 0) => {
       const ss = ds.filter((s) => s >= from - 1e-6 && s <= to + 1e-6);
-      K.band(ss.map((s) => [sd * uIn(s), sheer(s), s]), ss.map((s) => [sd * uOut(s), sheer(s), s]), M.nonskid, { walk: true, face: [0, 1, 0] });
+      K.band(ss.map((s) => [sd * uIn(s), sheer(s) + up, s]), ss.map((s) => [sd * uOut(s), sheer(s) + up, s]), mat, { walk: !up, face: [0, 1, 0] });
     };
     deck(ENTRY.s0, ENTRY.s1, deckInner, () => ENTRY.u0);        // either side of the aft-cabin companionway
     deck(ENTRY.s0, ENTRY.s1, () => ENTRY.u1, Do);
     deck(ENTRY.s1, 15.5, deckInner, Do);
+    // smooth gelcoat margins round the non-skid panels
+    deck(2.45, 15.3, (s) => Do(s) - 0.15, (s) => Do(s) - 0.08, M.gel, 0.0035);
+    deck(5.7401, 9.75, deckInner, (s) => deckInner(s) + 0.07, M.gel, 0.0035);
+    deck(12.8001, 15.3, (s) => Di(s) + 0.06, (s) => Math.min(Di(s) + 0.12, Do(s) - 0.15), M.gel, 0.0035);
+    for (const s of [4.55, 5.75, 7.55, 9.25, 11.2, 12.05, 12.95, 14.1]) {
+      const a = s < 5.74 ? 2.12 : s < 10 ? 2.83 : s < 12.8 ? 2.1 : Di(s) + 0.12, y = (q) => sheer(q) + 0.0035;
+      H.quad([[a, y(s), s], [Do(s) - 0.15, y(s), s], [Do(s) - 0.15, y(s + 0.06), s + 0.06], [a, y(s + 0.06), s + 0.06]], M.gel, { face: [0, 1, 0] });
+    }
+    // rounded gunwale standing 5 cm above the deck, and a softer lip along the inner edge of the bows
+    const gs = ds.filter((s) => s >= 2.45);
+    lip(K, sd, gs, Do, [[0, -0.004], [0.002, 0.022], [0.014, 0.041], [0.034, 0.05], [0.055, 0.044], [0.072, 0.024], [0.084, 0]], M.gel);
+    lip(K, sd, ds.filter((s) => s >= 12.8001), Di, [[0, -0.03], [0.004, -0.004], [0.018, 0.012], [0.036, 0.013], [0.06, 0]], M.gel, -1);
 
     // cockpit coaming: inboard face
     const cs = range(2.45, 5.74, 0.47);
     K.band(cs.map((s) => [sd * 2.05, Y.sole, s]), cs.map((s) => [sd * 2.05, sheer(s), s]), M.gel, { face: [-sd, 0, 0] });
+    lip(K, sd, cs, () => 2.05, [[0.001, -0.03], [0.001, 0.002], [-0.012, 0.014], [-0.03, 0.013], [-0.05, 0]], M.gel);
 
     // aft end of the coaming, open from the sill to the deck where the companionway to the aft cabin cuts through its edge
-    const yA = sheer(2.45), uA = Do(2.45) - 0.14, yS = Y.sole + ENTRY.sill, H = K.side(sd);
+    const yA = sheer(2.45), uA = Do(2.45) - 0.14, yS = Y.sole + ENTRY.sill;
     H.sheet(2.45, [[2.05, Y.sole], [uA, Y.sole], [uA, yA], [ENTRY.u1, yA], [ENTRY.u1, yS], [ENTRY.u0, yS], [ENTRY.u0, yA], [2.05, yA]], M.gel2);
 
     // one triangular teak step in the corner, on a stainless leg, up to the side deck
-    H.prism([[3.0, 2.44], [3.45, 1.95], [Do(1.95) - 0.15, 1.95], [Do(2.44) - 0.15, 2.44]], Y.sole + 0.4, Y.sole + 0.43, M.teak, { walk: true });
-    H.rod([3.4, Y.sole, 2.12], [3.4, Y.sole + 0.4, 2.12], 0.022, M.steel);
+    const tri = [[2.99, 2.45], [3.46, 1.93], [Do(1.95) - 0.141, 1.93], [Do(2.45) - 0.141, 2.45]];
+    H.prism(tri, Y.sole + 0.385, Y.sole + 0.424, M.gel);
+    H.prism([[3.04, 2.43], [3.48, 1.955], [Do(1.95) - 0.16, 1.955], [Do(2.45) - 0.16, 2.43]], Y.sole + 0.42, Y.sole + 0.43, M.teak, { walk: true });
+    H.rod([3.4, Y.sole, 2.12], [3.4, Y.sole + 0.39, 2.12], 0.02, M.steel);
+    disc(K, [sd * 3.4, Y.sole, 2.12], 0.05, 0.008, M.steel);
 
-    // bulwark around the aft deck and scoops: inner face + cap
+    // bulwark around the aft deck and scoops: inner face + rounded cap
     const bs = uniq([...range(0.05, 2.45, 0.15), 0.55, 0.5501, 0.85, 0.8501, 1.15, 1.1501]);
     K.band(bs.map((s) => [sd * (Do(s) - 0.14), stepY(s) - 0.03, s]), bs.map((s) => [sd * (Do(s) - 0.14), sheer(s), s]),
       M.gel, { face: [-sd, 0, 0] });
-    K.band(bs.map((s) => [sd * (Do(s) - 0.14), sheer(s), s]), bs.map((s) => [sd * Do(s), sheer(s), s]),
-      M.gel, { face: [0, 1, 0] });
+    const grow = (s) => 1 + 1.5 * smooth(1.9, 2.45, s);          // the cap swells into the gunwale
+    K.grid(bs.map((s) => [[0, -0.002], [0.004, 0.011], [0.018, 0.02], [0.07, 0.02], [0.122, 0.02], [0.136, 0.011], [0.14, -0.002]].map(([d, y]) =>
+      new THREE.Vector3(sd * (Do(s) - d), sheer(s) + y * (d < 0.1 ? grow(s) : 1), -s))), M.gel, { face: [0, 1, 0] });
 
-    // sugar-scoop steps
+    // sugar-scoop steps: white treads with a teak panel let in, over white risers
     const steps = [[0.05, 0.55, 0.45], [0.55, 0.85, 0.67], [0.85, 1.15, 0.88]];
     steps.forEach(([sa, sb, y], k) => {
-      const sm = (sa + sb) / 2;
-      H.prism([[2.2, sa], [Do(sa) - 0.14, sa], [Do(sm) - 0.14, sm], [Do(sb) - 0.14, sb], [2.2, sb]],
-        y - 0.05, y, M.teak, { walk: true });
+      const sm = (sa + sb) / 2, e = (s) => Do(s) - 0.125, i = 0.065;
+      const nose = k ? 0.03 : 0;                                 // each tread overhangs the riser below it
+      slab(K, [[2.2, sa - nose], [e(sa), sa - nose], [e(sm), sm], [e(sb), sb + 0.02], [2.2, sb + 0.02]].map(([u, s]) => [sd * u, s]), y - 0.06, y - 0.004, M.gel, 0.012, { walk: true });
+      H.prism([[2.2 + i, sa - nose + i], [e(sa) - i, sa - nose + i], [e(sm) - i, sm], [e(sb) - i, sb - 0.025], [2.2 + i, sb - 0.025]], y - 0.012, y, M.teak, { walk: true });
       const yUp = k < 2 ? steps[k + 1][2] : Y.sole;
-      H.wallS(sb, 2.2, Do(sb) - 0.14, y, yUp, -1, M.gel);
+      H.wallS(sb, 2.2, e(sb), y - 0.04, yUp - 0.05, -1, M.gel);
+      H.box(2.2, e(sb), sb + 0.002, sb + 0.012, yUp - 0.07, yUp - 0.052, M.crease);
     });
+    H.quad([[2.2, 0.36, 0.5], [2.2, 0.36, 1.2], [2.2, 1.06, 1.2], [2.2, 1.06, 0.74]], M.gel2, { face: [1, 0, 0] });   // side of the aft beam beside the steps
+    H.box(Do(0.05) - 0.14, Do(0.05) - 0.002, 0.048, 0.09, 0.37, 0.485, M.gel);   // foot of the bulwark
+    H.box(2.24, 2.6, 0.03, 0.06, 0.28, 0.39, M.rubber);          // black vent plate in the after face of the hull
+    tube(K, [[2.2, 0.49, 0.09], [2.2, 0.49, 0.5]].map(([u, y, s]) => [sd * (u + 0.07), y, s]), 0.011, M.steel);   // grab bar by the water
 
-    // lifelines
-    const posts = [2.6, 4.4, 6.2, 8.0, 9.8, 11.6, 13.2, 14.6];
-    const top = posts.map((s) => [sd * (Do(s) - 0.07), sheer(s) + 0.62, s]);
-    posts.forEach((s, i) => K.rod([top[i][0], sheer(s), s], top[i], 0.014, M.steel));
-    const bowPt = [sd * 2.92, sheer(15.42) + 0.62, 15.42];
-    K.rod([bowPt[0], sheer(15.42), 15.42], bowPt, 0.014, M.steel);
-    const inner = [sd * (Di(14.6) + 0.07), sheer(14.6) + 0.62, 14.6];
-    K.rod([inner[0], sheer(14.6), 14.6], inner, 0.014, M.steel);
-    K.pipe([...top.slice(-1), bowPt, inner], 0.014, M.steel);
-    K.pipe([...top, bowPt], 0.005, M.steel);
-    K.pipe([...top, bowPt].map(([t, y, s]) => [t, y - 0.3, s]), 0.005, M.steel);
+    // stanchions on their castings, two lifelines, and the pulpit with its teak seat
+    const posts = [2.95, 5.0, 7.0, 9.0, 11.0, 12.9], rail = (s) => sd * (Do(s) - 0.115);
+    posts.forEach((s) => stanchion(K, M, [rail(s), sheer(s), s], 0.63));
+    const p1 = 14.72, p0 = 13.92, iu = (s) => sd * (Di(s) + 0.1), hT = sheer(p1) + 0.66;
+    const hoop = (u) => [[u(p1), sheer(p1), p1], [u(p1), hT, p1], [u(14.45), hT + 0.015, 14.45], [u(14.12), hT - 0.12, 14.12], [u(p0), sheer(p0), p0]];
+    for (const u of [rail, iu]) tube(K, hoop(u), 0.0145, M.steel, { bend: 0.09, n: 3, seg: 7 });
+    const yT = sheer(14.4) + 0.4;
+    tube(K, [[rail(p1), yT, p1], [iu(p1), yT, p1]], 0.012, M.steel); tube(K, [[rail(14.08), yT, 14.08], [iu(14.08), yT, 14.08]], 0.012, M.steel);
+    slab(K, [[rail(14.1), 14.08], [rail(14.7), 14.7], [iu(14.7), 14.7], [iu(14.1), 14.08]], yT + 0.01, yT + 0.034, M.teak, 0.006, { seg: 1 });
+    for (const [h, k] of [[0.62, 1], [0.32, 0.55]]) tube(K, [...posts.map((s) => [rail(s), sheer(s) + h, s]), [rail(p0 + 0.2 * k), sheer(p0) + h * 0.9, p0 + 0.2 * k]], 0.0045, M.steel, { seg: 4 });
+    tube(K, [[rail(2.95), sheer(2.95) + 0.62, 2.95], [rail(1.86), sheer(1.86) + 0.27, 1.86]], 0.0045, M.steel, { seg: 4 });
+    const hs = (s) => sd * (Do(s) - 0.07);                       // low hoop over the stern quarter
+    tube(K, [[hs(1.9), sheer(1.9), 1.9], [hs(1.88), sheer(1.9) + 0.28, 1.88], [hs(1.5), sheer(1.5) + 0.22, 1.5], [hs(1.2), sheer(1.2) + 0.01, 1.2]], 0.0125, M.steel, { bend: 0.1, seg: 7 });
+    for (const s of [1.45, 2.35, 6.45, 13.35]) cleat(K, M, [sd * (Do(s) - (s < 2.45 ? 0.07 : 0.035)), sheer(s) + (s < 2.45 ? 0.02 : 0.048), s]);
+    // oblong mooring port through the inboard side of the bow, in a steel rim
+    const fy = 1.42, fs = 14.35, ft = (s, y) => bowIn(s, y) - sd * 0.006, fp = rr(fs - 0.13, fs + 0.13, fy - 0.06, fy + 0.06, 0.055, 4);
+    K.quad([[ft(fs - 0.12, fy - 0.05), fy - 0.05, fs - 0.12], [ft(fs + 0.12, fy - 0.05), fy - 0.05, fs + 0.12], [ft(fs + 0.12, fy + 0.05), fy + 0.05, fs + 0.12], [ft(fs - 0.12, fy + 0.05), fy + 0.05, fs - 0.12]], M.rubber, { face: [-sd, 0, 0] });
+    tube(K, fp.map(([s, y]) => [ft(s, y), y, s]), 0.016, M.steel, { closed: true, seg: 6 });
   }
 
-  // ---- aft deck (teak, one level with the cockpit)
+  // bathing ladder, folded flat on the starboard platform
+  for (const t of [2.3, 2.62]) tube(K, [[t, 0.47, 0.5], [t, 0.47, 0.06], [t, 0.5, 0.04]], 0.013, M.steel, { bend: 0.03 });
+  for (const s of [0.12, 0.24, 0.36]) K.box(2.31, 2.61, s - 0.03, s + 0.03, 0.462, 0.484, M.teak);
+
+  // ---- aft deck (one level with the cockpit): white, with teak planks laid athwartships
   const as = [1.15, 1.4, 1.7, 2.0, 2.2, 2.45];
+  const across = (g) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); return g; };
   K.prism([
     [2.2, 1.15], ...as.map((s) => [Do(s) - 0.14, s]), ...as.slice().reverse().map((s) => [-(Do(s) - 0.14), s]),
     [-2.2, 1.15], [-2.2, 1.54], [2.2, 1.54],
-  ], Y.sole - 0.06, Y.sole, M.teak, { walk: true });
+  ], Y.sole - 0.06, Y.sole - 0.004, M.gel, { walk: true });
+  for (const sd of [-1, 1]) across(K.prism([[2.25, 1.22], ...as.slice(1).map((s) => [Do(s) - 0.18, s]), [2.25, 2.45]].map(([u, s]) => [sd * u, s]), Y.sole - 0.01, Y.sole, M.teak, { walk: true }));
+  across(K.prism([[-2.25, 1.58], [2.25, 1.58], [2.25, 2.45], [-2.25, 2.45]], Y.sole - 0.01, Y.sole, M.teak, { walk: true }));
 
   // ---- bridgedeck: underside, forward and aft faces, aft beam
   K.quad([[-1.2, Y.under, 0.82], [1.2, Y.under, 0.82], [1.2, Y.under, 12.8], [-1.2, Y.under, 12.8]], M.gel, { face: [0, -1, 0] });
   const yF = sheer(12.8);
   const yW = Y.wing - 0.12;
   K.sheet(12.8, [[-2.1, yW], [-1.25, Y.wing], [-1.2, Y.under], [1.2, Y.under], [1.25, Y.wing], [2.1, yW], [2.1, yF], [-2.1, yF]], M.gel2);
+  for (const t of [-0.75, 0.75]) {                               // locker vents in the forward face
+    disc(K, [t, yF - 0.3, 12.79], 0.075, 0.02, M.rubber, [0, 0, -1], 14); disc(K, [t, yF - 0.3, 12.79], 0.09, 0.014, M.steel, [0, 0, -1], 14);
+  }
   K.sheet(0.82, [[-2.2, yW], [-1.25, Y.wing], [-1.2, Y.under], [1.2, Y.under], [1.25, Y.wing], [2.2, yW], [2.2, Y.sole], [-2.2, Y.sole]], M.gel2);
-  K.box(-2.2, 2.2, 0.82, 1.54, Y.sole - 0.06, Y.sole, M.gel, { walk: true });
+  K.box(-2.2, 2.2, 0.82, 1.54, Y.sole - 0.06, Y.sole - 0.004, M.gel, { walk: true });
+  // moulded surround of the tunnel mouth, its upper corners cut off
+  const arch = [[-2.2, yW], [-2.2, Y.sole], [2.2, Y.sole], [2.2, yW], [2.0, yW + 0.03], [1.84, 0.82], [1.6, 1.0], [-1.6, 1.0], [-1.84, 0.82], [-2.0, yW + 0.03]];
+  K.sheet(0.74, arch, M.gel2);
+  arch.slice(4).forEach((a, i, r) => { const b = r[i + 1]; if (b) K.quad([[a[0], a[1], 0.74], [b[0], b[1], 0.74], [b[0], b[1], 0.82], [a[0], a[1], 0.82]], M.gel2); });
+  for (const sd of [-1, 1]) K.quad([[sd * 2.2, yW, 0.74], [sd * 2.2, yW, 0.82], [sd * 2.2, Y.sole, 0.82], [sd * 2.2, Y.sole, 0.74]], M.gel2);
 
-  // ---- trampoline, longeron, crossbeam, bowsprit
-  const ts = range(12.86, 14.95, 0.3);
-  K.band(ts.map((s) => [-(Di(s) - 0.03), sheer(s) - 0.06, s]), ts.map((s) => [Di(s) - 0.03, sheer(s) - 0.06, s]),
-    M.net, { walk: true, face: [0, 1, 0] });
-  K.rod([0, sheer(12.8) - 0.05, 12.8], [0, sheer(15.2) - 0.05, 15.2], 0.1, M.gel, { seg: 12 });
-  K.rod([-2.8, sheer(15.1) - 0.05, 15.1], [2.8, sheer(15.1) - 0.05, 15.1], 0.09, M.alu, { seg: 12 });
-  K.rod([0, sheer(15.1), 15.1], [0, sheer(15.1) + 0.22, 16.0], 0.05, M.alu);
+  // ---- trampolines either side of the longeron, laced to white battens
+  const ts = range(12.86, 14.95, 0.3), yN = (s) => sheer(s) - 0.06;
+  for (const sd of [-1, 1]) {
+    const a = (s) => sd * 0.21, b = (s) => sd * (Di(s) - 0.05);
+    K.band(ts.map((s) => [a(s), yN(s), s]), ts.map((s) => [b(s), yN(s), s]), M.net, { walk: true, face: [0, 1, 0] });
+    for (const [u, w] of [[a, 1], [b, -1]]) K.band(ts.map((s) => [u(s), yN(s) + 0.005, s]), ts.map((s) => [u(s) + sd * w * 0.035, yN(s) + 0.005, s]), M.sail, { face: [0, 1, 0] });
+    for (const s of [12.88, 14.91]) K.box(a(s), b(s), s - 0.02, s + 0.02, yN(s) - 0.004, yN(s) + 0.006, M.sail);
+    for (let s = 12.98; s < 14.9; s += 0.16) {                  // lacing hooks
+      const t = sd * (Di(s) - 0.028);
+      block(K, [t, yN(s), s], 0.05, 0.016, 0.02, M.ropeGrey); block(K, [sd * 0.195, yN(s), s], 0.05, 0.016, 0.02, M.ropeGrey);
+    }
+    for (let t = 0.35; t < 2.6; t += 0.18) block(K, [sd * t, yN(14.95) - 0.004, 14.96], 0.02, 0.016, 0.08, M.ropeGrey);
+  }
+  // longeron: white moulding with a keeled underside, tapering up into the nose ahead of the crossbeam
+  const lon = [[12.8, 0.17, -0.04, -0.26], [14.2, 0.17, -0.04, -0.28], [15.1, 0.165, -0.035, -0.31], [15.35, 0.15, -0.01, -0.28], [16.05, 0.055, 0.17, 0.08]]
+    .map(([s, w, a, b]) => [s, w, sheer(Math.min(s, 15.1)) + a, sheer(Math.min(s, 15.1)) + b]);
+  K.band(lon.map(([s, w, y]) => [-w, y, s]), lon.map(([s, w, y]) => [w, y, s]), M.gel, { walk: true, face: [0, 1, 0] });
+  for (const sd of [-1, 1]) K.band(lon.map(([s, w, y]) => [sd * w, y, s]), lon.map(([s, w, y, b]) => [sd * w * 0.3, b, s]), M.gel, { face: [sd, -0.5, 0] });
+  K.band(lon.map(([s, w, , b]) => [-w * 0.3, b, s]), lon.map(([s, w, , b]) => [w * 0.3, b, s]), M.gel, { face: [0, -1, 0] });
+  { const [s, w, y, b] = lon[lon.length - 1]; K.quad([[-w, y, s], [w, y, s], [w * 0.3, b, s], [-w * 0.3, b, s]], M.gel, { face: [0, 0, -1] }); }
+  // crossbeam: aluminium box section with rounded edges, on brackets inside the bows
+  const yB = sheer(15.1) - 0.05;
+  K.rbox(-(Di(15.1) + 0.02), Di(15.1) + 0.02, 15.0, 15.17, yB - 0.085, yB + 0.06, M.spar, 0.04);
+  for (const sd of [-1, 1]) K.box(sd * (Di(15.1) - 0.1), sd * (Di(15.1) + 0.01), 14.98, 15.19, yB - 0.1, yB + 0.07, M.alu);
 }

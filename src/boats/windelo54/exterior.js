@@ -1,10 +1,12 @@
-// Superstructure: glazing, coachroof and its openings, saloon doors, and the rig.
+// Superstructure: glazing, coachroof with its solar film and openings, and the doors between cockpit and saloon.
 
 import * as THREE from 'three';
 import {
-  Y, SIDE, FRONT, sheer, roofY, roofW, roofEdge, ceilS, inW, SKYLIGHTS,
+  Y, SIDE, FRONT, sheer, roofY, roofW, roofEdge, ceilS, SKYLIGHTS,
 } from './lines.js';
 import { range, uniq, mirror } from './util.js';
+import { tint, decal, rectOn, slab, stub, tube, soft, downlight, speaker } from './bits.js';
+import { TRAVELLER } from './rig.js';
 
 export const DOORS_S = 2.83;             // sliding doors between cockpit and saloon
 
@@ -66,15 +68,14 @@ export function buildExterior(K, M, W, V) {
       K.quad([[sd * roofW(8.1), roofEdge(8.1), 8.1], [sd * 1.27, roofEdge(9.17), 9.17], [sd * 1.12, Y.head, 9.02], [sd * 2.66, Y.head, 8.02]], M.gel, { face: [0, -1, 0] });
     }
     K.quad([[-1.27, roofEdge(9.17), 9.17], [1.27, roofEdge(9.17), 9.17], [1.12, Y.head, 9.02], [-1.12, Y.head, 9.02]], M.gel, { face: [0, -1, 0] });
-    for (const [a, b] of [[-1.27, 1.27]]) K.quad([[a, roofEdge(9.17), 9.17], [b, roofEdge(9.17), 9.17], [b, roofY(9.17) - 0.05, 9.17], [a, roofY(9.17) - 0.05, 9.17]], M.gel, { face: [0, 0, -1] });
+    { const q = C[C.length - 1]; K.band(q.map((t) => [t, Math.min(roofEdge(9.17), top(9.17, t)), 9.17]), q.map((t) => [t, top(9.17, t), 9.17]), M.gel, { face: [0, 0, -1] }); }
     // overhang over the cockpit: flat soffit with dark glass panels, and the after edge
     const os = [1.35, 1.6, 1.9, 2.2, 2.8, 2.86], soff = (s) => Math.min(3.2, roofEdge(s) + 0.02);
     K.band(os.map((s) => [-roofW(s), soff(s), s]), os.map((s) => [roofW(s), soff(s), s]), M.gel, { face: [0, -1, 0] });
-    K.quad([[-2.35, roofEdge(1.35), 1.35], [2.35, roofEdge(1.35), 1.35], [2.35, roofY(1.35) - 0.05, 1.35], [-2.35, roofY(1.35) - 0.05, 1.35]], M.gel, { face: [0, 0, 1] });
+    K.band(C[0].map((t) => [t, Math.min(roofEdge(1.35), top(1.35, t)), 1.35]), C[0].map((t) => [t, top(1.35, t), 1.35]), M.gel, { face: [0, 0, 1] });
     for (const t of [-1.62, -0.54, 0.54, 1.62]) {
-      K.quad([[t - 0.48, 3.17, 1.5], [t + 0.48, 3.17, 1.5], [t + 0.48, 3.17, 2.0], [t - 0.48, 3.17, 2.0]], M.darkGlass, { face: [0, -1, 0] });
+      K.quad([[t - 0.44, 3.185, 1.5], [t + 0.44, 3.185, 1.5], [t + 0.4, 3.185, 2.0], [t - 0.4, 3.185, 2.0]], M.darkGlass, { face: [0, -1, 0] });
     }
-    for (const t of [-1.6, 0, 1.6]) K.box(t - 0.06, t + 0.06, 2.3, 2.42, 3.185, 3.196, M.lamp);
 
     // skylights: glass, frames and the reveals down to the ceiling
     SKYLIGHTS.forEach(([a, b, c, d], k) => {
@@ -83,14 +84,53 @@ export function buildExterior(K, M, W, V) {
       const q = (p, r, face) => K.quad([[p[0], ceilS(p[1]), p[1]], [r[0], ceilS(r[1]), r[1]], [r[0], roofY(r[1]), r[1]], [p[0], roofY(p[1]), p[1]]], W.lining, { face });
       q([a, c], [a, d], [1, 0, 0]); q([b, c], [b, d], [-1, 0, 0]); q([a, c], [b, c], [0, 0, -1]); q([a, d], [b, d], [0, 0, 1]);
       K.pipe([[a, yt(c), c], [b, yt(c), c], [b, yt(d), d], [a, yt(d), d], [a, yt(c), c]], 0.018, W.trim);
+      // white frame at the ceiling, with a lit edge inside it; a bar with two catches across the closed ones
+      const yc = (s) => ceilS(s) - 0.008, strip = (t0, t1, s0, s1) => { K.quad([[t0, yc(s0), s0], [t1, yc(s0), s0], [t1, yc(s1), s1], [t0, yc(s1), s1]], W.gloss, { face: [0, -1, 0] }); };
+      strip(a - 0.045, a + 0.02, c - 0.045, d + 0.045); strip(b - 0.02, b + 0.045, c - 0.045, d + 0.045); strip(a, b, c - 0.045, c + 0.02); strip(a, b, d - 0.02, d + 0.045);
+      const sm = k ? d - 0.1 : (c + d) / 2, ym = roofY(sm) - 0.05;
+      if (!isOpen) { K.box(a, b, sm - 0.02, sm + 0.02, ym, ym + 0.025, W.gloss); for (const t of [a + (b - a) * 0.25, a + (b - a) * 0.75]) K.box(t - 0.035, t + 0.035, sm - 0.016, sm + 0.016, ym - 0.022, ym, M.black); }
+      if (!k) for (const t of [a + 0.012, b - 0.012]) K.box(t - 0.005, t + 0.005, c + 0.03, d - 0.03, ceilS(c) + 0.012, ceilS(c) + 0.022, M.lamp);
     });
-    // the open panel, slid aft on its track
-    K.box(0.08, 0.95, 7.38, 8.18, roofY(7.4) - 0.0, roofY(7.4) + 0.03, M.darkGlass);
+    // the open panel, slid aft on its two rails
+    K.box(0.08, 0.95, 7.38, 8.18, roofY(7.4) + 0.012, roofY(7.4) + 0.042, M.darkGlass); K.pipe([[0.08, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 7.38]], 0.018, W.trim, { seg: 6 });
+    for (const t of [0.05, 0.98]) K.rod([t, roofY(7.35) + 0.008, 7.35], [t, roofY(9.0) + 0.008, 9.02], 0.013, W.trim, { seg: 6 });
 
-    // solar panels
-    const sol = (a, b, c, d) => K.quad([[a, roofY(c) + 0.012, c], [b, roofY(c) + 0.012, c], [b, roofY(d) + 0.012, d], [a, roofY(d) + 0.012, d]], M.solar, { face: [0, 1, 0] });
-    for (const sd of [-1, 1]) { sol(sd * 0.95, sd * 2.45, 3.6, 4.95); sol(sd * 0.95, sd * 2.45, 5.0, 7.0); }
-    sol(-2.2, 2.2, 1.6, 2.2); sol(-2.4, 2.4, 2.25, 3.55);
+    // ---- solar film over nearly the whole roof, with white margins between the panels
+    const brk = (w) => [0, 0.08, 0.75, 0.95, 1.2, 2.0, w - 0.26, w];
+    const skin = (s, t) => { // height of the roof's own facets, so the film lies flat on them
+      const w = roofW(s), x = Math.abs(t), c = brk(w), i = Math.max(0, Math.min(c.length - 2, c.findIndex((q) => q >= x - 1e-9) - 1)), f = (x - c[i]) / (c[i + 1] - c[i]);
+      return top(s, c[i]) * (1 - f) + top(s, c[i + 1]) * f;
+    };
+    const film = (a, b, c, d) => { // a, b: inner and outer edge, as numbers or functions of s
+      const A = typeof a === 'function' ? a : () => a, B = typeof b === 'function' ? b : () => b, q = uniq([c, ...ss.filter((s) => s > c + 0.02 && s < d - 0.02), d]);
+      for (const sd of [-1, 1]) K.grid(q.map((s) => {
+        const u0 = A(s), u1 = B(s), cs = [u0, ...[0.08, 0.75, 0.95, 1.2, 2.0].filter((x) => x > A(c) + 0.02 && x < B(c) - 0.02), u1];
+        return cs.map((t) => new THREE.Vector3(sd * t, skin(s, t) + 0.006, -s));
+      }), W.film, { face: [0, 1, 0] });
+    };
+    const rim = (s) => roofW(s) - 0.31;
+    film(0.03, 1.14, 1.45, 2.8); film(1.2, rim, 1.45, 2.8);
+    film(0.03, 0.85, 3.14, 4.74); film(0.91, 1.85, 3.14, 5.12); film(1.91, rim, 3.14, 4.66);
+    film(0.91, 1.85, 5.18, 7.22); film(1.91, rim, 4.72, 7.22);
+    for (const sd of [-1, 1]) for (const s of [3.3, 5.0, 5.35, 7.05]) K.box(sd * 1.86, sd * 1.9, s - 0.05, s + 0.05, skin(s, 1.88), skin(s, 1.88) + 0.016, M.black); // cable glands
+
+    // ---- mainsheet track on its beam, grab rails, rounded rim of the roof
+    soft(K, -1.42, 1.42, TRAVELLER - 0.085, TRAVELLER + 0.085, skin(2.96, 1.4) - 0.02, roofY(2.96) + 0.045, M.gel, 0.03);
+    K.box(-1.34, 1.34, TRAVELLER - 0.02, TRAVELLER + 0.02, roofY(2.96) + 0.044, roofY(2.96) + 0.066, M.black);
+    for (const t of [-1.36, -0.5, 0.5, 1.36]) soft(K, t - 0.05, t + 0.05, TRAVELLER - 0.045, TRAVELLER + 0.045, roofY(2.96) + 0.05, roofY(2.96) + 0.1, M.black, 0.012);
+    for (const sd of [-1, 1]) {
+      const g = range(3.5, 7.1, 0.9), y = (s) => skin(s, roofW(s) - 0.28) + 0.085;
+      K.pipe(g.map((s) => [sd * (roofW(s) - 0.28), y(s), s]), 0.015, M.black, { seg: 8 });
+      for (const s of g) K.rod([sd * (roofW(s) - 0.28), y(s) - 0.09, s], [sd * (roofW(s) - 0.28), y(s), s], 0.015, M.black, { seg: 8, r2: 0.012 });
+    }
+    const rimPts = [...[1.4, 1.62, 1.9, 2.4, 2.8, 4.3, 5.6, 6.6, 7.4, 8.02].map((s) => [roofW(s) - 0.012, roofEdge(s) - 0.012, s]), [2.2, roofEdge(8.6) - 0.012, 8.5], [1.27, roofEdge(9.17) - 0.012, 9.15]];
+    tube(K, M.gel, [...rimPts.slice().reverse().map(([t, y, s]) => [-t, y, s]), ...[-2.2, -1, 0, 1, 2.2].map((t) => [t, roofEdge(1.35) - 0.006, 1.372]), ...rimPts], 0.032, { n: 76, seg: 6 });
+
+    // ---- under the overhang: framed dark panels, round lamps, loudspeakers, floodlights on the after edge
+    for (const t of [-1.62, -0.54, 0.54, 1.62]) tint(K.prism([[t - 0.47, 1.48], [t + 0.47, 1.48], [t + 0.5, 1.54], [t + 0.43, 1.99], [t + 0.37, 2.04], [t - 0.37, 2.04], [t - 0.43, 1.99], [t - 0.5, 1.54]], 3.163, 3.2, W.print, { holes: [[[t - 0.43, 1.53], [t - 0.37, 1.98], [t + 0.37, 1.98], [t + 0.43, 1.53]]] }), 'grey');
+    for (const t of [-2.2, -1.1, 0, 1.1, 2.2]) downlight(K, M, t, 3.199, 2.36, 0.045);
+    for (const t of [-1.65, 1.65]) speaker(K, W, [t, 3.199, 2.36], 'down', 0.095);
+    for (const t of [-1.35, 1.35]) { slab(K, M.black, [t, roofEdge(1.35) + 0.08, 1.35], 'aft', 0.17, 0.065, 0.035); tint(slab(K, W.print, [t, roofEdge(1.35) + 0.08, 1.315], 'aft', 0.145, 0.045, 0.002), 'lens'); }
   }
 
   // ------------------------------------------- doors between cockpit and saloon
@@ -104,47 +144,15 @@ export function buildExterior(K, M, W, V) {
     }
     K.box(-2.56, 2.56, s - 0.05, s + 0.05, y1, 3.2, W.trim);
     K.box(-2.56, 2.56, s - 0.04, s + 0.03, y0 - 0.02, y0 + 0.006, W.trim);
+    for (let i = 0; i < 6; i++) if (i !== V.doors.open) { K.box(e[i], e[i + 1], s - 0.022, s + 0.022, y0 + 0.006, y0 + 0.075, W.trim); K.box(e[i], e[i + 1], s - 0.022, s + 0.022, y1 - 0.06, y1, W.trim); }
+    for (const d of [-0.035, 0, 0.035]) K.box(-2.5, 2.5, s + d - 0.003, s + d + 0.003, y0 + 0.006, y0 + 0.011, M.alu);                   // floor tracks
+    for (const [k, side] of [[-1, 'aft'], [1, 'fwd']]) {                                                                          // pull handle and lock on the leaf beside the opening
+      const t = e[V.doors.open + 1] + 0.012, z = s + k * 0.032; slab(K, M.black, [t, y0 + 1.02, z], side, 0.034, 0.2, 0.01); stub(K, M.steel, [t, y0 + 0.97, z + k * 0.01], side, 0.011, 0.006, { seg: 10 });
+      K.rod([t, y0 + 1.18, z + k * 0.045], [t, y0 + 1.62, z + k * 0.045], 0.011, M.steel, { seg: 10 }); for (const y of [1.22, 1.58]) K.rod([t, y0 + y, z], [t, y0 + y, z + k * 0.045], 0.008, M.steel, { seg: 8 });
+    }
+    // slotted drain ahead of the doors
+    for (let i = 0; i < 14; i++) { const t = -2.5 + (i + 0.5) * 5 / 14; decal(K, W, 'grate', rectOn([t, y0 + 0.0042, 2.61], 'up', 5 / 14, 0.18)); }
+    for (const z of [2.515, 2.705]) K.box(-2.51, 2.51, z - 0.006, z + 0.006, y0 - 0.01, y0 + 0.007, M.gel);
     K.quad([[-2.66, 3.19, s + 0.04], [2.66, 3.19, s + 0.04], [2.66, 3.37, s + 0.04], [-2.66, 3.37, s + 0.04]], W.lining, { face: [0, 0, -1] });
-  }
-
-  // --------------------------------------------------------------------- rig
-  {
-    const foot = [0, sheer(9.3) + 0.07, 9.32], head = [0, 23.9, 8.62];
-    const at = (h) => { const f = (h - foot[1]) / (head[1] - foot[1]); return [0, h, foot[2] + (head[2] - foot[2]) * f]; };
-    K.rod(foot, head, 0.14, M.gel, { seg: 18, r2: 0.1 });
-    K.box(-0.2, 0.2, 9.1, 9.54, foot[1], foot[1] + 0.04, M.alu);
-    K.as('boom', () => {
-      K.rod([0, 3.82, 9.14], [0, 4.42, 1.65], 0.12, M.gel, { seg: 14 });        // boom
-    });
-    K.as('mainStow', () => {
-      K.rod([0, 4.2, 8.95], [0, 4.74, 2.1], 0.22, W.canvas, { seg: 14 });      // mainsail in its bag
-    });
-    for (const sd of [-1, 1]) {
-      const chain = [sd * 3.9, sheer(6.6) + 0.05, 6.6], root = at(13.1), tip = [sd * 1.45, 13.1, root[2] - 0.75];
-      K.box(sd * 3.84, sd * 3.96, 6.5, 6.7, sheer(6.6) - 0.02, sheer(6.6) + 0.1, M.steel);
-      K.rod(root, tip, 0.04, M.gel);
-      K.pipe([chain, tip, at(21.9)], 0.006, M.steel);                        // cap shroud
-      K.rod([sd * 3.9, sheer(7.2) + 0.05, 7.2], at(12.9), 0.006, M.steel);   // lower shroud
-      K.as('mainStow', () => {
-        for (const [y, s] of [[4.9, 2.7], [4.7, 5.6]]) K.rod([sd * 0.22, y, s], at(12.8), 0.004, M.rope); // lazy jacks
-      });
-    }
-    const tack = [0, 2.25, 15.1], hound = at(21.9);
-    K.rod(tack, hound, 0.006, M.steel);
-    const along = (f) => tack.map((v, i) => v + (hound[i] - v) * f);
-    K.as('jibStow', () => {
-      K.rod(along(0.045), along(0.93), 0.07, M.sail, { seg: 12 });             // solent rolled on the forestay
-    });
-    K.rod(along(0.03), along(0.045), 0.1, M.black, { seg: 12 });
-    K.as('mainStow', () => {
-      for (const sd of [-1, 1]) K.rod([0, 4.28, 2.9], [sd * 0.5, roofY(2.9) + 0.02, 2.9], 0.008, M.rope); // mainsheet to the roof
-    });
-  }
-
-  // -------------------------------------------------------------- deck hatches
-  for (const sd of [-1, 1]) {
-    for (const [t, s, w] of [[3.3, 4.1, 0.5], [3.35, 5.6, 0.34], [3.3, 9.9, 0.5], [2.95, 11.95, 0.5], [2.85, 13.3, 0.6]]) {
-      K.box(sd * (t - w / 2), sd * (t + w / 2), s - w / 2, s + w / 2, sheer(s) - 0.02, sheer(s) + 0.025, M.darkGlass);
-    }
   }
 }

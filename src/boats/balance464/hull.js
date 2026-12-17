@@ -1,19 +1,22 @@
-// Hulls, side decks, raised foredeck edge, bridgedeck, transoms, trampoline,
-// daggerboards and guard rails.
+// Hulls, side decks, raised foredeck edge, bridgedeck, transom platforms and daggerboards.
+// Everything bolted on top is in gear.js.
 
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
+import { ROPE, line, rr, tube } from './parts.js';
 import { C, S, Y, Do, Di, Si, A, Dr, wl, yk, sheer, ridge, STEP, stepY, flare, uOut, tOut, tLin } from './lines.js';
 
 const KI = 8;             // rows on the inboard side above the waterline
 const NB = 5;             // rows per side below the waterline
 export const WIN_Y = [1.0, 1.42];
 const BAND = [3.4, 11.1]; // full-height part of the dark window band; its slanted ends run to 3.2 and 11.35 (side photo)
-/** Where the band is real glazing. Opening ports at s 4.05, 5.7, 8.7 and 10.2 show in the side photo; lengths are estimated. */
+/** Where the band is real glazing. The port side was read off a side-on photo; there is none of the starboard side, whose lengths are estimated. */
 export const WINDOWS = {
-  [-1]: [[3.5, 4.9], [5.45, 6.0], [7.95, 8.5], [9.35, 10.75]],
+  [-1]: [[3.5, 4.9], [7.95, 8.5], [9.35, 10.75]],
   [1]: [[3.65, 4.2], [5.45, 6.4], [9.35, 10.75]],
 };
+/** Centres of the opening ports (port side 4.47, 8.65 and 10.21 in the photo; the second is moved aft of the bulkhead at 8.64). */
+export const PORTS = { [-1]: [4.47, 8.22, 10.21], [1]: [3.93, 5.8, 10.21] };
 
 export const range = (a, b, step) => {
   const out = [];
@@ -74,7 +77,8 @@ export function buildHulls(K, M, X) {
     // ---- outer skin
     const P = st.map((s) => {
       const w = wl(s), kd = yk(s), row = [];
-      for (let j = KI; j >= 1; j--) { const [t, y] = inboard(s, j > 1 ? (j - 1) / (KI - 1) : 0.1); row.push([t - C, y]); }
+      const f1 = Math.min(0.42, FIX[0] / inboard(s, 1)[1]);                  // first row: the top of the antifoul, level right round
+      for (let j = KI; j >= 1; j--) { const [t, y] = inboard(s, lerp(f1, 1, (j - 1) / (KI - 1))); row.push([t - C, y]); }
       for (let j = 0; j <= 2 * NB; j++) {
         const a = (Math.PI * j) / (2 * NB);
         row.push([-w * Math.cos(a), kd * Math.sin(a)]);
@@ -90,7 +94,7 @@ export function buildHulls(K, M, X) {
     K.grid(P, M.antifoul, { flip, only: (i, j) => wet(j) });
     K.grid(P, M.black, { flip, only: (i, j) => boot(j) });
     K.grid(P, M.gel, { flip, only: (i, j) => !wet(j) && !boot(j) && !band(i, j) });
-    K.grid(P, M.hullGlass, { flip, only: glazed });
+    K.grid(P, M.hullGlass, { flip, only: glazed }); K.grid(P, X.film, { flip, only: glazed });
     K.grid(P, M.darkGlass, { flip, only: (i, j) => band(i, j) && !glazed(i, j) });
     fan(K, P[0], M.gel, 1);
     // slanted ends of the window band
@@ -116,10 +120,14 @@ export function buildHulls(K, M, X) {
       rim(WIN_Y[0], 1); rim(WIN_Y[1], -1);
       for (const [s, f] of [[a, -1], [b, 1]]) H.quad([[tLin(s, WIN_Y[0]) - 0.004, WIN_Y[0], s], [tOut(s, WIN_Y[0]), WIN_Y[0], s],
         [tOut(s, WIN_Y[1]), WIN_Y[1], s], [tLin(s, WIN_Y[1]) - 0.004, WIN_Y[1], s]], M.gel2, { face: [0, 0, f] });
-      // black-framed opening port in each window
-      const m = b - a > 1 ? a + 0.35 : (a + b) / 2, w = 0.2, f = (s, y) => [sd * (tOut(s, y) - 0.03), y, s];
-      K.pipe([f(m - w, 1.09), f(m + w, 1.09), f(m + w, 1.33), f(m - w, 1.33), f(m - w, 1.09)], 0.012, M.black, { seg: 6 });
     }
+    // opening ports: a black rounded frame on both faces of the pane, with its two latches inside
+    for (const m of PORTS[sd]) {
+      const ring = rr(m - 0.21, m + 0.21, 1.125, 1.295, 0.06, 3);
+      for (const d of [0.006, -0.03]) tube(K, ring.map(([q, y]) => [sd * (tOut(q, y) + d), y, q]), 0.012, M.black, { closed: true, seg: 6 });
+      for (const q of [m - 0.1, m + 0.1]) K.box(sd * (tOut(q, 1.14) - 0.065), sd * (tOut(q, 1.14) - 0.03), q - 0.012, q + 0.012, 1.125, 1.18, M.black);
+    }
+    for (const q of [5.0, 6.9, 8.86]) line(K, X, skin(q, WIN_Y[0] + 0.005).map((v, i) => (i ? v : sd * v)), skin(q, WIN_Y[1] - 0.005).map((v, i) => (i ? v : sd * v)), [sd, 0, 0], 0.014, ROPE.fleck); // joints between the panes
 
     // ---- side deck and bow deck
     const ds = uniq([...range(S.aft, 13.73, 0.3), S.bow, S.front, 13.84, 13.95, 14.05, 14.12, 14.17, 14.19]);
@@ -145,8 +153,6 @@ export function buildHulls(K, M, X) {
     K.band(bs.map((s) => [sd * (Do(s) - W), stepY(s) - 0.04, s]), bs.map((s) => [sd * (Do(s) - W), sheer(s), s]), M.gel, { face: [-sd, 0, 0] });
     K.band(bs.map((s) => [sd * (Do(s) - W), sheer(s), s]), bs.map((s) => [sd * Do(s), sheer(s), s]), M.gel, { face: [0, 1, 0] });
     H.wallS(0.2, Do(0.2) - W, Do(0.2), 0.3, sheer(0.2), -1, M.gel);
-    K.pipe([[2.5, 1.94], [3.22, 1.94], [3.22, 2.63], [2.5, 2.63], [2.5, 1.94]].map(([u, s]) => [sd * u, Y.sole + 0.001, s]), 0.003, M.black, { seg: 5 }); // engine hatch in the aft deck (442 deck plan)
-    H.rod([Do(1.1) - W - 0.03, 0.75, 1.1], [Do(1.1) - W - 0.03, 1.05, 1.1], 0.016, M.steel);               // transom shower
     // inboard coaming: rises from the platform and curves into the aft beam
     const coam = [[2.12, 1.1, 0.36], [2.1, 1.22, 0.56], [2.06, 1.42, 0.9], [1.99, 1.6, 1.2], [1.87, 1.75, 1.4], [1.7, 1.86, 1.48], [1.46, 1.93, 1.48]];
     const ring = coam.map(([u, s, h], i) => {
@@ -155,14 +161,7 @@ export function buildHulls(K, M, X) {
       return [[-1, 0.3], [-1, h - 0.03], [-0.6, h], [0.6, h], [1, h - 0.03], [1, 0.3]].map(([k, y]) => new THREE.Vector3(sd * (u + k * nu), y, -(s + k * ns)));
     });
     K.grid(ring, M.gel2, { face: [0, 1, 0] });
-    for (const s of [1.4, 2.5]) H.box(Do(s) - 0.14, Do(s) - 0.07, s - 0.13, s + 0.13, sheer(s) - 0.01, sheer(s) + 0.05, M.steel); // cleats
 
-    // steps up to the side deck: two open treads standing in front of the aft window (photos of hull no. 1)
-    const uw = (s) => Do(s) - W, rise = (sheer(S.aft) - Y.sole) / 3;
-    [[2.67, 1], [2.89, 2]].forEach(([s, k]) => {
-      const y = Y.sole + rise * k;
-      H.box(2.46, uw(s), s, S.aft - (k === 1 ? 0 : 0.002), y - 0.05, y, M.gel); H.floor(2.46, uw(s), s, S.aft, y + 0.002, M.nonskid);
-    });
     // aft end of the accommodation, with its aft-looking window
     const yA = sheer(S.aft), w = AFT_WIN;
     H.sheet(S.aft, [[1.8, Y.sole], [Do(S.aft) - 0.02, Y.sole], [Do(S.aft) - 0.02, yA], [Dr(S.aft), yA], [Dr(S.aft), ridge(S.aft)], [1.8, ridge(S.aft)]], M.gel2,
@@ -174,43 +173,17 @@ export function buildHulls(K, M, X) {
     // ---- daggerboard, shown fully raised as in the photographs (top about 3.4 m above the water)
     const foil = [[3.47, 7.05], [3.505, 7.15], [3.51, 7.3], [3.49, 7.5], [3.47, 7.64], [3.45, 7.5], [3.43, 7.3], [3.435, 7.15]];
     K.as(sd < 0 ? 'board0' : 'board1', () => H.prism(foil, sheer(7.4) - 0.02, 3.4, M.gel), { at: [sd * 3.47, sheer(7.4) + 0.03, 7.35], top: 3.4 });
-    H.box(3.36, 3.58, 6.95, 7.74, sheer(7.4) - 0.005, sheer(7.4) + 0.03, M.gel);
-
-    // ---- guard rails
-    const posts = [3.3, 4.75, 6.6, 8.4, 10.2, 12.0];
-    const base = (s) => [sd * (Do(s) - 0.07), sheer(s), s];
-    const up = (s, h) => { const b = base(s); return [b[0], b[1] + h, b[2]]; };
-    posts.forEach((s) => K.rod(base(s), up(s, 0.64), 0.013, M.black));
-    const pO = 13.5, pI = 12.9;
-    for (const h of [0.64, 0.34]) K.pipe([...posts.map((s) => up(s, h)), up(pO, h)], 0.004, M.steel);
-    const inn = (s, h) => [sd * (Di(s) + 0.06), sheer(s) + h, s];
-    K.pipe([base(pI), up(pI, 0.64), up(pO, 0.64), inn(pO, 0.64), inn(pI, 0.64), inn(pI, 0)], 0.014, M.black);
-    K.rod(base(pO), up(pO, 0.64), 0.014, M.black); K.rod(inn(pO, 0), inn(pO, 0.64), 0.014, M.black);
-    // "mermaid seat" in the pulpit
-    H.prism([[Di(pI) + 0.06, pI], [Do(pI) - 0.07, pI], [Do(pI + 0.36) - 0.07, pI + 0.36], [Di(pI + 0.36) + 0.06, pI + 0.36]], sheer(13) + 0.36, sheer(13) + 0.41, M.gel);
+    H.prism(rr(3.34, 3.6, 6.93, 7.76, 0.09, 4), sheer(7.4) - 0.005, sheer(7.4) + 0.03, M.gel, { holes: [rr(3.405, 3.535, 7.03, 7.66, 0.05, 3)] }); // collar round the case
+    H.prism(rr(3.405, 3.535, 7.03, 7.66, 0.05, 3), sheer(7.4) - 0.004, sheer(7.4) + 0.001, M.black);
   }
 
   // ---- aft beam
   K.sheet(S.beam, [[-1.8, Y.under], [1.8, Y.under], [1.8, Y.sole], [1.5, 1.48], [-1.5, 1.48], [-1.8, Y.sole]], M.gel2);
   K.box(-1.48, 1.48, S.beam, 2.03, Y.sole - 0.05, 1.5, M.gel);
-  for (const sd of [-1, 1]) { // davits
-    K.rod([sd * 0.95, 1.4, 1.87], [sd * 0.95, 1.78, 1.1], 0.06, M.gel, { seg: 12 });
-    K.rod([sd * 0.95, 1.78, 1.1], [sd * 0.95, 1.88, 0.1], 0.06, M.gel, { seg: 12, r2: 0.045 });
-    K.rod([sd * 0.95, 1.84, 0.25], [sd * 0.95, 1.55, 0.25], 0.012, M.rope);
-  }
-
   // ---- bridgedeck underside and forward face
   const us = range(S.beam, S.front, 0.5);
   K.band(us.map((s) => [-A(s) - 0.01, Y.under, s]), us.map((s) => [A(s) + 0.01, Y.under, s]), M.gel, { face: [0, -1, 0] });
   K.sheet(S.front, [[-2.14, 0.8], [2.14, 0.8], [2.14, Y.fore], [-2.14, Y.fore]], M.gel2);
-
-  // ---- one full-width trampoline, the centre beam beneath it and the forward crossbeam
-  const yN = 1.83, ts = range(S.front - 0.03, S.cross - 0.1, 0.3); // laced edge tucked just under the decks, so one can walk on and off
-  K.band(ts.map((s) => [-(Di(s) + 0.01), yN, s]), ts.map((s) => [Di(s) + 0.01, yN, s]), M.net, { walk: true, face: [0, 1, 0] });
-  K.rod([0, 1.66, S.front], [0, 1.66, S.cross], 0.1, M.black, { seg: 12 });
-  K.rod([0, 1.66, S.cross], [0, 1.7, 15.09], 0.085, M.black, { seg: 12, r2: 0.05 });
-  K.rod([-2.68, 1.62, S.cross], [2.68, 1.62, S.cross], 0.1, M.black, { seg: 14 });
-  for (const sd of [-1, 1]) K.rod([0, 1.69, 15.0], [sd * 2.74, 0.95, 13.95], 0.005, M.steel);
 }
 
 /** Aft-looking window at the end of each hull, behind the side-deck steps: |t| and y range, from the photo of the port aft cabin. */
