@@ -1,0 +1,9 @@
+# serve.py --https makes this certificate and its private key on each machine: never publish it
+.cert/
+*.pem
+
+.DS_Store
+__pycache__/
+node_modules/
+.claude/settings.local.json
+.claude/worktrees/

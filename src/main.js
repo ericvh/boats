@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { makeEnvironment } from './env.js';
+import { makeMaterials } from './materials.js';
+import { BOATS } from './boats/registry.js';
+import { Navigator } from './nav.js';
+import { Panel } from './panel.js';
+import { Fleet } from './fleet.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.8;
+renderer.shadowMap.enabled = true;
+// Standalone headsets (Quest) get a lighter shadow setup; Vision Pro and desktops the full one.
+const mobileGPU = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+renderer.shadowMap.type = mobileGPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // the boats are static: render the shadow map only when something changes
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+if (mobileGPU) renderer.xr.setFoveation(1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.06, 3500);
+const rig = new THREE.Group(); // the visitor's play space; the headset moves inside it
+rig.add(camera);
+scene.add(rig);
+
+const env = makeEnvironment(renderer, scene, { shadowSize: mobileGPU ? [4096, 2048] : [8192, 2048] });
+const world = new THREE.Group(); // holds the boats; scaled down for the table-top model
+scene.add(world);
+
+// Standalone headsets draw only the boats on either side of the selected one; everything else the whole row.
+const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity);
+world.add(fleet.group);
+const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat };
+window.app = app;
+
+// ------------------------------------------------------------------- boats
+
+let asked = 0;
+/** Make a boat the one in focus, building it first if need be. Resolves false if it is not available. */
+async function selectBoat(id) {
+  const turn = ++asked;
+  const boat = await fleet.moor(id);
+  if (!boat) return false;
+  if (turn !== asked || boat === app.boat) return true;   // overtaken by a later choice, or already there
+  if (app.nav && app.nav.mini) app.nav.setMini(false);
+  const previous = app.boat;
+  const shift = fleet.select(boat);
+  app.boat = boat;
+  env.setRow(...fleet.extent, fleet.group.position.x);
+
+  $('title').textContent = boat.spec.name;
+  $('sub').textContent = `${boat.spec.loa} m × ${boat.spec.beam} m${boat.spec.layout ? ` · ${boat.spec.layout}` : ''}`;
+  $('boat').value = id;
+  $('places').replaceChildren(...boat.places.map((p) => {
+    const b = document.createElement('button');
+    b.textContent = p.label;
+    b.dataset.place = p.id;
+    b.onclick = () => app.nav.goTo(p.id);
+    return b;
+  }));
+  $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
+  if (app.nav) { app.nav.boatChanged(shift, previous); fleet.fill(); }
+  const url = new URL(location.href);
+  url.searchParams.set('boat', id);
+  url.searchParams.delete('place');
+  history.replaceState(null, '', url);
+  return true;
+}
+
+for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
+$('boat').onchange = async () => {
+  const want = $('boat').value;
+  $('hint').textContent = 'Loading…';
+  const ok = await selectBoat(want);
+  $('boat').value = app.boat.id;
+  refresh();
+  if (!ok) $('hint').textContent = `${BOATS.find((b) => b.id === want).name} is not built yet.`;
+};
+
+const wanted = params.get('boat') || BOATS[0].id;
+if (!(await selectBoat(wanted)) && !(await selectBoat(BOATS[0].id))) throw new Error('No boat could be loaded');
+
+app.nav = new Navigator(app);
+app.panel = new Panel(app);
+
+// ------------------------------------------------------------------ page UI
+
+$('m-orbit').onclick = () => app.nav.setMode('orbit');
+$('m-walk').onclick = () => app.nav.setMode('walk');
+$('m-mini').onclick = () => app.nav.setMini(!app.nav.mini);
+$('hide').onclick = () => document.body.classList.toggle('compact');
+
+// Save the boat as a binary glTF, for Blender, Reality Converter (USDZ) or a native app later.
+$('export').onclick = async () => {
+  $('export').disabled = true;
+  try {
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+    const copy = new THREE.Group();
+    copy.name = app.boat.spec.name;
+    for (const m of app.boat.group.children) if (m.name !== 'nav') copy.add(m.clone());
+    const data = await new GLTFExporter().parseAsync(copy, { binary: true });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }));
+    a.download = `${app.boat.id}.glb`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (err) {
+    $('hint').textContent = `Export failed: ${err.message}`;
+  }
+  $('export').disabled = false;
+};
+
+function refresh() {
+  const n = app.nav;
+  $('m-orbit').classList.toggle('on', n.mode === 'orbit' && !n.mini);
+  $('m-walk').classList.toggle('on', n.mode === 'walk' && !n.mini);
+  $('m-mini').classList.toggle('on', n.mini);
+  for (const b of $('places').children) b.classList.toggle('on', !n.mini && n.mode === 'walk' && b.dataset.place === n.place);
+  $('hint').textContent = n.mini
+    ? 'Table-top model. Click any deck or cabin floor to stand there.'
+    : n.mode === 'orbit'
+      ? 'Drag to orbit, scroll to zoom. Click a deck to stand on it, or another boat to switch to it.'
+      : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there.';
+  app.panel.redraw();
+}
+app.nav.onChange = refresh;
+refresh();
+if (app.boat.id !== wanted) $('hint').textContent = `\u201c${wanted}\u201d could not be loaded; showing the ${app.boat.spec.name} instead.`;
+
+// ----------------------------------------------------------------------- VR
+
+// Developer aid: ?emulate=1 installs Meta's WebXR emulator (fetched from a CDN) so the
+// headset code path can be exercised in a desktop browser. Never loaded otherwise.
+if (params.has('emulate')) {
+  const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js');
+  const device = new IWER.XRDevice(IWER.metaQuest3);
+  device.installRuntime({ forceInstall: true });
+  window.xrDevice = device;
+}
+
+const vrBtn = $('vr');
+async function setupVR() {
+  const fail = (msg) => { vrBtn.disabled = true; $('vr-note').textContent = msg; };
+  if (!window.isSecureContext) return fail('VR needs a secure (https) address. See the README for how to serve this to a headset.');
+  if (!navigator.xr) return fail('This browser has no WebXR. Open this page in Safari on Apple Vision Pro or in the Meta Quest Browser.');
+  let ok = false;
+  try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* blocked by policy */ }
+  if (!ok) return fail('No headset found. Open this page in Safari on Apple Vision Pro or in the Meta Quest Browser.');
+  vrBtn.disabled = false;
+  $('vr-note').textContent = 'In the headset: look at a floor and pinch (Vision Pro) or pull the trigger (Quest) to move there.';
+  vrBtn.onclick = async () => {
+    if (renderer.xr.isPresenting) return renderer.xr.getSession().end();
+    try {
+      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      session.addEventListener('end', () => { vrBtn.textContent = 'Enter VR'; document.body.classList.remove('in-vr'); });
+      await renderer.xr.setSession(session);
+      vrBtn.textContent = 'Exit VR';
+      document.body.classList.add('in-vr');
+    } catch (err) {
+      $('vr-note').textContent = `Could not start VR: ${err.message}`;
+    }
+  };
+}
+setupVR();
+
+// --------------------------------------------------------------------- loop
+
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop((time, frame) => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  app.nav.update(dt, frame);
+  const outside = app.nav.mode === 'orbit' && !app.nav.inXR;
+  if (fleet.show({ alone: app.nav.mini, eye: outside ? camera.position : null, passing: !!app.nav.flight })) renderer.shadowMap.needsUpdate = true;
+  env.update(time / 1000);
+  renderer.render(scene, camera);
+});
+
+if (params.get('place')) app.nav.goTo(params.get('place'));
+fleet.fill();

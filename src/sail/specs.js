@@ -1,0 +1,205 @@
+// Sailing specifications of each boat: what the physics runs on.
+//
+// pub  = published by the builder or an independent review (source given)
+// model = read off this project's own 3D model (which was traced from builder drawings)
+// est  = estimated here, because nothing published was found
+//
+// Lengths in metres, areas in m2, masses in kg. Positions are boat coordinates:
+// s = forward of the stern, y = above the waterline (see src/boats/README.md).
+//
+// hull.wl / hull.yk / hull.sheer are the waterline half-breadth, canoe-body depth and deck height
+// of one hull, copied from src/boats/<id>/lines.js (model). If those lines change, copy them again.
+
+const ft2 = 0.09290304;
+
+/** Offwind sails share this shape: kind picks the aerodynamic table in aero.js. */
+const sail = (id, name, kind, area, tack, head, clew, src) => ({ id, name, kind, area, tack, head, clew, src });
+
+export const SAILING = {
+  aura51: {
+    displacement: 18100,                                         // pub: builder; SAIL 39,904 lb
+    lwl: 15.42,                                                  // pub: SAIL (50 ft 7 in)
+    hull: {
+      c: 2.915,
+      wl: [[0.05, 0.5], [1, 0.62], [3, 0.72], [6, 0.76], [9, 0.72], [11, 0.6], [13, 0.4], [14.5, 0.18], [15.2, 0.05], [15.47, 0]],
+      yk: [[0.05, -0.12], [1, -0.35], [3, -0.62], [6, -0.75], [9, -0.74], [12, -0.6], [14, -0.42], [15, -0.3], [15.47, -0.25]],
+      deck: 2.05,
+    },
+    kg: 1.5,                                                     // est
+    keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },     // draft pub; stub keels pub (SAIL); chord est
+    rudder: { draft: 1.05, chord: 0.55, s: 1.1 },                // est
+    main: { area: 95, neck: [4.4, 9.38], clew: [5.3, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [3.3, 7.4], 'pub'),
+      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [3.4, 4.0], 'est'),
+    ],
+    windage: { front: 23, side: 42, y: 2.1 },                    // est from the model
+    engine: { n: 2, kw: 44, sep: 2.9 },                          // pub: 2 x 60 hp
+  },
+  fp48: {
+    displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
+    hull: {
+      c: 2.89,
+      wl: [[0, 0.56], [1, 0.71], [2.4, 0.845], [6, 0.87], [8.5, 0.85], [10.5, 0.77], [11.5, 0.71], [12.2, 0.6], [13.2, 0.33], [14.1, 0.1], [14.4, 0]],
+      yk: [[0, -0.14], [1, -0.33], [3, -0.54], [6, -0.64], [8.5, -0.64], [11, -0.57], [13, -0.46], [14.1, -0.34], [14.43, -0.28]],
+      deck: 2.0,
+    },
+    kg: 1.5,
+    keel: { kind: 'fixed', draft: 1.64, chord: 2.9, s: 7.4 },    // draft pub
+    rudder: { draft: 1.1, chord: 0.55, s: 1.0 },
+    main: { area: 85, neck: [4.37, 9.08], clew: [5.05, 1.8], head: [22.0, 8.76], boomMax: 72 },    // area pub: YACHT
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 49, [2.0, 14.12], [20.5, 8.8], [3.3, 7.2], 'pub'),
+      sail('gennaker', 'Gennaker', 'gennaker', 140, [1.9, 14.8], [21.9, 8.8], [3.2, 3.6], 'pub'),
+    ],
+    windage: { front: 22, side: 39, y: 2.1 },
+    engine: { n: 2, kw: 33, sep: 2.9 },                          // pub: 2 x 45 hp
+  },
+  windelo54: {
+    displacement: 12800, lwl: 16.0,                              // pub: builder; lwl model
+    hull: {
+      c: 2.97,
+      wl: [[0.05, 0.58], [1, 0.64], [3, 0.73], [5, 0.78], [7, 0.79], [9, 0.73], [10, 0.68], [11, 0.61], [12.5, 0.49], [14.25, 0.3], [15.3, 0.15], [16, 0.015]],
+      yk: [[0.05, -0.03], [1, -0.1], [2, -0.22], [3, -0.35], [4, -0.45], [6, -0.55], [8, -0.55], [10, -0.5], [12, -0.41], [14, -0.25], [15.5, -0.1], [16, -0.04]],
+      deck: 2.1,
+    },
+    kg: 1.4,
+    keel: { kind: 'board', draft: 2.35, draftUp: 0.6, chord: 0.78, s: 7.93 },   // draft pub; chord and position model
+    rudder: { draft: 1.05, chord: 0.45, s: 0.8 },                // draft pub
+    main: { area: 99, neck: [3.95, 9.14], clew: [4.5, 1.65], head: [23.5, 8.64], boomMax: 70 },    // pub: Multihulls World
+    headsails: [
+      sail('solent', 'Solent', 'jib', 45, [2.3, 15.1], [21.9, 8.7], [3.2, 8.9], 'pub'),
+      sail('gennaker', 'Gennaker', 'gennaker', 169, [2.1, 17.1], [23.2, 8.66], [3.2, 3.6], 'pub'),
+    ],
+    windage: { front: 20, side: 41, y: 1.9 },
+    engine: { n: 2, kw: 20, sep: 2.97 },                         // pub: 2 x 20 kW electric
+  },
+  balance502: {
+    displacement: 12800, lwl: 15.25,                             // pub: builder
+    hull: {
+      c: 2.77,
+      wl: [[0, 0.6], [1.5, 0.67], [3, 0.7], [5.4, 0.715], [7.2, 0.7], [9, 0.63], [10.2, 0.54], [11.5, 0.415], [12.5, 0.3], [13.5, 0.185], [14.5, 0.08], [15.1, 0.025], [15.25, 0.004]],
+      yk: [[0, -0.22], [1.5, -0.4], [3, -0.53], [5, -0.64], [7, -0.68], [9, -0.68], [11, -0.62], [13, -0.52], [14.8, -0.42], [15.25, -0.3]],
+      deck: 1.85,
+    },
+    kg: 1.4,
+    keel: { kind: 'board', draft: 2.27, draftUp: 0.7, chord: 0.85, s: 7.6 },    // draft pub
+    rudder: { draft: 1.16, chord: 0.5, s: 0.9 },
+    main: { area: 99, neck: [3.76, 9.05], clew: [4.46, 1.45], head: [21.8, 7.91], boomMax: 70 },   // pub: builder
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 44, [1.9, 14.43], [19.9, 8.05], [3.0, 9.3], 'pub'),
+      sail('screecher', 'Upwind screecher', 'code0', 80, [1.7, 15.3], [21.2, 7.95], [3.0, 5.6], 'pub'),
+      sail('screecher2', 'Downwind screecher', 'gennaker', 156, [1.7, 15.3], [21.6, 7.93], [2.9, 2.9], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 216, [1.7, 15.4], [21.7, 7.92], [3.0, 1.2], 'pub'),
+    ],
+    windage: { front: 19, side: 37, y: 1.8 },
+    engine: { n: 2, kw: 34, sep: 2.77 },
+  },
+  balance464: {
+    displacement: 11900, lwl: 14.19,                             // pub: builder
+    hull: {
+      c: 2.75,
+      wl: [[0, 0.5], [1.5, 0.56], [3.58, 0.62], [4.34, 0.66], [5.2, 0.69], [6.5, 0.69], [7.5, 0.65], [8.64, 0.59], [9.8, 0.48], [10.86, 0.38], [12, 0.24], [13, 0.13], [13.9, 0.035], [14.19, 0.004]],
+      yk: [[0, -0.2], [1.5, -0.36], [3.58, -0.5], [5.2, -0.55], [7, -0.56], [8.64, -0.54], [10.86, -0.5], [12.5, -0.42], [13.8, -0.34], [14.19, -0.26]],
+      deck: 1.85,
+    },
+    kg: 1.35,
+    keel: { kind: 'board', draft: 2.27, draftUp: 0.65, chord: 0.8, s: 7.33 },   // draft pub; case position model
+    rudder: { draft: 1.14, chord: 0.48, s: 0.85 },
+    main: { area: 79.76, neck: [3.58, 8.7], clew: [4.23, 1.67], head: [20.9, 7.59], boomMax: 70 }, // pub: builder
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 40, [1.85, 13.4], [18.3, 7.75], [2.9, 8.7], 'pub'),
+      sail('screecher', 'Upwind screecher', 'code0', 72, [1.7, 14.2], [20.2, 7.65], [2.9, 5.0], 'pub'),
+      sail('screecher2', 'Downwind screecher', 'gennaker', 125, [1.7, 14.2], [20.6, 7.62], [2.8, 2.9], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 166, [1.7, 14.3], [20.8, 7.6], [2.9, 1.4], 'pub'),
+    ],
+    windage: { front: 18, side: 34, y: 1.8 },
+    engine: { n: 2, kw: 29, sep: 2.75 },
+  },
+  hh52ocf: {
+    displacement: 13000, lwl: 15.11,                             // pub: builder (lightship 13.0 t)
+    hull: {
+      c: 2.87,
+      wl: [[0, 0.5], [0.67, 0.58], [1.5, 0.65], [3, 0.71], [6, 0.74], [9, 0.71], [10.5, 0.65], [12, 0.51], [13.5, 0.33], [14.7, 0.15], [15.4, 0.05], [15.78, 0.002]],
+      yk: [[0, -0.02], [0.67, -0.06], [1.5, -0.17], [3, -0.42], [6, -0.62], [9, -0.63], [12, -0.55], [14, -0.44], [15.2, -0.34], [15.78, -0.1]],
+      deck: 1.92,
+    },
+    kg: 1.4,
+    keel: { kind: 'fixed', draft: 1.56, chord: 2.6, s: 7.8 },    // draft pub; OCF has mini-keels
+    rudder: { draft: 1.35, chord: 0.5, s: 1.1 },
+    // Two sail plans are listed for the HH52: 98.4 + 63.5 and 86.0 + 54.6 m2. The smaller is taken as the OC's.
+    main: { area: 86, neck: [3.92, 9.12], clew: [4.02, 2.2], head: [21.8, 7.87], boomMax: 70 },
+    headsails: [
+      sail('solent', 'Solent', 'genoa', 54.6, [3.0, 14.82], [19.98, 8.0], [3.0, 7.6], 'pub'),
+      sail('reacher', 'Reacher', 'code0', 130, [2.0, 16.95], [21.6, 7.88], [2.9, 4.4], 'est'),
+    ],
+    windage: { front: 17, side: 36, y: 1.7 },
+    engine: { n: 2, kw: 28, sep: 2.87 },                         // pub: 2 x 38 hp (SAIL)
+  },
+  xquisitex5: {
+    displacement: 16500, lwl: 15.24,                             // pub: builder; SAIL (50 ft)
+    hull: {
+      c: 2.89,
+      wl: [[0.03, 0.46], [1, 0.55], [2, 0.64], [3, 0.72], [4, 0.78], [6, 0.83], [8, 0.84], [9.5, 0.82], [11, 0.76], [12, 0.67], [13, 0.54], [14, 0.36], [15, 0.13], [15.38, 0.02], [15.44, 0.004]],
+      yk: [[0.03, -0.05], [1, -0.14], [2, -0.24], [3, -0.32], [4.5, -0.42], [6, -0.48], [8, -0.5], [11, -0.5], [12, -0.47], [13, -0.38], [14, -0.24], [15, -0.1], [15.44, -0.06]],
+      deck: 1.82,
+    },
+    kg: 1.5,
+    keel: { kind: 'fixed', draft: 1.35, chord: 3.3, s: 8.0 },    // draft pub
+    rudder: { draft: 1.15, chord: 0.55, s: 0.95 },
+    main: { area: 105, neck: [4.72, 9.62], clew: [5.27, 2.0], head: [23.7, 8.63], boomMax: 68 },   // pub: builder
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 65, [2.17, 14.98], [20.9, 8.86], [3.2, 6.4], 'pub'),
+      sail('jib', 'Self-tacking jib', 'jib', 39, [2.12, 14.35], [19.6, 8.96], [3.3, 10.2], 'pub'),
+      sail('code65', 'Code 65', 'gennaker', 135, [1.95, 15.85], [22.4, 8.73], [3.2, 3.4], 'pub'),
+    ],
+    windage: { front: 24, side: 42, y: 2.2 },
+    engine: { n: 2, kw: 59, sep: 2.89 },                         // pub: 2 x 80 hp
+  },
+  catalina25: {
+    displacement: 1882 + 160,                                    // pub: 4,150 lb, plus a crew of two
+    mono: true, lwl: 6.76,                                       // pub
+    hull: {
+      c: 0,
+      keelLine: [[0, 0.03], [0.2, 0], [0.5, -0.07], [1, -0.165], [1.5, -0.232], [2, -0.28], [2.5, -0.315], [3, -0.325], [3.5, -0.323], [4, -0.31], [4.6, -0.285], [5, -0.255], [5.5, -0.22], [6, -0.17], [6.3, -0.13], [6.6, -0.07], [6.8, 0]],
+      deckHalf: [[0, 0.7], [0.5, 0.845], [1, 0.957], [1.5, 1.055], [2, 1.135], [2.5, 1.19], [3, 1.217], [3.6, 1.216], [4, 1.195], [4.5, 1.14], [5, 1.047], [5.5, 0.92], [6, 0.775], [6.5, 0.58], [7, 0.363]],
+      nS: [[0, 3], [1, 3.6], [2, 4.1], [3.2, 4.3], [4, 3.9], [5, 3], [6, 2.1], [6.8, 1.55], [7.62, 1.3]],
+      mS: [[0, 2.1], [1, 2.3], [2, 2.4], [3.2, 2.45], [4, 2.25], [5, 1.8], [6, 1.35], [6.8, 1.12], [7.62, 1.05]],
+      deck: 1.04,
+    },
+    kg: 0.12,                                                    // est: 680 kg of ballast (pub) with its centre near -0.75 m
+    keel: { kind: 'swing', draft: 1.52, draftUp: 0.81, chord: 0.78, s: 3.62 },   // draft pub; outline model
+    rudder: { draft: 0.75, chord: 0.36, s: -0.22, tiller: true },
+    main: { area: 118.12 * ft2, neck: [2.45, 4.34], clew: [2.45, 1.42], head: [9.95, 4.36], boomMax: 80 },   // pub: P 7.52, E 2.92
+    headsails: [
+      sail('jib', '110% jib', 'jib', 152.25 * ft2 * 1.1, [1.35, 7.5], [9.8, 4.53], [1.55, 3.95], 'pub'),
+      sail('genoa', '150% genoa', 'genoa', 152.25 * ft2 * 1.5, [1.35, 7.5], [9.8, 4.53], [1.5, 2.75], 'pub'),
+    ],
+    windage: { front: 2.6, side: 8.2, y: 0.75 },
+    engine: { n: 1, kw: 6, sep: 0 },                             // the model shows an 8 to 10 hp outboard
+  },
+};
+
+// The X54 shares the X5 Plus hull and mast. No sail areas were found for it, so it carries the X5 Plus sails.
+SAILING.xquisitex54 = {
+  ...SAILING.xquisitex5,
+  main: { ...SAILING.xquisitex5.main, neck: [4.95, 9.65], clew: [4.95, 2.06] },
+};
+
+/**
+ * Published sailing tests, used to check the physics (tests/physics.test.js and polars.html).
+ * set: headsail carried; angle: true wind angle assumed where the review gives only words ("awa": true = apparent angle given).
+ */
+export const TRIALS = [
+  { boat: 'aura51', tws: 12, angle: 50, set: 'genoa', low: 5.7, high: 6.3, says: 'nearly 6 kn beating in 12 kn', src: 'SAIL' },
+  { boat: 'aura51', tws: 13.5, angle: 90, set: 'genoa', low: 8, high: 9, says: '8 to 9 kn on the beam, 11 to 16 kn wind', src: 'Yacht Style' },
+  { boat: 'aura51', tws: 6.5, angle: 50, set: 'genoa', low: 3.6, high: 4.6, says: 'over 4 kn close-hauled in 5 to 8 kn', src: 'Cruising World' },
+  { boat: 'fp48', tws: 12, angle: 55, set: 'genoa', low: 6.2, high: 6.8, says: 'about 6.5 kn close-hauled in 12 kn', src: 'YACHT' },
+  { boat: 'windelo54', tws: 11, angle: 100, set: 'gennaker', low: 7.7, high: 8.7, says: '8 kn and better reaching in 11 kn, gennaker', src: 'Cruising World' },
+  { boat: 'balance502', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
+  { boat: 'balance502', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
+  { boat: 'hh52ocf', tws: 15, angle: 65, set: 'solent', low: 9.2, high: 10.5, says: '10 kn close reaching in 14 to 16 kn (daggerboard version)', src: 'Cruising World' },
+  { boat: 'xquisitex5', tws: 10, angle: 80, set: 'genoa', low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn', src: 'SAIL' },
+  { boat: 'catalina25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
+  { boat: 'catalina25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },
+];

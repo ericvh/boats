@@ -1,0 +1,260 @@
+// Modelling toolkit.
+//
+// Everything is authored in BOAT coordinates, in metres:
+//   t = distance to starboard of the centreline (port is negative)
+//   y = height above the waterline
+//   s = distance forward of the stern
+// and converted to three.js world space as (x, y, z) = (t, y, -s), so the bow
+// points down -Z and starboard is +X.
+//
+// Geometry is collected per material and merged at the end, which keeps the
+// whole boat to a few dozen draw calls - important for headset frame rates.
+
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _ab = new THREE.Vector3(), _ac = new THREE.Vector3(), _n = new THREE.Vector3();
+
+export const lerp = (a, b, f) => a + (b - a) * f;
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export const smooth = (e0, e1, x) => { const u = clamp((x - e0) / (e1 - e0), 0, 1); return u * u * (3 - 2 * u); };
+
+/** 1-D cubic Hermite interpolator through [x, y] knots (clamped at the ends). */
+export function spline(knots) {
+  const xs = knots.map((k) => k[0]), ys = knots.map((k) => k[1]), n = xs.length, m = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(i - 1, 0), b = Math.min(i + 1, n - 1);
+    m[i] = (ys[b] - ys[a]) / (xs[b] - xs[a]);
+  }
+  return (x) => {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0; while (x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i], u = (x - xs[i]) / h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * ys[i] + (u3 - 2 * u2 + u) * h * m[i]
+      + (-2 * u3 + 3 * u2) * ys[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+}
+
+/** Strip to position+normal, un-index, and add metre-scale box-projected UVs. */
+function finish(geom) {
+  const g = geom.index ? geom.toNonIndexed() : geom;
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    _a.fromBufferAttribute(p, i); _b.fromBufferAttribute(p, i + 1); _c.fromBufferAttribute(p, i + 2);
+    _n.crossVectors(_ab.subVectors(_b, _a), _ac.subVectors(_c, _a));
+    const ax = Math.abs(_n.x), ay = Math.abs(_n.y), az = Math.abs(_n.z);
+    for (let k = 0; k < 3; k++) {
+      const x = p.getX(i + k), y = p.getY(i + k), z = p.getZ(i + k), o = 2 * (i + k);
+      if (ay >= ax && ay >= az) { uv[o] = x; uv[o + 1] = z; }
+      else if (ax >= az) { uv[o] = z; uv[o + 1] = y; }
+      else { uv[o] = x; uv[o + 1] = y; }
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+export class Kit {
+  constructor() {
+    this.bins = new Map(); // material -> geometry[]
+    this.nav = [];         // geometry the visitor may stand on
+  }
+
+  add(geom, mat, o = {}) {
+    if (!mat) throw new Error('Kit.add: missing material');
+    const g = finish(geom);
+    let bin = this.bins.get(mat);
+    if (!bin) this.bins.set(mat, (bin = []));
+    bin.push(g);
+    if (o.walk) this.nav.push(g);
+    return g;
+  }
+
+  box(t0, t1, s0, s1, y0, y1, mat, o) {
+    const g = new THREE.BoxGeometry(Math.abs(t1 - t0), Math.abs(y1 - y0), Math.abs(s1 - s0));
+    g.translate((t0 + t1) / 2, (y0 + y1) / 2, -(s0 + s1) / 2);
+    return this.add(g, mat, o);
+  }
+
+  /** Box with rounded edges (cushions, mattresses, moulded parts). */
+  rbox(t0, t1, s0, s1, y0, y1, mat, r = 0.05, o) {
+    const w = Math.abs(t1 - t0), h = Math.abs(y1 - y0), d = Math.abs(s1 - s0);
+    const g = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
+    g.translate((t0 + t1) / 2, (y0 + y1) / 2, -(s0 + s1) / 2);
+    return this.add(g, mat, o);
+  }
+
+  /** Vertical extrusion of a plan polygon [[t, s], ...] between two heights. */
+  prism(poly, y0, y1, mat, o = {}) {
+    const sh = new THREE.Shape(poly.map(([t, s]) => new THREE.Vector2(t, s)));
+    for (const h of o.holes || []) sh.holes.push(new THREE.Path(h.map(([t, s]) => new THREE.Vector2(t, s))));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false, curveSegments: 6 });
+    g.rotateX(-Math.PI / 2); // (t, s, h) -> (t, h, -s)
+    g.translate(0, y0, 0);
+    return this.add(g, mat, o);
+  }
+
+  /**
+   * Chosen faces of a box: 'top', 'bottom', '+t', '-t', 'aft', 'fwd'. Used for furniture
+   * that hull rooms pass beneath, so its underside and back never show from below.
+   */
+  faces(t0, t1, s0, s1, y0, y1, mat, sides, o = {}) {
+    const a = Math.min(t0, t1), b = Math.max(t0, t1);
+    const q = {
+      top: [[[a, y1, s0], [b, y1, s0], [b, y1, s1], [a, y1, s1]], [0, 1, 0]],
+      bottom: [[[a, y0, s0], [b, y0, s0], [b, y0, s1], [a, y0, s1]], [0, -1, 0]],
+      '+t': [[[b, y0, s0], [b, y0, s1], [b, y1, s1], [b, y1, s0]], [1, 0, 0]],
+      '-t': [[[a, y0, s0], [a, y0, s1], [a, y1, s1], [a, y1, s0]], [-1, 0, 0]],
+      aft: [[[a, y0, s0], [b, y0, s0], [b, y1, s0], [a, y1, s0]], [0, 0, 1]],
+      fwd: [[[a, y0, s1], [b, y0, s1], [b, y1, s1], [a, y1, s1]], [0, 0, -1]],
+    };
+    for (const k of sides) this.quad(q[k][0], mat, { ...o, face: q[k][1] });
+  }
+
+  /** Four-cornered panel. pts are [t, y, s]; o.face is the wanted world normal. */
+  quad(pts, mat, o = {}) {
+    const v = pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2]));
+    let order = [0, 1, 2, 0, 2, 3];
+    _n.crossVectors(_ab.subVectors(v[1], v[0]), _ac.subVectors(v[2], v[0]));
+    if (o.face && _n.dot(_a.set(o.face[0], o.face[1], o.face[2])) < 0) order = [0, 2, 1, 0, 3, 2];
+    const pos = [];
+    for (const i of order) pos.push(v[i].x, v[i].y, v[i].z);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return this.add(g, mat, o);
+  }
+
+  /** Flat panel in a transverse plane, from an outline of [t, y] points. */
+  sheet(s, outline, mat, o = {}) {
+    const sh = new THREE.Shape(outline.map(([t, y]) => new THREE.Vector2(t, y)));
+    for (const h of o.holes || []) sh.holes.push(new THREE.Path(h.map(([t, y]) => new THREE.Vector2(t, y))));
+    const g = new THREE.ShapeGeometry(sh);
+    g.translate(0, 0, -s);
+    return this.add(g, mat, o);
+  }
+
+  /** Smooth lofted surface from a grid of Vector3 (P[i][j]). */
+  grid(P, mat, o = {}) {
+    const ni = P.length, nj = P[0].length, pos = [], idx = [];
+    if (o.face) { // pick the winding so the surface faces the requested way
+      const i = Math.min(ni - 2, ni >> 1), j = Math.min(nj - 2, nj >> 1);
+      _n.crossVectors(_ab.subVectors(P[i + 1][j], P[i][j]), _ac.subVectors(P[i + 1][j + 1], P[i][j]));
+      o = { ...o, flip: _n.dot(_a.set(o.face[0], o.face[1], o.face[2])) < 0 };
+    }
+    for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) pos.push(P[i][j].x, P[i][j].y, P[i][j].z);
+    for (let i = 0; i < ni - 1; i++) for (let j = 0; j < nj - 1; j++) {
+      if (o.only && !o.only(i, j)) continue;
+      const a = i * nj + j, b = (i + 1) * nj + j, c = (i + 1) * nj + j + 1, d = i * nj + j + 1;
+      if (o.flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d);
+    }
+    if (!idx.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return this.add(g, mat, o);
+  }
+
+  /** Ribbon between two rails of [t, y, s] points (decks, glazing, coamings). */
+  band(railA, railB, mat, o = {}) {
+    const P = railA.map((a, i) => [new THREE.Vector3(a[0], a[1], -a[2]), new THREE.Vector3(railB[i][0], railB[i][1], -railB[i][2])]);
+    return this.grid(P, mat, o);
+  }
+
+  /** Round bar between two [t, y, s] points. */
+  rod(a, b, r, mat, o = {}) {
+    const A = new THREE.Vector3(a[0], a[1], -a[2]), B = new THREE.Vector3(b[0], b[1], -b[2]);
+    const len = A.distanceTo(B);
+    const g = new THREE.CylinderGeometry(o.r2 ?? r, r, len, o.seg || 8, 1, !!o.open);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
+    g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+    return this.add(g, mat, o);
+  }
+
+  /** Polyline of rods (rails, rigging). */
+  pipe(pts, r, mat, o) { for (let i = 0; i < pts.length - 1; i++) this.rod(pts[i], pts[i + 1], r, mat, o); }
+
+  /** Vertical wall of given thickness following a plan polyline [[t, s], ...]. */
+  wall(pts, y0, y1, thick, mat, o) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [t0, s0] = pts[i], [t1, s1] = pts[i + 1];
+      const dx = t1 - t0, dz = -(s1 - s0), len = Math.hypot(dx, dz);
+      const g = new THREE.BoxGeometry(len + thick, y1 - y0, thick);
+      g.rotateY(Math.atan2(-dz, dx));
+      g.translate((t0 + t1) / 2, (y0 + y1) / 2, -(s0 + s1) / 2);
+      this.add(g, mat, o);
+    }
+  }
+
+  /** A view of the kit mirrored for one hull: u is |t|, sd is -1 (port) or +1 (starboard). */
+  side(sd) {
+    const K = this, T = (u) => sd * u;
+    return {
+      sd,
+      box: (u0, u1, s0, s1, y0, y1, mat, o) => K.box(T(u0), T(u1), s0, s1, y0, y1, mat, o),
+      rbox: (u0, u1, s0, s1, y0, y1, mat, r, o) => K.rbox(T(u0), T(u1), s0, s1, y0, y1, mat, r, o),
+      prism: (poly, y0, y1, mat, o = {}) => K.prism(poly.map(([u, s]) => [T(u), s]), y0, y1, mat,
+        o.holes ? { ...o, holes: o.holes.map((h) => h.map(([u, s]) => [T(u), s])) } : o),
+      quad: (pts, mat, o = {}) => K.quad(pts.map(([u, y, s]) => [T(u), y, s]), mat,
+        o.face ? { ...o, face: [sd * o.face[0], o.face[1], o.face[2]] } : o),
+      // dir: +1 faces outboard, -1 faces inboard
+      wallU: (u, s0, s1, y0, y1, dir, mat, o) => K.quad(
+        [[T(u), y0, s0], [T(u), y0, s1], [T(u), y1, s1], [T(u), y1, s0]], mat, { ...o, face: [sd * dir, 0, 0] }),
+      // dir: +1 faces forward, -1 faces aft
+      wallS: (s, u0, u1, y0, y1, dir, mat, o) => K.quad(
+        [[T(u0), y0, s], [T(u1), y0, s], [T(u1), y1, s], [T(u0), y1, s]], mat, { ...o, face: [0, 0, -dir] }),
+      ceil: (u0, u1, s0, s1, y, mat, o) => K.quad(
+        [[T(u0), y, s0], [T(u1), y, s0], [T(u1), y, s1], [T(u0), y, s1]], mat, { ...o, face: [0, -1, 0] }),
+      floor: (u0, u1, s0, s1, y, mat, o) => K.quad(
+        [[T(u0), y, s0], [T(u1), y, s0], [T(u1), y, s1], [T(u0), y, s1]], mat, { walk: true, ...o, face: [0, 1, 0] }),
+      sheet: (s, outline, mat, o = {}) => K.sheet(s, outline.map(([u, y]) => [T(u), y]), mat,
+        { ...o, holes: (o.holes || []).map((h) => h.map(([u, y]) => [T(u), y])) }),
+      rod: (a, b, r, mat, o) => K.rod([T(a[0]), a[1], a[2]], [T(b[0]), b[1], b[2]], r, mat, o),
+    };
+  }
+
+  /** Merge everything into one mesh per material, plus an invisible walk mesh. */
+  build() {
+    const group = new THREE.Group();
+    let tris = 0;
+    for (const [mat, geoms] of this.bins) {
+      const merged = mergeGeometries(geoms, false);
+      if (!merged) continue;
+      tris += merged.attributes.position.count / 3;
+      const mesh = new THREE.Mesh(merged, mat);
+      const flat = mat.userData.noShadow;
+      mesh.castShadow = !flat;
+      mesh.receiveShadow = !mat.userData.noReceive;
+      if (mat.transparent) mesh.renderOrder = 2;
+      mesh.name = mat.name || 'part';
+      group.add(mesh);
+    }
+
+    // Walk mesh: only the upward-facing triangles of walkable parts.
+    const pos = [];
+    for (const g of this.nav) {
+      const p = g.attributes.position;
+      for (let i = 0; i + 2 < p.count; i += 3) {
+        _a.fromBufferAttribute(p, i); _b.fromBufferAttribute(p, i + 1); _c.fromBufferAttribute(p, i + 2);
+        _n.crossVectors(_ab.subVectors(_b, _a), _ac.subVectors(_c, _a));
+        const len = _n.length();
+        if (len < 1e-9 || _n.y / len < 0.7) continue;
+        pos.push(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, _c.x, _c.y, _c.z);
+      }
+    }
+    const ng = new THREE.BufferGeometry();
+    ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    ng.computeBoundingSphere();
+    ng.computeBoundingBox();
+    const navMesh = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
+    navMesh.name = 'nav';
+    group.add(navMesh);
+    return { group, navMesh, tris, draws: this.bins.size };
+  }
+}

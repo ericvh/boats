@@ -1,0 +1,45 @@
+# Publishes the walkthrough to GitHub Pages on every push to main.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that every script parses
+        run: |
+          bad=0
+          while IFS= read -r f; do
+            node --input-type=module --check - < "$f" || { echo "::error file=$f::does not parse"; bad=1; }
+          done < <(find src -name '*.js')
+          exit $bad
+
+      - name: Gather the files the page needs
+        run: |
+          mkdir site
+          cp -R index.html src vendor site/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

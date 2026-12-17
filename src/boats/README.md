@@ -1,0 +1,108 @@
+# Building a boat
+
+Each boat is a folder `src/boats/<id>/` whose `index.js` exports `build(M)`.
+The viewer loads it through `src/boats/registry.js` (`?boat=<id>` in the URL,
+or the boat picker). Its place in that list is its berth in the row of boats
+(`src/fleet.js`); berths are 14 m apart. The Aura 51 in `src/boats/aura51/` is the worked example:
+read `lines.js`, `hull.js`, `exterior.js`, `interior.js` and `index.js` there,
+and `src/kit.js`, before starting.
+
+## Contract
+
+```js
+export function build(M) {            // M = shared materials from src/materials.js
+  const K = new Kit();                // src/kit.js
+  // ... add geometry ...
+  const out = K.build();              // { group, navMesh, tris, draws }
+  return { ...out, places: PLACES, spec: SPEC };
+}
+```
+
+- `spec`: `{ name, short, loa, beam, draft, layout }` (metres; `short` is the
+  menu title, `layout` a one-line description of the version modelled).
+- `places`: 8 to 16 entries `{ id, label, t, s, y, heading }`. The first is
+  where a visitor starts (make it the cockpit). `y` is the rough floor height
+  there; the viewer snaps to the walk mesh. `heading` is degrees clockwise from
+  the bow.
+- Mark every surface a visitor may stand on with `{ walk: true }` (floors,
+  decks, stair treads). Only upward-facing triangles of those parts are used.
+- Optional `dry`: if any cabin sole lies below the waterline, return
+  `dry: [polygon, ...]`, each polygon a list of `[t, s]` points just inside
+  the hull at the waterline. The viewer then keeps the sea from showing inside
+  those hulls (`src/seamask.js`). A boat that already does this itself can
+  leave `dry` out.
+
+## Coordinates
+
+Boat coordinates, metres: `t` to starboard of the centreline (port negative),
+`y` above the waterline, `s` forward of the stern. The kit converts to three.js
+(x, y, z) = (t, y, -s). Stern at s = 0, bow at s = LOA.
+
+## Rules that keep it working
+
+- Shared files are off limits: `src/fleet.js`, `src/kit.js`, `src/materials.js`, `src/nav.js`,
+  `src/main.js`, `src/panel.js`, `src/env.js`, `src/boats/registry.js`,
+  `index.html`, the root `README.md`, `.claude/launch.json`, and other boats'
+  folders. If a boat needs another material or helper, define it inside its
+  own folder (extra materials: plain `THREE.MeshStandardMaterial`, with
+  `shadowSide = THREE.DoubleSide`, and a `name`).
+- Reuse the shared materials in `M` wherever they fit: geometry is merged per
+  material, so every new material is another draw call. Stay under about 40
+  materials and 150k triangles.
+- Closed boxes show their undersides and backs to anyone standing inside or
+  beneath them. Where a room passes under furniture (berths under cockpit
+  seats, passages under counters) use `K.faces(...)` with only the visible
+  faces, or single-sided `quad`/`band` panels. Every room needs its own floor,
+  ceiling and walls facing inward.
+- Nothing may poke through the outer skin: shape bulkheads and furniture to the
+  hull section (see `tools().bulk` in `aura51/interior.js`).
+- Avoid two surfaces in the same plane facing the same way (z-fighting).
+- No builder artwork, renders or 3D assets in the repo. Trace dimensions from
+  published plans; keep materials procedural.
+
+## Method that worked for the Aura 51
+
+1. Collect published numbers (LOA, beam, draft, air draft, berth sizes,
+   headroom, bridgedeck clearance) from the builder's spec sheet and at least
+   one independent review. Note disagreements.
+2. Find the builder's plan drawings (deck plan, main-deck plan, hull/cabin
+   plans, side profile). Open each image by its direct URL in the browser pane
+   and overlay a metric grid, calibrated on a known dimension (the beam), then
+   read positions off it:
+
+   ```js
+   // run in the page showing the image; cal = { py0: pixel row of the stern, cx: pixel column of the centreline, ppm: pixels per metre }
+   const i = document.images[0], c = document.createElement('canvas');
+   c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0);
+   const v = document.createElement('canvas'); v.width = innerWidth * 2; v.height = innerHeight * 2;
+   v.style = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99;background:#fff'; document.body.appendChild(v);
+   window.show = (cal, sMax, tMin, widthM) => {      // view starting at s = sMax (top) and t = tMin (left), widthM metres wide
+     const g = v.getContext('2d'), W = v.width, H = v.height, k = W / widthM, sw = widthM * cal.ppm;
+     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+     g.drawImage(c, cal.cx + tMin * cal.ppm, cal.py0 - sMax * cal.ppm, sw, sw * H / W, 0, 0, W, H);
+     g.font = 'bold 30px sans-serif';
+     for (let t = Math.ceil(tMin * 2) / 2; t < tMin + widthM; t += 0.5) { const X = (t - tMin) * k, M = t % 1 === 0;
+       g.strokeStyle = M ? 'rgba(255,0,0,.65)' : 'rgba(255,0,0,.25)'; g.beginPath(); g.moveTo(X, 0); g.lineTo(X, H); g.stroke();
+       if (M) { g.fillStyle = '#d00'; g.fillText(t, X + 4, 30); } }
+     for (let s = Math.floor(sMax * 2) / 2; s > sMax - widthM * H / W; s -= 0.5) { const Y = (sMax - s) * k, M = s % 1 === 0;
+       g.strokeStyle = M ? 'rgba(0,90,255,.65)' : 'rgba(0,90,255,.25)'; g.beginPath(); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke();
+       if (M) { g.fillStyle = '#04c'; g.fillText(s, 4, Y - 4); } }
+   };
+   ```
+
+   Find `py0`, `cx` and `ppm` by scanning the image for its non-transparent or
+   non-background extent. Screenshot each region and note every bulkhead,
+   berth, counter, stair and seat as `t`/`s` ranges.
+3. Heights come from the side profile the same way, tied to published
+   headroom and clearance figures.
+4. Work out a consistent vertical stack before modelling (hull sole, bridgedeck
+   underside, saloon/cockpit sole, side deck, coachroof, hardtop) and write it
+   down in `lines.js` with the sources.
+5. Model hull → decks → superstructure → cockpit → saloon → cabins. Load the
+   page often and look: stand in every room (`app.nav.standAt(t, y, -s,
+   heading)` from the console) and screenshot it. Probe odd pixels with a
+   raycast to find which part is in the way.
+6. Compare with photos (builder gallery, reviews, 360 tours) and correct what
+   differs: arrangement first, then proportions, then colours.
+7. Record in `NOTES.md` in the boat's folder: sources, the dimensions used,
+   what is traced, what is estimated, what is left out.

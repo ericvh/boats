@@ -1,0 +1,152 @@
+// In-headset menu: a floating panel drawn to a canvas. Vision Pro has no
+// controller buttons, so everything is reachable with look-and-pinch: a small
+// "Menu" pill sits low in front of you and opens a list of places.
+
+import * as THREE from 'three';
+
+const W = 1024, H = 1180, PANEL_W = 0.56;            // canvas px, panel width in metres
+const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
+const _head = new THREE.Vector3(), _fwd = new THREE.Vector3(), _target = new THREE.Vector3();
+
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+export class Panel {
+  constructor(app) {
+    this.app = app;
+    this.open = false;
+    this.page = 'places';   // or 'boats'
+    this.note = '';
+    this.buttons = [];
+    this.group = new THREE.Group();
+    this.group.visible = false;
+
+    const mk = (cw, ch, width) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, (width * ch) / cw),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthTest: false }),
+      );
+      mesh.renderOrder = 20;
+      return { canvas, tex, mesh, g: canvas.getContext('2d') };
+    };
+    this.sheet = mk(W, H, PANEL_W);
+    this.pill = mk(512, 160, 0.2);
+    this.group.add(this.sheet.mesh, this.pill.mesh);
+    app.rig.add(this.group);
+    this.redraw();
+  }
+
+  redraw() {
+    const nav = this.app.nav, places = this.app.boat.places;
+    // --- pill
+    {
+      const { g, canvas, tex } = this.pill;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74);
+      g.fillStyle = 'rgba(16,22,28,0.86)'; g.fill();
+      g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.stroke();
+      g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('☰  Menu', canvas.width / 2, canvas.height / 2 + 4);
+      tex.needsUpdate = true;
+    }
+    // --- sheet
+    const { g, tex } = this.sheet;
+    this.buttons = [];
+    g.clearRect(0, 0, W, H);
+    rr(g, 8, 8, W - 16, H - 16, 56);
+    g.fillStyle = 'rgba(16,22,28,0.9)'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.22)'; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = `700 54px ${FONT}`; g.fillText(this.app.boat.spec.short, 56, 82);
+    g.font = `400 30px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillText(this.note || (this.page === 'boats' ? 'Choose a boat' : 'Look at a floor and pinch to move there'), 56, 134);
+
+    const btn = (x, y, w, h, label, action, active, accent) => {
+      rr(g, x, y, w, h, 26);
+      g.fillStyle = active ? '#38d6c4' : accent ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)';
+      g.fill();
+      g.fillStyle = active ? '#06241f' : '#fff';
+      g.font = `600 36px ${FONT}`; g.textAlign = 'center';
+      g.fillText(label, x + w / 2, y + h / 2 + 2);
+      this.buttons.push({ x, y, w, h, action });
+    };
+    const cols = 2, bw = (W - 56 * 2 - 24) / cols, bh = 92, top = 186;
+    btn(W - 56 - 230, 40, 230, 76, this.page === 'boats' ? 'Places' : 'Boats \u203a', 'page', false, true);
+    if (this.page === 'boats') {
+      this.app.boats.forEach((b, i) => btn(56, top + i * (bh + 18), W - 112, bh, b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+    } else {
+      places.forEach((p, i) => {
+        btn(56 + (i % cols) * (bw + 24), top + Math.floor(i / cols) * (bh + 18), bw, bh, p.label, `place:${p.id}`, !nav.mini && nav.place === p.id);
+      });
+    }
+    const y2 = H - 56 - bh, q = (W - 56 * 2 - 24 * 3) / 4;
+    btn(56, y2, q, bh, '↶ Turn', 'turnL', false, true);
+    btn(56 + (q + 24), y2, q, bh, 'Turn ↷', 'turnR', false, true);
+    btn(56 + (q + 24) * 2, y2, q, bh, 'Model', 'mini', nav.mini, true);
+    btn(56 + (q + 24) * 3, y2, q, bh, 'Close', 'close', false, true);
+    tex.needsUpdate = true;
+
+    this.sheet.mesh.visible = this.open;
+    this.pill.mesh.visible = !this.open;
+  }
+
+  setOpen(open) { this.open = open; this.snap = true; this.redraw(); }
+
+  /** What does a world-space ray hit on the menu? */
+  raycast(ray) {
+    if (!this.group.visible) return null;
+    const mesh = this.open ? this.sheet.mesh : this.pill.mesh;
+    const h = ray.intersectObject(mesh, false)[0];
+    if (!h) return null;
+    if (!this.open) return { point: h.point, action: 'open' };
+    const x = h.uv.x * W, y = (1 - h.uv.y) * H;
+    const b = this.buttons.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h);
+    return { point: h.point, action: b ? b.action : null };
+  }
+
+  click(hit) {
+    const nav = this.app.nav, a = hit.action;
+    if (!a) return;
+    if (a === 'open') this.setOpen(true);
+    else if (a === 'close') { this.page = 'places'; this.note = ''; this.setOpen(false); }
+    else if (a === 'page') { this.page = this.page === 'boats' ? 'places' : 'boats'; this.note = ''; this.redraw(); }
+    else if (a.startsWith('boat:')) {
+      this.note = 'Loading\u2026'; this.redraw();
+      this.app.selectBoat(a.slice(5)).then((ok) => { this.note = ok ? '' : 'That boat is not built yet'; if (ok) this.page = 'places'; this.redraw(); });
+    }
+    else if (a === 'turnL') nav.turn(-45);
+    else if (a === 'turnR') nav.turn(45);
+    else if (a === 'mini') { nav.setMini(!nav.mini); this.setOpen(false); }
+    else if (a.startsWith('place:')) { nav.goTo(a.slice(6)); this.setOpen(false); }
+  }
+
+  /** Keep the menu low and in front, re-centring only when the visitor has turned or moved away. */
+  follow(camera, rig, dt) {
+    this.group.visible = true;
+    rig.updateMatrixWorld(true);
+    camera.getWorldPosition(_head);
+    camera.getWorldDirection(_fwd);
+    _fwd.y = 0;
+    if (_fwd.lengthSq() < 1e-4) return;
+    _fwd.normalize();
+    const dist = this.open ? 0.95 : 0.8, drop = this.open ? 0.22 : 0.5;
+    _target.copy(_head).addScaledVector(_fwd, dist);
+    _target.y -= drop;
+    rig.worldToLocal(_target);
+    const d = this.group.position.distanceTo(_target);
+    if (this.snap || d > 3) { this.group.position.copy(_target); this.snap = false; this.moving = false; }
+    else if (d > (this.open ? 0.75 : 0.45)) this.moving = true;
+    if (this.moving) {
+      this.group.position.lerp(_target, Math.min(1, dt * 4));
+      if (d < 0.03) this.moving = false;
+    }
+    this.group.lookAt(_head);
+  }
+}

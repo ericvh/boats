@@ -1,0 +1,446 @@
+// Getting around the boat.
+//
+// Desktop: "orbit" (look at the boat from outside) and "walk" (first person;
+// drag to look, WASD/arrows to move, click a floor to jump there).
+//
+// Headset: you stand at true scale and can physically walk a couple of steps.
+// To go further, point at any deck or floor and pinch / pull the trigger:
+//   * Apple Vision Pro - look at the spot and pinch (transient-pointer input).
+//   * Quest - controller trigger or hand pinch; right stick snap-turns,
+//     left stick glides.
+// A floating menu jumps between named places and toggles the table-top model.
+
+import * as THREE from 'three';
+
+const EYE = 1.65;        // desktop eye height
+const REACH = 14;        // longest teleport, metres
+const MINI_LENGTH = 0.7; // length of the table-top model, metres
+const ZOOM = [6, 140];   // nearest and farthest outside view, metres
+
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+export class Navigator {
+  constructor(app) {
+    this.app = app;
+    this.mode = 'orbit';
+    this.orbit = { target: new THREE.Vector3(), dist: 27, az: 2.35, el: 0.3 };
+    this._frameBoat();
+    this.look = { yaw: 0, pitch: 0 };
+    this.keys = new Set();
+    this.ray = new THREE.Raycaster();
+    this.mini = false;
+    this.flight = null;
+    this.aims = new Map();
+    this.session = null;
+    this.snapLatch = false;
+    this.onChange = () => {};
+
+    // teleport marker + pointer beams
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.17, 0.22, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x38d6c4, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false }),
+    );
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.045, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false }),
+    );
+    this.marker = new THREE.Group();
+    this.marker.add(ring, dot);
+    this.marker.renderOrder = 10; ring.renderOrder = 10; dot.renderOrder = 11;
+    this.marker.visible = false;
+    app.scene.add(this.marker);
+    this.beams = [0, 1].map(() => {
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x8ff3e8, transparent: true, opacity: 0.7, toneMapped: false }));
+      l.frustumCulled = false; l.visible = false;
+      app.scene.add(l);
+      return l;
+    });
+
+    this._bindDesktop();
+    this._bindXR();
+    this._applyOrbit();
+  }
+
+  /** Aim the outside view at the selected boat. */
+  _frameBoat() {
+    const L = this.app.boat.spec.loa;
+    this.orbit.target.set(0, 0.14 * L, -L / 2);
+    this.orbit.dist = 1.75 * L;
+  }
+
+  /**
+   * Called after another boat has been selected and the row has slid `shift` metres to bring it to
+   * the origin. In a headset you are simply aboard; on the desktop the outside view glides over to
+   * it, keeping the angle, and the zoom relative to the boat's length.
+   */
+  boatChanged(shift, previous) {
+    this.place = null;
+    if (this.inXR) { this.goToXRStart(); this.onChange(); return; }
+    const o = this.orbit, from = o.target.clone(), dist = o.dist;
+    from.x += shift;
+    this._frameBoat();
+    const zoom = dist / (1.75 * previous.spec.loa);
+    this.flight = {
+      f: 0, time: Math.min(1.8, 0.8 + Math.abs(shift) * 0.012),
+      from, to: o.target.clone(), dist0: dist, dist1: THREE.MathUtils.clamp(o.dist * zoom, ...ZOOM),
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.flight.f = 1;
+    this.mode = 'orbit';
+    this.rig.position.set(0, 0, 0); this.rig.rotation.set(0, 0, 0);
+    this._fly(0);
+    this.onChange();
+  }
+
+  /** One step of the glide from the previous boat to the selected one. */
+  _fly(dt) {
+    const k = this.flight;
+    k.f = Math.min(1, k.f + dt / k.time);
+    const e = k.f * k.f * (3 - 2 * k.f);
+    this.orbit.target.lerpVectors(k.from, k.to, e);
+    this.orbit.dist = THREE.MathUtils.lerp(k.dist0, k.dist1, e);
+    if (k.f === 1) this.flight = null;
+    this._applyOrbit();
+  }
+
+  /** End a glide at once: the view is about to be used for something else. */
+  _land() { if (this.flight) { this.flight.f = 1; this._fly(0); } }
+
+  get home() { return this.app.boat.places[0].id; }
+  get rig() { return this.app.rig; }
+  get camera() { return this.app.camera; }
+  get inXR() { return this.app.renderer.xr.isPresenting; }
+
+  // ------------------------------------------------------------ floor queries
+
+  /** Height of the floor under a boat-space point, or null if there is none within reach. */
+  groundY(x, z, yRef, up = 0.75, down = 1.6) {
+    this.ray.set(_v.set(x, yRef + up, z), DOWN);
+    this.ray.far = up + down;
+    const h = this.ray.intersectObject(this.app.boat.navMesh, false)[0];
+    return h ? h.point.y : null;
+  }
+
+  /** First walkable surface along a world-space ray. Returns a boat-space point. */
+  floorHit(ray, far) {
+    ray.far = far;
+    const h = ray.intersectObject(this.app.boat.navMesh, false)[0];
+    if (!h) return null;
+    return { world: h.point.clone(), local: this.app.world.worldToLocal(h.point.clone()), distance: h.distance };
+  }
+
+  // ------------------------------------------------------------------ places
+
+  /** Stand at a boat-space position facing a heading (degrees clockwise from the bow). */
+  standAt(x, y, z, headingDeg) {
+    this._land();
+    if (this.mini) this.setMini(false);
+    const yaw = headingDeg == null ? null : -THREE.MathUtils.degToRad(headingDeg);
+    if (this.inXR) {
+      if (yaw != null) {
+        // turn the play space so that the way the user is facing becomes the heading
+        this.camera.getWorldDirection(_v);
+        const facing = Math.atan2(-_v.x, -_v.z);
+        this.rig.rotation.y += yaw - facing;
+        this.rig.updateMatrixWorld(true);
+      }
+      this._headOffset(_w);
+      this.rig.position.set(x - _w.x, y, z - _w.z);
+      if (this.app.panel) this.app.panel.snap = true;   // the menu arrives with you, not a second later
+    } else {
+      this.mode = 'walk';
+      this.rig.position.set(x, y, z);
+      if (yaw != null) { this.look.yaw = yaw; this.look.pitch = 0; }
+      this._applyWalk();
+    }
+    this.rig.updateMatrixWorld(true);
+    this.onChange();
+  }
+
+  goTo(place) {
+    const p = typeof place === 'string' ? this.app.boat.places.find((q) => q.id === place) : place;
+    if (!p) return;
+    const y = this.groundY(p.t, -p.s, p.y ?? 1.2, 1.2, 2.5);
+    this.standAt(p.t, y ?? p.y ?? 0, -p.s, p.heading ?? 0);
+    this.place = p.id;
+  }
+
+  /** Horizontal offset of the headset from the play-space origin, in world space. */
+  _headOffset(out) {
+    this.rig.updateMatrixWorld(true);
+    this.camera.getWorldPosition(out).sub(this.rig.position);
+    out.y = 0;
+    return out;
+  }
+
+  turn(deg) {
+    const a = -THREE.MathUtils.degToRad(deg);
+    if (!this.inXR) { this.look.yaw += a; this._applyWalk(); return; }
+    this.camera.getWorldPosition(_v);                     // pivot about the head
+    this.rig.position.sub(_v).applyAxisAngle(THREE.Object3D.DEFAULT_UP, a).add(_v);
+    this.rig.rotation.y += a;
+    this.rig.updateMatrixWorld(true);
+  }
+
+  // ---------------------------------------------------------- table-top model
+
+  setMini(on) {
+    if (on === this.mini) return;
+    this._land();
+    const { world, renderer } = this.app;
+    this.mini = on;
+    if (on) {
+      this.mode = 'walk';
+      // park the visitor on the water astern and float the model in front of them
+      this.rig.position.set(0, 0.02, 30);
+      this.rig.rotation.y = 0;
+      this.look.yaw = 0; this.look.pitch = -0.6;
+      this.rig.updateMatrixWorld(true);
+      const L = this.app.boat.spec.loa, k = MINI_LENGTH / L;
+      world.scale.setScalar(k);
+      // model centre (boat s = 7.8) one metre ahead at table height
+      world.position.set(0, 0.95, 30 - 1.05 + (L / 2) * k);
+      if (!this.inXR) this._applyWalk();
+    } else {
+      world.scale.setScalar(1);
+      world.position.set(0, 0, 0);
+    }
+    world.updateMatrixWorld(true);
+    renderer.shadowMap.needsUpdate = true;
+    this.app.env.setFocus(on ? world.position : null);
+    this.onChange();
+  }
+
+  // ------------------------------------------------------------------ desktop
+
+  setMode(mode) {
+    if (this.mini) this.setMini(false);
+    if (mode === 'walk' && this.mode !== 'walk') { this.goTo(this.place || this.home); return; }
+    this.mode = mode;
+    if (mode === 'orbit') { this.rig.position.set(0, 0, 0); this.rig.rotation.set(0, 0, 0); this._applyOrbit(); }
+    this.onChange();
+  }
+
+  _applyOrbit() {
+    const o = this.orbit, c = this.camera;
+    c.position.set(
+      o.target.x + o.dist * Math.sin(o.az) * Math.cos(o.el),
+      Math.max(0.4, o.target.y + o.dist * Math.sin(o.el)),
+      o.target.z + o.dist * Math.cos(o.az) * Math.cos(o.el),
+    );
+    c.lookAt(o.target);
+  }
+
+  _applyWalk() {
+    this.rig.rotation.set(0, this.look.yaw, 0);
+    this.camera.position.set(0, EYE, 0);
+    this.camera.rotation.set(this.look.pitch, 0, 0, 'YXZ');
+  }
+
+  _bindDesktop() {
+    const el = this.app.renderer.domElement;
+    let drag = null;
+    el.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag || this.inXR) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+      if (this.mode === 'orbit') {
+        this.orbit.az -= dx * 0.006;
+        this.orbit.el = THREE.MathUtils.clamp(this.orbit.el + dy * 0.005, -0.05, 1.45);
+        this._applyOrbit();
+      } else {
+        this.look.yaw += dx * 0.0035;
+        this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + dy * 0.0035, -1.4, 1.4);
+        this._applyWalk();
+      }
+    });
+    el.addEventListener('pointerup', (e) => {
+      const click = drag && drag.moved < 5;
+      drag = null;
+      if (!click || this.inXR) return;
+      const r = el.getBoundingClientRect();
+      this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+      // from outside, clicking another boat selects it
+      const other = this.mode === 'orbit' && this.app.fleet.neighbourAt(this.ray);
+      if (other) { this.app.selectBoat(other.id); return; }
+      const hit = this.floorHit(this.ray, 200);
+      if (hit) { this.place = null; this.standAt(hit.local.x, hit.local.y, hit.local.z, this.mode === 'walk' && !this.mini ? null : this._headingToward(hit.local)); }
+    });
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (this.mode !== 'orbit') return;
+      const zoom = (d) => THREE.MathUtils.clamp(d * Math.exp(e.deltaY * 0.001), ...ZOOM);
+      this.orbit.dist = zoom(this.orbit.dist);
+      if (this.flight) { this.flight.dist0 = zoom(this.flight.dist0); this.flight.dist1 = zoom(this.flight.dist1); }
+      this._applyOrbit();
+    }, { passive: false });
+    addEventListener('keydown', (e) => {
+      if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+      this.keys.add(e.code);
+      if (e.code === 'KeyQ') this.turn(-30);
+      if (e.code === 'KeyE') this.turn(30);
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => this.keys.clear());
+  }
+
+  /** Face roughly the way the camera was looking when a spot was picked from outside. */
+  _headingToward(p) {
+    this.camera.getWorldPosition(_v);
+    return THREE.MathUtils.radToDeg(Math.atan2(p.x - _v.x, -(p.z - _v.z)));
+  }
+
+  _walkKeys(dt) {
+    const k = this.keys;
+    const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const turn = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
+    if (turn) { this.look.yaw -= turn * 1.6 * dt; this._applyWalk(); }
+    if (!f && !r) return;
+    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.2 : 1.5) * dt;
+    this._glide(this.rig.position, this.look.yaw, f * speed, r * speed, this.rig.position);
+  }
+
+  /** Move along the floor; refuses steps that would leave a walkable surface. */
+  _glide(from, yaw, fwd, right, rigPos) {
+    const dx = -Math.sin(yaw) * fwd + Math.cos(yaw) * right;
+    const dz = -Math.cos(yaw) * fwd - Math.sin(yaw) * right;
+    const feetY = rigPos.y;
+    const y = this.groundY(from.x + dx, from.z + dz, feetY, 0.5, 0.6);
+    if (y == null) return false;
+    rigPos.x += dx; rigPos.z += dz;
+    rigPos.y = THREE.MathUtils.lerp(feetY, y, 0.45);
+    return true;
+  }
+
+  // ---------------------------------------------------------------------- XR
+
+  _bindXR() {
+    const xr = this.app.renderer.xr;
+    xr.addEventListener('sessionstart', () => {
+      const session = (this.session = xr.getSession());
+      this.aims.clear();
+      if (this.app.panel) this.app.panel.snap = true;
+      session.addEventListener('selectstart', (e) => {
+        const a = this._aim(e.inputSource, e.frame);
+        if (a) a.down = true;
+      });
+      session.addEventListener('selectend', (e) => {
+        this._aim(e.inputSource, e.frame, true);
+        this._commit(e.inputSource);
+      });
+      session.addEventListener('inputsourceschange', (e) => { for (const s of e.removed) this.aims.delete(s); });
+      // start where the desktop view was, or in the cockpit
+      const start = this.mode === 'walk' && !this.mini ? this.rig.position.clone() : null;
+      const yaw = this.look.yaw;
+      this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
+      if (this.mini) { /* keep the model on its table */ }
+      else if (start) { this.rig.position.copy(start); this.rig.rotation.set(0, yaw, 0); }
+      else { this.rig.rotation.set(0, 0, 0); this.goToXRStart(); }
+      this.onChange();
+    });
+    xr.addEventListener('sessionend', () => {
+      this.session = null;
+      this.aims.clear();
+      this.marker.visible = false;
+      for (const b of this.beams) b.visible = false;
+      if (this.app.panel) { this.app.panel.group.visible = false; this.app.panel.setOpen(false); }
+      if (this.mini) this.setMini(false);
+      // carry the headset position back to the desktop walk view
+      this.mode = 'walk';
+      this.look.pitch = 0;
+      this.look.yaw = this.rig.rotation.y;
+      this._applyWalk();
+      this.onChange();
+    });
+  }
+
+  goToXRStart() {
+    const p = this.app.boat.places.find((q) => q.id === this.place) || this.app.boat.places[0];
+    this.rig.position.set(p.t, this.groundY(p.t, -p.s, p.y ?? 1.2, 1.2, 2.5) ?? 0, -p.s);
+    this.rig.rotation.set(0, -THREE.MathUtils.degToRad(p.heading ?? 0), 0);
+    this.rig.updateMatrixWorld(true);
+  }
+
+  /** Work out what an input source is pointing at. */
+  _aim(src, frame, keepIfLost = false) {
+    const xr = this.app.renderer.xr;
+    let a = this.aims.get(src);
+    if (!a) this.aims.set(src, (a = { down: false, kind: null, origin: new THREE.Vector3(), dir: new THREE.Vector3(), point: new THREE.Vector3() }));
+    const pose = frame && src.targetRaySpace ? frame.getPose(src.targetRaySpace, xr.getReferenceSpace()) : null;
+    if (!pose) { if (!keepIfLost) a.kind = null; return a; }
+    this.rig.updateMatrixWorld(true);
+    _m.fromArray(pose.transform.matrix).premultiply(this.rig.matrixWorld);
+    a.origin.setFromMatrixPosition(_m);
+    a.dir.set(0, 0, -1).transformDirection(_m);
+    this.ray.set(a.origin, a.dir);
+    this.ray.far = 50;
+    const ui = this.app.panel ? this.app.panel.raycast(this.ray) : null;
+    if (ui) { a.kind = 'ui'; a.ui = ui; a.point.copy(ui.point); return a; }
+    const hit = this.floorHit(this.ray, this.mini ? 4 : REACH);
+    if (hit) { a.kind = 'floor'; a.point.copy(hit.world); a.local = hit.local; }
+    else a.kind = null;
+    return a;
+  }
+
+  _commit(src) {
+    const a = this.aims.get(src);
+    if (!a) return;
+    a.down = false;
+    if (a.kind === 'ui') this.app.panel.click(a.ui);
+    else if (a.kind === 'floor') { this.place = null; this.standAt(a.local.x, a.local.y, a.local.z, null); }
+    if (src.targetRayMode === 'transient-pointer') this.aims.delete(src);
+    a.kind = null;
+  }
+
+  _updateXR(dt, frame) {
+    const session = this.session;
+    if (!session || !frame) return;
+    let shown = null, beam = 0;
+    for (const b of this.beams) b.visible = false;
+    for (const src of session.inputSources) {
+      if (src.targetRayMode === 'screen') continue;
+      const a = this._aim(src, frame);
+      const tracked = src.targetRayMode === 'tracked-pointer';
+      if (a.kind && (a.down || tracked) && (!shown || a.down)) shown = a;
+      if (tracked && beam < 2) { // controllers and tracked hands get a visible beam
+        const b = this.beams[beam++], p = b.geometry.attributes.position;
+        const end = a.kind ? a.point : _v.copy(a.origin).addScaledVector(a.dir, 2.5);
+        p.setXYZ(0, a.origin.x, a.origin.y, a.origin.z); p.setXYZ(1, end.x, end.y, end.z);
+        p.needsUpdate = true; b.visible = true;
+      }
+      const gp = src.gamepad;
+      if (gp && gp.axes.length >= 2 && !this.mini) {
+        const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0], ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1];
+        if (src.handedness === 'left') {
+          if (Math.hypot(ax, ay) > 0.25) {
+            this.camera.getWorldDirection(_v);
+            const yaw = Math.atan2(-_v.x, -_v.z);
+            this.camera.getWorldPosition(_w);
+            this._glide(_w, yaw, -ay * 1.5 * dt, ax * 1.5 * dt, this.rig.position);
+          }
+        } else if (Math.abs(ax) > 0.65) {
+          if (!this.snapLatch) { this.turn(ax > 0 ? 30 : -30); this.snapLatch = true; }
+        } else if (Math.abs(ax) < 0.3) this.snapLatch = false;
+      }
+    }
+    if (shown && shown.kind === 'floor') {
+      this.marker.visible = true;
+      this.marker.position.copy(shown.point);
+      this.marker.position.y += 0.01;
+      this.marker.scale.setScalar(this.mini ? 0.12 : 1);
+    } else this.marker.visible = false;
+    if (this.app.panel) this.app.panel.follow(this.camera, this.rig, dt);
+  }
+
+  update(dt, frame) {
+    if (this.inXR) this._updateXR(dt, frame);
+    else if (this.flight) this._fly(dt);
+    else if (this.mode === 'walk' && !this.mini) this._walkKeys(dt);
+  }
+}
