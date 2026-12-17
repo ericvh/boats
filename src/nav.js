@@ -9,10 +9,14 @@
 //   * Quest - controller trigger or hand pinch; right stick snap-turns,
 //     left stick glides.
 // A floating menu jumps between named places and toggles the table-top model.
+//
+// How tall the visitor is comes from settings.js. A headset measures that for itself, so there the
+// setting is only used if asked for: see headheight.js.
 
 import * as THREE from 'three';
+import { settings, onSettings, eyeLevel } from './settings.js';
+import { HeadHeight } from './headheight.js';
 
-const EYE = 1.65;        // desktop eye height
 const REACH = 14;        // longest teleport, metres
 const MINI_LENGTH = 0.7; // length of the table-top model, metres
 const ZOOM = [6, 140];   // nearest and farthest outside view, metres
@@ -34,6 +38,7 @@ export class Navigator {
     this.aims = new Map();
     this.session = null;
     this.snapLatch = false;
+    this.height = new HeadHeight(app.renderer, app.camera, (rise) => { if (app.panel) app.panel.group.position.y += rise; });
     this.onChange = () => {};
 
     // teleport marker + pointer beams
@@ -61,6 +66,10 @@ export class Navigator {
     this._bindDesktop();
     this._bindXR();
     this._applyOrbit();
+    onSettings(() => {
+      if (!this.inXR && this.mode === 'walk') this._applyWalk();
+      this.onChange();
+    });
   }
 
   /** Aim the outside view at the selected boat. */
@@ -234,7 +243,7 @@ export class Navigator {
 
   _applyWalk() {
     this.rig.rotation.set(0, this.look.yaw, 0);
-    this.camera.position.set(0, EYE, 0);
+    this.camera.position.set(0, eyeLevel(settings.height), 0);
     this.camera.rotation.set(this.look.pitch, 0, 0, 'YXZ');
   }
 
@@ -325,6 +334,7 @@ export class Navigator {
     xr.addEventListener('sessionstart', () => {
       const session = (this.session = xr.getSession());
       this.aims.clear();
+      this.height.start();
       if (this.app.panel) this.app.panel.snap = true;
       session.addEventListener('selectstart', (e) => {
         const a = this._aim(e.inputSource, e.frame);
@@ -347,6 +357,7 @@ export class Navigator {
     xr.addEventListener('sessionend', () => {
       this.session = null;
       this.aims.clear();
+      this.height.end();
       this.marker.visible = false;
       for (const b of this.beams) b.visible = false;
       if (this.app.panel) { this.app.panel.group.visible = false; this.app.panel.setOpen(false); }
@@ -401,6 +412,7 @@ export class Navigator {
   _updateXR(dt, frame) {
     const session = this.session;
     if (!session || !frame) return;
+    this.height.update();
     let shown = null, beam = 0;
     for (const b of this.beams) b.visible = false;
     for (const src of session.inputSources) {

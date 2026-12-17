@@ -1,0 +1,42 @@
+// The visitor's own settings. Kept in this browser (so a headset and a desktop each have their own)
+// and the same for every boat. The page's settings box and the headset menu both change them here.
+
+const KEY = 'boats.settings';
+const DEFAULTS = {
+  height: 1.76,        // the visitor's height, metres
+  fitHeadset: false,   // in a headset, use that height in place of the one the headset measures
+};
+
+export const HEIGHT = { min: 1.2, max: 2.1 };
+const EYES_BELOW_TOP = 0.11;   // eyes to the top of the head, metres
+
+export const eyeLevel = (height) => height - EYES_BELOW_TOP;
+export const heightFromEyes = (eye) => eye + EYES_BELOW_TOP;
+/** A height in both units: "1.76 m · 5′ 9″". */
+export function heightText(height) {
+  const inches = Math.round(height / 0.0254);
+  return `${height.toFixed(2)} m · ${Math.floor(inches / 12)}′ ${inches % 12}″`;
+}
+
+const clean = {
+  height: (v) => (Number.isFinite(v) ? Math.round(Math.min(HEIGHT.max, Math.max(HEIGHT.min, v)) * 100) / 100 : DEFAULTS.height),
+  fitHeadset: (v) => v === true,
+};
+
+function load() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage blocked, or not ours */ }
+  const out = { ...DEFAULTS };
+  for (const k in DEFAULTS) if (saved && k in saved) out[k] = clean[k](saved[k]);
+  return out;
+}
+
+export const settings = load();
+const listeners = new Set();
+export const onSettings = (f) => listeners.add(f);
+
+export function changeSettings(changes) {
+  for (const k in changes) settings[k] = clean[k](changes[k]);
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* lasts until the page closes */ }
+  for (const f of listeners) f(settings);
+}

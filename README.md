@@ -163,11 +163,23 @@ A game for learning and comparing, not a tool for planning a real passage.
 | Places | Pinch the floating **Menu** pill low in front of you | Same | Buttons in the panel |
 | Boats | *Boats* in the menu | Same | The boat picker, or click another boat from *Outside* |
 | Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside* or *Model* |
+| Your height | *Settings* in the menu | Same | The gear button in the panel |
 
 You are at real scale, so you can also just take a step or lean to look around
 a cabin. Teleport targets are any floor, deck, stair tread, the trampoline, the
 coachroof and the swim platforms. Pointing through a wall at a floor beyond it
 works too, which helps in tight cabins.
+
+### Your height
+
+The gear button opens the settings, where you set how tall you are; your eyes are
+put 11 cm below that. A headset measures your height itself, so it ignores the
+setting unless you ask for it: tick *Use this height in a headset too*, or open
+*Settings* in the headset menu, where − and + make you shorter or taller than you
+are now and *Always* gives you the chosen height even sitting down (choose it
+again after you sit down or stand up). The sailing simulator uses the same
+height; there it is on the *View* page of the menu. Settings are kept in the
+browser, so a headset and a desktop each have their own.
 
 ## How accurate is the Aura 51
 
@@ -242,6 +254,8 @@ src/fleet.js            the row of boats: berths, loading, which ones are drawn
 src/env.js              sky, sea, sun and shadows
 src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
+src/settings.js         the visitor's settings (height), kept in the browser
+src/headheight.js       applies the height in a headset
 src/kit.js              modelling toolkit (boxes, lofts, ribbons; merges by material)
 src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials

@@ -2,6 +2,7 @@
 // A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force.
 
 import { REEFS, wrap } from './boat.js';
+import { settings, changeSettings, heightText } from '../settings.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
@@ -44,7 +45,10 @@ export function rows(page, app) {
     { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && wx.sea === s : wx.flat, act: go(() => { wx.flat = !s; if (s) wx.sea = s; }) })) },
   ];
   if (page === 'boat') return app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] }));
-  const P = app.player, C = app.chart.course, places = app.model.places, out = [
+  const P = app.player, T = P.height, C = app.chart.course, places = app.model.places, out = [
+    { label: `Your height ${heightText(T.now)}`, items: [{ text: '− 2 cm', act: go(() => T.step(-0.02)) }, { text: '+ 2 cm', act: go(() => T.step(0.02)) }, ...(P.inXR
+      ? [{ text: 'As measured', on: !settings.fitHeadset, act: go(() => T.unfit()) }, { text: `Always ${settings.height.toFixed(2)} m`, on: settings.fitHeadset, act: go(() => T.fit()) }]
+      : [{ text: 'In a headset too', on: settings.fitHeadset, act: go(() => changeSettings({ fitHeadset: !settings.fitHeadset })) }])] },
     { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
     { label: 'Extra instrument panel at the helm, in VR', items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.hud.podOn === on, act: go(() => { app.hud.pod = on; }) })) },

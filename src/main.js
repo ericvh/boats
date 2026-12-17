@@ -5,6 +5,7 @@ import { BOATS } from './boats/registry.js';
 import { Navigator } from './nav.js';
 import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
+import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -97,6 +98,26 @@ $('m-orbit').onclick = () => app.nav.setMode('orbit');
 $('m-walk').onclick = () => app.nav.setMode('walk');
 $('m-mini').onclick = () => app.nav.setMini(!app.nav.mini);
 $('hide').onclick = () => document.body.classList.toggle('compact');
+
+// The settings box. Changes show at once in the Walk view, and are remembered in this browser.
+$('m-settings').onclick = () => {
+  const open = $('settings').hidden;
+  $('settings').hidden = !open;
+  $('m-settings').classList.toggle('on', open);
+  $('m-settings').setAttribute('aria-expanded', open);
+};
+$('height').min = HEIGHT.min; $('height').max = HEIGHT.max;
+$('height').oninput = () => changeSettings({ height: $('height').valueAsNumber });
+$('height').onpointerup = () => $('height').blur();   // give the keyboard back to walking
+$('fit').onchange = () => { changeSettings({ fitHeadset: $('fit').checked }); $('fit').blur(); };
+function showSettings() {
+  $('height').value = settings.height;
+  $('height-text').textContent = heightText(settings.height);
+  $('eye-text').textContent = `Eye level ${eyeLevel(settings.height).toFixed(2)} m above the floor`;
+  $('fit').checked = settings.fitHeadset;
+}
+onSettings(showSettings);
+showSettings();
 
 // Save the boat as a binary glTF, for Blender, Reality Converter (USDZ) or a native app later.
 $('export').onclick = async () => {

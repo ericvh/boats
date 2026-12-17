@@ -11,6 +11,8 @@
 
 import * as THREE from 'three';
 import { WHEEL_TURNS } from './rig.js';
+import { settings, eyeLevel } from '../settings.js';
+import { HeadHeight } from '../headheight.js';
 
 const DEG = Math.PI / 180, REACH = 16, GRAB = 0.17;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -23,6 +25,7 @@ export class Player {
     this.pos = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.place = null;
     this.orbit = { az: 2.5, el: 0.2, dist: 30 };
     this.keys = new Set(); this.ray = new THREE.Raycaster(); this.floor = null; this.grab = null; this.aims = new Map(); this.session = null; this.latch = {}; this.idle = 0;
+    this.height = new HeadHeight(app.renderer, app.camera, (rise) => { app.hud.group.position.y += rise; });
 
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.22, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38d6c4, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false, fog: false }));
     ring.renderOrder = 10; this.marker = ring; ring.visible = false; app.scene.add(ring);
@@ -34,7 +37,8 @@ export class Player {
 
   get inXR() { return this.app.renderer.xr.isPresenting; }
   get group() { return this.app.model.group; }
-  get eye() { return this.app.boat.spec.mono && this.pos.y < 0.65 ? 1.22 : 1.62; }
+  /** Eye level on the desktop: from the visitor's height, and lower (sitting, stooping) in the cockpit and cabin of the little keelboat. */
+  get eye() { return eyeLevel(settings.height) * (this.app.boat.spec.mono && this.pos.y < 0.65 ? 0.74 : 1); }
 
   // -------------------------------------------------------------- standing
 
@@ -185,7 +189,7 @@ export class Player {
   _xr() {
     const xr = this.app.renderer.xr;
     xr.addEventListener('sessionstart', () => {
-      const s = (this.session = xr.getSession()); this.aims.clear(); this.grab = null; this.mode = 'deck'; this.app.sound.start();
+      const s = (this.session = xr.getSession()); this.height.start(); this.aims.clear(); this.grab = null; this.mode = 'deck'; this.app.sound.start();
       s.addEventListener('selectstart', (e) => this._press(e.inputSource, e.frame)); s.addEventListener('selectend', (e) => this._lift(e.inputSource, e.frame));
       s.addEventListener('squeezestart', (e) => { const p = this._grip(e.inputSource, e.frame); if (!p || this.grab) return; const g = this._within(p); if (g) return this._take(e.inputSource, g, p, true); const a = this._aim(e.inputSource, e.frame); if (a.helm) this._take(e.inputSource, a.helm, p, false); });
       s.addEventListener('squeezeend', (e) => { if (this.grab?.src === e.inputSource) this._release(); });
@@ -195,7 +199,7 @@ export class Player {
       this.goTo(p); this.app.changed();
     });
     xr.addEventListener('sessionend', () => {
-      this.session = null; this.aims.clear(); if (this.grab) this._release(); this.marker.visible = false; for (const o of [...this.beams, ...this.hands]) o.visible = false;
+      this.session = null; this.height.end(); this.aims.clear(); if (this.grab) this._release(); this.marker.visible = false; for (const o of [...this.beams, ...this.hands]) o.visible = false;
       this.app.hud.group.visible = false; this.pitch = 0; this.goTo(this.steer); this.app.changed();
     });
   }
@@ -230,7 +234,7 @@ export class Player {
   }
 
   _updateXR(dt, frame) {
-    const s = this.session; if (!s || !frame) return;
+    const s = this.session; if (!s || !frame) return; this.height.update();
     if (this.settle && this.app.camera.position.y > 0.2 && --this.settle.n <= 0) { this.goTo(this.settle.place); this.settle = null; }
     let shown = null, n = 0, beam = 0; for (const o of [...this.beams, ...this.hands]) o.visible = false;
     for (const src of s.inputSources) {
