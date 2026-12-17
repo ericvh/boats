@@ -92,6 +92,16 @@ if (!(await selectBoat(wanted)) && !(await selectBoat(BOATS[0].id))) throw new E
 app.nav = new Navigator(app);
 app.panel = new Panel(app);
 
+// ?photos lays 360-degree photos over the boat (see photos.js); ?photos=test uses pictures of the model instead.
+let photoNote = '';
+if (params.has('photos')) {
+  try {
+    const { Photos } = await import('./photos.js');
+    app.photos = await Photos.open(app, params.get('photos') === 'test');
+    app.nav.goTo(app.nav.home);
+  } catch (err) { console.warn(err); photoNote = `No 360-degree photos: ${err.message}.`; }
+}
+
 // ------------------------------------------------------------------ page UI
 
 $('m-orbit').onclick = () => app.nav.setMode('orbit');
@@ -154,6 +164,7 @@ function refresh() {
 }
 app.nav.onChange = refresh;
 refresh();
+if (photoNote) $('hint').textContent = photoNote;
 if (app.boat.id !== wanted) $('hint').textContent = `\u201c${wanted}\u201d could not be loaded; showing the ${app.boat.spec.name} instead.`;
 
 // ----------------------------------------------------------------------- VR
@@ -206,7 +217,8 @@ renderer.setAnimationLoop((time, frame) => {
   const dt = Math.min(clock.getDelta(), 0.1);
   app.nav.update(dt, frame);
   const outside = app.nav.mode === 'orbit' && !app.nav.inXR;
-  if (fleet.show({ alone: app.nav.mini, eye: outside ? camera.position : null, passing: !!app.nav.flight })) renderer.shadowMap.needsUpdate = true;
+  app.photos?.update(dt);
+  if (fleet.show({ alone: app.nav.mini || !!app.photos?.aboard, eye: outside ? camera.position : null, passing: !!app.nav.flight })) renderer.shadowMap.needsUpdate = true;
   env.update(time / 1000);
   renderer.render(scene, camera);
 });

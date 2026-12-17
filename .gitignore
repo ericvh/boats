@@ -7,3 +7,6 @@ __pycache__/
 node_modules/
 .claude/settings.local.json
 .claude/worktrees/
+
+# 360-degree photos (see the README): usually someone else's copyright, so never publish them
+panos/

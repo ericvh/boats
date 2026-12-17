@@ -224,6 +224,61 @@ again after you sit down or stand up). The sailing simulator uses the same
 height; there it is on the *View* page of the menu. Settings are kept in the
 browser, so a headset and a desktop each have their own.
 
+### 360-degree photos
+
+`?photos` lays 360-degree photos of the real boat over the model. Each surface takes
+its colour from the photos that could see it, so there is real depth and true scale,
+and you can walk between the spots where they were taken. Surfaces no photo saw
+keep the model's own look. To try it without photos,
+<http://localhost:8790/?boat=aura51&photos=test> uses pictures of the model itself.
+
+Put the photos in `panos/<boat id>/`: the usual 2:1 JPEGs that 360 cameras write.
+Then work out where each was taken with the alignment page,
+<http://localhost:8790/align.html?boat=aura51>:
+
+1. **Add photos**, and *Go to* the place in the model where the photo was taken.
+2. Click a sharp corner in the photo, then the same corner in the model. Drag to look
+   round, scroll to zoom in, W A S D and R F to move through the model.
+3. After four corners it finds the camera, and both views look the same way from then on.
+   Add more until there are about twelve, all round, and above and below too. It says
+   how sure it is and which points look wrong. *Photo over model* shows how well it fits.
+4. **Save panos.json**, and put it beside the photos.
+
+Points are kept in the browser as you go, and in `panos.json`, so you can come back to
+them. *Practice photo* makes one with a known answer, and tells you how close you got.
+
+In trials with clicks 0.2 degrees out and a model 5 cm out, eight points put half the
+cameras within about 3 cm and nine in ten within about 6; twelve points, 2 and 4 cm.
+With a model 10 cm out, double that. (`tests/run.sh photopose.test.js`)
+
+`panos.json` can also be written by hand:
+
+```json
+[{ "file": "saloon.jpg", "t": 0.2, "s": 6.7, "y": 2.7, "heading": 20, "pitch": 0, "roll": 0 }]
+```
+
+`t`, `s` and `y` say where the lens was: metres to starboard of the centreline, forward
+of the stern and above the waterline. `heading` is where the middle of the photo looks,
+in degrees clockwise from the bow.
+
+Halfway between two photos, with stand-ins whose true view is known, this much of
+the view is plainly wrong (off by more than about a tenth of full brightness):
+
+| | Nearer photo on a sphere | Crossfade of two | Laid over the model |
+|---|---|---|---|
+| Positions exact | 16 to 47% | 38 to 54% | 1 to 3% |
+| Positions 5 cm out | 17 to 47% | 38 to 54% | 6 to 14% |
+| Positions 10 cm out | 17 to 47% | 38 to 54% | 10 to 24% |
+
+Photos placed with the alignment page, ten points each with those same errors, gave 8
+to 11%. The model's own errors (below) count too: where it differs from the real boat,
+edges smear or show double. Reflections, and the tint of glass, end up painted on what
+is behind them. `tests/photos.js` makes these figures.
+
+`panos/` is left out of git and of the published site. Use photos you took or have
+permission for. The tour on Fountaine Pajot's site is not usable: its
+photographer, Imacis, forbids copying or changing it.
+
 ## How accurate is the Aura 51
 
 A dimensionally faithful architectural model, not a photogrammetric scan and
@@ -299,6 +354,10 @@ src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height), kept in the browser
 src/headheight.js       applies the height in a headset
+src/photos.js           lays 360-degree photos over the model (?photos)
+align.html              works out where each 360-degree photo was taken
+src/align.js            that page's two views, points and panos.json
+src/photopose.js        the sums behind it
 src/kit.js              modelling toolkit (boxes, lofts, ribbons; merges by material)
 src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
@@ -315,6 +374,8 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   place.js, live.js       real coasts and sea beds; the weather there now
   tide.js                 rise and fall of the water, and its streams
 tests/run.sh            the physics checks
+tests/photopose.test.js checks those sums
+tests/photos.js         measures the views between 360-degree photos (run in the browser)
 src/boats/README.md     how a boat is built: contract, rules, method
 src/boats/aura51/       the worked example
   lines.js                dimensions and hull lines

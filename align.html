@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Align 360-degree photos</title>
+<style>
+  :root { color-scheme: dark; --ink: #f4f6f7; --dim: rgba(244,246,247,.66); --bar: #10181f; --line: rgba(255,255,255,.14); --accent: #38d6c4; --warn: #ffb454; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1218; color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  button, select { font: inherit; color: var(--ink); background: #22303b; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #2d3e4b; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.go { background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; }
+  header, footer { background: var(--bar); padding: 10px 14px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0 8px 0 0; }
+  h2 { font-size: 12.5px; margin: 0 0 6px; color: var(--dim); font-weight: 600; }
+  header .gap { flex: 1; }
+  #photos { max-width: 260px; }
+  #views { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  #views canvas { position: absolute; inset: 0; }
+  .pane { position: relative; overflow: hidden; touch-action: none; cursor: crosshair; min-width: 0; }
+  .pane + .pane { border-left: 2px solid #000; }
+  .pane.wanted { box-shadow: inset 0 0 0 3px var(--accent); }
+  .pane > span { position: absolute; left: 10px; top: 8px; padding: 2px 9px; border-radius: 7px; background: rgba(8,14,19,.7); font-size: 12.5px; pointer-events: none; }
+  .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+  .pin::before { content: ""; position: absolute; left: -7px; top: -7px; width: 11px; height: 11px; border: 2px solid var(--pin, #ff3fa4); border-radius: 50%; box-shadow: 0 0 0 1px #000; }
+  .pin i { position: absolute; left: 9px; top: -20px; font: 700 12px/1.4 system-ui; padding: 0 5px; border-radius: 5px; background: var(--pin, #ff3fa4); color: #000; }
+  .pin.on { --pin: #ffe14d; } .pin.bad { --pin: var(--warn); } .pin.half { --pin: #fff; }
+  footer { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; border-top: 1px solid var(--line); height: 178px; }
+  footer section { overflow: auto; }
+  #list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  #list li { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #1a252e; }
+  #list li.on { border-color: #ffe14d; } #list li.bad { border-color: var(--warn); }
+  #list button { border: 0; border-radius: 0; background: none; padding: 4px 8px; } #list button:hover { background: #2d3e4b; }
+  #hint { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  #advice { color: var(--warn); margin: 4px 0; } #advice:empty { display: none; }
+  #found { margin: 0; } #sure { margin: 4px 0; color: var(--dim); }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<header>
+  <h1>Align 360-degree photos</h1>
+  <select id="boat" aria-label="Boat"></select>
+  <button id="add">Add photos&hellip;</button><input id="files" type="file" accept="image/*" multiple hidden>
+  <select id="photos" aria-label="Photo" disabled><option>No photos yet</option></select>
+  <button id="practice">Practice photo</button>
+  <span class="gap"></span>
+  <button id="copy" disabled>Copy</button>
+  <button id="save" class="go" disabled>Save panos.json</button>
+</header>
+<div id="views">
+  <div class="pane" id="left"><span>Photo</span></div>
+  <div class="pane" id="right"><span>Model</span></div>
+</div>
+<footer>
+  <section>
+    <p id="hint" aria-live="polite"></p>
+    <h2>Points</h2>
+    <ul id="list"></ul>
+  </section>
+  <section>
+    <p id="found"></p><p id="sure"></p><p id="advice" aria-live="polite"></p>
+    <label><input id="together" type="checkbox" checked disabled> Look together</label> &nbsp;
+    <label>Photo over model <input id="over" type="range" min="0" max="1" step="0.01" value="0" disabled></label><br>
+    <label style="margin-top:8px">Go to <select id="places"></select></label>
+  </section>
+</footer>
+<script type="module" src="./src/align.js"></script>
+</body>
+</html>
