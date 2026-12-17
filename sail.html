@@ -30,7 +30,7 @@
   #vr:disabled { background: rgba(255,255,255,.09); border-color: var(--line); color: var(--ink); }
   #vr-note { margin: 6px 2px 10px; color: var(--dim); font-size: 12px; }
   #views, #tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; margin-bottom: 8px; }
-  #tabs { border-top: 1px solid var(--line); padding-top: 10px; }
+  #tabs { border-top: 1px solid var(--line); padding-top: 10px; grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); }
   #tabs button { padding: 5px 2px; font-size: 12.5px; }
   .row { margin: 0 0 8px; }
   .row label { display: block; margin: 0 2px 3px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -73,6 +73,8 @@
     <dt>R, Shift R</dt><dd>Take in or shake out a reef</dd>
     <dt>T</dt><dd>Crew trims, or you do</dd>
     <dt>B, N, M</dt><dd>Raise or lower both daggerboards, port, starboard (B: the Catalina's keel)</dd>
+    <dt>O K U V</dt><dd>Outhaul, backstay, Cunningham, vang on (with Shift: ease)</dd>
+    <dt>G, J</dt><dd>Traveller down, headsail cars forward (with Shift: up, aft)</dd>
     <dt>L</dt><dd>Navigation lights: automatic, sidelights and stern, tricolour, off</dd>
     <dt>H</dt><dd>Sound the fog signal</dd>
     <dt>C</dt><dd>On board or outside</dd>

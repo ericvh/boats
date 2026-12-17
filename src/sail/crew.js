@@ -51,7 +51,9 @@ export class Crew {
     b.auto.i = 0;
   }
   sheet(which, d) { const b = this.boat, c = b.c, J = b.spec.headsails[c.headsail]; c.autoTrim = false; c[which] = which === 'mainSheet' ? clamp(c.mainSheet + d, 0, b.spec.main.boomMax) : clamp(c.jibSheet + d, J ? KINDS[J.kind].min : 8, 95); }
-  flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); }
+  flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); for (const k of ['outhaul', 'backstay', 'cunningham']) c[k] = clamp(c[k] - d / 0.38, 0, 1); }
+  /** Pull on or ease one sail control: outhaul, backstay, cunningham, vang (0..1), car (degrees), lead (-1 aft .. 1 forward). */
+  tune(k, d) { const b = this.boat, c = b.c; c.autoTrim = false; c[k] = k === 'car' ? clamp(c.car + d, 0, b.carMax) : clamp(c[k] + d, k === 'lead' ? -1 : 0, 1); }
   reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
   set(i) { this.autoSail = false; this.want = i; }
   get hasBoards() { return !!this.boat.spec.keel.draftUp; }

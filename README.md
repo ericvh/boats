@@ -86,6 +86,29 @@ race course and the horizon: *Steady* keeps you upright while the deck heels
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
 `&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
 
+### Sail shape
+
+*Shape* has the controls a crew uses to set the sails: outhaul, backstay,
+Cunningham, vang, traveller and the headsail cars. By default the crew sets them
+as the wind changes. Pull on any of them yourself and you are trimming.
+
+- **Outhaul, backstay and Cunningham** flatten the main. The backstay also
+  tightens the forestay, which flattens the headsail. The Cunningham pulls the
+  draft forward, so the main fills at a smaller angle. A full sail is faster in
+  light air; flatten it when overpowered and she heels less. On the catamarans the
+  backstay stands for rig tension.
+- **Traveller and vang.** The traveller sets where the boom sits with the sheet
+  hard in. If the boom is further out than that, the sheet is eased, and unless the
+  vang holds the boom down, the top of the main twists open. An open leech loses
+  some lift but lowers the force, so she heels and presses her hulls less.
+- **Headsail cars** forward close the leech and deepen the foot; aft opens the leech
+  and flattens it.
+
+How much each one changes the sail's lift and drag is this project's own estimate,
+laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
+Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
+and Shift does the opposite.
+
 ### Daggerboards
 
 The Balance 464, Balance 502 and both Windelo 54s have a board in each hull, and

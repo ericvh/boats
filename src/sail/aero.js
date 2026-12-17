@@ -57,13 +57,30 @@ export const KINDS = {
 export const bestTrim = (kind, awa, max = 90) => Math.min(max, Math.max(KINDS[kind].min, KINDS[kind].trim(awa)));
 
 /**
+ * Sail shape from the controls (this project's own estimate, not ORC's). All 0..1 unless said:
+ * outhaul, backstay, cunningham: tension; vang: how hard the boom is held down; car: traveller, as the boom angle (degrees)
+ * it holds with the sheet hard in; lead: headsail cars, -1 right aft .. +1 right forward; sheet: boom angle wanted (degrees).
+ * Returns per sail: depth (1 = full, 0.62 = flattest), twist (degrees beyond the right amount) and entry (how far forward the draft is).
+ */
+export function shapeOf(c) {
+  const A = Math.max(c.mainSheet, c.car), twist = Math.min(25, Math.max(0, A - c.car) * (1 - 0.85 * c.vang) * 1.1);
+  return {
+    main: { depth: clamp(1 - 0.16 * c.outhaul - 0.18 * c.backstay - 0.04 * c.cunningham, 0.6, 1), twist, entry: c.cunningham, sheet: A },
+    jib: { depth: clamp(1 - 0.38 * c.backstay + 0.08 * c.lead, 0.6, 1.06), twist: -8 * c.lead, entry: 0, sheet: c.jibSheet },
+  };
+}
+
+/**
  * Coefficients of one sail.
  * awa: apparent wind angle 0..180. delta: sail angle off the centreline, positive to leeward, negative if held aback.
- * flat: 1 = full sail, 0.6 = as flat as it goes. Returns cl, cd (without induced drag) and how the sail is drawing.
+  * flat: 1 = full sail, 0.6 = as flat as it goes. twist: degrees more (or, below 0, less) than the right twist. entry: draft forward, 0..1.
+ * Returns cl, cd (without induced drag), how the sail is drawing, and lift: how high its force acts, against the usual.
+ * An open leech loses lift but lowers the force, which helps when overpowered; one too closed stalls at the top.
+ * Pulling the draft forward costs a little power but lets the sail fill at a smaller angle of attack.
  */
-export function sailForce(kind, awa, delta, flat, out) {
+export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0) {
   const K = KINDS[kind], a = awa - delta;                      // angle of attack
-  const aBest = Math.max(3, awa - K.trim(awa));
+  const aBest = Math.max(3, awa - K.trim(awa)) * (1 - 0.22 * entry);
   const CL = K.cl(awa), CD = K.cd(awa);
   let cl, cd;
   if (a <= aBest) {
@@ -79,8 +96,10 @@ export function sailForce(kind, awa, delta, flat, out) {
     out.luff = 0;
     out.stall = s;
   }
-  out.cl = cl * flat;
-  out.cd = cd + K.kp * out.cl * out.cl;
+  const open = Math.max(0, twist), shut = Math.max(0, -twist);
+  out.cl = cl * flat * (1 - 0.07 * entry) * (1 - Math.min(0.4, 0.011 * open)) * (1 + 0.004 * shut);
+  out.cd = cd + K.kp * out.cl * out.cl + 0.0009 * shut * shut * Math.min(1, Math.abs(cl));
+  out.lift = clamp(1 - 0.01 * twist, 0.75, 1.08);
   out.alpha = a;
   return out;
 }

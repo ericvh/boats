@@ -5,6 +5,7 @@ import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
+import { shapeOf, sailForce } from '../src/sail/aero.js';
 import { sunAt, moonAt, lit, height, bearing, when, turnSky, apply, stars } from '../src/sail/heavens.js';
 
 const log = globalThis.print || console.log;
@@ -64,6 +65,16 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
 { const b = bare('fp48'), wx = calm(); wx.flow = [1, 0]; sail(b, wx, 60); check('a boat adrift goes with the current', Math.abs(b.p[0] - 60) < 3 && Math.abs(b.out.sog - 1 / KN) < 0.15 && Math.abs(b.out.cog - 90) < 4, `${b.p[0].toFixed(0)} m in 60 s at 1 m/s`);
   const go = (flow) => { const b = new Boat('fp48', SAILING.fp48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); wx.flow = flow; b.reset({ heading: 270, speed: 3 }); b.c.helm = 'heading'; b.c.target = 270; sail(b, wx, 90); return b.out; };
   const still = go([0, 0]), with_ = go([0, 1]), over = go([0, -1]); check('a current towards the wind freshens it, one away from it eases it', over.tws > still.tws + 1.5 && with_.tws < still.tws - 1.5, `${with_.tws.toFixed(1)}, ${still.tws.toFixed(1)}, ${over.tws.toFixed(1)} kn`); }
+
+// sail controls, trimmed by hand
+{ const go = (id, tws, set) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 315, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: 45 }); sail(b, wx, 40); b.c.autoTrim = false; set(b.c, b); sail(b, wx, 60); return { vmg: b.out.vmg, heel: Math.abs(b.out.heel), load: b.load, twist: b.shape.main.twist }; };
+  const full = (c) => Object.assign(c, { outhaul: 0, backstay: 0, cunningham: 0 }), flat = (c) => Object.assign(c, { outhaul: 1, backstay: 1, cunningham: 1 });
+  const lf = go('catalina25', 6, full), lt = go('catalina25', 6, flat); check('in light air a full sail goes better to windward than a flat one', lf.vmg > lt.vmg * 1.03, `${lf.vmg.toFixed(2)} against ${lt.vmg.toFixed(2)} kn`);
+  const hf = go('catalina25', 21, full), ht = go('catalina25', 21, flat); check('in a blow, outhaul, backstay and Cunningham on make her heel less', ht.heel < hf.heel - 2, `${hf.heel.toFixed(0)} to ${ht.heel.toFixed(0)} deg`);
+  const under = go('fp48', 16, (c) => { c.car = Math.min(c.mainSheet, 28); c.vang = 1; }), down = go('fp48', 16, (c) => { c.car = 0; c.vang = 0; }); check('traveller down with the vang off twists the main open and eases the load', down.twist > under.twist + 5 && down.load < under.load, `twist ${under.twist.toFixed(0)} to ${down.twist.toFixed(0)} deg, load ${under.load.toFixed(2)} to ${down.load.toFixed(2)}`);
+  const vang = go('fp48', 16, (c) => { c.car = 0; c.vang = 1; }); check('the vang holds the leech closed when the traveller is down', vang.twist < down.twist * 0.4, `${vang.twist.toFixed(1)} against ${down.twist.toFixed(1)} deg`);
+  const C = { mainSheet: 20, jibSheet: 12, car: 20, vang: 0.5, outhaul: 0, backstay: 0, cunningham: 0 }, fwd = shapeOf({ ...C, lead: 1 }).jib, aft = shapeOf({ ...C, lead: -1 }).jib; check('headsail cars aft flatten the foot and open the leech; forward does the opposite', aft.twist > 0 && fwd.twist < 0 && aft.depth < fwd.depth);
+  const o = {}, bare0 = sailForce('main', 30, 16, 1, o).luff, cun = sailForce('main', 30, 16, 1, {}, 0, 1); check('a Cunningham pulled on lets the main fill at a smaller angle', cun.luff < bare0, `luff ${bare0.toFixed(2)} to ${cun.luff.toFixed(2)}`); }
 
 // tides, and taking the ground
 { const d = new Tide(0); d.setRange(4); let lo = 9, hi = -9; for (let t = 0; t < 45000; t += 60) { lo = Math.min(lo, d.at(t)); hi = Math.max(hi, d.at(t)); } check('a 4 m tide rises and falls 4 m', Math.abs(hi - lo - 4) < 0.01);

@@ -7,7 +7,7 @@
 
 import { G, KN } from './weather.js';
 import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, foil } from './hydro.js';
-import { KINDS, sailForce, bestTrim, spanFactor } from './aero.js';
+import { shapeOf, KINDS, sailForce, bestTrim, spanFactor } from './aero.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -60,10 +60,12 @@ export class Boat {
     this.q = [0, Math.sin(a), 0, Math.cos(a)];
     this.v = [0, 0, -speed]; this.w = [0, 0, 0];
     this.wheel = 0; this.rudder = 0;
+    this.carMax = this.spec.mono ? 12 : 28;                           // boom angle the traveller can reach with the sheet hard in
     this.boom = 0; this.jib = 0;                                 // degrees off the centreline, + to starboard
     this.c = {                                                   // the controls
       mainUp: 1, reef: 0, headsail: 0, furl: 1,                  // furl: 1 = all out
-      mainSheet: 30, jibSheet: 20, flat: 1, boards: [1, 1], throttle: [0, 0],   // boards wanted, port and starboard: 1 = right down, 0 = up
+      mainSheet: 30, jibSheet: 20, flat: 1, outhaul: 0, backstay: 0, cunningham: 0, vang: 0.4, car: 30, lead: 0,   // sail controls: see shapeOf in aero.js
+      boards: [1, 1], throttle: [0, 0],   // boards wanted, port and starboard: 1 = right down, 0 = up
       autoTrim: true, helm: 'hand', target: heading,             // helm: hand | heading | wind
     };
     this.unfurled = 1; this.hoisted = 1; this.reefNow = 1; this.boards = [1, 1];   // where the boards are now
@@ -240,16 +242,17 @@ export class Boat {
     this.unfurled += clamp(c.furl - this.unfurled, -dt / 7, dt / 5); this.hoisted += clamp(c.mainUp - this.hoisted, -dt / 8, dt / 12);
     this.reefNow += clamp(REEFS[c.reef] - this.reefNow, -dt / 25, dt / 25);
 
-    const parts = [], J = S.headsails[c.headsail];
+    const parts = [], J = S.headsails[c.headsail], shape = (this.shape = shapeOf(c));
     const run = (key, kind, area, ang, sheet, pos) => {
+      const F = shape[key];
       const W = air(...pos(ang)), V2 = W[0] * W[0] + W[1] * W[1], V = Math.sqrt(V2) || 1e-3;
       const b = Math.atan2(-W[0], W[1]) / DEG, awa = Math.abs(b), lee = b > 0 ? -1 : 1;   // leeward: port if the wind is from starboard
       // the sail swings to leeward until the sheet stops it; nearly dead downwind it stays where it is
       const keep = awa > 168 && Math.sign(ang) === -lee && Math.abs(ang) > 20;
       const goal = (keep ? -lee : lee) * Math.min(Math.max(sheet, KINDS[kind].min), awa), speed = 14 * Math.max(V, 1) * dt;
       ang += clamp(goal - ang, -speed, speed);
-      const s = sailForce(kind, awa, keep ? Math.abs(ang) : ang * lee, c.flat, this._s), rec = this.sails[key];
-      rec.side = lee; rec.cl = s.cl; rec.awa = awa; rec.aws = V; rec.alpha = s.alpha;
+      const s = sailForce(kind, awa, keep ? Math.abs(ang) : ang * lee, F.depth, this._s, F.twist, F.entry), rec = this.sails[key];
+      rec.side = lee; rec.cl = s.cl; rec.awa = awa; rec.aws = V; rec.alpha = s.alpha; rec.lift = (rec.lift ?? 1) + ((s.lift ?? 1) - (rec.lift ?? 1)) * Math.min(1, dt * 2);
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
       parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * TUNE.sailCloth, cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
@@ -257,11 +260,11 @@ export class Boat {
     const keep = this.reefNow, M = S.main;
     if (this.hoisted > 0.05) {
       const hi = this.luff * keep * this.hoisted;
-      this.boom = run('main', 'main', M.area * this.hoisted * (0.25 * keep + 0.75 * keep * keep), this.boom, c.mainSheet, (a) =>
-        [Math.sin(a * DEG) * this.foot * 0.38, M.neck[0] + 0.42 * hi - kg, this.lcg - M.neck[1] + Math.cos(a * DEG) * this.foot * 0.38]);
+      this.boom = run('main', 'main', M.area * this.hoisted * (0.25 * keep + 0.75 * keep * keep), this.boom, shape.main.sheet, (a) =>
+        [Math.sin(a * DEG) * this.foot * 0.38, M.neck[0] + 0.42 * hi * (this.sails.main.lift ?? 1) - kg, this.lcg - M.neck[1] + Math.cos(a * DEG) * this.foot * 0.38]);
     }
     if (J && this.unfurled > 0.03) {
-      const f = this.unfurled, y = J.tack[0] + 0.39 * (J.head[0] - J.tack[0]) * (0.4 + 0.6 * f), chord = J.tack[1] - J.clew[1];
+      const f = this.unfurled, y = J.tack[0] + 0.39 * (J.head[0] - J.tack[0]) * (0.4 + 0.6 * f) * (this.sails.jib.lift ?? 1), chord = J.tack[1] - J.clew[1];
       const mid = J.tack[1] + (J.head[1] - J.tack[1]) * 0.36;
       this.jib = run('jib', J.kind, J.area * f, this.jib, c.jibSheet, (a) => [Math.sin(a * DEG) * chord * 0.27 * f, y - kg, this.lcg - mid + Math.cos(a * DEG) * chord * 0.27 * f]);
     }
@@ -325,6 +328,8 @@ export class Boat {
       const ease = clamp((this.press - 1) * 22, 0, 22);
       if (m.awa != null) c.mainSheet += clamp(bestTrim('main', m.awa, S.main.boomMax) + ease - c.mainSheet, -14 * dt, 18 * dt);
       if (J && j.awa != null) c.jibSheet += clamp(bestTrim(J.kind, j.awa) + ease * 0.35 - c.jibSheet, -14 * dt, 18 * dt);
+      // the crew sets the shape to match: flatter with outhaul, backstay and Cunningham as the wind rises, the traveller under the boom, vang on hard when pressed
+      const u = (1 - c.flat) / 0.38; c.outhaul = c.backstay = c.cunningham = clamp(u, 0, 1); c.car = Math.min(c.mainSheet, this.carMax); c.vang = c.mainSheet > this.carMax ? 1 : clamp(0.4 + 0.6 * u, 0, 1); c.lead += clamp(-c.lead, -dt, dt);
       // reef when flattening and easing are not enough, shake it out when there is power to spare
       this.auto.reefT += dt;
       if (this.auto.reefT > 12 && this.strain > 1.05 && c.reef < 3) this._reef(c.reef + 1);

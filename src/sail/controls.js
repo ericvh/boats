@@ -6,7 +6,7 @@ import { settings, changeSettings, heightText } from '../settings.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['view', 'View']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['view', 'View']];
 
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
@@ -60,6 +60,17 @@ export function rows(page, app) {
     { label: 'How the seas run', items: [['Regular', 'regular'], ['Crossing swell', 'crossing'], ['Confused', 'confused']].map(([text, m]) => ({ text, on: wx.mix === m && !wx.flat, act: go(() => wx.setMix(m)) })) },
     ...tide, current,
   ];
+  if (page === 'shape') {
+    const pct = (k) => `${Math.round(c[k] * 100)}%`, tune = (k, d) => go(() => crew.tune(k, d)), F = b.shape || { main: { twist: 0 }, jib: { twist: 0 } }, pull = (label, k, hint) => ({ label: `${label} ${pct(k)}${hint ? `: ${hint}` : ''}`, items: [{ text: 'Ease', act: tune(k, -0.2) }, { text: 'Ease a little', act: tune(k, -0.05) }, { text: 'Pull a little', act: tune(k, 0.05) }, { text: 'Pull on', act: tune(k, 0.2) }] });
+    const lead = c.lead > 0.05 ? `${Math.round(c.lead * 100)}% forward` : c.lead < -0.05 ? `${Math.round(-c.lead * 100)}% aft` : 'in the middle';
+    return [
+      { label: 'Crew', items: [{ text: 'Crew sets it all', on: c.autoTrim, act: go(() => { c.autoTrim = true; }) }, { text: 'I set it', on: !c.autoTrim, act: go(() => { c.autoTrim = false; crew.autoSail = false; }) }] },
+      pull('Outhaul', 'outhaul', 'flattens the foot of the main'), pull(S.mono ? 'Backstay' : 'Backstay, rig tension', 'backstay', 'bends the mast and tightens the forestay'), pull('Cunningham', 'cunningham', 'pulls the draft forward'),
+      pull('Vang', 'vang', `holds the boom down. Main twist ${Math.round(F.main.twist)}° more than usual`),
+      { label: `Traveller: boom ${Math.round(c.car)}° off the centreline with the sheet hard in`, items: [{ text: 'Down 5°', act: tune('car', 5) }, { text: 'Down 1°', act: tune('car', 1) }, { text: 'Up 1°', act: tune('car', -1) }, { text: 'Up 5°', act: tune('car', -5) }, { text: 'Under the boom', act: go(() => crew.tune('car', b.boom ? Math.abs(b.boom) - c.car : 0)) }] },
+      { label: `Headsail cars ${lead}. Headsail twist ${F.jib.twist > 0.5 ? `${Math.round(F.jib.twist)}° open` : F.jib.twist < -0.5 ? `${Math.round(-F.jib.twist)}° closed` : 'as usual'}`, items: [{ text: 'Aft', act: tune('lead', -0.25) }, { text: 'Aft a little', act: tune('lead', -0.05) }, { text: 'Forward a little', act: tune('lead', 0.05) }, { text: 'Forward', act: tune('lead', 0.25) }] },
+    ];
+  }
   if (page === 'sky') {
     const K = app.sky, I = K.is, T = app.tide, h = K.sunHeight, when = h > 6 ? 'day' : h > -0.8 ? (T.time % 86400 + T.zone) % 86400 < 43200 ? 'sunrise' : 'sunset' : h > -12 ? 'twilight' : 'night', up = K.moonHeight > 0;
     const pick = (label, list, is, set) => ({ label, items: list.map(([text, v]) => ({ text, on: is(v), act: go(() => set(v)) })) });

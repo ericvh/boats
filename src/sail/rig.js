@@ -76,11 +76,11 @@ class Sail {
    * angle: degrees off the centreline, + to starboard. side: leeward side. draw: what share of the sail is set
    * (main: hoisted and reefed share of the luff; headsail: unfurled share of the area).
    */
-  update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8 }) {
+  update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8, twist = 0 }) {
     const main = this.kind === 'main', [f, h] = this.luff, { nu, nv } = this, P = this.geometry.attributes.position.array;
     this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
     const roll = main ? 0 : (1 - Math.sqrt(clamp(draw, 0, 1))) * this.foot, light = this.kind === 'gennaker' || this.kind === 'spinnaker';
-    const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60), shake = luff * 0.085 + 0.004 + stall * 0.006;
+    const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60) + twist, shake = luff * 0.085 + 0.004 + stall * 0.006;
     let o = 0;
     for (let j = 0; j <= nv; j++) {
       const q = j / nv, v = main ? 1 - draw + draw * q : q, yl = main ? f[0] + (this.P * draw) * q : mix(f[0], h[0], v), sl = main ? mix(f[1], h[1], q * draw) : mix(f[1], h[1], v);
@@ -126,7 +126,7 @@ export class Rig {
     const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
     model.group.updateMatrixWorld(true);
     this.traveller = spec.mono ? new THREE.Vector3(0, 1.06, -0.07) : deckAt(0, M.clew[1] + 0.35, M.clew[0] - 0.25, 1);
-    const beam = spec.mono ? 1.0 : spec.hull.c;
+    const beam = spec.mono ? 1.0 : spec.hull.c; this.track = spec.mono ? 0.3 : spec.hull.c * 0.75;   // half the length of the traveller track
     this.leads = spec.headsails.map((h) => [-1, 1].map((sd) => {
       const t = h.kind === 'jib' && !spec.mono ? 0.9 : h.kind === 'genoa' && !spec.mono ? 1.75 : beam * (spec.mono ? 0.95 : 1.12), s = h.kind === 'jib' && !spec.mono ? h.clew[1] - 0.25 : Math.max(spec.mono ? 1.9 : 2.2, h.clew[1] - (spec.mono ? 1 : 1.6));
       return deckAt(sd * t, s, h.clew[0] + (spec.mono ? 0.4 : 2.2), spec.hull.deck - 0.1);
@@ -190,24 +190,24 @@ export class Rig {
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
     if (parts.mainStow) parts.mainStow.group.visible = stowed;
     this.main.mesh.visible = up > 0.04;
-    if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: c.flat, wind: aws });
+    if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: boat.shape?.main.depth ?? 1, twist: boat.shape?.main.twist ?? 0, wind: aws });
     const E = M.neck[1] - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -M.neck[1] + Math.cos(a) * d);
     const bulk = (S.mono ? 0.085 : 0.2) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
     this.stack.visible = !stowed;
     onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
-    this.mainSheet.forEach((l, i) => { l.visible = !stowed; onBoom(E * (S.mono ? 1.02 : 0.93), -0.1, _a); _b.copy(this.traveller); _b.x += (i ? 1 : -1) * (S.mono ? 0.02 : 0.5); stretch(l, _a, _b, this.r); });
+    this.mainSheet.forEach((l, i) => { l.visible = !stowed; onBoom(E * (S.mono ? 1.02 : 0.93), -0.1, _a); _b.copy(this.traveller); _b.x += Math.sign(angle) * this.track * clamp(c.car / boat.carMax, 0, 1) + (i ? 1 : -1) * (S.mono ? 0.02 : 0.5); stretch(l, _a, _b, this.r); });
 
     // ---- headsails
     const set = boat.unfurled > 0.03 ? c.headsail : -1;
     this.heads.forEach((s, i) => {
       s.mesh.visible = i === set;
-      if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: c.flat, wind: js.aws ?? aws });
+      if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: boat.shape?.jib.depth ?? 1, twist: boat.shape?.jib.twist ?? 0, wind: js.aws ?? aws });
     });
     for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !(set >= 0 && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
     this.jibSheets.forEach((l, i) => {
       const sd = i ? 1 : -1; l.visible = set >= 0 && sd === js.side; if (!l.visible) return;      // the slack one is left out
       const sail = this.heads[set], h = S.headsails[set]; sail.at(1, clamp((h.clew[0] - h.tack[0]) / (h.head[0] - h.tack[0]), 0.02, 0.3), _a);
-      stretch(l, _a, this.leads[set][i], this.r);
+      _b.copy(this.leads[set][i]); _b.z += (c.lead || 0) * (S.mono ? 0.25 : 0.45) * -1; stretch(l, _a, _b, this.r);
     });
 
     // ---- telltales
