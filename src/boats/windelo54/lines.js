@@ -18,8 +18,7 @@
 import { spline, smooth, clamp } from '../../kit.js';
 
 export const SPEC = {
-  name: 'Windelo 54',
-  layout: 'Yachting, owner’s hull to port, 3 cabins, L-shaped galley',
+  // name and layout: see index.js here and in ../windelo54l/
   loa: 16.24, beam: 7.98, draft: 1.05, draftBoardsDown: 2.35, airDraft: 23.9, displacement: 12800,
 };
 

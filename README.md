@@ -12,7 +12,8 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 |---|---|---|---|
 | `aura51` | Fountaine Pajot Aura 51 | Full Maestro: owner's hull to port, 4 cabins | this file, below |
 | `fp48` | Fountaine Pajot FP48 | Full Maestro: owner's hull to port, 2 doubles to starboard | `src/boats/fp48/NOTES.md` |
-| `windelo54` | Windelo 54 | Yachting, owner's hull to port, 3 cabins | `src/boats/windelo54/NOTES.md` |
+| `windelo54` | Windelo 54, U galley | Yachting, owner's hull to port, 3 cabins, U-shaped galley | `src/boats/windelo54/NOTES.md` |
+| `windelo54l` | Windelo 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/windelo54l/NOTES.md` |
 | `balance502` | Balance 502 | Owner's version, suite to starboard, 3 cabins | `src/boats/balance502/NOTES.md` |
 | `balance464` | Balance 464 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from the 442 plan) | `src/boats/balance464/NOTES.md` |
 | `hh52ocf` | HH52-OCF | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/hh52ocf/NOTES.md` |
@@ -20,7 +21,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `xquisitex54` | Xquisite X54′ E-PLUS | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex54/NOTES.md` |
 | `catalina25` | Catalina 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/catalina25/NOTES.md` |
 
-All nine lie side by side in one row, sterns level, with about 6 m of water
+All ten lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you
 can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
@@ -60,6 +61,69 @@ To avoid the warning, or to use it away from your Mac, open the published copy:
 (`.github/workflows/publish.yml`). It is plain files (`index.html`, `src/`,
 `vendor/`), so any other static web host that serves https works too.
 
+## Sail them
+
+`sail.html` (or **Sail this boat** in the panel) puts the same boats under sail:
+<http://localhost:8790/sail.html>, in a headset or on a desktop. You start at
+the helm with the sails up, an autopilot steering and a crew trimming. Take over
+as much as you like.
+
+| | Meta Quest | Apple Vision Pro | Desktop |
+|---|---|---|---|
+| Steer | Take hold of the wheel or tiller with the grip button; or point at it, hold the trigger and move your hand sideways | Look at the wheel, pinch and move your hand sideways | A D or the left and right arrows |
+| Tack or gybe | A | Menu | Space |
+| Pilot on or off | B | Menu | P |
+| Mainsheet | Right stick up and down | Menu | Up and down arrows |
+| Headsail sheet | Menu | Menu | Z X |
+| Reef | Menu | Menu | R, Shift R |
+| Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
+| Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
+
+The menu also has the choice of sails, wind, gusts, waves, engines, boards, a
+race course and the horizon: *Steady* keeps you upright while the deck heels
+(gentler on the stomach), *Heel with boat* tips you with it. The address takes
+`?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`.
+
+### What the physics does
+
+The boat is a rigid body free to move in all six directions, and every force
+acts where it is made. Nothing is scripted: heel, leeway, weather helm, a
+lifting windward hull and a capsize all come out of the sums.
+
+- **Hulls**: buoyancy from sections of each hull cut by the actual wave surface;
+  wave drag of the catamarans from Michell's thin-ship integral on the model's
+  own hull lines, including the interference between the hulls; ITTC-57 friction.
+- **Keels, daggerboards, rudders**: lifting foils that stall.
+- **Sails**: the lift and drag tables of the Offshore Racing Congress velocity
+  prediction program (2023), with a trim response of this project's own: ease too
+  far and they luff, sheet too hard and they stall.
+- **Wind and sea**: wind stronger aloft, gusts that travel downwind and show as
+  dark patches, and waves from the JONSWAP spectrum. The sea you see is the
+  sea the boat floats on.
+
+Each boat's displacement, waterline, draft, sail areas and engines are in
+`src/sail/specs.js`, every figure marked as published, read off the model or
+estimated. The other constants are shared by all boats, not tuned boat by boat.
+
+### How close is it
+
+`tests/run.sh` sails the boats against eleven speeds reported in published sailing
+tests: 8 of 11 fall inside the reported range, and all are within about 12% of
+the middle of it. The misses: the Aura 51 is fast upwind in 12 knots (6.7 against
+5.7 to 6.3), the Balance 502 slow on a broad reach (8.2 against 8.7 to 9.7), and
+the HH52-OCF slow close reaching (8.7 against 9.2 to 10.5, but that was the
+daggerboard version). Review speeds are themselves rough, and the sails carried
+are not always stated.
+
+Not published, so estimated: centres of gravity, windage, keel chords and
+positions, rudders, and the areas of the Aura's Code 0 and the HH52's reacher.
+Two sail plans are listed for the HH52; the smaller is taken to be the OCF's. No
+sail areas were found for the X54, which carries the X5 Plus sails. There were
+no published test speeds to check the Balance 464 or the X54.
+
+Left out: current, spray, broken gear, and the shore's effect on wind and waves.
+A game for learning and comparing, not a tool for planning a real passage.
+
 ## Getting around
 
 | | Apple Vision Pro | Meta Quest | Desktop |
@@ -93,11 +157,17 @@ not the builder's CAD.
   deck, helm, lounge deck, foredeck, saloon, galley and cabins. From it came:
   the helm well with its bench, wheel pedestal and the two moulded steps up to
   the lounge deck; the lounge deck recessed into the hardtop with a white
-  floor; stainless posts under the hardtop; the tender platform; smoked
-  sliding hatches to the aft cabins; twin skylights; the lower, dark-mullioned
+  floor; stainless posts under the hardtop; the tender platform; twin skylights; the lower, dark-mullioned
   saloon windows with curtains; the nav station in the aft-starboard corner;
   pale teak, dark cabin sole, white hull-side panels with oak rails, and the
   height of the hull windows.
+  The way out to the cockpit (one opening from the galley counter to the helm
+  stairs, its three panels stacked behind the stairs), the smoked one-piece
+  hatches to the aft cabins, the starboard daybed, the aft beam, its bench and
+  the plancha were then corrected from the saloon/cockpit plan and press
+  photographs. The bench length and plancha position are measured from a stern
+  photograph (about ±10 cm): the plan shows a gap between the two, the boat
+  does not have one.
   The boat in that tour is the five-cabin Maestro, so the owner's lounge, desk
   and forward bathroom of the Full Maestro are modelled from the plan alone.
 - **Estimated, not published**: the hull section shape below the deck edge, and
@@ -105,8 +175,8 @@ not the builder's CAD.
   somewhat narrower than the plans suggest); the height of the cabin sole
   relative to the waterline; how deep the berth-head alcoves are under the
   saloon and cockpit seating; headroom in the hull passages beside the saloon.
-- **Not modelled**: keels, rudders and anything below the waterline; doors
-  (doorways are left open); davits, helm bimini, electronics; soft furnishings
+- **Not modelled**: keels, rudders and anything below the waterline; inside
+  doors (doorways are left open); the aft-cabin hatches are shown closed; davits, helm bimini, electronics; soft furnishings
   beyond cushions, curtains and bedding; engine rooms and forepeak lockers.
 - **Finishes** use colours measured from the tour photographs (a patch of
   each surface, corrected for lighting against a white surface in the same
@@ -146,6 +216,15 @@ src/kit.js              modelling toolkit (boxes, lofts, ribbons; merges by mate
 src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
+sail.html               the sailing simulator's page
+src/sail/app.js         the simulator: boat, sea, camera and person put together
+  specs.js                each boat's sailing data, with where it came from
+  boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
+  polars.js               target speeds, made by tests/make-polars.js
+  crew.js                 autopilot commands, tacks, sail changes, advice
+  sea.js, rig.js, chart.js, sound.js       what you see and hear
+  player.js, hud.js, controls.js           hands, instruments, menus
+tests/run.sh            the physics checks
 src/boats/README.md     how a boat is built: contract, rules, method
 src/boats/aura51/       the worked example
   lines.js                dimensions and hull lines

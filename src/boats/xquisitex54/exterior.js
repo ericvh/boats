@@ -94,15 +94,23 @@ function rig(K, M, F) {
   K.box(-0.2, 0.2, 9.76, 10.16, foot[1] - 0.03, foot[1] + 0.04, F.spar);
   // in-boom furler: level, 0.47 m deep, 2.06 to 9.65 m from the stern (render 03)
   const b0 = 9.65, b1 = 2.06, rod = (s, yy, e, r, mat) => K.rod([0, yy, s], [0, yy, e], r, mat, { seg: 20 });
-  for (const yy of [4.605, 4.685, 4.765]) rod(b0, yy, b1, 0.165, F.boom);
-  K.rod([0, 4.66, b0], [0, 4.66, 9.8], 0.05, F.spar);
-  for (const d of [0, 0.004]) K.quad(d ? [[d, 4.92, 9.72], [d, 4.92, 8.6], [d, 6.2, 9.68], [d, 4.93, 8.6]] : [[0, 4.92, 9.72], [0, 6.2, 9.68], [0, 4.93, 8.6], [0, 4.92, 8.6]], F.sail);
-  K.rod([0, 3.4, 9.85], [0, 4.46, 8.35], 0.045, F.spar);                                                                    // rigid vang
+  K.as('boom', () => {
+    for (const yy of [4.605, 4.685, 4.765]) rod(b0, yy, b1, 0.165, F.boom);
+    K.rod([0, 4.66, b0], [0, 4.66, 9.8], 0.05, F.spar);
+  });
+  K.as('mainStow', () => {
+    for (const d of [0, 0.004]) K.quad(d ? [[d, 4.92, 9.72], [d, 4.92, 8.6], [d, 6.2, 9.68], [d, 4.93, 8.6]] : [[0, 4.92, 9.72], [0, 6.2, 9.68], [0, 4.93, 8.6], [0, 4.92, 8.6]], F.sail);
+  });
+  K.as('boom', () => {
+    K.rod([0, 3.4, 9.85], [0, 4.46, 8.35], 0.045, F.spar);                                                                    // rigid vang
+  });
   for (const sd of [-1, 1]) {
     const plateAt = [sd * (Do(8.35) - 0.06), sheer(8.35) + 0.03, 8.35], root = at(13.4), tip = [sd * 1.35, 13.5, root[2] - 0.55];
     K.rod(root, tip, 0.035, F.spar);
     K.rod(plateAt, tip, 0.006, M.steel); K.rod(tip, at(22.6), 0.006, M.steel); K.rod(plateAt, at(13.2), 0.006, M.steel);
-    K.rod([sd * 0.08, 4.46, 2.85], [sd * 0.4, roofY(0.4, 2.95) + 0.05, 2.95], 0.007, M.rope);                             // mainsheet
+    K.as('mainStow', () => {
+      K.rod([sd * 0.08, 4.46, 2.85], [sd * 0.4, roofY(0.4, 2.95) + 0.05, 2.95], 0.007, M.rope);                             // mainsheet
+    });
   }
   K.box(-1.2, 1.2, 2.9, 3.0, roofY(0.6, 2.95), roofY(0.6, 2.95) + 0.07, M.black);                                          // traveller
   // three headsails rolled on their stays, as in renders 02 and 04
@@ -110,7 +118,7 @@ function rig(K, M, F) {
   for (const [s, y0, h, r] of [[14.35, deck + 0.35, 19.6, 0.055], [14.98, deck + 0.4, 20.9, 0.07], [15.85, 1.95, 22.4, 0.05]]) {
     const tack = [0, y0, s], top = at(h), al = (f) => tack.map((v, i) => lerp(v, top[i], f));
     K.rod([0, s > 15.5 ? 1.75 : deck, s + 0.01], tack, 0.012, M.steel); K.rod(tack, top, 0.005, M.steel);
-    K.rod(al(0), al(0.01), r + 0.035, M.black, { seg: 14 }); K.rod(al(0.015), al(0.95), r, F.sail, { seg: 12, r2: r * 0.6 });
+    K.rod(al(0), al(0.01), r + 0.035, M.black, { seg: 14 }); K.as(s < 14.5 ? 'jibStow_jib' : s < 15.5 ? 'jibStow_genoa' : 'jibStow_code65', () => { K.rod(al(0.015), al(0.95), r, F.sail, { seg: 12, r2: r * 0.6 }); });
   }
   for (const sd of [-1, 1]) K.rod([sd * 0.42, 1.7, 15.12], [0, 2.75, 15.45], 0.022, F.spar);
   K.rod([0, 2.75, 15.45], [0, 1.78, 15.9], 0.016, M.steel);

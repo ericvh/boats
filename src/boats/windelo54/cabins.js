@@ -1,29 +1,31 @@
-// Hull accommodation, from the builder's hull plan for the L-shaped galley boat:
+// Hull accommodation, from the builder's hull plans:
 //   port:      owner's cabin, landing with the companionway, office and dressing, bathroom forward
-//   starboard: guest cabin aft, landing with the laundry, separate WC, shower room, guest cabin forward;
-//              its stairs come down 0.96 m further aft than those to port, behind the galley
+//   starboard: guest cabin aft and landing with the laundry (these depend on the galley above them: see
+//              aftcabin.js here and in ../windelo54l/), separate WC, shower room, guest cabin forward
 // u is |t|, the distance from the boat's centreline, so one description serves either side.
 //
 // The hulls run under the nacelle furniture, as on the real boat: the owner's berth head is
-// below the pilot berth, the guest berth head is in a niche below the dining settee, and the
-// separate WC's basin is in a niche below the forward cockpit seat.
+// below the pilot berth, the guest berth runs under the galley or the settee, and the separate WC's
+// basin is in a niche below the forward cockpit seat.
 
 import { Y, tLin, tLinIn, tWing } from './lines.js';
 import { CABIN_AFT } from './hull.js';
 import { range, uniq, flat, walkRect, walk, plank, rect } from './util.js';
-import { STAIR } from './nacelle.js';
 
-const F = Y.hull, BED = Y.bed, LOW = Y.low, MID = Y.mid, FWD = 2.1;
-const A0 = CABIN_AFT + 0.03;   // after end of the cabins
-const [S1, S2] = STAIR.port, S3 = 9.35; // bulkheads either side of the port companionway (S2 to starboard too), and forward of the hull passage
+export const F = Y.hull, BED = Y.bed, LOW = Y.low, MID = Y.mid, FWD = 2.1;
+export const A0 = CABIN_AFT + 0.03;   // after end of the cabins
+export const S1 = 6.25, S2 = 6.97;    // bulkheads either side of the port companionway (S2 to starboard too)
+const S3 = 9.35;                      // bulkhead forward of the hull passage
+const TREADS = [1.65, 1.92, 2.17];    // where the companionway treads start (|t|)
 
-export function buildCabins(K, M, W) {
-  port(K, M, W, tools(K, M, W, -1));
-  starboard(K, M, W, tools(K, M, W, 1));
+/** `V` describes the version: see assemble.js. */
+export function buildCabins(K, M, W, V) {
+  port(K, M, W, tools(K, M, W, -1, V.stairs.port));
+  starboard(K, M, W, tools(K, M, W, 1, V.stairs.stbd), V);
 }
 
-function tools(K, M, W, sd) {
-  const H = K.side(sd), [S1, S2] = sd < 0 ? STAIR.port : STAIR.stbd, sa = S1 + 0.11, sb = S2 - 0.09;
+function tools(K, M, W, sd, stair) {
+  const H = K.side(sd), [S1, S2] = stair.s, sa = S1 + 0.11, sb = S2 - 0.09;
   const t = {
     H, sd,
     /** Visible floor from u out to the hull lining. */
@@ -74,7 +76,7 @@ function tools(K, M, W, sd) {
   };
 
   // ---- companionway: three treads between the saloon sole and the hull sole
-  const rise = (Y.sole - F) / 4, e = [...STAIR.u.map((u) => u), 2.42], [a, b] = [S1 + 0.01, S2 - 0.01];
+  const rise = (Y.sole - F) / 4, e = [...TREADS, 2.42], [a, b] = [S1 + 0.01, S2 - 0.01];
   for (let i = 0; i < 3; i++) {
     const y = Y.sole - rise * (i + 1);
     H.box(e[i] - 0.005, e[i + 1] + 0.02, a, b, y - 0.04, y, W.floor);
@@ -91,16 +93,15 @@ function tools(K, M, W, sd) {
   t.ceil(2.6, S1, S2, MID);
   H.wallU(2.6, S1, S2, MID, Y.sill, -1, W.cabin);
   t.lamp(2.9, (S1 + S2) / 2, MID);
-  t.walk(2.44, sd < 0 ? 3.3 : 3.06, sa, sb);
-  const sr = sd < 0 ? S2 - 0.05 : S1 + 0.05;                              // handrail, clear of the fridge to starboard
-  H.rod([2.46, 0.95, sr], [1.7, 1.95, sr], 0.018, W.trim);
+  t.walk(2.44, stair.landing, sa, sb);
+  H.rod([2.46, 0.95, stair.rail], [1.7, 1.95, stair.rail], 0.018, W.trim); // handrail
   return t;
 }
 
-const mattress = (H, W, u0, u1, s0, s1) => H.rbox(u0, u1, s0, s1, BED + 0.01, BED + 0.2, W.sheet, 0.05);
-const pillow = (H, W, u0, u1, s0, s1) => H.rbox(u0, u1, s0, s1, BED + 0.19, BED + 0.31, W.sheet, 0.055);
+export const mattress = (H, W, u0, u1, s0, s1) => H.rbox(u0, u1, s0, s1, BED + 0.01, BED + 0.2, W.sheet, 0.05);
+export const pillow = (H, W, u0, u1, s0, s1) => H.rbox(u0, u1, s0, s1, BED + 0.19, BED + 0.31, W.sheet, 0.055);
 /** Cushion standing on edge on the mattress. */
-const cushion = (H, u0, u1, s0, s1, mat, h = 0.36) => H.rbox(u0, u1, s0, s1, BED + 0.2, BED + 0.2 + h, mat, 0.055);
+export const cushion = (H, u0, u1, s0, s1, mat, h = 0.36) => H.rbox(u0, u1, s0, s1, BED + 0.2, BED + 0.2 + h, mat, 0.055);
 
 // ------------------------------------------------------------------ owner's hull
 
@@ -187,48 +188,10 @@ function port(K, M, W, T) {
 
 // ------------------------------------------------------------------- guest hull
 
-function starboard(K, M, W, T) {
+function starboard(K, M, W, T, V) {
   const { H } = T;
 
-  // --- after cabin, s 2.87 .. 5.29: berth athwartships, its head in a niche under the dining settee
-  const [A1, A2] = STAIR.stbd, B0 = 1.735, NI = 1.42, BF = 4.37, HL = 4.6; // berth head, niche ceiling, forward side of the berth, hanging locker
-  T.floor(2.3, A0, A1);
-  T.ceil(2.2, A0 + 0.2, A1, LOW);
-  H.ceil(2.2, 2.7, A0, A0 + 0.2, LOW, W.ceiling); T.ceil(2.7, A0, A0 + 0.2, 1.76);
-  H.wallS(A0 + 0.2, 2.7, 3.9, 1.76, LOW, 1, W.cabin); H.wallU(2.7, A0, A0 + 0.2, 1.76, LOW, -1, W.cabin);
-  aftWall(T, M, W, [[B0 - 0.01, BED - 0.1], [B0 - 0.01, NI + 0.005], [2.2, NI + 0.005], [2.2, LOW]]);
-  T.face(B0, A0, HL, BED - 0.1, 1.16, W.walnut); T.face(B0, A0, HL, 1.16, NI + 0.005, W.cabin); H.box(B0, B0 + 0.03, A0, HL, 1.16, 1.172, W.joint);
-  H.ceil(B0 - 0.005, 2.205, A0, HL + 0.005, NI, W.cabin); T.face(2.2, A0, HL + 0.005, NI, LOW, W.cabin);
-  for (const s of [3.3, 4.02]) { H.rod([B0, 1.32, s], [B0 + 0.08, 1.32, s], 0.008, M.black); H.rod([B0 + 0.08, 1.32, s], [B0 + 0.08, 1.31, s - 0.12], 0.014, M.black); }
-  const foot = tLin(2.95, 0.95) - 0.02;
-  flat(K, [[B0 - 0.005, A0], [tLin(A0, BED) - 0.005, A0], [tLin(3.6, BED) - 0.005, 3.6], [tLin(BF, BED) - 0.005, BF], [B0 - 0.005, BF]], BED, W.walnut);
-  H.wallS(BF, 2.22, tLin(BF, 0) - 0.005, F, BED, 1, W.walnut);
-  mattress(H, W, B0 + 0.03, foot, A0 + 0.04, BF - 0.01);
-  pillow(H, W, 1.79, 2.19, 2.99, 3.6); pillow(H, W, 1.79, 2.19, 3.69, 4.3);
-  H.rbox(2.85, 3.45, A0 + 0.03, BF, BED + 0.185, BED + 0.212, W.throw, 0.012);
-  cushion(H, 2.16, 2.3, 3.04, 3.54, W.rust); cushion(H, 2.16, 2.3, 3.74, 4.24, W.rust); cushion(H, 2.31, 2.43, 3.4, 3.9, W.throw, 0.26);
-  // shelf beside the head, hanging locker between it and the stairs
-  H.box(B0 - 0.005, 2.32, BF, HL + 0.01, BED - 0.08, BED + 0.06, W.walnut); H.box(2.28, 2.32, BF, HL + 0.01, F, BED + 0.05, W.walnut);
-  H.wallS(HL, B0 - 0.005, 2.33, BED, LOW, -1, W.walnut); H.box(2.28, 2.33, HL, A1 - 0.005, F, LOW, W.walnut);
-  H.box(2.315, 2.335, 4.945, 4.96, F, LOW, W.trim);
-  // step and seat outboard
-  H.box(3.37, tLin(BF, 0) - 0.01, BF + 0.005, A1 - 0.02, F, 0.4, W.walnut); plank(H, W, rect(3.36, tLin(BF, 0.4) - 0.005, BF + 0.005, 4.7), 0.4, 0.44);
-  H.rbox(3.36, tLin(4.8, 0.4) - 0.01, 4.7, A1 - 0.015, 0.4, 0.49, W.cream, 0.04);
-  T.lamp(2.85, 4.8, LOW); T.lamp(2.6, 3.4, LOW); T.lamp(3.5, 3.4, LOW);
-  T.bulk(A1, [[2.2, F], [2.2, MID + 0.006]], W.cabin, [[2.42, 3.14, 1.82]]);
-  T.walk(2.44, 3.25, 4.47, A1 - 0.08); T.walk(2.54, 3.02, A1 - 0.15, A1 + 0.2);
-
-  // --- landing and on past the galley: deep locker below the worktop, laundry outboard
-  const AW = A2 - 0.01;
-  H.wallS(AW, 2.26, 2.5, F, MID, -1, W.cabin); T.face(2.47, AW, S2, F, MID, W.walnut); H.box(2.46, 2.5, AW - 0.012, AW + 0.03, F, MID, W.trim);
-  H.box(2.465, 2.475, 6.46, 6.475, F, MID, W.trim);
-  T.floor(2.3, A2, S2); T.ceil(2.2, A2, S2, MID); T.lamp(2.85, 6.5, MID);
-  T.ceil(3.6, A1 - 0.01, A1 + 0.5, MID - 0.004);                                                    // closes the joint with the lining
-  const lau = (out, y) => [[3.18 - out, A1 + 0.04], [3.18 - out, 6.3], [3.46 - out, S2 - 0.02], [tLin(S2, y) - 0.01, S2 - 0.02], [tLin(6.1, y) - 0.01, 6.1], [tLin(A1, y) - 0.01, A1 + 0.04]];
-  H.prism(lau(0, 0), F, 0.88, W.walnut); plank(H, W, lau(0.02, 0.9), 0.88, 0.92);
-  H.box(3.17, 3.185, 5.42, 6.04, 0.04, 0.84, W.gloss);                                              // washing machine
-  H.rod([3.18, 0.46, 5.73], [3.155, 0.46, 5.73], 0.2, M.steel, { seg: 28 }); H.rod([3.16, 0.46, 5.73], [3.145, 0.46, 5.73], 0.155, M.appliance, { seg: 28 });
-  walk(K, [[2.57, A2 - 0.12], [3.06, A2 - 0.12], [3.06, 6.35], [3.2, 6.7], [3.2, 7.1], [2.76, 7.1], [2.74, 6.88], [2.57, 6.85]], F);
+  V.afterCabin(K, M, W, T);                                              // and the landing, forward to S2
   T.bulk(S2, [[2.27, F], [2.27, MID]], W.cabin, [[2.64, 3.34, 1.86]]);
 
   // --- passage outboard of the daggerboard case, s 6.97 .. 9.35
@@ -296,7 +259,7 @@ function starboard(K, M, W, T) {
 const mix = ([u, s], y) => [u, y, s];
 
 /** After bulkhead of either hull, with the window that looks out over the transom. */
-function aftWall(T, M, W, inner) {
+export function aftWall(T, M, W, inner) {
   const { H } = T, top = LOW, win = [[2.95, 1.28], [3.5, 1.28], [3.5, 1.66], [2.95, 1.66]];
   const pts = [...inner];
   for (let i = 8; i >= 0; i--) { const y = inner[0][1] + ((top - inner[0][1]) * i) / 8; pts.push([tLin(A0, y) + 0.03, y]); }

@@ -206,9 +206,11 @@ function helm(K, M, cush) {
   K.rbox(1.85, 2.88, 4.93, 5.12, f, f + 0.82, M.gel, 0.05);
   K.quad([[1.95, f + 0.82, 4.95], [2.8, f + 0.82, 4.95], [2.8, f + 1.0, 5.1], [1.95, f + 1.0, 5.1]], M.gel2);
   K.quad([[2.0, f + 0.84, 4.958], [2.42, f + 0.84, 4.958], [2.42, f + 0.985, 5.08], [2.0, f + 0.985, 5.08]], M.darkGlass, { face: [0, 0.5, 1] });
-  K.add(new THREE.TorusGeometry(0.4, 0.018, 8, 36).translate(2.28, f + 0.78, -4.8), M.black);
-  K.rod([2.28, f + 0.78, 4.8], [2.28, f + 0.76, 4.95], 0.03, M.steel);
-  for (const a of [0, 2.094, 4.189]) K.rod([2.28, f + 0.78, 4.8], [2.28 + 0.4 * Math.sin(a), f + 0.78 + 0.4 * Math.cos(a), 4.8], 0.011, M.steel);
+  K.as('wheel', () => {
+    K.add(new THREE.TorusGeometry(0.4, 0.018, 8, 36).translate(2.28, f + 0.78, -4.8), M.black);
+    K.rod([2.28, f + 0.78, 4.8], [2.28, f + 0.76, 4.95], 0.03, M.steel);
+    for (const a of [0, 2.094, 4.189]) K.rod([2.28, f + 0.78, 4.8], [2.28 + 0.4 * Math.sin(a), f + 0.78 + 0.4 * Math.cos(a), 4.8], 0.011, M.steel);
+  }, { at: [2.28, f + 0.78, 4.8], r: 0.4 });
   K.box(2.66, 2.78, 4.88, 4.94, f + 0.62, f + 0.8, M.black);                           // engine controls
   K.box(1.95, 2.85, 5.12, 5.76, f, f + 0.5, M.gel); K.box(2.02, 2.78, 5.2, 5.7, f + 0.5, f + 0.505, M.black);
   K.box(1.2, 2.95, 5.74, 5.8, f, Y.roof + 0.02, M.gel);                                 // forward wall of the helm well
@@ -341,20 +343,30 @@ function rig(K, M) {
   K.rod(foot, head, 0.14, M.alu, { seg: 18, r2: 0.1 });
   K.box(-0.2, 0.2, 9.08, 9.48, Y.roof, Y.roof + 0.05, M.alu);
   const neck = [0, 4.37, 9.08], clew = [0, 5.05, 1.8];
-  K.rod(neck, clew, 0.12, M.gel, { seg: 14 });                                          // boom
-  K.rod([0, 4.66, 8.95], [0, 5.28, 2.1], 0.2, M.canvas, { seg: 14, r2: 0.13 });         // mainsail stowed in its taupe bag
+  K.as('boom', () => {
+    K.rod(neck, clew, 0.12, M.gel, { seg: 14 });                                          // boom
+  });
+  K.as('mainStow', () => {
+    K.rod([0, 4.66, 8.95], [0, 5.28, 2.1], 0.2, M.canvas, { seg: 14, r2: 0.13 });         // mainsail stowed in its taupe bag
+  });
   for (const sd of [-1, 1]) {
     const chain = [sd * 3.9, sheer(7.1) + 0.06, 7.1];
     for (const h of [9.8, 15.2]) K.rod(at(h), [sd * 1.2, h + 0.05, at(h)[2] - 0.7], 0.032, M.alu);   // swept spreaders
     K.rod(chain, at(20.3), 0.006, M.steel); K.rod(chain, at(9.8), 0.006, M.steel);       // cap and lower shrouds
-    K.rod([sd * 0.38, 5.35, 2.5], at(13), 0.004, M.sail); K.rod([sd * 0.38, 5.05, 5.4], at(13), 0.004, M.sail); // lazy jacks
+    K.as('mainStow', () => {
+      K.rod([sd * 0.38, 5.35, 2.5], at(13), 0.004, M.sail); K.rod([sd * 0.38, 5.05, 5.4], at(13), 0.004, M.sail); // lazy jacks
+    });
   }
   const tack = [0, sheer(14.07) + 0.1, 14.12], hound = at(20.5);
   K.rod(tack, hound, 0.006, M.steel);
   const along = (f) => tack.map((v, i) => v + (hound[i] - v) * f);
-  K.rod(along(0.05), along(0.94), 0.07, M.sail, { seg: 12 });                            // genoa rolled on the forestay
+  K.as('jibStow', () => {
+    K.rod(along(0.05), along(0.94), 0.07, M.sail, { seg: 12 });                            // genoa rolled on the forestay
+  });
   K.rod(along(0.035), along(0.05), 0.1, M.black, { seg: 12 });
-  for (const t of [-0.04, 0.04]) K.rod([t, 4.98, 1.95], [t, Y.top + 0.17, 1.8], 0.008, M.sail);      // mainsheet
+  K.as('mainStow', () => {
+    for (const t of [-0.04, 0.04]) K.rod([t, 4.98, 1.95], [t, Y.top + 0.17, 1.8], 0.008, M.sail);      // mainsheet
+  });
 }
 
 

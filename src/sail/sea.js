@@ -1,0 +1,249 @@
+// The sea: the same fourteen waves the physics floats the boat on, drawn on a disc that stays
+// centred on the boat, plus gusts, whitecaps, the boat's wake and a mask that keeps water out of the hulls.
+//
+// The scene's origin travels with the boat (so a long sail never runs out of number precision); the
+// place in the world comes in as wave phases and texture offsets worked out here in double precision.
+
+import * as THREE from 'three';
+import { NOISE, NOISE_N, GUST_TILE, KN } from './weather.js';
+
+const N = 14, TAU = Math.PI * 2;
+const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
+const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
+const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
+export const DRY = 4;                     // hull map value where there is nothing overhead
+
+const VERT = /* glsl */ `
+  precision highp float;
+  uniform vec4 uWaves[${N}];      // kx, kz, amplitude, phase here and now
+  uniform float uSpacing;
+  varying vec3 vPos;
+  varying vec3 vWave;             // height, slope x, slope z
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    float r = length(w.xz), gap = max(0.3, r * uSpacing), h = 0.0;
+    vec2 g = vec2(0.0);
+    for (int i = 0; i < ${N}; i++) {
+      vec4 c = uWaves[i];
+      float f = smoothstep(2.2, 4.5, 6.2832 / length(c.xy) / gap);   // drop waves too short for the mesh here
+      float p = dot(c.xy, w.xz) + c.w, a = c.z * f;
+      h += a * cos(p);
+      g -= c.xy * (a * sin(p));
+    }
+    w.y += h;
+    vPos = w.xyz; vWave = vec3(h, g);
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+
+const FRAG = /* glsl */ `
+  precision highp float;
+  uniform vec3 uSun, uDeep, uSky, uHorizon;
+  uniform vec2 uRip[3], uGustAt[2], uWakeAt;
+  uniform float uRough, uSigma, uCaps, uGust, uDeck;
+  uniform mat4 uToBoat;
+  uniform sampler2D uRipple, uNoise, uWake, uHull;
+  varying vec3 vPos;
+  varying vec3 vWave;
+  void main() {
+    // inside a hull or a cabin? then there is no water here
+    vec4 b = uToBoat * vec4(vPos, 1.0);
+    vec2 m = vec2((b.x - ${MAP.t0.toFixed(1)}) / ${MAP.w.toFixed(1)}, (-b.z - ${MAP.s0.toFixed(1)}) / ${MAP.h.toFixed(1)});
+    float shade = 1.0;
+    if (m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) {
+      float low = texture2D(uHull, m).r;
+      if (b.y > low && b.y < uDeck) discard;
+      shade = mix(0.42, 1.0, smoothstep(1.2, 3.6, low));              // dark under the bridgedeck
+    }
+    float dist = length(cameraPosition - vPos);
+    vec2 gp = vPos.xz / ${GUST_TILE.toFixed(1)};
+    float gust = texture2D(uNoise, gp + uGustAt[0]).r * 0.8 + texture2D(uNoise, gp * 3.1 + uGustAt[1]).r * 0.45;   // as in weather.js
+    vec4 r0 = texture2D(uRipple, vPos.xz / ${RIPPLE[0].toFixed(1)} + uRip[0]);
+    vec4 r1 = texture2D(uRipple, vPos.zx / ${RIPPLE[1].toFixed(1)} + uRip[1]);
+    vec4 r2 = texture2D(uRipple, vPos.xz / ${RIPPLE[2].toFixed(1)} + uRip[2]);
+    float rough = uRough * clamp(1.0 + uGust * gust * 0.55, 0.45, 2.0);
+    vec2 rip = ((r0.xy - 0.5) * 0.62 + (r1.yx - 0.5) * 0.6 + (r2.xy - 0.5) * 0.5) * 6.0 * rough;
+    vec2 g = vWave.yz + rip;
+
+    // foam: whitecaps on the crests, and the wake
+    float wakeNear = 1.0 - smoothstep(36.0, 52.0, length(vPos.xz));
+    float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0;
+    float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
+    float caps = uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);
+    float cover = clamp(wake + caps, 0.0, 1.0);
+    float lace = r0.z * 0.62 + texture2D(uRipple, vPos.zx / 2.3 + uRip[0].yx).z * 0.38;
+    float foam = cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12);
+    g *= 1.0 - 0.35 * wake;
+
+    vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(cameraPosition - vPos);
+    float c = max(dot(n, v), 0.0), s = rough * (0.4 + smoothstep(20.0, 400.0, dist));
+    float fres = 0.02 + 0.98 * pow(1.0 - c, 5.0 * exp(-2.69 * s)) / (1.0 + 22.7 * pow(s, 1.5));
+    vec3 r = reflect(-v, n);
+    r.y = abs(r.y);
+    vec3 sky = mix(uHorizon, uSky, pow(r.y, 0.45)) * mix(1.0, shade, 0.85);
+    float sd = max(dot(r, uSun), 0.0);
+    float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
+    vec3 body = uDeep * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uSun) + 0.6, 0.0));
+    vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * vec3(1.0, 0.95, 0.85);
+    col = mix(col, vec3(0.86, 0.9, 0.92) * mix(0.6, 1.0, shade) * (0.82 + 0.18 * n.y), foam * 0.92);
+    col = mix(col, uHorizon, smoothstep(700.0, 2700.0, dist));
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/** Tileable ripples: slopes in r and g (unit variance, 3 sigma each way), a lacy foam pattern in b. */
+function rippleTexture(n = 256) {
+  const r = rng(4), sx = new Float32Array(n * n), sz = new Float32Array(n * n), foam = new Float32Array(n * n);
+  for (let w = 0; w < 46; w++) {
+    const kx = Math.round((r() - 0.5) * 34), kz = Math.round((r() - 0.5) * 34), k = Math.hypot(kx, kz); if (k < 3) continue;
+    const a = 1 / Math.pow(k, 1.15), p = r() * TAU;
+    const cx = Array.from({ length: n }, (_, i) => (TAU * kx * i) / n + p), cz = Array.from({ length: n }, (_, j) => (TAU * kz * j) / n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const s = Math.sin(cx[i] + cz[j]) * a; sx[j * n + i] += kx * s; sz[j * n + i] += kz * s; }
+  }
+  // foam: distance to the nearest of a scatter of points (wrapping), which gives a net of cells
+  const cells = 15, pts = Array.from({ length: cells * cells }, () => [r(), r()]);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = (i / n) * cells, v = (j / n) * cells, a = Math.floor(u), b = Math.floor(v); let d1 = 9, d2 = 9;
+    for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
+      const c = pts[((b + q + cells) % cells) * cells + ((a + p + cells) % cells)], d = Math.hypot(a + p + c[0] - u, b + q + c[1] - v);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    foam[j * n + i] = 1 - Math.min(1, (d2 - d1) * 1.7);
+  }
+  const rms = (a) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length), kx = 1 / rms(sx), kz = 1 / rms(sz);
+  const data = new Uint8Array(n * n * 4), to = (x) => Math.max(0, Math.min(255, Math.round((x / 6 + 0.5) * 255)));
+  for (let i = 0; i < n * n; i++) { data[i * 4] = to(sx[i] * kx); data[i * 4 + 1] = to(sz[i] * kz); data[i * 4 + 2] = Math.round(foam[i] * 255); data[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(data, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+/** The physics' own gust table, so the dark patches on the water are the gusts the sails will feel. */
+function gustTexture() {
+  const n = NOISE_N, data = new Uint16Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) data[j * n + i] = THREE.DataUtils.toHalfFloat(NOISE[i * n + j]);
+  const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.HalfFloatType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+
+/** Disc whose rings widen in step with their distance, so triangles look the same size everywhere. */
+function disc(around, inner, outer) {
+  const step = TAU / around, ratio = 1 + step * 0.95, pos = [0, 0, 0], idx = []; let r = inner, rings = 0;
+  while (r < outer) { for (let i = 0; i < around; i++) pos.push(r * Math.cos(i * step), 0, r * Math.sin(i * step)); rings++; r = Math.max(r * ratio, r + 0.3); }
+  for (let i = 0; i < around; i++) idx.push(0, 1 + ((i + 1) % around), 1 + i);
+  for (let k = 0; k < rings - 1; k++) for (let i = 0; i < around; i++) {
+    const a = 1 + k * around + i, b = 1 + k * around + ((i + 1) % around); idx.push(a, b, a + around, b, b + around, a + around);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), outer);
+  return { geometry: g, spacing: step };
+}
+
+/** Lowest surface of the boat over each spot of its plan: water above that is inside the boat. */
+export function hullMap(group, skip) {
+  const { t0, s0, w, h, nx, ny } = MAP, low = new Float32Array(nx * ny).fill(DRY), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  group.traverse((m) => {
+    if (!m.isMesh || skip.has(m) || m.material.transparent || m.material.alphaTest) return;
+    const p = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : p.count;
+    for (let i = 0; i < n; i += 3) {
+      const q = (v, k) => { v.fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k); return v; }; q(A, 0); q(B, 1); q(C, 2);
+      if (Math.min(A.y, B.y, C.y) > DRY) continue;
+      const ax = ((A.x - t0) / w) * nx - 0.5, ay = ((-A.z - s0) / h) * ny - 0.5, bx = ((B.x - t0) / w) * nx - 0.5, by = ((-B.z - s0) / h) * ny - 0.5, cx = ((C.x - t0) / w) * nx - 0.5, cy = ((-C.z - s0) / h) * ny - 0.5;
+      const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(det) < 1e-7) continue;
+      const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), x1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))), y1 = Math.min(ny - 1, Math.floor(Math.max(ay, by, cy)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
+        const z = u * A.y + v * B.y + (1 - u - v) * C.y, o = y * nx + x; if (z < low[o]) low[o] = z;
+      }
+    }
+  });
+  // take the highest of each spot's neighbours, so the dry patch ends just inside the skin
+  const data = new Uint16Array(nx * ny);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    let v = -9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; v = Math.max(v, X < 0 || Y < 0 || X >= nx || Y >= ny ? DRY : low[Y * nx + X]); }
+    data[y * nx + x] = THREE.DataUtils.toHalfFloat(v);
+  }
+  const tex = new THREE.DataTexture(data, nx, ny, THREE.RedFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  return tex;
+}
+
+export class Sea {
+  constructor(env, light) { // light: fewer triangles, for standalone headsets
+    const look = env.ocean.material.uniforms, { geometry, spacing } = disc(light ? 144 : 224, 0.6, 3100);
+    const none = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(DRY)]), 1, 1, THREE.RedFormat, THREE.HalfFloatType); none.needsUpdate = true;
+    this.wake = new THREE.WebGLRenderTarget(WAKE_PX, WAKE_PX, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.u = {
+      uSun: look.uSun, uDeep: look.uDeep, uSky: look.uSky, uHorizon: look.uHorizon, uSpacing: { value: spacing },
+      uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
+      uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
+      uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
+      uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none },
+    };
+    this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u }));
+    this.mesh.name = 'sea'; this.mesh.frustumCulled = false;
+    this.slide = RIPPLE.map(() => [0, 0]);
+    this._wakePass();
+  }
+
+  // Foam is kept in a map fixed to the world that wraps round every WAKE_SIZE metres. Each frame the
+  // old foam fades a little and the hulls, rudders and bows stamp in new foam.
+  _wakePass() {
+    const fade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(0.,0.,0.,k);}',
+      uniforms: { k: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor,
+    }));
+    const n = 64, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('dab', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    const dabs = new THREE.Points(g, new THREE.ShaderMaterial({
+      vertexShader: 'attribute vec2 dab;varying float a;void main(){a=dab.y;gl_PointSize=dab.x;gl_Position=vec4(position.xy*2.-1.,0.,1.);}',
+      fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(a*smoothstep(1.,.1,d));}',
+      depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    }));
+    fade.frustumCulled = dabs.frustumCulled = false; fade.renderOrder = 0; dabs.renderOrder = 1;
+    this.pass = { scene: new THREE.Scene(), camera: new THREE.Camera(), fade, dabs };
+    this.pass.scene.add(fade, dabs);
+  }
+
+  /** stamps: [world x, world z, width in metres, strength 0..1] */
+  drawWake(renderer, stamps, dt) {
+    const { scene, camera, fade, dabs } = this.pass, P = dabs.geometry.attributes.position, D = dabs.geometry.attributes.dab; let n = 0;
+    fade.material.uniforms.k.value = Math.exp(-dt / 5.5);
+    for (const [x, z, w, a] of stamps) {
+      if (a <= 0.001) continue;
+      const u = ((x / WAKE_SIZE) % 1 + 1) % 1, v = ((z / WAKE_SIZE) % 1 + 1) % 1;
+      if (n < P.count) { P.setXYZ(n, u, v, 0); D.setXY(n, (w / WAKE_SIZE) * WAKE_PX, a); n++; }
+    }
+    dabs.geometry.setDrawRange(0, n); P.needsUpdate = D.needsUpdate = true;
+    const xr = renderer.xr.enabled, target = renderer.getRenderTarget(), clear = renderer.autoClear;
+    renderer.xr.enabled = false; renderer.autoClear = false;
+    renderer.setRenderTarget(this.wake); renderer.render(scene, camera);
+    renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.autoClear = clear;
+  }
+
+  setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
+
+  /** ox, oz: where the scene's origin is in the world. toBoat: scene to boat coordinates. */
+  update(wx, ox, oz, toBoat, dt) {
+    const u = this.u, mod = (x) => x - Math.floor(x);
+    wx.waves.forEach((c, i) => u.uWaves.value[i].set(c.kx, c.kz, c.a, (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU));
+    const d = ((wx.from + 180) * Math.PI) / 180, dx = Math.sin(d), dz = -Math.cos(d);
+    RIPPLE.forEach((tile, i) => { // ripples run downwind at about the speed waves of their size do
+      const v = [0.55, 0.95, 1.7][i], s = this.slide[i]; s[0] += dx * v * dt; s[1] += dz * v * dt;
+      const a = (ox - s[0]) / tile, b = (oz - s[1]) / tile; u.uRip.value[i].set(mod(i === 1 ? b : a), mod(i === 1 ? a : b));
+    });
+    const gx = (ox - wx.drift[0]) / GUST_TILE, gz = (oz - wx.drift[1]) / GUST_TILE, half = 0.5 / NOISE_N;
+    u.uGustAt.value[0].set(mod(gx + half), mod(gz + half)); u.uGustAt.value[1].set(mod(gx * 3.1 + 0.37 + half), mod(gz * 3.1 + 0.71 + half));
+    u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE));
+    const U = wx.tws;
+    u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust;
+    u.uCaps.value = wx.flat ? 0 : Math.max(0, Math.min(1, (U / KN - 10) / 20));
+    u.uToBoat.value.copy(toBoat);
+  }
+}

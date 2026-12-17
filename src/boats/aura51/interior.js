@@ -12,7 +12,7 @@
 // beneath the galley counter and sideboard.
 
 import { Y, sheer, tLin } from './lines.js';
-import { range } from './hull.js';
+import { range, ENTRY } from './hull.js';
 import { pillow } from './soft.js';
 
 const SOLE = Y.hullSole;
@@ -60,7 +60,7 @@ function saloon(K, M) {
   K.box(-1.99, -1.63, 6.44, 6.69, top + 0.004, top + 0.006, M.appliance);
   K.pipe([[-2.12, top, 6.42], [-2.12, top + 0.3, 6.42], [-1.92, top + 0.3, 6.42], [-1.92, top + 0.22, 6.42]], 0.012, M.steel);
   K.quad([[-1.495, y + 0.18, 6.92], [-1.495, y + 0.18, 7.48], [-1.495, y + 0.78, 7.48], [-1.495, y + 0.78, 6.92]], M.steel, { face: [1, 0, 0] });
-  // island by the door (the serving window opens onto the cockpit behind the cook)
+  // island in the middle of the opening to the cockpit, which runs on over the end of the counter
   K.box(-0.8, -0.2, 5.82, 7.15, y, top - 0.04, M.oak);
   K.rbox(-0.84, -0.16, 5.8, 7.2, top - 0.04, top, M.counter, 0.018);
   K.rod([-0.5, top, 6.05], [-0.5, top + 0.004, 6.05], 0.09, M.liner, { seg: 20 });   // waste chute lid
@@ -191,17 +191,27 @@ function tools(K, M, sd) {
   return t;
 }
 
-/** Steps and doorway from an aft cabin up to the aft deck, under the smoked sliding hatch. */
+/** Steps from an aft cabin up to the aft deck, under the smoked L-shaped hatch. */
 function aftEntrance(K, M, T, s1) {
-  const H = T.H, rise = (Y.sole - SOLE) / 5;
+  const H = T.H, sd = H.sd, rise = (Y.sole - SOLE) / 5;
   for (let i = 0; i < 4; i++) {
     H.box(2.28, 2.82, 2.47, 3.35 - 0.19 * i, SOLE + rise * i, SOLE + rise * (i + 1), M.oak);
     // (shown but not walkable: there is no standing headroom on these steps under the closed hatch)
     H.floor(2.28, 2.82, 3.35 - 0.19 * (i + 1), 3.35 - 0.19 * i, SOLE + rise * (i + 1) + 0.002, M.sole, { walk: false });
   }
-  T.bulk(2.47, [[2.26, SOLE], [2.26, BED], [2.08, BED], [2.08, ceilY(2.47)]], M.oak2, [[2.3, 2.8, 1.8, Y.sole + 0.04]]);
+  const { u0, u1, s1: sH, sill } = ENTRY, yS = Y.sole + sill, top = ceilY(2.47);
+  // aft bulkhead in two leaves and a sill, so that the companionway is open right up through the deck
+  H.sheet(2.47, [[2.26, SOLE], [2.26, BED], [2.08, BED], [2.08, top], [u0, top], [u0, yS], [u1, yS], [u1, SOLE]], M.oak2);
+  T.bulk(2.47, [[u1, SOLE], [u1, top]], M.oak2);
   T.floor(2.26, 2.47, s1);
-  T.ceil(2.08, 2.47, s1);
+  K.band([2.47, 3.0, sH].map((s) => [sd * 2.08, ceilY(s), s]), [2.47, 3.0, sH].map((s) => [sd * u0, ceilY(s), s]), M.liner, { face: [0, -1, 0] });
+  T.ceil(u1, 2.47, sH);
+  T.ceil(2.08, sH, s1);
+  // white trunk between the deckhead and the deck
+  for (const [u, dir] of [[u0, 1], [u1, -1]]) {
+    K.band([2.45, 3.0, sH].map((s) => [sd * u, ceilY(s), s]), [2.45, 3.0, sH].map((s) => [sd * u, sheer(s), s]), M.liner, { face: [sd * dir, 0, 0] });
+  }
+  H.wallS(sH, u0, u1, ceilY(sH), sheer(sH), -1, M.liner);
   T.wall(2.26, 2.47, s1, SOLE, BED, 1, M.oak);
 }
 

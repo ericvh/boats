@@ -1,0 +1,53 @@
+// Every control of the simulator, described once. The desktop panel and the in-headset menu both draw from this list.
+// A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force.
+
+import { REEFS, wrap } from './boat.js';
+
+const near = (a, b, tol) => Math.abs(a - b) < tol;
+
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['weather', 'Weather'], ['boat', 'Boat'], ['view', 'View']];
+
+export function rows(page, app) {
+  const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
+  if (page === 'sail') {
+    const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
+    return [
+      { label: 'Helm', items: [
+        { text: 'I steer', on: c.helm === 'hand', act: go(() => crew.hand()) },
+        { text: 'Pilot: course', on: c.helm === 'heading', act: go(() => crew.holdCourse()) },
+        { text: 'Pilot: wind', on: c.helm === 'wind', act: go(() => crew.holdWind()) },
+      ] },
+      { label: c.helm === 'heading' ? `Course ${Math.round(c.target)}°` : c.helm === 'wind' ? `Wind angle ${Math.round(Math.abs(c.target))}°` : 'Adjust', items: [-10, -2, 2, 10].map((d) => ({ text: `${d > 0 ? '+' : '−'}${Math.abs(d)}°`, act: go(() => crew.nudge(d)) })) },
+      { items: [{ text: twa < 90 ? 'Tack' : 'Gybe', big: true, act: go(() => crew.turn()) }] },
+      { label: 'Point of sail', items: [['Upwind', up], ['Reach', 90], ['Broad reach', 125], ['Downwind', down]].map(([text, a]) => ({ text, on: held != null && near(held, a, 1), act: steer(a) })) },
+      { label: 'Engines', items: [['Astern', -0.5], ['Stop', 0], ['Half', 0.5], ['Full', 1]].map(([text, t]) => ({ text, on: near(c.throttle[0], t, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = t; }) })) },
+    ];
+  }
+  if (page === 'trim') {
+    const sheet = (k, d) => go(() => crew.sheet(k, d)), list = [
+      { label: 'Crew', items: [{ text: 'Crew trims', on: c.autoTrim, act: go(() => { c.autoTrim = true; }) }, { text: 'I trim', on: !c.autoTrim, act: go(() => { c.autoTrim = false; crew.autoSail = false; }) }] },
+      { label: `Main ${Math.round(Math.abs(b.boom))}°`, items: [{ text: 'Sheet in', act: sheet('mainSheet', -3) }, { text: 'Ease', act: sheet('mainSheet', 3) }, { text: 'Flatter', act: go(() => crew.flat(-0.08)) }, { text: 'Fuller', act: go(() => crew.flat(0.08)) }] },
+      { label: `Headsail ${Math.round(Math.abs(b.jib))}°`, items: [{ text: 'Sheet in', act: sheet('jibSheet', -2) }, { text: 'Ease', act: sheet('jibSheet', 2) }] },
+      { label: 'Mainsail', items: [{ text: c.mainUp ? 'Lower' : 'Hoist', act: go(() => { c.mainUp = c.mainUp ? 0 : 1; }) }, ...REEFS.map((_, i) => ({ text: i ? `Reef ${i}` : 'Full', on: c.reef === i, act: go(() => crew.reef(i)) }))] },
+      { label: 'Headsail', items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => { crew.autoSail = true; }) }, { text: 'None', on: crew.want < 0, act: go(() => crew.set(-1)) }] },
+      { items: S.headsails.map((h, i) => ({ text: `${h.name} ${Math.round(h.area)} m²`, on: crew.want === i, act: go(() => crew.set(i)) })) },
+    ];
+    if (S.keel.draftUp) list.push({ label: S.mono ? 'Swing keel' : 'Daggerboards', items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: near(c.boards, v, 0.01), act: go(() => { c.boards = v; }) })) });
+    return list;
+  }
+  if (page === 'weather') return [
+    { label: 'Wind, knots', items: [5, 8, 12, 16, 20, 25, 32].map((k) => ({ text: `${k}`, on: near(wx.tws / 0.514444, k, 0.5), act: go(() => app.setWind(k)) })) },
+    { label: `From ${Math.round((wx.from + 360) % 360)}°`, items: [['N', 0], ['E', 90], ['S', 180], ['W', 270], ['−15°', null, -15], ['+15°', null, 15]].map(([text, a, d]) => ({ text, on: a != null && near(wrap(wx.from - a), 0, 1), act: go(() => app.setWind(null, a ?? (wx.from + d + 360) % 360)) })) },
+    { label: 'Gusts', items: [['None', 0], ['Some', 0.5], ['Squally', 1.1]].map(([text, g]) => ({ text, on: near(wx.gust, g, 0.01), act: go(() => { wx.gust = g; }) })) },
+    { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && wx.sea === s : wx.flat, act: go(() => { wx.flat = !s; if (s) wx.sea = s; }) })) },
+  ];
+  if (page === 'boat') return app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] }));
+  const P = app.player, C = app.chart.course, places = app.model.places, out = [
+    { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
+    { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
+    { label: 'When I let go of the helm', items: [{ text: 'Pilot takes over', on: crew.mate, act: go(() => { crew.mate = true; }) }, { text: 'Wheel stays put', on: !crew.mate, act: go(() => { crew.mate = false; }) }] },
+    { label: 'View', items: [{ text: 'Turn left', act: go(() => P.turn(-30)) }, { text: 'Turn right', act: go(() => P.turn(30)) }, { text: 'Sound', on: app.sound.on, act: go(() => app.sound.toggle()) }, { text: 'Start again', act: go(() => app.restart()) }] },
+  ];
+  for (let i = 0; i < places.length; i += 4) out.push({ label: i ? '' : 'Go to', items: places.slice(i, i + 4).map((p) => ({ text: p.label, on: P.place === p.id, act: go(() => P.goTo(p.id)) })) });
+  return out;
+}

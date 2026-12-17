@@ -1,0 +1,70 @@
+// The sailing area: islands to steer by (and run aground on) and a race course laid to suit the wind.
+// World coordinates: x east, z south, metres, with the boat starting at 0, 0.
+
+import * as THREE from 'three';
+
+const DEG = Math.PI / 180;
+const SHELVE = 1 / 11;                                    // slope of the bottom off the beaches
+const ISLANDS = [
+  { x: -1250, z: -1500, r: 330, h: 74, a: 0.7 }, { x: 1750, z: -700, r: 420, h: 96, a: 2.1 },
+  { x: 1050, z: 1500, r: 210, h: 38, a: 4.4 }, { x: -1700, z: 900, r: 260, h: 52, a: 5.2 }, { x: 250, z: -2500, r: 520, h: 120, a: 3.3 },
+];
+const shore = (o, th) => o.r * (1 + 0.2 * Math.sin(2 * th + o.a) + 0.1 * Math.sin(3 * th + 2 * o.a) + 0.05 * Math.sin(7 * th + o.a * 3));
+const rough = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) * 0.5 + Math.sin(x * 0.053 + z * 0.041) * 0.3 + Math.cos(x * 0.11 - z * 0.093) * 0.16;
+
+/** Water depth at a place (no bottom to speak of away from the islands). */
+export function depthAt(x, z) {
+  let d = 40;
+  for (const o of ISLANDS) { const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz); if (r < o.r * 2.6) d = Math.min(d, (r - shore(o, Math.atan2(dz, dx))) * SHELVE); }
+  return d;
+}
+
+export class Chart {
+  constructor() {
+    this.group = new THREE.Group(); this.group.name = 'chart';
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3d5a36, roughness: 1 });
+    const sand = new THREE.Color(0xd8c79f), rock = new THREE.Color(0x8d8576), grass = new THREE.Color(0x6f8250), c = new THREE.Color(), trees = [];
+    for (const o of ISLANDS) {
+      const nA = 72, fr = [0, 0.12, 0.25, 0.38, 0.5, 0.6, 0.7, 0.78, 0.85, 0.91, 0.96, 1, 1.05, 1.15], pos = [], col = [], idx = [];
+      const hAt = (f, x, z) => f >= 1 ? -(f - 1) * o.r * SHELVE * 1.5 : 1.4 * Math.min(1, (1 - f) * 12) + o.h * Math.pow(1 - f * f, 1.5) * (1 + 0.55 * rough(x, z));
+      fr.forEach((f) => { for (let i = 0; i < nA; i++) {
+        const th = (i / nA) * Math.PI * 2, r = shore(o, th) * f, x = r * Math.cos(th), z = r * Math.sin(th), y = hAt(f, o.x + x, o.z + z); pos.push(x, y, z);
+        c.copy(sand).lerp(grass, THREE.MathUtils.smoothstep(y, 2.2, 6)).lerp(rock, THREE.MathUtils.smoothstep(rough(o.x + x * 2, o.z + z * 2), 0.25, 0.6) * (y > 3 ? 0.8 : 0)); col.push(c.r, c.g, c.b);
+        if (f > 0.1 && f < 0.93 && y > 4) for (let k = 0; k < 2; k++) { const q = Math.sin(i * 12.9 + f * 78 + k * 37.7) * 43758.5, p = q - Math.floor(q); if (p < 0.4) trees.push([o.x + x * (0.97 + 0.1 * p), y - 1, o.z + z * (0.95 + 0.12 * p), 5 + 9 * p]); }
+      } });
+      for (let k = 0; k < fr.length - 1; k++) for (let i = 0; i < nA; i++) { const a = k * nA + i, b = k * nA + ((i + 1) % nA); idx.push(a, b, a + nA, b, b + nA, a + nA); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.position.set(o.x, 0, o.z); this.group.add(m);
+    }
+    const wood = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), leaf, trees.length), M = new THREE.Matrix4();
+    trees.forEach(([x, y, z, s], i) => wood.setMatrixAt(i, M.makeScale(s * 1.3, s, s * 1.3).setPosition(x, y + s * 0.35, z)));
+    wood.frustumCulled = false; this.group.add(wood);
+
+    const orange = new THREE.MeshStandardMaterial({ color: 0xff6a1f, roughness: 0.6 }), shape = new THREE.LatheGeometry([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 70, 12, 1, true).translate(0, 37, 0), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    this.beam.visible = false; this.group.add(this.beam);
+    this.marks = [0, 1, 2].map(() => { const m = new THREE.Mesh(shape, orange); m.visible = false; this.group.add(m); return m; });
+    this.course = null; this._w = { h: 0, hd: 0, u: 0, w: 0 };
+  }
+
+  /** Lay a triangle: a beat of 600 m, a reach to a wing mark, a run or broad reach back. */
+  lay(boat, wx) {
+    const up = [Math.sin(wx.from * DEG), -Math.cos(wx.from * DEG)], left = [up[1], -up[0]], [x, , z] = boat.p, at = (u, l) => [x + up[0] * u + left[0] * l, z + up[1] * u + left[1] * l];
+    this.course = { marks: [at(600, 0), at(330, 260), at(40, 0)], names: ['Windward mark', 'Wing mark', 'Finish'], next: 0, time: 0, done: false };
+    this.marks.forEach((m, i) => { [m.position.x, m.position.z] = this.course.marks[i]; m.visible = true; });
+  }
+  stop() { this.course = null; this.beam.visible = false; for (const m of this.marks) m.visible = false; }
+
+  /** Bearing (true) and distance of the next mark. Returns an event name when one is rounded. */
+  update(dt, boat, wx) {
+    const C = this.course; if (!C) return null;
+    this.marks.forEach((m) => { const w = wx.water(m.position.x, m.position.z, this._w); m.position.y = w.h; m.rotation.set(w.u * 0.12, 0, -w.w * 0.12); });
+    if (C.done) return null;
+    C.time += dt;
+    const [mx, mz] = C.marks[C.next], dx = mx - boat.p[0], dz = mz - boat.p[2]; C.dist = Math.hypot(dx, dz); C.bearing = (Math.atan2(dx, -dz) / DEG + 360) % 360;
+    this.beam.position.set(mx, 0, mz); this.beam.visible = true;
+    if (C.dist > 35) return null;
+    if (++C.next < C.marks.length) return 'mark';
+    C.done = true; C.next = C.marks.length - 1; this.beam.visible = false; return 'finish';
+  }
+}

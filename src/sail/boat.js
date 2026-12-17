@@ -177,7 +177,7 @@ export class Boat {
     for (let i = 0; i < E.n; i++) {
       const th = c.throttle[i], x = E.n === 1 ? 0 : (i ? 1 : -1) * E.sep;
       const most = Math.min(E.kw * 135, (E.kw * 1000 * 0.52) / Math.max(0.5, Math.abs(U)));
-      const push = th * Math.abs(th) * most * (th < 0 ? 0.6 : 1), dragP = 0.5 * RHO * TUNE.props * U * Math.abs(U) * (S.mono ? 0 : 1);
+      const push = th * Math.abs(th) * most * (th < 0 ? 0.35 : 1), dragP = 0.5 * RHO * TUNE.props * U * Math.abs(U) * (S.mono ? 0 : 1);
       this._apply(F, T, 0, 0, -push + dragP, x, -0.5 - kg, this.lcg - (S.mono ? -0.3 : 2.2));
     }
 

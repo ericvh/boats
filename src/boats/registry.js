@@ -5,7 +5,8 @@
 export const BOATS = [
   { id: 'aura51', name: 'Fountaine Pajot Aura 51', load: () => import('./aura51/index.js') },
   { id: 'fp48', name: 'Fountaine Pajot FP48', load: () => import('./fp48/index.js') },
-  { id: 'windelo54', name: 'Windelo 54', load: () => import('./windelo54/index.js') },
+  { id: 'windelo54', name: 'Windelo 54, U galley', load: () => import('./windelo54/index.js') },
+  { id: 'windelo54l', name: 'Windelo 54, L galley', load: () => import('./windelo54l/index.js') },
   { id: 'balance502', name: 'Balance 502', load: () => import('./balance502/index.js') },
   { id: 'balance464', name: 'Balance 464', load: () => import('./balance464/index.js') },
   { id: 'hh52ocf', name: 'HH52-OCF', load: () => import('./hh52ocf/index.js') },

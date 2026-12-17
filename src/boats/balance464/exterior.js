@@ -216,9 +216,11 @@ function helms(K, M, X, cush) {
   const hub = [2.0, 2.8], s = 4.69, r = 0.42;
   K.rbox(1.86, 2.14, 4.78, 5.17, f, 2.16, M.gel, 0.05);
   K.rbox(1.93, 2.07, 4.76, 4.88, 2.0, hub[1] + 0.07, M.gel, 0.04);
-  K.add(new THREE.TorusGeometry(r, 0.016, 8, 44).translate(hub[0], hub[1], -s), M.black);
-  K.rod([hub[0], hub[1], s], [hub[0], hub[1], 4.77], 0.045, M.black, { seg: 14 });
-  for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3; K.rod([hub[0], hub[1], s], [hub[0] + r * Math.sin(a), hub[1] + r * Math.cos(a), s], 0.009, M.black); }
+  K.as('wheel', () => {
+    K.add(new THREE.TorusGeometry(r, 0.016, 8, 44).translate(hub[0], hub[1], -s), M.black);
+    K.rod([hub[0], hub[1], s], [hub[0], hub[1], 4.77], 0.045, M.black, { seg: 14 });
+    for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3; K.rod([hub[0], hub[1], s], [hub[0] + r * Math.sin(a), hub[1] + r * Math.cos(a), s], 0.009, M.black); }
+  }, { at: [hub[0], hub[1], s], r });
   K.rbox(1.6, 1.72, 5.04, 5.16, 2.14, 2.4, M.gel, 0.03); K.rod([1.66, 2.4, 5.08], [1.66, 2.54, 5.04], 0.016, M.black); // engine controls on the bulkhead
   K.rod([1.66, 2.54, 5.04], [1.66, 2.56, 5.0], 0.026, M.black);
 
@@ -261,8 +263,12 @@ function rig(K, M, X) {
   K.box(-0.18, 0.18, 8.76, 9.12, Y.fore, Y.fore + 0.05, M.black);
   K.rod(at(top), [0, 21.61, at(top)[2]], 0.01, M.black);
   const neck = [0, 3.46, 8.7], clew = [0, 4.12, 1.67];
-  K.rod(neck, clew, 0.11, M.black, { seg: 14, r2: 0.1 });
-  K.rod([0, 3.84, 8.42], [0, 4.36, 1.95], 0.23, X.canvas, { seg: 14, r2: 0.13 });   // mainsail in its stack bag
+  K.as('boom', () => {
+    K.rod(neck, clew, 0.11, M.black, { seg: 14, r2: 0.1 });
+  });
+  K.as('mainStow', () => {
+    K.rod([0, 3.84, 8.42], [0, 4.36, 1.95], 0.23, X.canvas, { seg: 14, r2: 0.13 });   // mainsail in its stack bag
+  });
   for (const sd of [-1, 1]) {
     const ch = [sd * 3.7, sheer(6.5) + 0.05, 6.5];
     K.box(sd * 3.67, sd * 3.73, 6.43, 6.57, sheer(6.5), sheer(6.5) + 0.07, M.steel);
@@ -270,12 +276,18 @@ function rig(K, M, X) {
     K.rod(sp, tip, 0.035, M.black);
     K.rod(ch, at(10.0), 0.005, M.steel); K.rod(ch, at(18.3), 0.006, M.steel);
     K.pipe([at(18.3), tip, at(2.6)], 0.005, M.steel);                               // diamonds
-    K.rod([sd * 0.3, 4.4, 3.0], at(11.8), 0.004, M.rope); K.rod([sd * 0.3, 4.1, 5.8], at(11.8), 0.004, M.rope);
+    K.as('mainStow', () => {
+      K.rod([sd * 0.3, 4.4, 3.0], at(11.8), 0.004, M.rope); K.rod([sd * 0.3, 4.1, 5.8], at(11.8), 0.004, M.rope);
+    });
   }
   const tack = [0, 1.78, S.cross], hound = at(18.3), along = (f) => tack.map((v, i) => v + (hound[i] - v) * f);
   K.rod(tack, hound, 0.005, M.steel);
-  K.rod(along(0.05), along(0.95), 0.065, M.sail, { seg: 12 });                      // self-tacking jib, furled
+  K.as('jibStow', () => {
+    K.rod(along(0.05), along(0.95), 0.065, M.sail, { seg: 12 });                      // self-tacking jib, furled
+  });
   K.rod(along(0.032), along(0.05), 0.085, M.black, { seg: 12 });
-  for (const sd of [-1, 1]) K.rod([0, 4.0, 1.85], [sd * 0.55, 1.52, 1.95], 0.007, M.rope); // mainsheet
+  K.as('mainStow', () => {
+    for (const sd of [-1, 1]) K.rod([0, 4.0, 1.85], [sd * 0.55, 1.52, 1.95], 0.007, M.rope); // mainsheet
+  });
   K.box(-Di(13) - 0.02, Di(13) + 0.02, S.cross - 0.1, S.cross - 0.06, 1.81, 1.84, M.black); // trampoline bolt-rope at the crossbeam
 }

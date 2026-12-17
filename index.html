@@ -36,6 +36,7 @@
   body.compact #hud > :not(header) { display: none; }
   body.compact #hud { width: auto; padding: 10px 12px; }
   body.in-vr #hud > :not(header):not(#vr):not(#vr-note) { display: none; }
+  #sail { display: inline-block; margin: 8px 6px 0 0; padding: 4px 9px; font-size: 12px; color: #06241f; background: var(--accent); border-radius: 10px; text-decoration: none; font-weight: 600; }
   body.compact #export { display: none; }
   @media (max-width: 560px) { #hud { top: auto; bottom: 12px; left: 12px; width: calc(100vw - 24px); } }
 </style>
@@ -57,6 +58,7 @@
   </div>
   <div id="places"></div>
   <p id="hint"></p>
+  <a id="sail" href="./sail.html" onclick="this.href='./sail.html?boat='+encodeURIComponent(document.getElementById('boat').value)">Sail this boat</a>
   <button id="export" title="Save the model as a .glb file (opens in Blender, Reality Converter, and most 3D tools)">Download model (.glb)</button>
   <p id="stats"></p>
 </div>

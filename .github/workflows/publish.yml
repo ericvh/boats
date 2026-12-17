@@ -35,7 +35,7 @@ jobs:
       - name: Gather the files the page needs
         run: |
           mkdir site
-          cp -R index.html src vendor site/
+          cp -R index.html sail.html src vendor site/
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

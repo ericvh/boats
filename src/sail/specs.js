@@ -186,8 +186,14 @@ SAILING.xquisitex54 = {
   main: { ...SAILING.xquisitex5.main, neck: [4.95, 9.65], clew: [4.95, 2.06] },
 };
 
+// The Windelo 54 with the L-shaped galley is the same boat with another interior.
+SAILING.windelo54l = SAILING.windelo54;
+
+/** Boats that sail exactly alike, so that they share one set of polars. */
+export const LIKE = { windelo54l: 'windelo54' };
+
 /**
- * Published sailing tests, used to check the physics (tests/physics.test.js and polars.html).
+ * Published sailing tests, used to check the physics (tests/physics.test.js).
  * set: headsail carried; angle: true wind angle assumed where the review gives only words ("awa": true = apparent angle given).
  */
 export const TRIALS = [

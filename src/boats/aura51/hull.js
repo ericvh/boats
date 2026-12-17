@@ -7,6 +7,8 @@ import { C, Y, Do, Di, wl, yk, sheer, scoopTop, stepY, uOut, tLin } from './line
 const KI = 7;  // rows on the inboard side above the waterline
 const NB = 5;  // rows per side below the waterline
 export const HULL_WINDOWS = [[3.3, 7.9], [8.15, 12.0]];
+/** Companionway from the aft deck down to each aft cabin: |t| range, forward end, and its sill above the cockpit sole. */
+export const ENTRY = { u0: 2.26, u1: 2.8, s0: 2.45, s1: 3.53, sill: 0.1 };
 export const WIN_Y = [1.0, 1.5];   // tinted band outside; inside, only the upper part is open
 const WIN_IN = 1.22;
 
@@ -114,24 +116,26 @@ export function buildHulls(K, M) {
     }
 
     // ---- side deck, foredeck and bow decks (one ribbon)
-    const ds = uniq([...range(2.45, 15.5, 0.3), 5.74, 5.7401, 9.75, 9.9, 10.5, 10.5001, 12.8, 12.8001]);
-    K.band(ds.map((s) => [sd * deckInner(s), sheer(s), s]), ds.map((s) => [sd * Do(s), sheer(s), s]),
-      M.nonskid, { walk: true, face: [0, 1, 0] });
+    const ds = uniq([...range(2.45, 15.5, 0.3), ENTRY.s1, 5.74, 5.7401, 9.75, 9.9, 10.5, 10.5001, 12.8, 12.8001]);
+    const deck = (from, to, uIn, uOut) => {
+      const ss = ds.filter((s) => s >= from - 1e-6 && s <= to + 1e-6);
+      K.band(ss.map((s) => [sd * uIn(s), sheer(s), s]), ss.map((s) => [sd * uOut(s), sheer(s), s]), M.nonskid, { walk: true, face: [0, 1, 0] });
+    };
+    deck(ENTRY.s0, ENTRY.s1, deckInner, () => ENTRY.u0);        // either side of the aft-cabin companionway
+    deck(ENTRY.s0, ENTRY.s1, () => ENTRY.u1, Do);
+    deck(ENTRY.s1, 15.5, deckInner, Do);
 
     // cockpit coaming: inboard face
     const cs = range(2.45, 5.74, 0.47);
     K.band(cs.map((s) => [sd * 2.05, Y.sole, s]), cs.map((s) => [sd * 2.05, sheer(s), s]), M.gel, { face: [-sd, 0, 0] });
 
-    // aft end of the coaming, with the doorway to the aft cabin stairs
-    const yA = sheer(2.45), uA = Do(2.45) - 0.14, H = K.side(sd);
-    H.sheet(2.45, [[2.05, Y.sole], [uA, Y.sole], [uA, yA], [2.05, yA]], M.gel2,
-      { holes: [[[2.2, Y.sole + 0.04], [2.8, Y.sole + 0.04], [2.8, 1.9], [2.2, 1.9]]] });
+    // aft end of the coaming, open from the sill to the deck where the companionway to the aft cabin cuts through its edge
+    const yA = sheer(2.45), uA = Do(2.45) - 0.14, yS = Y.sole + ENTRY.sill, H = K.side(sd);
+    H.sheet(2.45, [[2.05, Y.sole], [uA, Y.sole], [uA, yA], [ENTRY.u1, yA], [ENTRY.u1, yS], [ENTRY.u0, yS], [ENTRY.u0, yA], [2.05, yA]], M.gel2);
 
-    // steps from the aft deck up to the side deck
-    for (let i = 0; i < 3; i++) {
-      H.box(3.05, Do(2.1) - 0.15, 1.85 + 0.2 * i, 2.45, Y.sole, Y.sole + 0.22 * (i + 1), M.gel, { walk: true });
-    }
-    H.box(3.03, Do(2.1) - 0.17, 1.8, 2.05, Y.sole + 0.2, Y.sole + 0.225, M.teak, { walk: true });   // teak-topped first step
+    // one triangular teak step in the corner, on a stainless leg, up to the side deck
+    H.prism([[3.0, 2.44], [3.45, 1.95], [Do(1.95) - 0.15, 1.95], [Do(2.44) - 0.15, 2.44]], Y.sole + 0.4, Y.sole + 0.43, M.teak, { walk: true });
+    H.rod([3.4, Y.sole, 2.12], [3.4, Y.sole + 0.4, 2.12], 0.022, M.steel);
 
     // bulwark around the aft deck and scoops: inner face + cap
     const bs = uniq([...range(0.05, 2.45, 0.15), 0.55, 0.5501, 0.85, 0.8501, 1.15, 1.1501]);

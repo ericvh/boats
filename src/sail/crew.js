@@ -1,0 +1,88 @@
+// What the person (or the crew, when asked) does with the boat's controls: pilot, tacks, sail changes.
+
+import { wrap, REEFS } from './boat.js';
+import { KINDS } from './aero.js';
+import { TWS, TWA, POLARS } from './polars.js';
+import { LIKE } from './specs.js';
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const FURL = [1, 0.85, 0.65, 0.45];        // headsail rolled away with each reef, as in boat.js
+
+const polars = (id) => POLARS[LIKE[id] || id];
+function cell(xs, x) { const v = clamp(x, xs[0], xs[xs.length - 1]); let i = 0; while (i < xs.length - 2 && v > xs[i + 1]) i++; return [i, (v - xs[i]) / (xs[i + 1] - xs[i])]; }
+
+/** Speed this boat should make (knots) from the polars worked out with the same physics on flat water. */
+export function polarSpeed(id, tws, twa) {
+  const P = polars(id).speed, a = Math.abs(twa), [i, f] = cell(TWS, tws), [j, g] = cell(TWA, a), at = (m, n) => P[m][n];
+  const v = (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+  return v * clamp(tws / TWS[0], 0, 1) * (a < TWA[0] ? clamp((a - 20) / (TWA[0] - 20), 0, 1) : 1);
+}
+/** Wind angles with the best progress upwind and downwind. */
+export function bestAngles(id, tws) {
+  let up = 45, down = 150, hi = 0, lo = 0;
+  for (let a = 38; a <= 170; a++) { const m = polarSpeed(id, tws, a) * Math.cos((a * Math.PI) / 180); if (m > hi) { hi = m; up = a; } if (m < lo) { lo = m; down = a; } }
+  return { up, down };
+}
+function bestSail(id, tws, twa) { const i = Math.round(cell(TWS, tws).reduce((a, b) => a + b)), j = Math.round(cell(TWA, Math.abs(twa)).reduce((a, b) => a + b)); return polars(id).sail[i][j]; }
+
+export class Crew {
+  constructor(boat) { this.boat = boat; this.autoSail = true; this.mate = true; this.want = boat.c.headsail; this.tws = null; this.twa = 90; this.aws = 0; this.wish = 0; }
+
+  /** Set out with the right sails already up. */
+  prepare(tws) {
+    const b = this.boat; this.tws = tws; this.twa = b.out.twa;
+    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa); b.prepare(tws);
+  }
+
+  hand() { this.boat.c.helm = 'hand'; }
+  holdCourse() { const b = this.boat; b.c.helm = 'heading'; b.c.target = (Math.round(b.heading + clamp(b.out.rate, -12, 12) * 1.2) + 360) % 360; b.auto.i = 0; }
+  holdWind(a) { const b = this.boat, t = b.out.twa; b.c.helm = 'wind'; b.c.target = (t < 0 ? -1 : 1) * (a ?? clamp(Math.round(Math.abs(t)), 34, 178)); b.auto.i = 0; }
+  /** Alter course by d degrees, + to starboard. */
+  nudge(d) {
+    const c = this.boat.c; if (c.helm === 'hand') this.holdCourse();
+    if (c.helm === 'heading') c.target = (c.target + d + 360) % 360;
+    else { const s = Math.sign(c.target) || 1; c.target = s * clamp(Math.abs(c.target - d), 30, 178); }
+  }
+  /** Tack or gybe on to the same angle the other side. */
+  turn() {
+    const b = this.boat, c = b.c, twa = c.helm === 'wind' ? c.target : b.out.twa;
+    if (c.helm === 'heading') c.target = (b.out.twd + twa + 360) % 360;
+    else { c.helm = 'wind'; c.target = -Math.sign(twa || 1) * clamp(Math.abs(twa), 38, 170); }
+    b.auto.i = 0;
+  }
+  sheet(which, d) { const b = this.boat, c = b.c, J = b.spec.headsails[c.headsail]; c.autoTrim = false; c[which] = which === 'mainSheet' ? clamp(c.mainSheet + d, 0, b.spec.main.boomMax) : clamp(c.jibSheet + d, J ? KINDS[J.kind].min : 8, 95); }
+  flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); }
+  reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
+  set(i) { this.autoSail = false; this.want = i; }
+
+  update(dt) {
+    const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
+    if (this.tws == null) { this.tws = o.tws; this.twa = o.twa; this.aws = o.aws; }
+    this.tws += (o.tws - this.tws) * k; this.twa = wrap(this.twa + wrap(o.twa - this.twa) * k); this.aws += (o.aws - this.aws) * Math.min(1, dt / 4);
+    if (this.autoSail) {
+      const J = b.spec.headsails, now = J[this.want]; let best = bestSail(b.id, this.tws, this.twa);
+      if (now && this.aws > KINDS[now.kind].strong) best = J.reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
+      this.wish = best !== this.want && Math.abs(this.twa) > 30 ? this.wish + dt : 0;
+      if (this.wish > 9 || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }
+    }
+    if (this.want !== c.headsail) { c.furl = 0; if (b.unfurled <= 0.03) { c.headsail = this.want; c.furl = this.want < 0 ? 0 : FURL[c.reef]; } }
+  }
+
+  /** One line of advice on what matters most right now. */
+  advice() {
+    const b = this.boat, c = b.c, o = b.out, m = b.sails.main, j = b.sails.jib, a = Math.abs(o.twa), motoring = Math.abs(c.throttle[0]) > 0.05, set = b.unfurled > 0.3 && c.headsail >= 0;
+    if (b.capsized) return ['Capsized. Choose Start again.', 2];
+    if (b.aground) return ['Aground. Back off with the engines, or start again.', 2];
+    if (c.helm === 'wind' && Math.sign(o.twa) !== Math.sign(c.target) && Math.abs(c.target) < 170) return [a < 80 ? 'Tacking' : 'Gybing', 0];
+    if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
+    if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
+    if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [b.spec.mono ? 'Heeling hard. Ease the main or reef.' : 'Windward hull is light. Ease the main and reef.', 2];
+    if (!c.autoTrim) {
+      if (m.luff > 0.35 && b.hoisted > 0.5) return ['Mainsail is luffing. Sheet in or bear away.', 1];
+      if (set && j.luff > 0.35) return ['Headsail is luffing. Sheet in or bear away.', 1];
+      if (m.stall > 0.35 && a < 120 && b.hoisted > 0.5) return ['Mainsail is stalled. Ease the sheet.', 1];
+      if (set && j.stall > 0.35 && a < 120) return ['Headsail is stalled. Ease the sheet.', 1];
+    }
+    return null;
+  }
+}

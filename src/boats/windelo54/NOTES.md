@@ -1,42 +1,37 @@
-# Windelo 54: sources, dimensions and known inaccuracies
+# Windelo 54, U-shaped galley: sources, dimensions and known inaccuracies
 
-**Layout modelled:** the builder's current *Yachting* version with the **L-shaped galley**
+**Layout modelled:** the builder's current *Yachting* version with the **U-shaped galley**
 and the **owner's hull to port** (three cabins, two toilets, two showers):
 
 - Port hull: owner's cabin aft (berth athwartships), office and dressing amidships, bathroom forward.
 - Starboard hull: guest cabin aft, laundry, separate WC, shower room, guest cabin forward.
-- Bridgedeck: aft cockpit, dining table with an L-shaped settee to starboard, bench, pilot berth and
-  chart table to port, L-shaped galley against the forward bulkhead, and the enclosed forward
-  cockpit with both wheels and the winches, all on one level.
+- Bridgedeck: aft cockpit, saloon with table, pilot berth and chart table, U-shaped galley, and
+  the enclosed forward cockpit with both wheels and the winches, all on one level.
 
-The builder draws three saloon plans with this galley. This is the third: small dining table, and no
-table in the aft cockpit. The others add a cockpit table or have a longer dining table.
+The builder also offers a table in the aft cockpit. Not modelled.
 
-### What the L-shaped galley changes
+### Two boats, one set of hulls
 
-An earlier version of this model had the U-shaped galley. The builder pairs each galley with its own
-hull plan, so more than the galley moved:
-
-- The **starboard stairs are 0.96 m further aft**, between the galley and a cabinet with drawers.
-- The **table and settee moved to starboard**. To port there is now a straight bench.
-- The **cockpit door that stands open moved to port of centre**, in line with the new gangway.
-- In the **starboard after cabin** the berth now lies athwartships. Its head is in a low niche under the
-  dining settee: about 0.44 m clear above the mattress for the first 0.45 m, then about 0.9 m.
-- The starboard bulkhead lost its window. Wall cupboards and a splashback are there instead.
-
-The owner's hull, the rest of the starboard hull, the forward cockpit and the decks did not change.
+The builder's other galley is modelled as a second boat, `windelo54l`: see
+[../windelo54l/NOTES.md](../windelo54l/NOTES.md). The two share the hulls, decks, rig, owner's hull,
+forward part of the starboard hull, forward cockpit and finishes, all in this folder. What depends on
+the galley is in `saloon.js` and `aftcabin.js`, once here and once in `../windelo54l/`; `index.js` holds
+each version's cockpit doors, stairs and places, and `assemble.js` puts a version together. A change to
+any other file here changes both boats.
 
 ## Status
 
-Checked on 16 December 2026 in the viewer, in a desktop browser. **Not tried in a headset.**
+Checked on 16 December 2026 in the viewer, in a desktop browser. **Not tried in a headset.** The model
+was briefly converted to the L-shaped galley and then restored. The restored boat has the same triangles
+as the one checked below, except two ceiling lamps by the stairs, moved 20 cm.
 
 | Check | Result |
 | --- | --- |
-| Loads, console clean | Yes: about 69,000 triangles, 38 materials |
-| Places | The places the new galley changed were stood at and looked at again; the rest were looked at before the change. Nine screenshots in `docs/windelo54/` |
-| Walking | Seven routes walked with the viewer's own movement code after the change: cockpit to galley, owner's cabin and wheel, galley to both guest cabins and the guest WC, and back out. All other places are still reachable by the viewer's step rule (offline check) |
-| Walls | Six attempts to walk through the table, galley, bench, closed door, laundry and berth were all stopped |
-| Holes and outside surfaces showing indoors | None left in the hulls, looking five ways at two heights from 94 points (offline renderer). What still shows is the view up the stairs and out of the open doors. The bridgedeck was checked by eye from nine spots |
+| Loads, console clean | Yes: about 62,000 triangles, 38 materials |
+| Places | All 15 stood at and looked at; nine screenshots in `docs/windelo54/`. After restoring: the saloon, galley, cockpit doors and starboard after cabin looked at again, and all 15 still reachable on foot from the cockpit (tested on the walk mesh with the viewer's step rule) |
+| Walking | 12 routes walked with the viewer's own movement code: from the aft cockpit to the galley, every cabin, the toilets and showers, the wheels, the foredeck and trampoline, along the side deck to the bow, and down both transoms. Done before the finishes were changed; the walkable area has not changed since |
+| Walls | Six attempts to walk through walls, glass, furniture or off the deck were all stopped |
+| Holes and outside surfaces showing indoors | None left in the hulls, looking five ways at two heights from 95 points (offline renderer). What still shows is the view up the stairs and out of the open doors. The bridgedeck was checked by eye, and less closely |
 | Interior parts inside the hull skin | Nothing outside it |
 | Colours against the builder's photos | Measured on the main surfaces; see Finishes |
 
@@ -79,17 +74,13 @@ Sources also disagree on sail areas and fuel (500 or 550 l). The model uses neit
   cabin floor width. No lines plan is published.
 - Air draft 23.9 m, scaled from the side view.
 - Berth platform heights, counter and seat heights, cupboard fronts, taps and lights.
-- **Heights in the galley** and the headroom in the starboard berth's niche. The plans give positions only.
-  The raised bar is level with the window sill and the wall cupboards start at 1.69 m above the floor,
-  both judged by eye from one photo.
-- Height of the laundry unit by the starboard stairs (drawn plain white on the plan).
 - Deck hatch positions, rigging details, size of the aft cabin windows.
 - Stair risers (four of 29 cm, from the estimated floor heights).
 
 ## Finishes
 
-The model wears the builder's **"Blue Wave"** Yachting scheme. The builder's photos of it show the
-U-shaped galley, so **on the L-shaped galley these colours are carried over, not matched to a photo**. The same brochure offers two others, "Nordic Zen" and
+The model wears the builder's **"Blue Wave"** Yachting scheme, because the builder's page has photos
+of that scheme in the same layout. The same brochure offers two others, "Nordic Zen" and
 "Dolce Vela". It calls its material boards non-contractual, so a real boat may differ.
 
 Colours were measured on the photos and on the brochure's material board (page 44), then compared
@@ -107,14 +98,10 @@ with the same surfaces in the viewer. All textures are generated; nothing is cop
 
 Photos depend on their lighting, so treat these as a close match, not a paint code.
 
-- **Matched to photos:** saloon, chart table, forward cockpit, owner's cabin and bathroom, guest cabins,
-  deck panels, dark trampolines.
-- **Form from a photo, colours carried over:** the galley. A photo of *Apollo*, a Windelo 54 with this
-  galley, shows the raised bar on thin posts, wall cupboards, shelves, the fridge facing the stairs and
-  the drawer cabinet. That boat is white with charcoal cupboards; the model uses Blue Wave walnut,
-  petrol blue and quartz in the same places.
+- **Matched to photos:** saloon, galley, chart table, forward cockpit, owner's cabin and bathroom, both
+  guest cabins, deck panels, dark trampolines.
 - **Estimated, no photo found:** finishes of the office, laundry, guest WC, guest shower, passages and
-  stairs, and which parts of the galley are walnut or petrol. They continue the same materials. Grain, weave and plank sizes are also estimated.
+  stairs. They continue the same materials. Grain, weave and plank sizes are also estimated.
 - The walls, ceilings, showers and worktops are white or off-white on the real boat too.
 - Indoor materials give off a little light of their own colour. The viewer lights closed rooms with
   open sky, which otherwise turns white walls blue and ceilings dark.
@@ -125,10 +112,6 @@ Photos depend on their lighting, so treat these as a close match, not a paint co
   roof panel and one windscreen pane are fixed open so the routes can be walked.
 - The way from the forward cockpit to the foredeck (steps through the winch console, then the open
   roof and windscreen) follows photos and the brochure text. The step sizes are estimated.
-- The settee back by the cockpit doors is upright. The plan shows the doors fully open and the back
-  folded flat over the track, so the seat can be used from both sides.
-- The raised bar runs to the after end of the galley, as on the plan. In the *Apollo* photo it stops short.
-- The galley sinks are flat dark panels, not recessed. The jars on the shelves are decoration.
 - A tall cupboard in the owner's bathroom stands where the plan shows an unlabelled square.
 - Left out: dinghy, propellers and drives, engine rooms, sail locker and crash compartment
   interiors, round portholes on the inner hull sides, loose canvas, electronics detail, and
@@ -143,21 +126,18 @@ Photos depend on their lighting, so treat these as a close match, not a paint co
 - Builder's page: https://windelo-catamaran.com/en/windelo-54
 - Brochure, September 2025, English: https://justcatamarans.net/wp-content/uploads/2025/09/brochure-windelo-en-2025-september-2025.pdf
   (side view p10, specifications p19, plans p20-21, forward cockpit p64)
-- Photos of the Blue Wave scheme, on the builder's page above: saloon and U-shaped galley, chart table, forward
+- Photos of the Blue Wave scheme, on the builder's page above: saloon and galley, chart table, forward
   cockpit, bathroom, owner's cabin, guest cabins. Material board: brochure p44. Exterior: p8 and p23
 - Brochure, French: https://doc.windelo-catamaran.com/hubfs/PDF/BROCHURE%20GAMME%20WINDELO%20-%20FR%20-%20092025_compressed.pdf
-- Bridgedeck plan, L-shaped galley, third of three: https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-CUISINE-L-3.png
-- Hull plan for the L-shaped galley: https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-FLOTTEUR-L-5.png
-- Plans used for the earlier U-shaped version, and still for the parts that are the same:
-  https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-CUISINE-U-1.png and
-  https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-FLOTEEUR-U-5.png
+- Bridgedeck plan: https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-CUISINE-U-1.png
+- Hull plan: https://145766693.fs1.hubspotusercontent-eu1.net/hubfs/145766693/W54-FLOTEEUR-U-5.png
 - 360-degree tour: https://pro.boat-staging.fr/360/83c96dad-c908-4e0b-afa8-995ea4ebad9f/index.htm
 - https://katamarans.com/windelo-54
 - https://www.cruisingworld.com/sailboats/windelo-54-boat-review/
 - https://www.multihulls-world.com/technical-specifications/windelo-catamaran/new-windelo-54 (introduction only, paywalled)
 - https://www.sail-world.com/news/256759/Introducing-the-Windelo-54-Adventure-B-Cube
 - https://sailwiki.com/?p=13103
-- https://justcatamarans.net/catamaran-listing/windelo-54-apollo/ (*Apollo*, 2022: the photo of a real L-shaped galley)
+- https://justcatamarans.net/catamaran-listing/windelo-54-apollo/
 
 No builder drawings, photos or 3D assets are stored in this project.
 

@@ -7,7 +7,6 @@ import {
 import { range, uniq, mirror } from './util.js';
 
 export const DOORS_S = 2.83;             // sliding doors between cockpit and saloon
-export const DOOR = [-0.83, 0.11];       // the leaf modelled open (t range)
 
 // Starboard half of the glazing, aft to centreline: foot (at the sill) and head.
 const FOOT = [[SIDE, 3.05], [SIDE, 5.4], [SIDE, 7.02], [SIDE, FRONT.s0], [FRONT.t1, FRONT.s1], [0, FRONT.s1]];
@@ -15,7 +14,8 @@ const HEAD = [[2.68, 3.05], [2.68, 5.4], [2.68, 7.02], [2.68, FRONT.s0 - 0.01], 
 
 const inSky = (s, t) => SKYLIGHTS.some(([a, b, c, d]) => t > a && t < b && s > c && s < d);
 
-export function buildExterior(K, M, W) {
+/** `V` describes the version: see assemble.js. */
+export function buildExterior(K, M, W, V) {
   const rail = (pts, y) => pts.map(([t, s]) => [t, typeof y === 'function' ? y(s) : y, s]);
 
   // ---------------------------------------------------------------- glazing
@@ -95,10 +95,10 @@ export function buildExterior(K, M, W) {
 
   // ------------------------------------------- doors between cockpit and saloon
   {
-    const s = DOORS_S, y0 = Y.sole, y1 = 3.02, e = [-2.55, -1.69, DOOR[0], DOOR[1], 0.92, 1.74, 2.55];
+    const s = DOORS_S, y0 = Y.sole, y1 = 3.02, e = V.doors.frames;
     e.forEach((t) => K.box(t - 0.03, t + 0.03, s - 0.03, s + 0.03, y0, y1, W.trim));
     for (let i = 0; i < 6; i++) {
-      if (e[i] === DOOR[0]) continue;                                              // open leaf
+      if (i === V.doors.open) continue;                                              // open leaf
       K.quad([[e[i], y0, s], [e[i + 1], y0, s], [e[i + 1], y1, s], [e[i], y1, s]], M.glass);
       K.box(e[i], e[i + 1], s - 0.02, s + 0.02, y0 + 0.72, y0 + 0.77, W.trim);
     }
@@ -113,22 +113,32 @@ export function buildExterior(K, M, W) {
     const at = (h) => { const f = (h - foot[1]) / (head[1] - foot[1]); return [0, h, foot[2] + (head[2] - foot[2]) * f]; };
     K.rod(foot, head, 0.14, M.gel, { seg: 18, r2: 0.1 });
     K.box(-0.2, 0.2, 9.1, 9.54, foot[1], foot[1] + 0.04, M.alu);
-    K.rod([0, 3.82, 9.14], [0, 4.42, 1.65], 0.12, M.gel, { seg: 14 });        // boom
-    K.rod([0, 4.2, 8.95], [0, 4.74, 2.1], 0.22, W.canvas, { seg: 14 });      // mainsail in its bag
+    K.as('boom', () => {
+      K.rod([0, 3.82, 9.14], [0, 4.42, 1.65], 0.12, M.gel, { seg: 14 });        // boom
+    });
+    K.as('mainStow', () => {
+      K.rod([0, 4.2, 8.95], [0, 4.74, 2.1], 0.22, W.canvas, { seg: 14 });      // mainsail in its bag
+    });
     for (const sd of [-1, 1]) {
       const chain = [sd * 3.9, sheer(6.6) + 0.05, 6.6], root = at(13.1), tip = [sd * 1.45, 13.1, root[2] - 0.75];
       K.box(sd * 3.84, sd * 3.96, 6.5, 6.7, sheer(6.6) - 0.02, sheer(6.6) + 0.1, M.steel);
       K.rod(root, tip, 0.04, M.gel);
       K.pipe([chain, tip, at(21.9)], 0.006, M.steel);                        // cap shroud
       K.rod([sd * 3.9, sheer(7.2) + 0.05, 7.2], at(12.9), 0.006, M.steel);   // lower shroud
-      for (const [y, s] of [[4.9, 2.7], [4.7, 5.6]]) K.rod([sd * 0.22, y, s], at(12.8), 0.004, M.rope); // lazy jacks
+      K.as('mainStow', () => {
+        for (const [y, s] of [[4.9, 2.7], [4.7, 5.6]]) K.rod([sd * 0.22, y, s], at(12.8), 0.004, M.rope); // lazy jacks
+      });
     }
     const tack = [0, 2.25, 15.1], hound = at(21.9);
     K.rod(tack, hound, 0.006, M.steel);
     const along = (f) => tack.map((v, i) => v + (hound[i] - v) * f);
-    K.rod(along(0.045), along(0.93), 0.07, M.sail, { seg: 12 });             // solent rolled on the forestay
+    K.as('jibStow', () => {
+      K.rod(along(0.045), along(0.93), 0.07, M.sail, { seg: 12 });             // solent rolled on the forestay
+    });
     K.rod(along(0.03), along(0.045), 0.1, M.black, { seg: 12 });
-    for (const sd of [-1, 1]) K.rod([0, 4.28, 2.9], [sd * 0.5, roofY(2.9) + 0.02, 2.9], 0.008, M.rope); // mainsheet to the roof
+    K.as('mainStow', () => {
+      for (const sd of [-1, 1]) K.rod([0, 4.28, 2.9], [sd * 0.5, roofY(2.9) + 0.02, 2.9], 0.008, M.rope); // mainsheet to the roof
+    });
   }
 
   // -------------------------------------------------------------- deck hatches

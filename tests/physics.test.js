@@ -1,4 +1,4 @@
-// Physics checks. No dependencies: run with   tests/run.sh   or open polars.html for the same trials in a browser.
+// Physics checks. No dependencies: run with   tests/run.sh
 
 import { SAILING, TRIALS } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';

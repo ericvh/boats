@@ -36,7 +36,7 @@ export const PLACES = [
  * sea's depth is imprecise close to the camera (its quad is 4 km wide).
  */
 function keepSeaOut(out) {
-  for (const m of out.group.children) if (!m.material.transparent) m.renderOrder = -2;
+  out.group.traverse((m) => { if (m.material && !m.material.transparent) m.renderOrder = -2; });
   const pos = [], s0 = 3.3, s1 = 13.1, n = 40;
   for (const sd of [-1, 1]) for (let i = 0; i < n; i++) {
     const a = s0 + ((s1 - s0) * i) / n, b = s0 + ((s1 - s0) * (i + 1)) / n;

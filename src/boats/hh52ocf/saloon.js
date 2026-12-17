@@ -62,8 +62,8 @@ function helm(K, M) {
   K.rbox(-0.34, 0.34, 7.46, 7.82, 1.2, 1.235, M.black, 0.015);                                     // black shelf under the dash
   // wheel
   const c = [0, 1.62, 7.16], R = 0.42, n = 40, p = (a, r = R) => [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2] + 0.05 * Math.sin(a) * (r / R)];
-  K.pipe(Array.from({ length: n + 1 }, (_, i) => p((2 * Math.PI * i) / n)), 0.016, M.black, { seg: 8 });
-  for (const a of [Math.PI / 2, Math.PI * 1.17, Math.PI * 1.83]) K.rod(p(a), c, 0.011, M.black, { seg: 8 });
+  K.as('wheel', () => { K.pipe(Array.from({ length: n + 1 }, (_, i) => p((2 * Math.PI * i) / n)), 0.016, M.black, { seg: 8 }); }, { at: c, r: R, tilt: -0.12 });
+  K.as('wheel', () => { for (const a of [Math.PI / 2, Math.PI * 1.17, Math.PI * 1.83]) K.rod(p(a), c, 0.011, M.black, { seg: 8 }); });
   K.rod([0, 1.62, 7.14], [0, 1.6, 7.36], 0.035, M.black, { seg: 14 });
   // instruments overhead
   K.rbox(-0.4, 0.4, 7.68, 7.83, 2.64, 2.84, M.black, 0.02);

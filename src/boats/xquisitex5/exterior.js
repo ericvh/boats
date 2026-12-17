@@ -267,9 +267,11 @@ function helm(K, M, F, V) {
   for (const t of [-2.02, -1.2]) K.box(t - 0.13, t + 0.13, 6.2, 6.38, 3.58, 3.67, M.black);
   // wheel (800 mm, published)
   const hub = [-1.68, 3.0, 5.42];
-  K.add(new THREE.TorusGeometry(0.385, 0.016, 8, 44).rotateX(0.25).translate(hub[0], hub[1], -hub[2]), M.black);
-  K.rod(hub, [hub[0], hub[1] - 0.05, 5.63], 0.03, M.black);
-  for (const a of [0, 2.094, 4.189]) K.rod(hub, [hub[0] + 0.385 * Math.sin(a), hub[1] + 0.385 * Math.cos(a) * 0.97, hub[2] + 0.385 * Math.cos(a) * 0.25], 0.013, M.black);
+  K.as('wheel', () => {
+    K.add(new THREE.TorusGeometry(0.385, 0.016, 8, 44).rotateX(0.25).translate(hub[0], hub[1], -hub[2]), M.black);
+    K.rod(hub, [hub[0], hub[1] - 0.05, 5.63], 0.03, M.black);
+    for (const a of [0, 2.094, 4.189]) K.rod(hub, [hub[0] + 0.385 * Math.sin(a), hub[1] + 0.385 * Math.cos(a) * 0.97, hub[2] + 0.385 * Math.cos(a) * 0.25], 0.013, M.black);
+  }, { at: hub, r: 0.385, tilt: 0.25 });
   // double seat on a steel frame
   for (const t of [-2.2, -1.25]) K.pipe([[t, f, 5.12], [t, f + 0.62, 5.12], [t, f + 0.62, 4.68], [t, f, 4.68]], 0.016, M.steel);
   K.rbox(-2.23, -1.22, 4.66, 5.14, f + 0.63, f + 0.73, F.seat, 0.04);
@@ -326,14 +328,22 @@ function rig(K, M, F) {
   // deep furling boom with the mainsail rolled inside it, on a rigid vang
   const boom = [[0, 4.55, 9.62], [0, 5.1, 2.0]];
   const bm = (f, dy) => [0, lerp(boom[0][1], boom[1][1], f) + dy, lerp(boom[0][2], boom[1][2], f)];
-  K.rod(bm(0.02, -0.1), bm(1, -0.1), 0.15, F.boom, { seg: 18 }); K.rod(bm(0.02, 0.08), bm(1, 0.08), 0.17, F.boom, { seg: 18 });
-  K.quad([[0, 4.85, 9.75], [0, 6.3, 9.7], [0, 5.1, 8.5], [0, 4.85, 8.5]], M.canvas); K.quad([[0.004, 4.85, 9.75], [0.004, 5.1, 8.5], [0.004, 6.3, 9.7], [0.004, 4.85, 8.5]], M.canvas);
-  K.rod([0, 3.45, 9.85], bm(0.22, -0.2), 0.04, M.alu);
+  K.as('boom', () => {
+    K.rod(bm(0.02, -0.1), bm(1, -0.1), 0.15, F.boom, { seg: 18 }); K.rod(bm(0.02, 0.08), bm(1, 0.08), 0.17, F.boom, { seg: 18 });
+  });
+  K.as('mainStow', () => {
+    K.quad([[0, 4.85, 9.75], [0, 6.3, 9.7], [0, 5.1, 8.5], [0, 4.85, 8.5]], M.canvas); K.quad([[0.004, 4.85, 9.75], [0.004, 5.1, 8.5], [0.004, 6.3, 9.7], [0.004, 4.85, 8.5]], M.canvas);
+  });
+  K.as('boom', () => {
+    K.rod([0, 3.45, 9.85], bm(0.22, -0.2), 0.04, M.alu);
+  });
   for (const sd of [-1, 1]) {
     const plateAt = [sd * (Do(8.35) - 0.06), sheer(8.35) + 0.03, 8.35], root = at(13.4), tip = [sd * 1.35, 13.5, root[2] - 0.55];
     K.rod(root, tip, 0.035, M.alu);
     K.rod(plateAt, tip, 0.006, M.steel); K.rod(tip, at(22.6), 0.006, M.steel); K.rod(plateAt, at(13.2), 0.006, M.steel);
-    K.rod([sd * 0.1, 5.1, 2.1], [sd * 0.5, roofY(0.5, 2.75) + 0.05, 2.75], 0.007, M.rope);                              // mainsheet
+    K.as('mainStow', () => {
+      K.rod([sd * 0.1, 5.1, 2.1], [sd * 0.5, roofY(0.5, 2.75) + 0.05, 2.75], 0.007, M.rope);                              // mainsheet
+    });
   }
   K.box(-1.2, 1.2, 2.7, 2.8, roofY(0.6, 2.75), roofY(0.6, 2.75) + 0.07, M.black);                                        // traveller
   // three headsails rolled on their stays: jib, genoa, and the light-wind sail on the sprit
@@ -341,7 +351,7 @@ function rig(K, M, F) {
   for (const [s, y0, h, r] of [[14.35, deck + 0.35, 19.6, 0.055], [14.98, deck + 0.4, 20.9, 0.07], [15.85, 1.95, 22.4, 0.05]]) {
     const tack = [0, y0, s], top = at(h), al = (f) => tack.map((v, i) => lerp(v, top[i], f));
     K.rod([0, s > 15.5 ? 1.75 : deck, s + 0.01], tack, 0.012, M.steel); K.rod(tack, top, 0.005, M.steel);
-    K.rod(al(0), al(0.01), r + 0.035, M.black, { seg: 14 }); K.rod(al(0.015), al(0.95), r, M.canvas, { seg: 12, r2: r * 0.6 });
+    K.rod(al(0), al(0.01), r + 0.035, M.black, { seg: 14 }); K.as(s < 14.5 ? 'jibStow_jib' : s < 15.5 ? 'jibStow_genoa' : 'jibStow_code65', () => { K.rod(al(0.015), al(0.95), r, M.canvas, { seg: 12, r2: r * 0.6 }); });
   }
   for (const sd of [-1, 1]) K.rod([sd * 0.42, 1.7, 15.12], [0, 2.75, 15.45], 0.022, M.steel);                             // steel tripod over the bow roller
   K.rod([0, 2.75, 15.45], [0, 1.78, 15.9], 0.016, M.steel);

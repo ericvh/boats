@@ -12,7 +12,7 @@ export function buildRig(K, M, C) {
   K.box(-0.09, 0.09, 4.33, 4.51, 1.44, 1.462, M.alu);
   spar(K, [0, MAST.y0, MAST.s0], [0, MAST.y1, MAST.s1], 0.0425, 0.0625, M.alu, 20);
   K.box(-0.04, 0.04, 4.2, 4.46, 10.05, 10.075, M.alu);
-  spar(K, [0, GN, 4.34], [0, GN, 1.19], 0.037, 0.05, M.alu);
+  K.as('boom', () => { spar(K, [0, GN, 4.34], [0, GN, 1.19], 0.037, 0.05, M.alu); });
   K.box(-0.02, 0.02, 4.3, 4.37, GN - 0.04, GN + 0.04, M.steel);
   // spreaders
   for (const sd of [-1, 1]) {
@@ -31,22 +31,22 @@ export function buildRig(K, M, C) {
   const f0 = [0, 1.24, 7.53], f1 = [0, 10.0, 4.46], on = (f) => f0.map((v, i) => mix(v, f1[i], f));
   K.rod(f0, f1, W, M.steel, { seg: 5 });
   K.rod(on(0.018), on(0.03), 0.06, M.black, { seg: 16 });
-  K.rod(on(0.05), on(0.3), 0.03, C.cover, { r2: 0.052, seg: 12 });
-  K.rod(on(0.3), on(0.92), 0.052, C.cover, { r2: 0.018, seg: 12 });
-  K.rod([0, GN + 0.05, 1.22], [0, 10.03, 4.28], 0.002, M.rope, { seg: 4 });
+  K.as('jibStow', () => { K.rod(on(0.05), on(0.3), 0.03, C.cover, { r2: 0.052, seg: 12 }); });
+  K.as('jibStow', () => { K.rod(on(0.3), on(0.92), 0.052, C.cover, { r2: 0.018, seg: 12 }); });
+  K.as('mainStow', () => { K.rod([0, GN + 0.05, 1.22], [0, 10.03, 4.28], 0.002, M.rope, { seg: 4 }); });
 
   // flaked mainsail under its cover
   const h = pl([[1.3, 0.13], [2.5, 0.2], [3.6, 0.28], [4.28, 0.4]]), w = pl([[1.3, 0.055], [2.5, 0.09], [4.1, 0.11], [4.28, 0.085]]);
   const ss = [1.27, 1.3, 1.6, 2.0, 2.5, 3.0, 3.6, 3.9, 4.1, 4.28, 4.42], N = 14;
-  K.grid(ss.map((s, i) => {
+  K.as('mainStow', () => { K.grid(ss.map((s, i) => {
     const k = i === 0 || i === ss.length - 1 ? 0.03 : 1, row = [];
     for (let j = 0; j <= N; j++) { const a = (j / N) * Math.PI * 2; row.push(V(k * w(s) * Math.sin(a) * (1 - 0.35 * Math.max(0, -Math.cos(a))), GN - 0.07 + (h(s) + 0.07) * (0.5 - 0.5 * Math.cos(a) * (i ? 1 : 0.1)), s)); }
     return row;
-  }), C.cover, { face: [1, 0, 0] });
+  }), C.cover, { face: [1, 0, 0] }); });
 
   // mainsheet to the traveller
-  K.box(-0.02, 0.02, 1.28, 1.34, GN - 0.11, GN - 0.04, M.black);
-  for (const d of [-0.016, 0, 0.016]) K.rod([d, 1.1, 0.07], [d, GN - 0.1, 1.31], 0.005, M.rope, { seg: 5 });
+  K.as('boom', () => { K.box(-0.02, 0.02, 1.28, 1.34, GN - 0.11, GN - 0.04, M.black); });
+  K.as('mainStow', () => { for (const d of [-0.016, 0, 0.016]) K.rod([d, 1.1, 0.07], [d, GN - 0.1, 1.31], 0.005, M.rope, { seg: 5 }); });
   // halyard winches on the cabin top with their cleats
   for (const sd of [-1, 1]) {
     const y = topY(4.2, 0.35);

@@ -1,0 +1,231 @@
+// Everything on the boat that moves: sails, boom, sheets, wheel or tiller, telltales and wind arrows.
+//
+// Sail areas, corners and reefs come from specs.js; how far each sail swings, luffs and stalls comes from
+// the physics. Positions here are boat coordinates turned into three.js ones: (t, y, -s).
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const DEG = Math.PI / 180;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mix = (a, b, f) => a + (b - a) * f;
+export const WHEEL_TURNS = 1.25;           // turns of the wheel from amidships to hard over
+const CAMBER = { main: 0.1, jib: 0.11, genoa: 0.14, code0: 0.15, gennaker: 0.23, spinnaker: 0.3 };
+const TWIST = { main: 9, jib: 10, genoa: 12, code0: 12, gennaker: 14, spinnaker: 10 };
+const belly = (u) => Math.pow(u, 0.75) * Math.pow(1 - u, 1.05) * 3.4;      // fullest about 40% back from the luff
+
+function sailCloth(kind, battens) {
+  const c = document.createElement('canvas'), W = 512, H = 1024; c.width = W; c.height = H;
+  const g = c.getContext('2d'), light = kind === 'spinnaker' || kind === 'gennaker';
+  g.fillStyle = light ? '#f6f7f7' : '#f1efe8'; g.fillRect(0, 0, W, H);
+  if (light) { // a broad band of colour, so the big sails read from a distance
+    g.fillStyle = '#1f7f93'; g.fillRect(0, H * 0.0, W, H * 0.2); g.fillStyle = '#f0b23c'; g.fillRect(0, H * 0.2, W, H * 0.06);
+  }
+  g.strokeStyle = 'rgba(70,80,90,.22)'; g.lineWidth = 1.5;
+  for (let i = 1; i < 16; i++) { const y = (i / 16) * H; g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(W / 2, y + 12, W, y - 4); g.stroke(); }
+  if (kind === 'main') {
+    g.fillStyle = 'rgba(60,66,72,.34)'; for (let i = 1; i <= battens; i++) g.fillRect(0, H - (i / (battens + 0.6)) * H, W, 7);
+    g.fillStyle = 'rgba(60,66,72,.5)'; for (const r of [0.2, 0.38, 0.55]) for (let k = 0; k < 6; k++) g.fillRect(30 + k * 88, H - r * H, 7, 13);
+  }
+  g.strokeStyle = 'rgba(60,66,72,.35)'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+const unit = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true);
+const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function line(mat) { const m = new THREE.Mesh(unit, mat); m.castShadow = true; m.frustumCulled = false; return m; }
+function stretch(m, a, b, r) {
+  _d.subVectors(b, a); const L = _d.length() || 1e-3;
+  m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.set(r, L, r); m.quaternion.setFromUnitVectors(UP, _d.divideScalar(L));
+}
+
+/** A soft sail on a fixed grid of points: rows run from foot to head, columns from luff to leech. */
+class Sail {
+  constructor(kind, luff, clew, area, opts = {}) {
+    this.kind = kind; this.luff = luff; this.clew = clew;                  // luff: [foot, head] as [y, s]; clew: [y, s]
+    const nu = (this.nu = opts.nu || 14), nv = (this.nv = opts.nv || 22);
+    const [f, h] = luff, P = h[0] - f[0];
+    this.P = P; this.foot = f[1] - clew[1];
+    // Head width and round of the leech that make the flat area come out at the specified one
+    const base = (b, top) => { let A = 0; const n = 60; for (let i = 0; i < n; i++) A += this._chord((i + 0.5) / n, b, top) * (P / n); return A * this._lean(); };
+    this.top = 0.02; this.round = 0;
+    const tri = base(0, 0.02);
+    if (kind === 'main') { const want = area / (P * this.foot); this.top = clamp(2 * (want - 0.075) - 1, 0.03, 0.45); }
+    const a0 = base(0, this.top), a1 = base(1, this.top);
+    this.round = clamp((area - a0) / (a1 - a0), -0.12, 0.9); this.flat = base(this.round, this.top); void tri;
+    const n = (nu + 1) * (nv + 1), g = (this.geometry = new THREE.BufferGeometry()), uv = [], idx = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) uv.push(i / nu, j / nv);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const map = sailCloth(kind, opts.battens ?? 5);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.75, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 }));
+    this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = `sail-${kind}`;
+    this.t = Math.random() * 9;
+  }
+  _lean() { return 1; }
+  _chord(v, b, top) { // width of the flat sail at height fraction v, measured level from the luff
+    const [f, h] = this.luff, s = mix(f[1], h[1], v), leech = this.kind === 'main' ? mix(this.clew[1], h[1] - top * this.foot, v) : mix(this.clew[1], h[1], Math.max(0, (v * this.P - (this.clew[0] - f[0])) / (this.P - (this.clew[0] - f[0]))));
+    const y = this.kind === 'main' ? 1 : clamp((v * this.P) / Math.max(0.05, this.clew[0] - f[0]), 0, 1);   // the foot rises from tack to clew
+    return Math.max(0, (s - leech) * y + b * this.foot * Math.sin(Math.PI * Math.pow(v, 0.9)));
+  }
+
+  /**
+   * angle: degrees off the centreline, + to starboard. side: leeward side. draw: what share of the sail is set
+   * (main: hoisted and reefed share of the luff; headsail: unfurled share of the area).
+   */
+  update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8 }) {
+    const main = this.kind === 'main', [f, h] = this.luff, { nu, nv } = this, P = this.geometry.attributes.position.array;
+    this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
+    const roll = main ? 0 : (1 - Math.sqrt(clamp(draw, 0, 1))) * this.foot, light = this.kind === 'gennaker' || this.kind === 'spinnaker';
+    const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60), shake = luff * 0.085 + 0.004 + stall * 0.006;
+    let o = 0;
+    for (let j = 0; j <= nv; j++) {
+      const q = j / nv, v = main ? 1 - draw + draw * q : q, yl = main ? f[0] + (this.P * draw) * q : mix(f[0], h[0], v), sl = main ? mix(f[1], h[1], q * draw) : mix(f[1], h[1], v);
+      const chord = Math.max(0.015, this._chord(v, this.round, this.top) - roll), a = (angle + side * tw * Math.sin((v * Math.PI) / 2)) * DEG, ca = Math.cos(a), sa = Math.sin(a);
+      const sag = light ? side * 0.075 * this.P * Math.sin(Math.PI * v) : main ? 0 : side * 0.008 * this.P * Math.sin(Math.PI * v);
+      const rise = main ? this.clew[0] - f[0] : 0, deep = d * (light ? 0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, v + 0.12)) : 1);
+      for (let i = 0; i <= nu; i++) {
+        const u = i / nu, wave = shake * u * Math.sin(this.t * 9 - u * 8 + v * 5) + shake * 0.5 * u * Math.sin(this.t * 14.3 - u * 13 - v * 9);
+        const out = (side * deep * belly(u) + wave) * chord, back = u * chord;
+        P[o++] = sag + sa * back + ca * out;
+        P[o++] = yl + (main ? rise * u * (1 - v) : u * (1 - v) * Math.max(0, this.clew[0] - f[0]) * 0.0);
+        P[o++] = -sl + ca * back - sa * out;
+      }
+    }
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.computeVertexNormals();
+  }
+  /** Boat-space point of the grid, u along the chord and v up the sail, both 0..1. */
+  at(u, v, out) { const i = Math.round(v * this.nv) * (this.nu + 1) + Math.round(u * this.nu); return out.fromBufferAttribute(this.geometry.attributes.position, i); }
+  dispose() { this.geometry.dispose(); this.mesh.material.map.dispose(); this.mesh.material.dispose(); }
+}
+
+export class Rig {
+  constructor(model, spec, materials) {
+    this.model = model; this.spec = spec;
+    this.group = new THREE.Group(); this.group.name = 'sailing-rig';
+    model.group.add(this.group);
+    const M = spec.main;
+    this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: spec.mono ? 4 : 6 });
+    this.group.add(this.main.mesh);
+    this.heads = spec.headsails.map((h) => { const s = new Sail(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 14, nv: 24 }); s.mesh.visible = false; this.group.add(s.mesh); return s; });
+
+    // the stack of mainsail lying on the boom when reefed or lowered
+    this.stack = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 4, 12).rotateX(Math.PI / 2), materials.canvas);
+    this.stack.castShadow = true; this.stack.frustumCulled = false; this.group.add(this.stack);
+    const rope = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0xb5483a, roughness: 0.9 });
+    this.mainSheet = [line(rope), line(rope)]; this.jibSheets = [line(red), line(red)];
+    this.group.add(...this.mainSheet, ...this.jibSheets);
+    this.r = spec.mono ? 0.005 : 0.008;
+
+    // where the sheets come down to the boat: drop a plumb line on to the deck
+    const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !inPart(m, model)) solid.push(m); });
+    const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
+    model.group.updateMatrixWorld(true);
+    this.traveller = spec.mono ? new THREE.Vector3(0, 1.06, -0.07) : deckAt(0, M.clew[1] + 0.35, M.clew[0] - 0.25, 1);
+    const beam = spec.mono ? 1.0 : spec.hull.c;
+    this.leads = spec.headsails.map((h) => [-1, 1].map((sd) => {
+      const t = h.kind === 'jib' && !spec.mono ? 0.9 : h.kind === 'genoa' && !spec.mono ? 1.75 : beam * (spec.mono ? 0.95 : 1.12), s = h.kind === 'jib' && !spec.mono ? h.clew[1] - 0.25 : Math.max(spec.mono ? 1.9 : 2.2, h.clew[1] - (spec.mono ? 1 : 1.6));
+      return deckAt(sd * t, s, h.clew[0] + (spec.mono ? 0.4 : 2.2), spec.hull.deck - 0.1);
+    }));
+
+    // telltales: wool on the luff of the headsail, on both sides, and on the shrouds near eye level
+    this.wool = { lee: new THREE.MeshBasicMaterial({ color: 0x1f9d55, side: THREE.DoubleSide }), wind: new THREE.MeshBasicMaterial({ color: 0xd8342b, side: THREE.DoubleSide }) };
+    this.tales = [0.14, 0.3, 0.5, 0.7].flatMap((v) => ['wind', 'lee'].map((which) => ({ v, which, mesh: this._yarn(this.wool[which]), ph: Math.random() * 9 })));
+    const shroud = spec.mono ? [[0.93, 2.3, 4.4]] : [[spec.hull.c * 1.12, spec.hull.deck + 2.1, M.neck[1] - 1.7]];
+    this.yarns = [-1, 1].map((sd) => ({ at: new THREE.Vector3(sd * shroud[0][0], shroud[0][1], -shroud[0][2]), mesh: this._yarn(this.wool.wind), ph: sd }));
+
+    // arrow at the masthead that points into the apparent wind
+    const k = spec.mono ? 0.45 : 1.1, arrow = mergeGeometries([
+      new THREE.CylinderGeometry(0.012, 0.012, 1, 6).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.06, 0.2, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.55), new THREE.BoxGeometry(0.012, 0.16, 0.24).translate(0, 0, 0.42),
+    ].map((g) => g.toNonIndexed()));
+    this.vane = new THREE.Mesh(arrow, new THREE.MeshBasicMaterial({ color: 0xff5a36 })); this.vane.scale.setScalar(k);
+    this.vane.position.set(0, M.head[0] + (spec.mono ? 0.35 : 1.1), -M.head[1]); this.group.add(this.vane);
+
+    // steering gear
+    this.wheels = Object.entries(model.parts).filter(([n]) => n.startsWith('wheel')).map(([, p]) => ({ at: new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), r: p.r, tilt: p.tilt || 0, group: p.group }));
+    this.tiller = model.parts.rudder ? { at: new THREE.Vector3(model.parts.rudder.at[0], 1.07, -model.parts.rudder.at[2]), length: 1.17, group: model.parts.rudder.group } : null;
+    for (const w of this.wheels) { // a ribbon on the king spoke shows where amidships is
+      w.mark = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.0235, 8, 8, 0.24).rotateZ(Math.PI / 2 - 0.12).rotateX(w.tilt).translate(w.at.x, w.at.y, w.at.z), new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.8 }));
+      w.group.add(w.mark);
+    }
+    for (const o of [this.stack, ...this.mainSheet, ...this.jibSheets]) o.receiveShadow = true;
+    this.clock = 0;
+  }
+
+  _yarn(mat) {
+    const n = 6, g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage)), idx = [];
+    for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; this.group.add(m); return m;
+  }
+  /** Lay a yarn from a point along a direction, hanging and flapping as told. */
+  _blow(mesh, from, dir, len, limp, flap, t) {
+    const P = mesh.geometry.attributes.position, n = P.count / 2, w = 0.006; let x = from.x, y = from.y, z = from.z;
+    for (let i = 0; i < n; i++) {
+      P.setXYZ(i * 2, x, y + w, z); P.setXYZ(i * 2 + 1, x, y - w, z);
+      const k = len / (n - 1), wob = flap * Math.sin(t * 16 + i * 1.1) * (i / n);
+      x += (dir.x * (1 - limp) + wob * dir.z) * k; z += (dir.z * (1 - limp) - wob * dir.x) * k; y += (dir.y * (1 - limp) - limp + flap * 0.8 * Math.cos(t * 13 + i)) * k;
+    }
+    P.needsUpdate = true;
+  }
+
+  update(dt, boat) {
+    const c = boat.c, S = this.spec, M = S.main, parts = this.model.parts; this.clock += dt;
+    const up = boat.hoisted, keep = boat.reefNow, ms = boat.sails.main, js = boat.sails.jib, aws = ms.aws ?? boat.out.aws * 0.51;
+    // ---- boom and mainsail
+    const gather = clamp(up * 4, 0, 1), angle = boat.boom * gather, a = angle * DEG;
+    for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -M.neck[1]).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -M.neck[1])); p.group.rotation.y = a; }
+    const stowed = up < 0.04 && Math.abs(angle) < 0.5;
+    if (parts.mainStow) parts.mainStow.group.visible = stowed;
+    this.main.mesh.visible = up > 0.04;
+    if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: c.flat, wind: aws });
+    const E = M.neck[1] - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -M.neck[1] + Math.cos(a) * d);
+    const bulk = (S.mono ? 0.085 : 0.2) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
+    this.stack.visible = !stowed;
+    onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
+    this.mainSheet.forEach((l, i) => { l.visible = !stowed; onBoom(E * (S.mono ? 1.02 : 0.93), -0.1, _a); _b.copy(this.traveller); _b.x += (i ? 1 : -1) * (S.mono ? 0.02 : 0.5); stretch(l, _a, _b, this.r); });
+
+    // ---- headsails
+    const set = boat.unfurled > 0.03 ? c.headsail : -1;
+    this.heads.forEach((s, i) => {
+      s.mesh.visible = i === set;
+      if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: c.flat, wind: js.aws ?? aws });
+    });
+    for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !(set >= 0 && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
+    this.jibSheets.forEach((l, i) => {
+      const sd = i ? 1 : -1; l.visible = set >= 0 && sd === js.side; if (!l.visible) return;      // the slack one is left out
+      const sail = this.heads[set], h = S.headsails[set]; sail.at(1, clamp((h.clew[0] - h.tack[0]) / (h.head[0] - h.tack[0]), 0.02, 0.3), _a);
+      stretch(l, _a, this.leads[set][i], this.r);
+    });
+
+    // ---- telltales
+    for (const w of this.tales) {
+      w.mesh.visible = set >= 0 && boat.unfurled > 0.5; if (!w.mesh.visible) continue;
+      const sail = this.heads[set], j = Math.round(w.v * sail.nv) * (sail.nu + 1) + 2, P = sail.geometry.attributes.position, N = sail.geometry.attributes.normal;
+      _a.fromBufferAttribute(P, j); _b.fromBufferAttribute(N, j); if (_b.x * js.side < 0) _b.negate();
+      _d.fromBufferAttribute(P, j + 4).sub(_a).normalize();
+      const out = w.which === 'lee' ? 1 : -1; _a.addScaledVector(_b, 0.02 * out); _d.addScaledVector(_b, 0.06 * out).normalize();
+      const trouble = w.which === 'lee' ? clamp(js.stall * 2.2, 0, 1) : clamp(js.luff * 1.6, 0, 1), calm = clamp(1.4 - (js.aws ?? 5) / 2.5, 0, 0.9);
+      this._blow(w.mesh, _a, _d, S.mono ? 0.16 : 0.3, Math.max(calm, trouble * 0.45), 0.06 + trouble * 0.9, this.clock + w.ph);
+    }
+    const awa = (boat.out.awa || 0) * DEG, V = boat.out.aws || 0; _d.set(-Math.sin(awa), 0, Math.cos(awa));
+    const dir = _d.clone(); for (const y of this.yarns) this._blow(y.mesh, y.at, dir, S.mono ? 0.22 : 0.4, clamp(1.1 - V / 9, 0, 0.95), clamp(V / 60, 0.03, 0.35), this.clock + y.ph);
+    this.vane.rotation.y = -awa;
+
+    // ---- steering
+    const turn = -boat.wheel * WHEEL_TURNS * 2 * Math.PI;
+    for (const w of this.wheels) { // spin about the wheel's own, slightly tilted, axle
+      w.group.matrixAutoUpdate = false;
+      w.group.matrix.makeTranslation(w.at.x, w.at.y, w.at.z).multiply(_m1.makeRotationX(w.tilt)).multiply(_m1.makeRotationZ(turn)).multiply(_m1.makeRotationX(-w.tilt)).multiply(_m1.makeTranslation(-w.at.x, -w.at.y, -w.at.z));
+      w.group.matrixWorldNeedsUpdate = true;
+    }
+    if (this.tiller) { const g = this.tiller.group, p = this.tiller.at; g.rotation.y = boat.rudder; g.position.set(-Math.sin(boat.rudder) * p.z, 0, p.z - Math.cos(boat.rudder) * p.z); }
+  }
+
+  dispose() { this.main.dispose(); for (const s of this.heads) s.dispose(); }
+}
+const _m1 = new THREE.Matrix4();
+function inPart(m, model) { for (let p = m.parent; p && p !== model.group; p = p.parent) if (Object.values(model.parts).some((q) => q.group === p)) return true; return false; }

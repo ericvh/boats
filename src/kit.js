@@ -63,6 +63,19 @@ export class Kit {
   constructor() {
     this.bins = new Map(); // material -> geometry[]
     this.nav = [];         // geometry the visitor may stand on
+    this.parts = {};       // moving parts by name, when Kit.split is on
+  }
+
+  /**
+   * Names a piece of the boat that can move: K.as('boom', () => { K.rod(...); }, { at: pivot }).
+   * Normally this only runs fn. With Kit.split on (the sailing simulator sets it before building),
+   * the pieces stay out of the merged boat and come back from build() as parts[name] = { group, ...data }.
+   */
+  as(name, fn, data = {}) {
+    if (!Kit.split) return fn();
+    const part = (this.parts[name] ||= { bins: new Map(), data }), whole = this.bins;
+    this.bins = part.bins;
+    try { return fn(); } finally { this.bins = whole; }
   }
 
   add(geom, mat, o = {}) {
@@ -223,7 +236,7 @@ export class Kit {
   build() {
     const group = new THREE.Group();
     let tris = 0;
-    for (const [mat, geoms] of this.bins) {
+    const meshes = (bins, into) => { for (const [mat, geoms] of bins) {
       const merged = mergeGeometries(geoms, false);
       if (!merged) continue;
       tris += merged.attributes.position.count / 3;
@@ -233,7 +246,16 @@ export class Kit {
       mesh.receiveShadow = !mat.userData.noReceive;
       if (mat.transparent) mesh.renderOrder = 2;
       mesh.name = mat.name || 'part';
-      group.add(mesh);
+      into.add(mesh);
+    } };
+    meshes(this.bins, group);
+    const parts = {};
+    for (const [name, part] of Object.entries(this.parts)) {
+      const g = new THREE.Group();
+      g.name = name;
+      meshes(part.bins, g);
+      group.add(g);
+      parts[name] = { ...part.data, group: g };
     }
 
     // Walk mesh: only the upward-facing triangles of walkable parts.
@@ -255,6 +277,10 @@ export class Kit {
     const navMesh = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
     navMesh.name = 'nav';
     group.add(navMesh);
-    return { group, navMesh, tris, draws: this.bins.size };
+    return { group, navMesh, tris, draws: this.bins.size, parts };
   }
 }
+
+/** On: pieces named with Kit.as stay separate. Only the sailing simulator turns this on. */
+Kit.split = false;
+

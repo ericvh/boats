@@ -80,7 +80,8 @@ export class Panel {
     const cols = 2, bw = (W - 56 * 2 - 24) / cols, bh = 92, top = 186;
     btn(W - 56 - 230, 40, 230, 76, this.page === 'boats' ? 'Places' : 'Boats \u203a', 'page', false, true);
     if (this.page === 'boats') {
-      this.app.boats.forEach((b, i) => btn(56, top + i * (bh + 18), W - 112, bh, b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+      const n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - top) / n); // shrink the rows to stay clear of the buttons below
+      this.app.boats.forEach((b, i) => btn(56, top + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
     } else {
       places.forEach((p, i) => {
         btn(56 + (i % cols) * (bw + 24), top + Math.floor(i / cols) * (bh + 18), bw, bh, p.label, `place:${p.id}`, !nav.mini && nav.place === p.id);
