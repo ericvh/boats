@@ -1,13 +1,13 @@
-// The sea: the same fourteen waves the physics floats the boat on, drawn on a disc that stays
+// The sea: the same waves the physics floats the boat on, drawn on a disc that stays
 // centred on the boat, plus gusts, whitecaps, the boat's wake and a mask that keeps water out of the hulls.
 //
 // The scene's origin travels with the boat (so a long sail never runs out of number precision); the
 // place in the world comes in as wave phases and texture offsets worked out here in double precision.
 
 import * as THREE from 'three';
-import { NOISE, NOISE_N, GUST_TILE, KN } from './weather.js';
+import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
 
-const N = 14, TAU = Math.PI * 2;
+const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
 const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
 const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
@@ -25,6 +25,7 @@ const VERT = /* glsl */ `
     vec2 g = vec2(0.0);
     for (int i = 0; i < ${N}; i++) {
       vec4 c = uWaves[i];
+      if (c.z < 0.0001) continue;
       float f = smoothstep(2.2, 4.5, 6.2832 / length(c.xy) / gap);   // drop waves too short for the mesh here
       float p = dot(c.xy, w.xz) + c.w, a = c.z * f;
       h += a * cos(p);
@@ -211,7 +212,7 @@ export class Sea {
     this.pass.scene.add(fade, dabs);
   }
 
-  /** stamps: [world x, world z, width in metres, strength 0..1] */
+  /** stamps: [x, z, width in metres, strength 0..1], places on the drifting water */
   drawWake(renderer, stamps, dt) {
     const { scene, camera, fade, dabs } = this.pass, P = dabs.geometry.attributes.position, D = dabs.geometry.attributes.dab; let n = 0;
     fade.material.uniforms.k.value = Math.exp(-dt / 5.5);
@@ -230,7 +231,8 @@ export class Sea {
   setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
 
   /** ox, oz: where the scene's origin is in the world. toBoat: scene to boat coordinates. */
-  update(wx, ox, oz, toBoat, dt) {
+  update(wx, gox, goz, toBoat, dt) {
+    const ox = gox - wx.carried[0], oz = goz - wx.carried[1];      // everything on the water drifts with the current; the gusts do not
     const u = this.u, mod = (x) => x - Math.floor(x);
     wx.waves.forEach((c, i) => u.uWaves.value[i].set(c.kx, c.kz, c.a, (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU));
     const d = ((wx.from + 180) * Math.PI) / 180, dx = Math.sin(d), dz = -Math.cos(d);
@@ -238,12 +240,12 @@ export class Sea {
       const v = [0.55, 0.95, 1.7][i], s = this.slide[i]; s[0] += dx * v * dt; s[1] += dz * v * dt;
       const a = (ox - s[0]) / tile, b = (oz - s[1]) / tile; u.uRip.value[i].set(mod(i === 1 ? b : a), mod(i === 1 ? a : b));
     });
-    const gx = (ox - wx.drift[0]) / GUST_TILE, gz = (oz - wx.drift[1]) / GUST_TILE, half = 0.5 / NOISE_N;
+    const gx = (gox - wx.drift[0]) / GUST_TILE, gz = (goz - wx.drift[1]) / GUST_TILE, half = 0.5 / NOISE_N;
     u.uGustAt.value[0].set(mod(gx + half), mod(gz + half)); u.uGustAt.value[1].set(mod(gx * 3.1 + 0.37 + half), mod(gz * 3.1 + 0.71 + half));
     u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE));
     const U = wx.tws;
     u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust;
-    u.uCaps.value = wx.flat ? 0 : Math.max(0, Math.min(1, (U / KN - 10) / 20));
+    u.uCaps.value = wx.flat ? 0 : Math.max(0, Math.min(1, (U / KN - 10) / 20 + (wx.mix === 'confused' ? 0.2 * Math.min(1, wx.hs / 0.6) : 0)));   // crossing crests heap up and break
     u.uToBoat.value.copy(toBoat);
   }
 }

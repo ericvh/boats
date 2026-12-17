@@ -10,7 +10,7 @@ import { wrap } from './boat.js';
 import { polarSpeed } from './crew.js';
 import { ISLANDS, contour } from './chart.js';
 
-const DEG = Math.PI / 180, NM = 1852, RANGES = [0.06, 0.125, 0.25, 0.5, 1, 2], SHADES = [[10, '#bcd9ec'], [5, '#93c4e4'], [2, '#69a9d6'], [0, '#e6d29b']];
+const DEG = Math.PI / 180, NM = 1852, RANGES = [0.06, 0.125, 0.25, 0.5, 1, 2, 4], SHADES = [[10, '#bcd9ec'], [5, '#93c4e4'], [2, '#69a9d6'], [0, '#e6d29b']];
 const PAGES = [['chart', 'Chart'], ['wind', 'Wind'], ['data', 'Data']], REACH = 3;
 const pad = (a) => String(Math.round((a + 360) % 360) % 360).padStart(3, '0') + '°';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -25,7 +25,7 @@ const READ = { // name, value, unit, colour
   polar: (v, a) => { const p = polarSpeed(a.boat.id, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
 };
 const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel'];
-const depth = (a) => { const d = a.boat.depth ?? 40; return d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };
+const depth = (a) => { const d = a.boat.depth ?? 40; return !a.place && d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };
 const shoal = (a) => (a.boat.depth ?? 40) < a.boat.draftNow + 1.5;
 
 /** Write as large as fits. */
@@ -105,19 +105,20 @@ export class Screens {
     const put = (x, z) => { const dx = (x - bx) * k, dz = (z - bz) * k; return [cx + dx * Math.cos(turn) - dz * Math.sin(turn), cy + dx * Math.sin(turn) + dz * Math.cos(turn)]; };
     g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.fillStyle = '#e3edf4'; g.fillRect(X, Y, w, h);
     g.save(); g.translate(cx, cy); g.rotate(turn); g.scale(k, k); g.translate(-bx, -bz); g.lineJoin = 'round';
-    for (const S of shapes()) { g.fillStyle = S.col; g.fill(S.path); g.strokeStyle = S.d ? 'rgba(52,104,146,.55)' : '#7d6a3c'; g.lineWidth = (S.d ? 1 : 2) * u * px; g.stroke(S.path); }
+    const real = app.place; if (real) g.drawImage(real.map, -real.half, -real.half, 2 * real.half, 2 * real.half); else for (const S of shapes()) { g.fillStyle = S.col; g.fill(S.path); g.strokeStyle = S.d ? 'rgba(52,104,146,.55)' : '#7d6a3c'; g.lineWidth = (S.d ? 1 : 2) * u * px; g.stroke(S.path); }
     const T = app.track.pts; if (T.length > 1) { g.strokeStyle = '#b3402a'; g.lineWidth = 1.8 * u * px; g.setLineDash([5 * u * px, 3 * u * px]); g.beginPath(); T.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.lineTo(bx, bz); g.stroke(); g.setLineDash([]); }
     if (K) {
       g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.marks.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke();
       if (live) {
         const [mx, mz] = K.marks[K.next], off = Math.abs(wrap(K.bearing - v.twd)), { up } = app.best();
-        if (off < 80) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { const a = (v.twd + q * up + 180) * DEG; g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
+        if (off < 80) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { let a = (v.twd + q * up + 180) * DEG; const F = app.wx.flow, sp = Math.max(1, polarSpeed(b.id, Math.max(3, v.tws), up) * 0.514444); a = Math.atan2(Math.sin(a) * sp - F[0], Math.cos(a) * sp + F[1]); g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
         g.setLineDash([]); g.strokeStyle = '#a3159b'; g.lineWidth = 2.4 * u * px; g.beginPath(); g.moveTo(bx, bz); g.lineTo(mx, mz); g.stroke();
       }
     }
     g.restore();
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const o of ISLANDS) { const [x, y] = put(o.x, o.z); if (x < X - 60 || x > X + w + 60 || y < Y - 60 || y > Y + h + 60) continue; g.fillStyle = '#5b4a22'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(`▲ ${o.h} m`, x, y); }
+    if (real) { let n = 0; for (const o of real.names) { const [x, y] = put(o.x, o.z); if (x < X || x > X + w || y < Y || y > Y + h || n > 8) continue; n++; g.fillStyle = o.water ? '#2d5f88' : '#4a3c1c'; g.font = `${o.water ? 'italic 500' : '600'} ${12 * u}px ${FONT}`; g.fillText(o.text, x, y); } }
+    else for (const o of ISLANDS) { const [x, y] = put(o.x, o.z); if (x < X - 60 || x > X + w + 60 || y < Y - 60 || y > Y + h + 60) continue; g.fillStyle = '#5b4a22'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(`▲ ${o.h} m`, x, y); }
     if (K) K.marks.forEach(([x, z], i) => { const [a, c] = put(x, z); g.beginPath(); g.arc(a, c, 6 * u, 0, 7); g.fillStyle = i === K.next && !K.done ? '#ff6a1f' : 'rgba(255,106,31,.45)'; g.fill(); g.strokeStyle = '#402010'; g.lineWidth = 1.5 * u; g.stroke(); });
     g.strokeStyle = 'rgba(40,60,80,.3)'; g.lineWidth = u; g.beginPath(); g.arc(cx, cy, R * k * 0.5, 0, 7); g.stroke();
     // own ship: bow line, and where she will be in two minutes over the ground
@@ -127,6 +128,7 @@ export class Screens {
     const ax = X + w - 34 * u, ay = Y + 36 * u; g.save(); g.translate(ax, ay); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(0, 0, 26 * u, 0, 7); g.fill(); g.rotate(v.twd * DEG + turn); g.fillStyle = '#1b6fb0'; g.beginPath(); g.moveTo(0, 21 * u); g.lineTo(9 * u, 3 * u); g.lineTo(3 * u, 5 * u); g.lineTo(3 * u, -20 * u); g.lineTo(-3 * u, -20 * u); g.lineTo(-3 * u, 5 * u); g.lineTo(-9 * u, 3 * u); g.closePath(); g.fill(); g.restore();
     const nx = X + 24 * u, ny = Y + 30 * u; g.save(); g.translate(nx, ny); g.rotate(turn); g.fillStyle = '#12202b'; g.beginPath(); g.moveTo(0, -20 * u); g.lineTo(7 * u, 4 * u); g.lineTo(-7 * u, 4 * u); g.closePath(); g.fill(); g.font = `700 ${14 * u}px ${FONT}`; g.fillText('N', 0, 13 * u); g.restore();
     g.strokeStyle = g.fillStyle = '#12202b'; g.lineWidth = 2 * u; const sx = X + 12 * u, sy = Y + h - 12 * u, L = R * k * 0.5; g.beginPath(); g.moveTo(sx, sy - 5 * u); g.lineTo(sx, sy); g.lineTo(sx + L, sy); g.lineTo(sx + L, sy - 5 * u); g.stroke(); g.textAlign = 'left'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(R / 2 < 400 ? `${Math.round(R / 2)} m` : `${+(R / 2 / NM).toFixed(2)} NM`, sx + 5 * u, sy - 11 * u);
+    if (real) { const [la, lo] = real.toLatLon(bx, bz), dm = (q, a, c) => `${Math.floor(Math.abs(q))}°${((Math.abs(q) % 1) * 60).toFixed(2)}′${q < 0 ? c : a}`, set = app.current.kn > 0.05 ? `  Current ${app.current.kn.toFixed(1)} kn ${pad(app.current.to)}` : ''; g.fillStyle = '#12202b'; g.textAlign = 'right'; fit(g, `${dm(la, 'N', 'S')} ${dm(lo, 'E', 'W')}${set}`, X + w - 8 * u, Y + h - 12 * u, 11.5 * u, w * 0.62, 600); }
     if (shoal(app)) { g.fillStyle = '#d5301f'; rr(g, X + w * 0.28, Y + 10 * u, w * 0.44, 30 * u, 8 * u); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, b.aground ? 'AGROUND' : 'SHALLOW WATER', X + w / 2, Y + 26 * u, 17 * u, w * 0.4); }
     g.restore();
     const mark = live ? [[['To mark', K.dist < 1000 ? `${Math.round(K.dist)}` : (K.dist / NM).toFixed(2), K.dist < 1000 ? 'm' : 'NM', '#ff9a5c']], [['Bearing', pad(K.bearing), '', '#ff9a5c']]] : null;

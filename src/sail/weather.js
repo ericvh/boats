@@ -42,44 +42,84 @@ function noiseAt(u, v) { // u, v in tiles
 }
 
 export const GUST_TILE = 900;     // metres covered by one noise tile
+export const WAVES = 22;          // the wind's own sea (14 waves) and two older seas crossing it (4 each)
+const OWN = 14, OLD = [[1.35, 0.42, 9], [1.1, 0.6, -14], [0.9, 0.58, 17], [0.7, 0.36, -22]];      // each wave of an older sea: length against the main one, share, degrees off
+const LEFT = { sheltered: 0.12, bay: 0.4, open: 1.2 };      // an older sea outlives the wind that made it: least height, metres
+export const MIXES = {            // older seas: height against the wind's sea, length against height, degrees round from the wind
+  regular: { spread: 1, old: [] },
+  crossing: { spread: 1, old: [[0.8, 40, 75]] },
+  confused: { spread: 1.7, old: [[0.75, 20, 70], [0.65, 17, -115]] },
+};
 export const FETCH = { sheltered: 4e3, bay: 25e3, open: 250e3 };
 
 export class Weather {
   /** tws in m/s at 10 m; from = direction the wind blows from, degrees clockwise from north. */
-  constructor({ tws = 12 * KN, from = 0, gust = 0.5, sea = 'bay', seed = 5, flat = false } = {}) {
-    this.tws = tws; this.from = from; this.gust = gust; this.sea = sea; this.flat = flat;
+  constructor({ tws = 12 * KN, from = 0, gust = 0.5, sea = 'bay', mix = 'regular', seed = 5, flat = false } = {}) {
+    this.tws = tws; this.from = from; this.gust = gust; this.sea = sea; this.mix = mix; this.flat = flat;
     this.t = 0; this.drift = [0, 0]; this.shift = 0;
     const r = rng(seed);
     this.waves = [];
-    const N = 14;
+    const N = OWN;
     for (let i = 0; i < N; i++) {                                // wavelengths 2.6 to 115 m, evenly spread in ratio
       const len = 115 * Math.pow(2.6 / 115, (i + 0.35 * (r() - 0.5)) / (N - 1)), k = (2 * Math.PI) / len;
       this.waves.push({ k, w: Math.sqrt(G * k), off: (r() + r() + r() - 1.5) * 55 * DEG, phase: r() * 2 * Math.PI, a: 0, kx: 0, kz: 0 });
     }
-    this.waveFrom = from;
+    for (let i = OWN; i < WAVES; i++) { const [len, , off] = OLD[(i - OWN) % 4]; this.waves.push({ k: 1, w: 1, len, off: off * DEG, phase: r() * 2 * Math.PI, a: 0, kx: 0, kz: 0 }); }
+    this.waveFrom = this.oldFrom = from;                         // oldFrom: the wind when the older seas were set going; they do not turn with it
+    this.at = [0, 0];                                            // where the boat is: waves change length or direction without a jump there
+    this.old = [{ hs: 0, len: 30, from: 0 }, { hs: 0, len: 30, from: 0 }];
+    this.live = null;                                            // the sea as reported: { own, swell }, each { hs, period, from } or null
+    this.lee = null;                                             // shelter from the land: { own, swell, other }, each { open, length }
+    this.flow = [0, 0]; this.carried = [0, 0];                   // the current, and how far it has carried the water (and its waves) so far
+    this.seas = [];                                              // what is running now: { hs, len, from }, the wind's own sea first
     this._waves(1);
   }
 
   /** JONSWAP spectrum for the present wind and fetch, sampled at the fixed set of wavelengths. */
   _waves(blend) {
-    const U = Math.max(1.5, this.tws), X = (G * FETCH[this.sea]) / (U * U);
-    const wp = Math.max(0.86 * (G / U), 22 * (G / U) * Math.pow(X, -1 / 3));
+    const U = Math.max(1.5, this.tws), lee = this.lee?.own, live = this.flat || this.mix !== 'regular' ? null : this.live, X = (G * (lee && (live?.own || lee.open < 0.5) ? Math.min(lee.length, FETCH[this.sea]) : FETCH[this.sea])) / (U * U);
+    const wp = live?.own && (lee?.open ?? 1) > 0.5 ? (2 * Math.PI) / live.own.period : Math.max(0.86 * (G / U), 22 * (G / U) * Math.pow(X, -1 / 3));
     const alpha = Math.max(0.0081, 0.076 * Math.pow(X, -0.22));
-    const ws = this.waves.map((c) => c.w);
-    this.waves.forEach((c, i) => {
+    const own = this.waves.slice(0, OWN), ws = own.map((c) => c.w), mix = MIXES[this.mix];
+    const want = own.map((c, i) => {
       const hi = i + 1 < ws.length ? (ws[i] + ws[i + 1]) / 2 : ws[i] * 1.08, lo = i ? (ws[i] + ws[i - 1]) / 2 : ws[i] * 0.93;
       const sg = c.w <= wp ? 0.07 : 0.09, q = Math.exp(-((c.w - wp) ** 2) / (2 * sg * sg * wp * wp));
       const S = (alpha * G * G) / c.w ** 5 * Math.exp(-1.25 * (wp / c.w) ** 4) * Math.pow(2.2, q);
-      const want = this.flat ? 0 : Math.min(Math.sqrt(2 * S * (hi - lo)), 0.055 * ((2 * Math.PI) / c.k));
-      c.a += (want - c.a) * blend;
-      const th = (this.waveFrom + 180) * DEG + c.off;              // direction the wave travels
-      c.kx = c.k * Math.sin(th); c.kz = -c.k * Math.cos(th);
+      return this.flat ? 0 : Math.min(Math.sqrt(2 * S * (hi - lo)), 0.055 * ((2 * Math.PI) / c.k));
     });
-    this.hs = 4 * Math.sqrt(this.waves.reduce((s, c) => s + (c.a * c.a) / 2, 0));
+    if (live?.own) {                                             // as high as reported in the open; behind land, what the wind can raise over the water there is
+      const open = lee?.open ?? 1, shut = Math.min(0.21 * U * U / G, 0.0016 * Math.sqrt(X) * U * U / G), hs = Math.sqrt(open * live.own.hs ** 2 + (1 - open) * Math.min(shut, live.own.hs) ** 2), raw = 4 * Math.sqrt(want.reduce((s, a) => s + (a * a) / 2, 0));
+      if (raw > 1e-4) want.forEach((a, i) => { want[i] = Math.min((a * hs) / raw, 0.07 * ((2 * Math.PI) / own[i].k)); });
+    }
+    own.forEach((c, i) => { c.a += (want[i] - c.a) * blend; this._aim(c, c.k, (this.waveFrom + 180) * DEG + c.off * mix.spread); });
+    const height = (list) => 4 * Math.sqrt(list.reduce((s, c) => s + (c.a * c.a) / 2, 0)), hs = height(own);
+    this.seas = [{ hs, len: (2 * Math.PI * G) / (wp * wp), from: this.waveFrom }];
+    this.old.forEach((o, j) => {
+      const m = mix.old[j], four = this.waves.slice(OWN + j * 4, OWN + j * 4 + 4);
+      if (m) { o.hs = this.flat ? 0 : Math.max(m[0] * hs, m[0] * LEFT[this.sea]); o.from = this.oldFrom + m[2]; o.len = Math.max(8, Math.min(160, m[1] * o.hs)); }
+      else if (live?.swell && !j) { o.hs = live.swell.hs * Math.sqrt(this.lee?.swell.open ?? 1); o.from = live.swell.from; o.len = Math.max(8, Math.min(450, (G * live.swell.period ** 2) / (2 * Math.PI))); } else o.hs = 0;
+      if (m && this.lee) o.hs *= 0.25 + 0.75 * Math.sqrt(this.lee.own.open);
+      four.forEach((c, i) => {
+        c.a += ((o.hs / 4) * Math.SQRT2 * OLD[i][1] - c.a) * blend;
+        this._aim(c, (2 * Math.PI) / (o.len * c.len), (o.from + 180) * DEG + c.off);
+      });
+      const now = height(four); if (now > 0.01) this.seas.push({ hs: now, len: o.len, from: o.from });
+    });
+    this.hs = height(this.waves);
   }
 
+  /** Give a wave its length and the direction it travels, leaving the water where the boat is as it was. */
+  _aim(c, k, th) {
+    const kx = k * Math.sin(th), kz = -k * Math.cos(th), w = Math.sqrt(G * k);
+    if (c.kx || c.kz) c.phase = (c.phase + (c.kx - kx) * this.at[0] + (c.kz - kz) * this.at[1] - (c.w - w) * this.t) % (2 * Math.PI);
+    c.k = k; c.kx = kx; c.kz = kz; c.w = w;
+  }
+
+  /** Set how the seas run: 'regular', 'crossing' or 'confused'. */
+  setMix(mix) { this.mix = mix; this.oldFrom = this.from; if (mix !== 'regular') this.flat = false; }
+
   step(dt) {
-    this.t += dt;
+    this.t += dt; this.carried[0] += this.flow[0] * dt; this.carried[1] += this.flow[1] * dt;
     // slow swings of the wind direction, and the gust field blowing downwind
     this.shift = this.gust * (6 * Math.sin(this.t / 71) + 4 * Math.sin(this.t / 29 + 1.3));
     const d = (this.from + 180) * DEG;
@@ -93,18 +133,19 @@ export class Weather {
     return this.gust * 0.2 * (noiseAt(u, v) * 0.8 + noiseAt(u * 3.1 + 0.37, v * 3.1 + 0.71) * 0.45);
   }
 
-  /** True wind velocity (direction it blows towards) at a place and height, with the sea-surface boundary layer. */
+  /** True wind velocity over the water (direction it blows towards) at a place and height, with the sea-surface boundary layer. */
   wind(x, z, h, out) {
     const prof = Math.log(Math.max(h, 0.3) / 2e-4) / Math.log(10 / 2e-4);
     const g = this.gustAt(x, z), v = this.tws * (1 + g) * prof, d = (this.from + this.shift + 10 * g + 180) * DEG;
-    out[0] = v * Math.sin(d); out[1] = 0; out[2] = -v * Math.cos(d);
+    out[0] = v * Math.sin(d) - this.flow[0]; out[1] = 0; out[2] = -v * Math.cos(d) - this.flow[1];
     return out;
   }
 
-  /** Surface height, its rate of change, and the orbital velocity of the water near the surface. */
+  /** Surface height, its rate of change, and the velocity of the water near the surface in the waves (the current not included). */
   water(x, z, out) {
-    let h = 0, hd = 0, u = 0, w = 0;
+    x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0;
     for (const c of this.waves) {
+      if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
       h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co;
     }

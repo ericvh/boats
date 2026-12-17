@@ -7,10 +7,12 @@ import { Kit } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
 import { SAILING } from './specs.js';
 import { Boat } from './boat.js';
-import { Weather, KN } from './weather.js';
+import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap } from './sea.js';
 import { Rig } from './rig.js';
-import { Chart, depthAt } from './chart.js';
+import { Chart, depthAt, setPlace } from './chart.js';
+import { loadPlace, position, PLACES, CREDIT } from './place.js';
+import { liveWeather, findPlaces, stream } from './live.js';
 import { Crew, bestAngles } from './crew.js';
 import { Sound } from './sound.js';
 import { Hud } from './hud.js';
@@ -39,10 +41,11 @@ scene.add(sea.mesh, chart.group);
 // Where a person stands to steer each boat
 const HELM = { windelo54: 'wheel', windelo54l: 'wheel', catalina25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
-const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered' });
+const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
 
 const app = { renderer, scene, camera, rig, env, sea, chart, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
-  load, restart, race, setWind, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+  place: null, live: null, places: PLACES, current: { kn: 0, to: 90 },
+  load, restart, race, setWind, goTo, goToIslands, setLive, setCurrent, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 window.sim = app;
 
 // ------------------------------------------------------------------- boats
@@ -86,22 +89,66 @@ function mountDials(steer) {
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart() {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; wx.waveFrom = from; wx._waves(1);
-  b.reset({ x: 0, z: 0, heading: (from - 70 + 360) % 360, speed: Math.min(3, wx.tws * 0.35) });
-  b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); app.crew.holdWind(70);
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; const go = app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 };
+  wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: Math.min(3, wx.tws * 0.35) }); surroundings(true); wx._waves(1);
+  b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); app.crew.holdWind(70);
   for (let i = 0; i < 60 * 12; i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
 }
 function race() { chart.lay(app.boat, wx); say('Course laid. Sail to the mark under the orange beam.', 8); }
 function setWind(knots, from) {
   if (knots != null) wx.tws = knots * KN;
   if (from != null) { wx.from = from; wx.waveFrom = from; }
+  if (app.live) { setLive(false); wx.gust = Math.min(wx.gust, 0.5); }
+}
+
+// -------------------------------------------------------------- real places
+
+let going = 0, beat = 0;
+/** Sail somewhere real: fetch its chart and its weather now, and put the boat there. */
+async function goTo(lat, lon, name) {
+  const turn = ++going; say(`Fetching the chart of ${name}…`);
+  let p, live = null;
+  try { [p, live] = await Promise.all([loadPlace(lat, lon, name, { light: quest, progress: (f) => { if (turn === going) say(`Fetching the chart of ${name}… ${Math.round(f * 100)}%`); } }), liveWeather(lat, lon).catch((e) => { console.warn('live:', e.message); return null; })]); } catch (e) { console.error(e); if (turn === going) say(`The chart of ${name} could not be fetched. Check the connection and try again.`, 8); return false; }
+  if (turn !== going) return p.dispose();
+  if (!p.berth(wx.from)) { p.dispose(); say(`There is no water to sail on near ${name}.`, 8); return false; }
+  leave(); app.place = p; setPlace(p); chart.islands.visible = false; chart.group.add(p.group);
+  scene.fog.near = 1200; scene.fog.far = 24000; camera.far = 30000; camera.updateProjectionMatrix();
+  if (live) takeLive(live); else setCurrent(0);
+  restart(); p.update(app.boat.p[0], app.boat.p[2], true); $('credit').textContent = CREDIT; $('credit').hidden = false; document.body.classList.add('credited');
+  const url = new URL(location.href); url.searchParams.set('at', `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`); url.searchParams.set('name', name); history.replaceState(null, '', url);
+  say(live ? `${name}. Wind now ${Math.round(live.wind.kn)} knots.${live.wind.kn < 4 ? ' Use the engines, or set your own wind under Weather.' : ''}` : `${name}. The live weather could not be fetched.`, 7); app.changed(); return true;
+}
+function leave() { if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); }
+/** Back to the made-up islands. */
+function goToIslands() {
+  going++; leave(); setCurrent(0); chart.islands.visible = true; scene.fog.near = 500; scene.fog.far = 4600; camera.far = 3600; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
+  const url = new URL(location.href); url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
+}
+function takeLive(L) {
+  app.live = L; app.liveAt = performance.now(); wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open';
+  wx.tws = Math.max(1, L.wind.kn) * KN; wx.from = L.wind.from; wx.waveFrom = L.own?.from ?? L.wind.from; wx.gust = Math.min(1.1, Math.max(0.1, (L.wind.gust - L.wind.kn) / Math.max(10, L.wind.kn) / 0.45)); setCurrent(L.flow?.kn ?? 0, L.flow?.to);
+}
+/** Follow the real weather at the boat, or keep what there is and change it by hand. */
+async function setLive(on) {
+  if (!on) { app.live = wx.live = null; return; } if (!app.place) return;
+  app.liveAt = performance.now(); const p = app.place, [lat, lon] = p.toLatLon(app.boat.p[0], app.boat.p[2]);
+  try { const L = await liveWeather(lat, lon); if (app.place === p) takeLive(L); } catch (e) { console.warn('live:', e.message); say('The live weather could not be fetched.', 6); } app.changed();
+}
+function setCurrent(kn, to = app.current.to) { app.current = { kn, to: ((to % 360) + 360) % 360 }; surroundings(true); }
+/** What the land does to sea and current where the boat is: shelter, and slack water in the shallows. */
+function surroundings(now) {
+  const b = app.boat, p = app.place, [x, , z] = b?.p || [0, 0, 0]; if (b) { const k = p ? Math.min(1, Math.max(0.15, (depthAt(x, z) - 1) / 7)) : 1, [u, w] = stream(app.current.kn * k, app.current.to); wx.flow = [u, w]; }
+  if (!p || !b) return; if (p.inside(x, z)) wx.lee = { own: p.fetch(x, z, wx.waveFrom), swell: p.fetch(x, z, wx.live?.swell?.from ?? wx.from) };
+  if (now) return; p.update(x, z);
+  if (app.live && performance.now() - app.liveAt > 15 * 60e3) setLive(true);
+  if (!p.inside(x, z, 900) && !app.edge) { app.edge = true; say('You are near the edge of this chart. Choose Place, then “Chart round the boat”.', 10); } else if (p.inside(x, z, 1500)) app.edge = false;
 }
 
 // ------------------------------------------------------------------ physics
 
 const STEP = 1 / 60;
 function tick(dt) {
-  wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
+  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
   const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
   if (d < 0.2) { const b = app.boat, gx = depthAt(b.p[0] + 4, b.p[2]) - depthAt(b.p[0] - 4, b.p[2]), gz = depthAt(b.p[0], b.p[2] + 4) - depthAt(b.p[0], b.p[2] - 4), n = Math.hypot(gx, gz) || 1; b.p[0] += (gx / n) * dt * 0.8; b.p[2] += (gz / n) * dt * 0.8; } // never up the beach
   app.track.add(app.boat.p[0], app.boat.p[2]);
@@ -137,7 +184,7 @@ const lightKeep = new THREE.Matrix4();
 
 function wakeStamps(b, dt) {
   const S = b.spec, sp = Math.abs(b.out.bsp), k = Math.min(1, Math.max(0, (sp - 1.2) / 8)), rate = dt * 60, half = b.hull.bMax; stamps.length = 0;
-  const at = (x, s, w, a) => { const p = b.toWorld(x, -S.kg, b.lcg - s); stamps.push([b.p[0] + p[0], b.p[2] + p[2], w, a * rate]); };
+  const at = (x, s, w, a) => { const p = b.toWorld(x, -S.kg, b.lcg - s); stamps.push([b.p[0] + p[0] - wx.carried[0], b.p[2] + p[2] - wx.carried[1], w, a * rate]); };
   for (const sd of b.hull.sides) {
     const x = sd * S.hull.c, wet = b.side ? Math.min(1, (b.side[sd].vol / b.hull.hullVol) * 1.4) : 1; if (wet < 0.08) continue;
     at(x, -0.5, half * 2.2, k * 0.075 * wet); at(x, 0.1, half * 1.5, k * 0.06 * wet);                                       // stern wash
@@ -178,6 +225,17 @@ if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's Web
   const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js'), device = new IWER.XRDevice(IWER.metaQuest3); device.installRuntime({ forceInstall: true }); window.xrDevice = device;
 }
 const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'aura51'))) await load('aura51');
+
+if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)); }
+
+// Where to sail: a name, a latitude and longitude, or a map link
+const hits = (list) => $('found').replaceChildren(...list.map((r) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r.where ? `${r.name}, ${r.where}` : r.name; b.onclick = () => { hits([]); $('where').value = ''; goTo(r.lat, r.lon, r.name); }; return b; }));
+$('find').onsubmit = async (e) => {
+  e.preventDefault(); const q = $('where').value.trim(), p = position(q); $('where').blur(); if (!q) return hits([]);
+  if (p) { hits([]); $('where').value = ''; return goTo(p[0], p[1], `${Math.abs(p[0]).toFixed(2)}°${p[0] < 0 ? 'S' : 'N'} ${Math.abs(p[1]).toFixed(2)}°${p[1] < 0 ? 'W' : 'E'}`); }
+  if (/^https?:/i.test(q)) return say('There is no position in that link. Open it, then copy the full address from the browser’s address bar.', 9);
+  try { const r = await findPlaces(q); hits(r); if (!r.length) say(`Nothing found for “${q}”. Try a nearby town, or a latitude and longitude.`, 7); } catch { say('The place search did not answer. Try again, or give a latitude and longitude.', 7); }
+};
 
 const vr = $('vr'), note = $('vr-note');
 async function setupVR() {

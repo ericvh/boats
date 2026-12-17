@@ -15,8 +15,13 @@ const rough = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) * 0.5 + 
 /** Outline [x, z] of an island where the water is d metres deep (0 = the shore). */
 export const contour = (o, d, n = 120) => Array.from({ length: n }, (_, i) => { const th = (i / n) * Math.PI * 2, r = shore(o, th) + d / SHELVE; return [o.x + r * Math.cos(th), o.z + r * Math.sin(th)]; });
 
+let real = null;
+/** Use the sea bed of a real place (place.js), or null for the islands here. */
+export const setPlace = (p) => { real = p; };
+
 /** Water depth at a place (no bottom to speak of away from the islands). */
 export function depthAt(x, z) {
+  if (real) return -real.ground(x, z);
   let d = 40;
   for (const o of ISLANDS) { const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz); if (r < o.r * 2.6) d = Math.min(d, (r - shore(o, Math.atan2(dz, dx))) * SHELVE); }
   return d;
@@ -24,7 +29,7 @@ export function depthAt(x, z) {
 
 export class Chart {
   constructor() {
-    this.group = new THREE.Group(); this.group.name = 'chart';
+    this.group = new THREE.Group(); this.group.name = 'chart'; this.islands = new THREE.Group(); this.group.add(this.islands);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3d5a36, roughness: 1 });
     const sand = new THREE.Color(0xd8c79f), rock = new THREE.Color(0x8d8576), grass = new THREE.Color(0x6f8250), c = new THREE.Color(), trees = [];
     for (const o of ISLANDS) {
@@ -37,11 +42,11 @@ export class Chart {
       } });
       for (let k = 0; k < fr.length - 1; k++) for (let i = 0; i < nA; i++) { const a = k * nA + i, b = k * nA + ((i + 1) % nA); idx.push(a, b, a + nA, b, b + nA, a + nA); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, mat); m.position.set(o.x, 0, o.z); this.group.add(m);
+      const m = new THREE.Mesh(g, mat); m.position.set(o.x, 0, o.z); this.islands.add(m);
     }
     const wood = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), leaf, trees.length), M = new THREE.Matrix4();
     trees.forEach(([x, y, z, s], i) => wood.setMatrixAt(i, M.makeScale(s * 1.3, s, s * 1.3).setPosition(x, y + s * 0.35, z)));
-    wood.frustumCulled = false; this.group.add(wood);
+    wood.frustumCulled = false; this.islands.add(wood);
 
     const orange = new THREE.MeshStandardMaterial({ color: 0xff6a1f, roughness: 0.6 }), shape = new THREE.LatheGeometry([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 70, 12, 1, true).translate(0, 37, 0), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -50,10 +55,11 @@ export class Chart {
     this.course = null; this._w = { h: 0, hd: 0, u: 0, w: 0 };
   }
 
-  /** Lay a triangle: a beat of 600 m, a reach to a wing mark, a run or broad reach back. */
+  /** Lay a triangle: a beat of 600 m, a reach to a wing mark, a run or broad reach back. Shorter or turned over where land is in the way. */
   lay(boat, wx) {
     const up = [Math.sin(wx.from * DEG), -Math.cos(wx.from * DEG)], left = [up[1], -up[0]], [x, , z] = boat.p, at = (u, l) => [x + up[0] * u + left[0] * l, z + up[1] * u + left[1] * l];
-    this.course = { marks: [at(600, 0), at(330, 260), at(40, 0)], names: ['Windward mark', 'Wing mark', 'Finish'], next: 0, time: 0, done: false };
+    let marks = null; for (const [k, side] of [[1, 1], [1, -1], [0.7, 1], [0.7, -1], [0.45, 1], [0.45, -1], [0.3, 1], [0.3, -1]]) { const m = [at(600 * k, 0), at(330 * k, 260 * k * side), at(40, 0)]; marks ||= m; if (m.every(([a, b]) => depthAt(a, b) > 3)) { marks = m; break; } }
+    this.course = { marks, names: ['Windward mark', 'Wing mark', 'Finish'], next: 0, time: 0, done: false };
     this.marks.forEach((m, i) => { [m.position.x, m.position.z] = this.course.marks[i]; m.visible = true; });
   }
   stop() { this.course = null; this.beam.visible = false; for (const m of this.marks) m.visible = false; }

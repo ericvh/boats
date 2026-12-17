@@ -80,10 +80,11 @@ as much as you like.
 | Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
 | Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
 
-The menu also has the choice of sails, wind, gusts, waves, engines, boards, a
+The menu also has the choice of sails, wind, gusts, waves, current, engines, boards, a
 race course and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
-`?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`.
+`?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
+`&mix=regular|crossing|confused` and `&at=<latitude>,<longitude>&name=<name>`.
 
 ### Daggerboards
 
@@ -114,6 +115,34 @@ What each screen shows is this simulator's own layout, not a copy of any maker's
 In VR an extra instrument panel floats at helms with fewer than two screens of
 their own in reach; *View* in the menu shows or hides it.
 
+### Real places and live weather
+
+Type a town, a latitude and longitude, or paste a Google Maps link into *Sail at*
+(in a headset, pick one of twelve places under *Place*). The simulator fetches
+26 km square of the real coast, with its hills, and puts the boat afloat in it.
+It also fetches the wind, waves, swell and current there now, and looks again
+every 15 minutes. Change the wind or waves by hand and it stops following them;
+*Live weather* starts it again. The chart plotters show the real chart. The
+address bar keeps the place, so a bookmark or a shared link goes straight there.
+
+It needs the internet, but no account or key:
+
+| What | From |
+|---|---|
+| Coastline, names | OpenStreetMap, through OpenFreeMap |
+| Height of the land | Mapterhorn, through VersaTiles |
+| Depth from 25 m down | VersaTiles sea bed contours |
+| Colour of the land | Sentinel-2 cloudless 2016, by EOX |
+| Wind, waves, swell, current, place names | Open-Meteo (free for non-commercial use) |
+
+**Not for navigation.** Between the shore and 25 m the depth is a guess from the
+distance to each, so rocks, banks and channels are missing. The weather is a model's
+figure for an area kilometres across. Land shelters the water behind it from the
+waves, but does not bend or block the wind.
+
+Google's maps are not used: their terms do not allow the coast to be worked out
+from them, and they have no depths, weather or currents.
+
 ### What the physics does
 
 The boat is a rigid body free to move in all six directions, and every force
@@ -129,7 +158,12 @@ lifting windward hull and a capsize all come out of the sums.
   far and they luff, sheet too hard and they stall.
 - **Wind and sea**: wind stronger aloft, gusts that travel downwind and show as
   dark patches, and waves from the JONSWAP spectrum. The sea you see is the
-  sea the boat floats on.
+  sea the boat floats on. *How the seas run* adds older seas to the wind's own:
+  one *crossing* from the side, or two from different directions for a
+  *confused* sea, which rolls the boat about and slows her.
+- **Current**: carries boat and water along together, so it shows in the speed and
+  course over the ground, in the wind you feel and in the plotter's laylines. It
+  slackens in the shallows.
 
 Each boat's displacement, waterline, draft, sail areas and engines are in
 `src/sail/specs.js`, every figure marked as published, read off the model or
@@ -151,7 +185,8 @@ Two sail plans are listed for the HH52; the smaller is taken to be the OCF's. No
 sail areas were found for the X54, which carries the X5 Plus sails. There were
 no published test speeds to check the Balance 464 or the X54.
 
-Left out: current, spray, broken gear, and the shore's effect on wind and waves.
+Left out: spray, broken gear, the rise and fall of the tide, and what the shore
+does to the wind.
 A game for learning and comparing, not a tool for planning a real passage.
 
 ## Getting around
@@ -269,6 +304,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
+  place.js, live.js       real coasts and sea beds; the weather there now
 tests/run.sh            the physics checks
 src/boats/README.md     how a boat is built: contract, rules, method
 src/boats/aura51/       the worked example

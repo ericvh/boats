@@ -99,7 +99,7 @@ export class Hud {
       rr(g, x, y, w, h, 20); g.fillStyle = on ? C.accent : 'rgba(255,255,255,.12)'; g.fill(); g.fillStyle = on ? '#06241f' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
       let s = size; do { g.font = `600 ${s}px ${FONT}`; } while (g.measureText(text).width > w - 16 && --s > 15); g.fillText(text, x + w / 2, y + h / 2 + 2); this.buttons.push({ x, y, w, h, act });
     };
-    const tw = (W - 80 - 5 * 10) / 6; PAGES.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + 5 * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false));
+    const nt = PAGES.length, tw = (W - 80 - nt * 10) / (nt + 1); PAGES.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false));
     const room = H - 150 - 36, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = 146;
     list.forEach((r, i) => {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.label, 44, y + 22); } y += labelled[i];

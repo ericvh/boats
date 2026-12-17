@@ -50,6 +50,19 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const [keel, wx] = go('catalina25'); check('the Catalina is knocked down but not over', !keel.capsized && Math.abs(keel.out.heel) > 35, `${keel.out.heel.toFixed(0)} deg`);
   keel.c.mainUp = 0; keel.c.furl = 0; wx.tws = 5; sail(keel, wx, 40); check('and rights herself with the sails down', Math.abs(keel.out.heel) < 8, `${keel.out.heel.toFixed(0)} deg`); }
 
+// seas that cross, seas as reported, and currents
+{ const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });
+  const tall = (wx) => { let s = 0, n = 0; for (let t = 0; t < 400; t++) for (const x of [0, 170, 390]) { wx.t = t * 1.7; s += wx.water(x, 80, {}).h ** 2; n++; } return 4 * Math.sqrt(s / n); };
+  for (const mix of ['regular', 'crossing', 'confused']) { const wx = make({ mix }), h = tall(wx); check(`${mix} seas are as high as they say`, Math.abs(h / wx.hs - 1) < 0.15, `${h.toFixed(2)} m measured, ${wx.hs.toFixed(2)} m stated`); }
+  const ride = (mix) => { const b = new Boat('fp48', SAILING.fp48), wx = make({ mix }); b.reset({ heading: 305, speed: 4 }); b.c.helm = 'wind'; b.c.target = 55; let n = 0, v = 0, r = 0, r2 = 0; sail(b, wx, 150, (s) => { if (s < 40) return; n++; v += b.out.bsp; r += b.out.heel; r2 += b.out.heel ** 2; }); return { v: v / n, roll: Math.sqrt(r2 / n - (r / n) ** 2) }; };
+  const a = ride('regular'), c = ride('confused'); check('a confused sea rolls her more and slows her', c.roll > 1.3 * a.roll && c.v < 0.95 * a.v, `roll ${a.roll.toFixed(1)} to ${c.roll.toFixed(1)} deg, ${a.v.toFixed(1)} to ${c.v.toFixed(1)} kn`);
+  const wx = make({}); wx.at = [900, -400]; wx.t = 50; const h0 = wx.water(900, -400, {}).h; wx.setMix('confused'); wx.waveFrom = 70; wx._waves(0); check('the water does not jump when the seas change direction', Math.abs(wx.water(900, -400, {}).h - h0) < 1e-6);
+  const live = make({}); live.live = { own: { hs: 1.6, period: 5.5, from: 10 }, swell: { hs: 2, period: 12, from: 200 } }; live._waves(1); check('reported waves and swell come out at the reported height', Math.abs(live.seas[0].hs - 1.6) < 0.15 && Math.abs(live.seas[1].hs - 2) < 0.1, live.seas.map((s) => s.hs.toFixed(2)).join(' and ') + ' m');
+  live.lee = { own: { open: 0, length: 800 }, swell: { open: 0, length: 800 } }; live._waves(1); check('land to windward shelters her', live.hs < 0.5, `${live.hs.toFixed(2)} m`); }
+{ const b = bare('fp48'), wx = calm(); wx.flow = [1, 0]; sail(b, wx, 60); check('a boat adrift goes with the current', Math.abs(b.p[0] - 60) < 3 && Math.abs(b.out.sog - 1 / KN) < 0.15 && Math.abs(b.out.cog - 90) < 4, `${b.p[0].toFixed(0)} m in 60 s at 1 m/s`);
+  const go = (flow) => { const b = new Boat('fp48', SAILING.fp48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); wx.flow = flow; b.reset({ heading: 270, speed: 3 }); b.c.helm = 'heading'; b.c.target = 270; sail(b, wx, 90); return b.out; };
+  const still = go([0, 0]), with_ = go([0, 1]), over = go([0, -1]); check('a current towards the wind freshens it, one away from it eases it', over.tws > still.tws + 1.5 && with_.tws < still.tws - 1.5, `${with_.tws.toFixed(1)}, ${still.tws.toFixed(1)}, ${over.tws.toFixed(1)} kn`); }
+
 log('\nPublished sailing tests against this physics (flat water, shared constants, nothing tuned per boat):');
 let inside = 0;
 for (const t of TRIALS) {

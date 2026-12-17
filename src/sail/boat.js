@@ -142,12 +142,16 @@ export class Boat {
 
     // drag of each hull, with the weight it is carrying
     const Cf = friction(U, S.lwl) * TUNE.rough * TUNE.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
-    const hs = Math.min(wx.hs || 0, 0.09 * S.lwl), chop = RHO * G * hs * hs * ((2 * H.bMax) ** 2 / S.lwl) * TUNE.chop * (0.6 + 0.4 * clamp(U / 3, 0, 1));
-    const into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - wx.waveFrom) * DEG), 0.12, 1); // head seas stop a boat, following seas do not
+    let chop = 0;                                                 // each sea that is running slows her; long swells hardly do
+    (wx.seas || []).forEach((sea, i) => {
+      const hs = Math.min(sea.hs, 0.09 * S.lwl), into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - sea.from) * DEG), 0.12, 1); // head seas stop a boat, following seas do not
+      chop += hs * hs * into * (i ? Math.min(1, (2.5 * S.lwl) / sea.len) ** 2 : 1);
+    });
+    chop *= RHO * G * ((2 * H.bMax) ** 2 / S.lwl) * TUNE.chop * (0.6 + 0.4 * clamp(U / 3, 0, 1));
     for (const sd of H.sides) {
       const g = side[sd], f = g.vol / H.hullVol;
       const drag = 0.5 * RHO * Cf * (H.wetted / H.sides.length) * Math.pow(f, 0.6) * U * Math.abs(U)
-        + Math.sign(U) * Rw * Math.pow(f, 1.7) + (Math.sign(U) * chop * into * Math.min(1, f) * Math.min(1, Math.abs(U)));
+        + Math.sign(U) * Rw * Math.pow(f, 1.7) + (Math.sign(U) * chop * Math.min(1, f) * Math.min(1, Math.abs(U)));
       this._apply(F, T, 0, 0, drag, sd * S.hull.c, -0.4 * H.tMax - kg, 0);
     }
     T[1] += 0.4 * this.a22 * U * lat;                             // Munk moment: a hull moving at an angle tries to turn further
@@ -189,7 +193,9 @@ export class Boat {
     // ---------------------------------------------------------------- wind on sails, mast and hull
     const aw = this._sails(dt, wx, F, T, uy);
 
-    if (this.aground) { for (const i of [0, 2]) F[i] -= v[i] * this.mass * 1.5; T[1] -= w[1] * this.I[1] * 2; }
+    // all the speeds here are through the water; the current carries boat and water along together
+    const flow = wx.flow || [0, 0];
+    if (this.aground) { const fb = this.toBody(flow[0], 0, flow[1]); for (const i of [0, 2]) F[i] -= (v[i] + fb[i]) * this.mass * 1.5; T[1] -= w[1] * this.I[1] * 2; }
 
     // ---------------------------------------------------------------- motion
     const m = this.mass;
@@ -197,7 +203,7 @@ export class Boat {
     const gx = m * (w[1] * v[2] - w[2] * v[1]), gy = m * (w[2] * v[0] - w[0] * v[2]), gz = m * (w[0] * v[1] - w[1] * v[0]);
     v[0] += ((F[0] - gx) / this.M[0]) * dt; v[1] += ((F[1] - gy) / this.M[1]) * dt; v[2] += ((F[2] - gz) / this.M[2]) * dt;
     for (let i = 0; i < 3; i++) w[i] += (T[i] / this.I[i]) * dt;
-    const d = this.toWorld(v[0], v[1], v[2]); for (let i = 0; i < 3; i++) this.p[i] += d[i] * dt;
+    const d = this.toWorld(v[0], v[1], v[2]); for (let i = 0; i < 3; i++) this.p[i] += d[i] * dt; this.p[0] += flow[0] * dt; this.p[2] += flow[1] * dt;
     const [x, y, z, s] = this.q, h = dt / 2, q = this.q;
     q[0] += h * (s * w[0] + y * w[2] - z * w[1]); q[1] += h * (s * w[1] + z * w[0] - x * w[2]);
     q[2] += h * (s * w[2] + x * w[1] - y * w[0]); q[3] += h * (-x * w[0] - y * w[1] - z * w[2]);
@@ -208,7 +214,7 @@ export class Boat {
     this.side = side;
     this.forces = { keelSide, rudderSide, side: aw.fx, drive: -aw.fz };
     if (!S.mono) this.load = 1 - Math.min(side[-1].vol, side[1].vol) / H.hullVol;   // 0 = level, 1 = a hull clear of the water
-    this._instruments(wx.wind(this.p[0], this.p[2], 10, [0, 0, 0]), { u: ua, w: wa }, lat, U);
+    this._instruments(wx.wind(this.p[0], this.p[2], 10, [0, 0, 0]), { u: ua, w: wa }, lat, U, flow);
   }
 
   _sails(dt, wx, F, T, uy) {
@@ -262,7 +268,7 @@ export class Boat {
     return tot;
   }
 
-  _instruments(wind, sea, lat, U = -this.v[2]) {
+  _instruments(wind, sea, lat, U = -this.v[2], flow = [0, 0]) {
     const o = this.out, vw = this.toWorld(...this.v), hd = this.heading;
     const ax = wind[0] - vw[0], az = wind[2] - vw[2], from = (x, z) => Math.atan2(-x, z) / DEG;
     o.heading = hd;
@@ -271,7 +277,8 @@ export class Boat {
     o.tws = Math.hypot(wind[0], wind[2]) / KN; o.twd = (from(wind[0], wind[2]) + 360) % 360; o.twa = wrap(o.twd - hd);
     o.aws = Math.hypot(ax, az) / KN; o.awa = wrap(from(ax, az) - hd);
     o.bsp = U / KN; o.leeway = Math.abs(U) > 0.3 ? Math.atan2(lat, Math.abs(U)) / DEG : 0;
-    o.sog = Math.hypot(vw[0], vw[2]) / KN; o.cog = o.sog > 0.1 ? ((Math.atan2(vw[0], -vw[2]) / DEG) + 360) % 360 : hd;
+    const gx = vw[0] + flow[0], gz = vw[2] + flow[1];            // over the ground
+    o.sog = Math.hypot(gx, gz) / KN; o.cog = o.sog > 0.1 ? ((Math.atan2(gx, -gz) / DEG) + 360) % 360 : hd;
     o.vmg = o.sog * Math.cos(wrap(o.twd - o.cog) * DEG);
     o.rudder = this.rudder / DEG; o.rate = -this.w[1] / DEG;
   }
