@@ -63,10 +63,10 @@ export class Boat {
     this.boom = 0; this.jib = 0;                                 // degrees off the centreline, + to starboard
     this.c = {                                                   // the controls
       mainUp: 1, reef: 0, headsail: 0, furl: 1,                  // furl: 1 = all out
-      mainSheet: 30, jibSheet: 20, flat: 1, boards: 1, throttle: [0, 0],
+      mainSheet: 30, jibSheet: 20, flat: 1, boards: [1, 1], throttle: [0, 0],   // boards wanted, port and starboard: 1 = right down, 0 = up
       autoTrim: true, helm: 'hand', target: heading,             // helm: hand | heading | wind
     };
-    this.unfurled = 1; this.hoisted = 1; this.reefNow = 1;
+    this.unfurled = 1; this.hoisted = 1; this.reefNow = 1; this.boards = [1, 1];   // where the boards are now
     this.capsized = false; this.aground = false; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0 }, jib: { side: -1, luff: 0, stall: 0, cl: 0 } };
     this._rot(); this.out = {};
@@ -90,6 +90,10 @@ export class Boat {
     F[0] += fx; F[1] += fy; F[2] += fz;
     T[0] += y * fz - z * fy; T[1] += z * fx - x * fz; T[2] += x * fy - y * fx;
   }
+
+  /** Depth of one keel or board below the waterline now. i: 0 port (or the only one), 1 starboard. */
+  draft(i) { const K = this.spec.keel; return K.draftUp ? K.draftUp + (K.draft - K.draftUp) * this.boards[i] : K.draft; }
+  get draftNow() { return Math.max(this.draft(0), this.spec.mono ? 0 : this.draft(1)); }
 
   step(dt, wx) {
     const S = this.spec, H = this.hull, c = this.c, kg = S.kg, v = this.v, w = this.w, R = this.R, F = [0, 0, 0], T = [0, 0, 0];
@@ -150,7 +154,8 @@ export class Boat {
     if (S.mono) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux;   // heeled, a beamy hull is lopsided and steers itself to windward
 
     // ---------------------------------------------------------------- keels, boards, rudders
-    const K = S.keel, kd = K.draftUp ? K.draftUp + (K.draft - K.draftUp) * c.boards : K.draft;
+    const K = S.keel, slow = S.mono ? 2 : 1;                     // the Catalina's keel is winched up by hand
+    for (const i of [0, 1]) this.boards[i] += clamp(c.boards[i] - this.boards[i], -dt / (10 * slow), dt / (6 * slow));
     let keelSide = 0;
     const fin = (sd, draft, chord, s, extra, wash) => {
       const g = side[sd], wet = clamp(draft + g.wy / g.n, 0, draft + 0.4); if (wet < 0.03) return 0;
@@ -168,7 +173,7 @@ export class Boat {
     this.rudder += clamp(want - this.rudder, -rate, rate);
     let rudderSide = 0;
     for (const sd of H.sides) {
-      keelSide += fin(sd, kd, K.chord, K.s, 0, 1);
+      keelSide += fin(sd, this.draft(sd > 0 ? 1 : 0), K.chord, K.s, 0, 1);
       rudderSide += fin(sd, S.rudder.draft, S.rudder.chord, S.rudder.s, this.rudder, 0.45);  // the keel ahead bends the flow
     }
 

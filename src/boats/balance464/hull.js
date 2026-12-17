@@ -173,7 +173,7 @@ export function buildHulls(K, M, X) {
 
     // ---- daggerboard, shown fully raised as in the photographs (top about 3.4 m above the water)
     const foil = [[3.47, 7.05], [3.505, 7.15], [3.51, 7.3], [3.49, 7.5], [3.47, 7.64], [3.45, 7.5], [3.43, 7.3], [3.435, 7.15]];
-    H.prism(foil, sheer(7.4) - 0.02, 3.4, M.gel);
+    K.as(sd < 0 ? 'board0' : 'board1', () => H.prism(foil, sheer(7.4) - 0.02, 3.4, M.gel), { at: [sd * 3.47, sheer(7.4) + 0.03, 7.35], top: 3.4 });
     H.box(3.36, 3.58, 6.95, 7.74, sheer(7.4) - 0.005, sheer(7.4) + 0.03, M.gel);
 
     // ---- guard rails

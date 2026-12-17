@@ -7,7 +7,7 @@
 // Quest: trigger points (menu, floor to jump to, wheel); grip near the wheel or tiller takes hold of it;
 // left stick walks; right stick snap-turns and trims the mainsheet; A tacks or gybes, B hands over to or
 // takes over from the pilot, X or Y opens the menu. Vision Pro: look and pinch; pinch on the wheel and
-// move your hand sideways to steer.
+// move your hand sideways to steer. Daggerboards are held the same way, by the orange strap: lift to raise.
 
 import * as THREE from 'three';
 import { WHEEL_TURNS } from './rig.js';
@@ -108,7 +108,7 @@ export class Player {
       if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '')) return;
       if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return;
       this.keys.add(e.code); this.app.sound.start(); const { crew, boat } = this.app;
-      const act = { Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; } }[e.code];
+      const act = { Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1) }[e.code];
       if (act && !e.repeat) { act(); this.app.changed(); } if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
@@ -131,6 +131,7 @@ export class Player {
     const R = this.app.gear;
     for (const w of R.wheels) { _v.copy(p).sub(w.at).applyAxisAngle(_x, -w.tilt); if (Math.abs(_v.z) < 0.2 && Math.hypot(_v.x, _v.y) < w.r + GRAB) return { kind: 'wheel', w }; }
     const T = R.tiller; if (T) { const a = this.app.boat.rudder; _v.copy(p).sub(T.at).applyAxisAngle(UP, -a); if (Math.abs(_v.x) < 0.16 && Math.abs(_v.y) < 0.28 && _v.z < -0.1 && _v.z > -T.length - 0.12) return { kind: 'tiller' }; }
+    for (const B of R.boards) if (Math.hypot(p.x - B.at.x, p.z - B.at.z) < 0.4 && p.y > B.at.y - 0.15 && p.y < B.y + 0.3) return { kind: 'board', B };
     return null;
   }
   /** Does a boat-space ray point at a wheel or the tiller? */
@@ -140,15 +141,29 @@ export class Player {
     const T = R.tiller; if (T && Math.abs(d.y) > 0.02) { const t = (T.at.y - o.y) / d.y; if (t > 0 && t < 4) { _v.copy(o).addScaledVector(d, t).sub(T.at).applyAxisAngle(UP, -this.app.boat.rudder); if (Math.abs(_v.x) < 0.13 && _v.z < 0 && _v.z > -T.length - 0.1) return { kind: 'tiller', t }; } }
     return null;
   }
+  /** Does a boat-space ray pass close to the head of a daggerboard, nearer than `far`? */
+  _pointsAtBoard(o, d, far) {
+    if (this.inside) return null;
+    for (const B of this.app.gear.boards) {
+      const flat = d.x * d.x + d.z * d.z; if (flat < 1e-4) continue; const t = ((B.at.x - o.x) * d.x + (B.at.z - o.z) * d.z) / flat; if (t < 0 || t > far) continue;
+      const y = o.y + d.y * t; if (Math.hypot(o.x + d.x * t - B.at.x, o.z + d.z * t - B.at.z) < 0.2 && y > B.at.y - 0.12 && y < B.y + 0.25) return { kind: 'board', B, t };
+    }
+    return null;
+  }
   _angle(g, p) { // how far round the wheel (or how far over the tiller) a hand is
     if (g.kind === 'wheel') { _v.copy(p).sub(g.w.at).applyAxisAngle(_x, -g.w.tilt); return Math.atan2(_v.y, _v.x); }
     _v.copy(p).sub(this.app.gear.tiller.at); return Math.atan2(-_v.x, -_v.z);
   }
   _take(src, g, p, direct) {
+    if (g.kind === 'board') { this.grab = { src, ...g, direct, p0: p.clone(), from: this.app.boat.boards[g.B.i] }; this._buzz(src, 0.5, 40); return; }
     this.grab = { src, ...g, direct, p0: p.clone(), wheel0: this.app.boat.wheel, last: this._angle(g, p) }; this.app.crew.hand(); this.app.changed(); this._buzz(src, 0.5, 40);
   }
   _steer(p) {
     const g = this.grab, b = this.app.boat;
+    if (g.kind === 'board') { // lift the hand to raise it: the board's own travel up close, 0.6 m for all of it from afar
+      const K = b.spec.keel, c = b.c.boards, i = g.B.i, was = c[i]; this.app.crew.board(i, g.from - (p.y - g.p0.y) / (g.direct ? K.draft - K.draftUp : 0.6));
+      if ((c[i] === 0 || c[i] === 1) && was !== c[i]) this._buzz(g.src, 0.8, 60); return;
+    }
     if (!g.direct) { // at arm's length: move the hand sideways
       const side = g.kind === 'wheel' ? 1 : -1; b.wheel = clamp(g.wheel0 + (side * (p.x - g.p0.x)) / 0.32, -1, 1); return;
     }
@@ -156,7 +171,7 @@ export class Player {
     const before = b.wheel; b.wheel = clamp(b.wheel + (g.kind === 'wheel' ? -d / (WHEEL_TURNS * 2 * Math.PI) : d / (35 * DEG)), -1, 1);
     if (Math.abs(b.wheel) === 1 && Math.abs(before) < 1) this._buzz(g.src, 0.8, 60);
   }
-  _release() { this.grab = null; if (this.app.crew.mate) this.app.crew.holdCourse(); this.app.changed(); }
+  _release() { const helm = this.grab?.kind !== 'board'; this.grab = null; if (helm && this.app.crew.mate) this.app.crew.holdCourse(); this.app.changed(); }
   _buzz(src, a, ms) { const h = src.gamepad?.hapticActuators?.[0]; if (h?.pulse) h.pulse(a, ms).catch?.(() => {}); }
 
   // ------------------------------------------------------------------- XR
@@ -194,9 +209,9 @@ export class Player {
     this.app.rig.updateMatrixWorld(true); _m.fromArray(m).premultiply(this.app.rig.matrixWorld); a.origin.setFromMatrixPosition(_m); a.dir.set(0, 0, -1).transformDirection(_m);
     this.ray.set(a.origin, a.dir); this.ray.far = 50; a.kind = null;
     const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.point.copy(ui.point); return a; }
-    _m.copy(this.group.matrixWorld).invert(); const o = a.origin.clone().applyMatrix4(_m), d = a.dir.clone().transformDirection(_m), helm = this._pointsAt(o, d);
+    _m.copy(this.group.matrixWorld).invert(); const o = a.origin.clone().applyMatrix4(_m), d = a.dir.clone().transformDirection(_m), hit = this._floorHit(this.ray, REACH), helm = this._pointsAtBoard(o, d, hit ? hit.distanceTo(o) + 0.3 : 8) || this._pointsAt(o, d);
     if (helm) { a.kind = 'helm'; a.helm = helm; a.point.copy(a.origin).addScaledVector(a.dir, helm.t); return a; }
-    const hit = this._floorHit(this.ray, REACH); if (hit) { a.kind = 'floor'; a.local = hit; a.point.copy(hit).applyMatrix4(this.group.matrixWorld); }
+    if (hit) { a.kind = 'floor'; a.local = hit; a.point.copy(hit).applyMatrix4(this.group.matrixWorld); }
     return a;
   }
   _press(src, frame) {
@@ -233,6 +248,7 @@ export class Player {
     }
     this.marker.visible = !!shown && shown.kind === 'floor'; if (this.marker.visible) { this.marker.position.copy(shown.point); this.marker.position.y += 0.012; }
     for (const w of this.app.gear.wheels) w.mark.material.emissive.setHex(this.grab?.w === w || (shown?.kind === 'helm' && shown.helm.w === w) ? 0x1aa596 : 0);
+    for (const B of this.app.gear.boards) B.strap.material.emissive.setHex(this.grab?.B === B || (shown?.kind === 'helm' && shown.helm.B === B) ? 0x1aa596 : 0);
     this.app.hud.follow(this.app.camera, this.app.rig, dt);
   }
 

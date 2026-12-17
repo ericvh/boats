@@ -152,6 +152,15 @@ export class Rig {
       w.mark = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.0235, 8, 8, 0.24).rotateZ(Math.PI / 2 - 0.12).rotateX(w.tilt).translate(w.at.x, w.at.y, w.at.z), new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.8 }));
       w.group.add(w.mark);
     }
+    // daggerboards: the model's piece above the deck, a blade under the hull, and a strap to lift it by
+    this.boards = [0, 1].filter((i) => model.parts[`board${i}`]).map((i) => {
+      const p = model.parts[`board${i}`], at = new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), B = { i, at, top: p.top, tip: p.tip, group: p.group, y: at.y };
+      p.group.traverse((m) => { if (m.isMesh) m.material = materials.gel; });                         // no cover on it under sail
+      if (p.tip == null) { B.blade = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20).translate(0, -0.5, 0), materials.gel); B.blade.position.set(Math.sign(at.x) * spec.hull.c, 0, -spec.keel.s); this.group.add(B.blade); }
+      B.strap = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 8, 20).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd85b14, roughness: 0.8 })); B.strap.castShadow = true; this.group.add(B.strap);
+      return B;
+    });
+    this.keel = model.parts.keel || null;
     for (const o of [this.stack, ...this.mainSheet, ...this.jibSheets]) o.receiveShadow = true;
     this.clock = 0;
   }
@@ -214,6 +223,21 @@ export class Rig {
     const awa = (boat.out.awa || 0) * DEG, V = boat.out.aws || 0; _d.set(-Math.sin(awa), 0, Math.cos(awa));
     const dir = _d.clone(); for (const y of this.yarns) this._blow(y.mesh, y.at, dir, S.mono ? 0.22 : 0.4, clamp(1.1 - V / 9, 0, 0.95), clamp(V / 60, 0.03, 0.35), this.clock + y.ph);
     this.vane.rotation.y = -awa;
+
+    // ---- daggerboards, swing keel
+    for (const B of this.boards) {
+      const deep = boat.draft(B.i), top = B.top - (deep - S.keel.draftUp) + (B.tip == null ? 0 : -B.tip - S.keel.draftUp);      // height of its head now
+      if (B.tip != null) B.group.position.y = top - B.top;                                                   // a whole board slides
+      else { // only the part above the deck is modelled: shorten it as it goes down, and lengthen the blade below
+        const k = (top - B.at.y) / (B.top - B.at.y); B.group.visible = k > 0.01; B.group.scale.y = Math.max(0.01, k); B.group.position.y = B.at.y * (1 - B.group.scale.y);
+        const root = boat.hull.tMax - 0.08, L = deep - root; B.blade.visible = L > 0.02; B.blade.position.y = -root; B.blade.scale.set(0.045, Math.max(0.02, L), S.keel.chord / 2);
+      }
+      B.y = Math.max(B.at.y, top); B.strap.position.set(B.at.x, B.y + 0.06, B.at.z);
+    }
+    if (this.keel) { // swings aft and up about its pin
+      const g = this.keel.group, r = this.keel.root, k = (-boat.draft(0) - r) / (-S.keel.draft - r), lean = (1 - boat.boards[0]) * 0.27; g.matrixAutoUpdate = false;
+      g.matrix.set(1, 0, 0, 0, 0, k, 0, r * (1 - k), 0, -lean, 1, lean * r, 0, 0, 0, 1); g.matrixWorldNeedsUpdate = true;
+    }
 
     // ---- steering
     const turn = -boat.wheel * WHEEL_TURNS * 2 * Math.PI;

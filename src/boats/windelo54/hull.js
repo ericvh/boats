@@ -221,7 +221,7 @@ export function buildHulls(K, M, W) {
     for (const d of [0, 0.3]) K.pipe(top.map(([t, y, s]) => [t, y - d, s]), 0.004, M.steel);
 
     // ---- daggerboard (part lowered, as in the builder's side view) and rudder
-    K.add(foil(0.75, 0.1, 4.45).translate(sd * 2.95, 0.72, -7.93), M.gel);
+    K.as(sd < 0 ? 'board0' : 'board1', () => K.add(foil(0.75, 0.1, 4.45).translate(sd * 2.95, 0.72, -7.93), M.gel), { at: [sd * 2.95, sheer(7.9) + 0.03, 7.93], top: 2.945, tip: -1.505 });
     H.box(2.86, 3.04, 7.5, 8.36, sheer(7.9) - 0.01, sheer(7.9) + 0.03, M.black);
     K.add(foil(0.4, 0.07, 1.0).translate(sd * C, -0.55, -0.8), M.antifoul);
   }

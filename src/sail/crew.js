@@ -54,6 +54,11 @@ export class Crew {
   flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); }
   reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
   set(i) { this.autoSail = false; this.want = i; }
+  get hasBoards() { return !!this.boat.spec.keel.draftUp; }
+  /** Daggerboards (or the swing keel): which = 0 port, 1 starboard, null both; v = 1 down, 0 up. */
+  board(which, v) { if (this.hasBoards) for (const i of which == null || this.boat.spec.mono ? [0, 1] : [which]) this.boat.c.boards[i] = clamp(v, 0, 1); }
+  /** Raise what is down, lower what is up. */
+  swapBoard(which) { const b = this.boat.c.boards, down = which == null ? Math.max(...b) : b[which]; this.board(which, down > 0.5 ? 0 : 1); }
 
   update(dt) {
     const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
@@ -72,11 +77,13 @@ export class Crew {
   advice() {
     const b = this.boat, c = b.c, o = b.out, m = b.sails.main, j = b.sails.jib, a = Math.abs(o.twa), motoring = Math.abs(c.throttle[0]) > 0.05, set = b.unfurled > 0.3 && c.headsail >= 0;
     if (b.capsized) return ['Capsized. Choose Start again.', 2];
+    if (b.aground && this.hasBoards && b.depth > b.spec.keel.draftUp + 0.1) return [b.spec.mono ? 'The keel is touching. Raise it.' : 'A daggerboard is touching. Raise the boards.', 2];
     if (b.aground) return ['Aground. Back off with the engines, or start again.', 2];
     if (c.helm === 'wind' && Math.sign(o.twa) !== Math.sign(c.target) && Math.abs(c.target) < 170) return [a < 80 ? 'Tacking' : 'Gybing', 0];
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
     if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
     if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [b.spec.mono ? 'Heeling hard. Ease the main or reef.' : 'Windward hull is light. Ease the main and reef.', 2];
+    if (this.hasBoards && a < 80 && Math.max(...b.boards) < 0.35 && Math.abs(o.leeway) > 6 && !motoring) return [b.spec.mono ? 'Slipping sideways. Lower the keel.' : 'Slipping sideways. Lower a daggerboard.', 1];
     if (!c.autoTrim) {
       if (m.luff > 0.35 && b.hoisted > 0.5) return ['Mainsail is luffing. Sheet in or bear away.', 1];
       if (set && j.luff > 0.35) return ['Headsail is luffing. Sheet in or bear away.', 1];

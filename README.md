@@ -76,6 +76,7 @@ as much as you like.
 | Mainsheet | Right stick up and down | Menu | Up and down arrows |
 | Headsail sheet | Menu | Menu | Z X |
 | Reef | Menu | Menu | R, Shift R |
+| Daggerboards | Take hold of the orange strap on the side deck and lift or push down; or point at it, hold the trigger and do the same; or Menu | Look at the orange strap, pinch and move your hand up or down; or Menu | B both, N port, M starboard |
 | Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
 | Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
 
@@ -83,6 +84,17 @@ The menu also has the choice of sails, wind, gusts, waves, engines, boards, a
 race course and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`.
+
+### Daggerboards
+
+The Balance 464, Balance 502 and both Windelo 54s have a board in each hull, and
+the Catalina 25 a swing keel (B, or the menu). Each board has its own setting on
+the menu's *Sail* page. They take 6 to 10 seconds to move, the boards on deck rise
+and fall with them, and the two bars beside the wind dial show how deep they are.
+Down, they hold the boat against the sideways push of the sails: raising both on
+the Windelo going upwind in 12 knots takes her leeway from about 4 to 13 degrees.
+Up, they save a little drag downwind (about 0.1 knot) and let her into shallow
+water. The other boats have fixed keels.
 
 ### What the physics does
 

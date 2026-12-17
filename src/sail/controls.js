@@ -11,6 +11,8 @@ export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
   if (page === 'sail') {
     const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
+    const board = (name, i) => ({ label: `${name}, ${(i == null ? b.draftNow : b.draft(i)).toFixed(1)} m deep`, items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: (i == null ? c.boards : [c.boards[i]]).every((k) => near(k, v, 0.01)), act: go(() => crew.board(i, v)) })) });
+    const boards = !crew.hasBoards ? [] : S.mono ? [board('Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
     return [
       { label: 'Helm', items: [
         { text: 'I steer', on: c.helm === 'hand', act: go(() => crew.hand()) },
@@ -20,6 +22,7 @@ export function rows(page, app) {
       { label: c.helm === 'heading' ? `Course ${Math.round(c.target)}°` : c.helm === 'wind' ? `Wind angle ${Math.round(Math.abs(c.target))}°` : 'Adjust', items: [-10, -2, 2, 10].map((d) => ({ text: `${d > 0 ? '+' : '−'}${Math.abs(d)}°`, act: go(() => crew.nudge(d)) })) },
       { items: [{ text: twa < 90 ? 'Tack' : 'Gybe', big: true, act: go(() => crew.turn()) }] },
       { label: 'Point of sail', items: [['Upwind', up], ['Reach', 90], ['Broad reach', 125], ['Downwind', down]].map(([text, a]) => ({ text, on: held != null && near(held, a, 1), act: steer(a) })) },
+      ...boards,
       { label: 'Engines', items: [['Astern', -0.5], ['Stop', 0], ['Half', 0.5], ['Full', 1]].map(([text, t]) => ({ text, on: near(c.throttle[0], t, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = t; }) })) },
     ];
   }
@@ -32,7 +35,6 @@ export function rows(page, app) {
       { label: 'Headsail', items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => { crew.autoSail = true; }) }, { text: 'None', on: crew.want < 0, act: go(() => crew.set(-1)) }] },
       { items: S.headsails.map((h, i) => ({ text: `${h.name} ${Math.round(h.area)} m²`, on: crew.want === i, act: go(() => crew.set(i)) })) },
     ];
-    if (S.keel.draftUp) list.push({ label: S.mono ? 'Swing keel' : 'Daggerboards', items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: near(c.boards, v, 0.01), act: go(() => { c.boards = v; }) })) });
     return list;
   }
   if (page === 'weather') return [

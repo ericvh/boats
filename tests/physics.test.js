@@ -31,6 +31,15 @@ for (const id of Object.keys(SAILING)) {
   b.c.target = 150; sail(b, wx, 60); check(`${id} gybes`, Math.abs(b.out.twa - 150) < 10 && !b.capsized);
 }
 
+// daggerboards: down they stop leeway upwind, up they save drag downwind, and they take time to move
+for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
+  const run = (target, boards, tws = 12) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 360 - target, speed: 3 }); Object.assign(b.c, { helm: 'wind', target, boards }); b.boards = [...boards]; sail(b, wx, 90); return { lee: Math.abs(b.out.leeway), bsp: b.out.bsp, vmg: b.out.vmg, side: b.forces.keelSide }; };
+  const down = run(50, [1, 1]), up = run(50, [0, 0]); check(`${id} slips more and gains less upwind with the boards up`, up.lee > down.lee * 1.4 && up.vmg < down.vmg, `leeway ${down.lee.toFixed(1)} to ${up.lee.toFixed(1)} deg, vmg ${down.vmg.toFixed(1)} to ${up.vmg.toFixed(1)} kn`);
+  const d2 = run(140, [1, 1]), u2 = run(140, [0, 0]); check(`${id} is no slower downwind with the boards up`, u2.bsp >= d2.bsp - 0.01, `${d2.bsp.toFixed(2)} to ${u2.bsp.toFixed(2)} kn`);
+  if (!SAILING[id].mono) { const lee = run(50, [1, 0]), wind = run(50, [0, 1]); check(`${id} sails with one board down, either side`, lee.lee < up.lee && wind.lee < up.lee && lee.lee > down.lee, `leeway ${lee.lee.toFixed(1)} deg on the leeward board, ${wind.lee.toFixed(1)} on the windward one`); }
+  const b = bare(id); b.c.boards = [0, 0]; sail(b, calm(), 3); const mid = b.boards[0]; sail(b, calm(), 25); check(`${id} boards take a while to come up`, mid > 0.5 && mid < 1 && b.boards[0] === 0 && Math.abs(b.draftNow - SAILING[id].keel.draftUp) < 1e-6);
+}
+
 // head to wind there is no drive
 { const b = new Boat('fp48', SAILING.fp48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true });
   b.reset({ heading: 0, speed: 3 }); b.c.helm = 'heading'; b.c.target = 0; sail(b, wx, 40); check('a boat held head to wind stops', b.out.bsp < 0.5, `${b.out.bsp.toFixed(1)} kn`); }

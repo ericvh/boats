@@ -36,8 +36,10 @@ export function build(M) {            // M = shared materials from src/materials
   wheel, so build them inside `K.as(name, () => { ... }, data)`. In the
   walkthrough that changes nothing. Names: `boom` (swings about the gooseneck);
   `mainStow` (stowed mainsail, lazy jacks, mainsheet: hidden under sail);
-  `jibStow`, or `jibStow_<sail id>` if there are several furled sails; `wheel`,
-  `wheel2`, with data `{ at: [t, y, s], r, tilt }`; `rudder` for a transom-hung
+  `jibStow`, or `jibStow_<sail id>` if there are several furled sails;
+  `board0` and `board1` (port and starboard daggerboards, with `{ at: [t, deck y, s],
+  top }`, plus `tip` if the whole board is modelled and not just the part above
+  deck); `keel` for a swing keel, with `{ root }`; `wheel`, `wheel2`, with data `{ at: [t, y, s], r, tilt }`; `rudder` for a transom-hung
   rudder and tiller, with `{ at }`. A boat also needs an entry in
   `src/sail/specs.js`; after adding one, run
   `tests/run.sh make-polars.js` and save its output as `src/sail/polars.js`.

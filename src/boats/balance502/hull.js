@@ -155,7 +155,7 @@ export function buildHulls(K, M, X) {
 
     // ---- daggerboard, shown raised (as at anchor), standing proud of the side deck
     const foil = [[3.6, 7.45], [3.565, 7.3], [3.6, 7.16], [3.635, 7.3], [3.625, 7.55], [3.6, 7.75], [3.575, 7.55]];
-    H.prism([foil[2], foil[3], foil[4], foil[5], foil[6], foil[1]], sheer(7.4) - 0.02, 2.95, X.canvas); // in its orange cover
+    K.as(sd < 0 ? 'board0' : 'board1', () => H.prism([foil[2], foil[3], foil[4], foil[5], foil[6], foil[1]], sheer(7.4) - 0.02, 2.95, X.canvas), { at: [sd * 3.6, sheer(7.4) + 0.03, 7.45], top: 2.95 }); // in its orange cover
     H.box(3.5, 3.7, 7.08, 7.83, sheer(7.4), sheer(7.4) + 0.03, M.gel);
 
     // ---- guard rails: three wires, as on hull no. 1

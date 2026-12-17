@@ -100,7 +100,7 @@ function setWind(knots, from) {
 const STEP = 1 / 60;
 function tick(dt) {
   wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
-  const d = depthAt(app.boat.p[0], app.boat.p[2]), K = app.boat.spec.keel, draft = K.draftUp ? K.draftUp + (K.draft - K.draftUp) * app.boat.c.boards : K.draft; app.boat.aground = d < draft;
+  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
   if (d < 0.2) { const b = app.boat, gx = depthAt(b.p[0] + 4, b.p[2]) - depthAt(b.p[0] - 4, b.p[2]), gz = depthAt(b.p[0], b.p[2] + 4) - depthAt(b.p[0], b.p[2] - 4), n = Math.hypot(gx, gz) || 1; b.p[0] += (gx / n) * dt * 0.8; b.p[2] += (gz / n) * dt * 0.8; } // never up the beach
   const ev = chart.update(dt, app.boat, wx); if (ev) say(ev === 'finish' ? 'Finished!' : `Round the ${chart.course.names[chart.course.next].toLowerCase()} next.`, 7);
 }
