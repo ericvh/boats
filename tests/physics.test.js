@@ -5,6 +5,7 @@ import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
+import { sunAt, moonAt, lit, height, bearing, when, turnSky, apply, stars } from '../src/sail/heavens.js';
 
 const log = globalThis.print || console.log;
 let bad = 0, n = 0;
@@ -79,6 +80,16 @@ for (const id of Object.keys(SAILING)) {
   check('a boat sailed at a beach stops on it', Math.hypot(...b.v) < 0.25 && far < 100 && !b.capsized, `${far.toFixed(0)} m, ${Math.hypot(...b.v).toFixed(2)} m/s`);
   const g = bare('fp48'); g.reset({ heading: 270, speed: 0.6 }); Object.assign(g.c, { headsail: -1, mainUp: 0, autoTrim: false }); g.hoisted = g.unfurled = 0; const cw = calm(), touch = () => { g.aground = -cw.bed(g.p[0]) < g.draftNow; }; cw.bed = (x) => -1.6 + (-x - 6) / 30; g.c.throttle = [0.25, 0.25]; sail(g, cw, 40, touch); const on = -g.p[0], slow = Math.hypot(...g.v);
   g.c.throttle = [-1, -1]; sail(g, cw, 60, touch); check('touching gently, she backs off under engine', slow < 0.2 && -g.p[0] < on - 8, `${on.toFixed(0)} m, then ${(-g.p[0]).toFixed(0)} m`); }
+
+// sun, moon and stars, against known events
+{ const DEG = Math.PI / 180, at = (s) => Date.parse(s) / 1000, off = (v, u) => Math.acos(Math.min(1, v[0] * u[0] + v[1] * u[1] + v[2] * u[2])) / DEG, f = (x) => x.toFixed(2);
+  const noon = sunAt(at('2024-06-20T12:02:00Z'), 51.48, 0); check('midsummer noon sun at Greenwich stands 62 deg up in the south', Math.abs(height(noon) - 61.96) < 0.1 && Math.abs(bearing(noon) - 180) < 1, `${f(height(noon))} deg, bearing ${f(bearing(noon))}`);
+  const e = at('2024-04-08T18:18:00Z'), es = sunAt(e, 25.3, -104.1), em = moonAt(e, 25.3, -104.1); check('the moon covers the sun in Mexico at the eclipse of 8 April 2024', off(es, em) < 0.5, `${f(off(es, em))} deg apart`);
+  const full = at('2025-09-07T18:12:00Z'); check('full moon at the eclipse of 7 September 2025', lit(sunAt(full, 0, 80), moonAt(full, 0, 80)) > 0.998); const nm = at('2025-03-29T10:58:00Z'); check('new moon on 29 March 2025', lit(sunAt(nm, 0, 0), moonAt(nm, 0, 0)) < 0.003);
+  const list = stars(0), T = at('2026-12-17T04:00:00Z'), see = (i, lat) => apply(turnSky(T, lat, -98), list[i].v), pole = list.findIndex((s) => s.mag === 1.98 && s.v[2] > 0.99); check('Polaris stands due north, as high as the latitude', Math.abs(height(see(pole, 30.4)) - 30.4) < 0.8 && Math.abs(Math.sin(bearing(see(pole, 30.4)) * DEG)) < 0.02 && Math.cos(bearing(see(pole, 30.4)) * DEG) > 0);
+  for (const [la, lo] of [[18, -64], [50.8, -1.3], [-33.9, 151]]) { const h = (w) => height(sunAt(when(w, T, la, lo), la, lo)), t2 = ['dawn', 'day', 'dusk', 'night'].map((w) => when(w, T, la, lo) - T); check(`dawn, day, dusk and night are found at latitude ${la}`, Math.abs(h('dawn') - 0.5) < 0.3 && h('day') > 14 && Math.abs(h('dusk') - 1.5) < 0.3 && h('night') < -18 && t2.every((d) => d > 0 && d <= 86460), `sun at ${['dawn', 'day', 'dusk', 'night'].map((w) => h(w).toFixed(0)).join(', ')}`); }
+  check('a place where the sun never sets still gets an answer', Number.isFinite(when('night', at('2026-06-21T00:00:00Z'), 74, 20)));
+  const c = new Tide(1000); c.follow({ t0: 0, zone: 0, level: Array.from({ length: 96 }, (_, i) => Math.sin(i / 2)), kn: null, to: null }, 1000); c.time = 90 * 3600; check('the clock keeps the true time past the end of the tide predictions', c.time === 90 * 3600 && c.t < 82 * 3600 && c.clock() === '18:00', c.clock()); }
 
 log('\nPublished sailing tests against this physics (flat water, shared constants, nothing tuned per boat):');
 let inside = 0;

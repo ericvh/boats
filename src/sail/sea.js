@@ -6,11 +6,13 @@
 
 import * as THREE from 'three';
 import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
+import { AIR } from './sky.js';
 
 const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
 const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
-const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
+export const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
+export const LAMPS = 6;                    // lights that show on the water
 export const DRY = 4;                     // hull map value where there is nothing overhead
 
 const VERT = /* glsl */ `
@@ -38,9 +40,12 @@ const VERT = /* glsl */ `
 
 const FRAG = /* glsl */ `
   precision highp float;
-  uniform vec3 uSun, uDeep, uSky, uHorizon;
+  ${AIR}
+  uniform vec3 uLight, uLightCol, uLit, uSkySea, uDeep, uLampC[${LAMPS}], uLampD[${LAMPS}];
+  uniform vec4 uLampP[${LAMPS}];            // where, and how strong (0: out)
+  uniform vec2 uFog;
   uniform vec2 uRip[3], uGustAt[2], uWakeAt;
-  uniform float uRough, uSigma, uCaps, uGust, uDeck;
+  uniform float uRough, uSigma, uCaps, uGust, uDeck, uRain, uTime;
   uniform mat4 uToBoat;
   uniform sampler2D uRipple, uNoise, uWake, uHull;
   varying vec3 vPos;
@@ -63,6 +68,7 @@ const FRAG = /* glsl */ `
     vec4 r2 = texture2D(uRipple, vPos.xz / ${RIPPLE[2].toFixed(1)} + uRip[2]);
     float rough = uRough * clamp(1.0 + uGust * gust * 0.55, 0.45, 2.0);
     vec2 rip = ((r0.xy - 0.5) * 0.62 + (r1.yx - 0.5) * 0.6 + (r2.xy - 0.5) * 0.5) * 6.0 * rough;
+    if (uRain > 0.01) { vec4 hop = texture2D(uRipple, vPos.xz / 0.83 + floor(uTime * 11.0) * vec2(0.371, 0.713)); rip += (hop.xy - 0.5) * uRain * 1.5 / (1.0 + dist * 0.05); rough += uRain * 0.05; }
     vec2 g = vWave.yz + rip;
 
     // foam: whitecaps on the crests, and the wake
@@ -80,16 +86,24 @@ const FRAG = /* glsl */ `
     float fres = 0.02 + 0.98 * pow(1.0 - c, 5.0 * exp(-2.69 * s)) / (1.0 + 22.7 * pow(s, 1.5));
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    vec3 sky = mix(uHorizon, uSky, pow(r.y, 0.45)) * mix(1.0, shade, 0.85);
-    float sd = max(dot(r, uSun), 0.0);
+    vec3 sky = air(r, uSkySea) * mix(1.0, shade, 0.85);
+    float sd = max(dot(r, uLight), 0.0);
     float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
-    vec3 body = uDeep * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uSun) + 0.6, 0.0));
-    vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * vec3(1.0, 0.95, 0.85);
-    col = mix(col, vec3(0.86, 0.9, 0.92) * mix(0.6, 1.0, shade) * (0.82 + 0.18 * n.y), foam * 0.92);
-    col = mix(col, uHorizon, smoothstep(700.0, 2700.0, dist));
+    vec3 body = uLit * uDeep * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
+    vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * uLightCol;
+    vec3 lamps = vec3(0.0);
+    for (int i = 0; i < ${LAMPS}; i++) { // each lamp's path on the water, inside the arc it shines over
+      if (uLampP[i].w <= 0.0) continue; vec3 to = uLampP[i].xyz - vPos; float d = length(to); to /= d;
+      float arc = uLampD[i].z < -0.9 ? 1.0 : smoothstep(uLampD[i].z - 0.04, uLampD[i].z + 0.02, dot(normalize(-to.xz), uLampD[i].xy)), p = uLampP[i].w * arc;
+      col += uLampC[i] * p * fres * (pow(max(dot(r, to), 0.0), 260.0) * 2.2 + pow(max(dot(r, to), 0.0), 30.0) * 0.07) / (1.0 + d * 0.03); lamps += uLampC[i] * p * 0.5 / (1.0 + d * d * 0.35);
+    }
+    col = mix(col, (uLit * vec3(0.86, 0.9, 0.92) + lamps) * mix(0.6, 1.0, shade) * (0.82 + 0.18 * n.y), foam * 0.92);
+    col += lamps * 0.02;
+    col = mix(col, air(normalize(vec3(-v.x, 0.0, -v.z)), uSkySea), max(smoothstep(700.0, 2700.0, dist), smoothstep(uFog.x, uFog.y, dist)));
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - 0.5) / 255.0;
   }`;
 
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -146,27 +160,30 @@ function disc(around, inner, outer) {
 }
 
 /** Lowest surface of the boat over each spot of its plan: water above that is inside the boat. */
-export function hullMap(group, skip) {
-  const { t0, s0, w, h, nx, ny } = MAP, low = new Float32Array(nx * ny).fill(DRY), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+export const hullMap = (group, skip) => planMap(group, skip, false);
+/** Highest surface over each spot, glass included: rain falls no lower. */
+export const roofMap = (group, skip) => planMap(group, skip, true);
+function planMap(group, skip, roof) {
+  const { t0, s0, w, h, nx, ny } = MAP, low = new Float32Array(nx * ny).fill(roof ? -9 : DRY), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
   group.traverse((m) => {
-    if (!m.isMesh || skip.has(m) || m.material.transparent || m.material.alphaTest) return;
+    if (!m.isMesh || skip.has(m) || (m.material.transparent && !roof) || m.material.alphaTest) return;
     const p = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : p.count;
     for (let i = 0; i < n; i += 3) {
       const q = (v, k) => { v.fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k); return v; }; q(A, 0); q(B, 1); q(C, 2);
-      if (Math.min(A.y, B.y, C.y) > DRY) continue;
+      if (roof ? Math.max(A.y, B.y, C.y) > 6.5 : Math.min(A.y, B.y, C.y) > DRY) continue;
       const ax = ((A.x - t0) / w) * nx - 0.5, ay = ((-A.z - s0) / h) * ny - 0.5, bx = ((B.x - t0) / w) * nx - 0.5, by = ((-B.z - s0) / h) * ny - 0.5, cx = ((C.x - t0) / w) * nx - 0.5, cy = ((-C.z - s0) / h) * ny - 0.5;
       const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(det) < 1e-7) continue;
       const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), x1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))), y1 = Math.min(ny - 1, Math.floor(Math.max(ay, by, cy)));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
-        const z = u * A.y + v * B.y + (1 - u - v) * C.y, o = y * nx + x; if (z < low[o]) low[o] = z;
+        const z = u * A.y + v * B.y + (1 - u - v) * C.y, o = y * nx + x; if (roof ? z > low[o] : z < low[o]) low[o] = z;
       }
     }
   });
   // take the highest of each spot's neighbours, so the dry patch ends just inside the skin
   const data = new Uint16Array(nx * ny);
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
-    let v = -9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; v = Math.max(v, X < 0 || Y < 0 || X >= nx || Y >= ny ? DRY : low[Y * nx + X]); }
+    let v = -9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; v = Math.max(v, X < 0 || Y < 0 || X >= nx || Y >= ny ? (roof ? -9 : DRY) : low[Y * nx + X]); }
     data[y * nx + x] = THREE.DataUtils.toHalfFloat(v);
   }
   const tex = new THREE.DataTexture(data, nx, ny, THREE.RedFormat, THREE.HalfFloatType);
@@ -175,12 +192,13 @@ export function hullMap(group, skip) {
 }
 
 export class Sea {
-  constructor(env, light) { // light: fewer triangles, for standalone headsets
-    const look = env.ocean.material.uniforms, { geometry, spacing } = disc(light ? 144 : 224, 0.6, 3100);
+  constructor(sky, deep, light) { // light: fewer triangles, for standalone headsets
+    const { geometry, spacing } = disc(light ? 144 : 224, 0.6, 3100);
     const none = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(DRY)]), 1, 1, THREE.RedFormat, THREE.HalfFloatType); none.needsUpdate = true;
     this.wake = new THREE.WebGLRenderTarget(WAKE_PX, WAKE_PX, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
     this.u = {
-      uSun: look.uSun, uDeep: look.uDeep, uSky: look.uSky, uHorizon: look.uHorizon, uSpacing: { value: spacing },
+      ...sky, uDeep: deep, uRain: { value: 0 },
+      uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uLampD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(0, 0, -1)) }, uSpacing: { value: spacing },
       uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
       uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
       uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },

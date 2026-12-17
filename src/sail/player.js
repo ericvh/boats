@@ -113,7 +113,7 @@ export class Player {
       if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '')) return;
       if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return;
       this.keys.add(e.code); this.app.sound.start(); const { crew, boat } = this.app;
-      const act = { Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1) }[e.code];
+      const act = { Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1), KeyH: () => this.app.sound.horn(this.app.boat.hoisted > 0.1 || this.app.boat.unfurled > 0.1), KeyL: () => { const L = this.app.lights, o = ['auto', 'deck', 'tricolour', 'off']; L.nav = o[(o.indexOf(L.nav) + 1) % 4]; } }[e.code];
       if (act && !e.repeat) { act(); this.app.changed(); } if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());

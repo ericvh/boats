@@ -84,7 +84,7 @@ The menu also has the choice of sails, wind, gusts, waves, current, engines, boa
 race course and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
-`&mix=regular|crossing|confused` `&tide=<metres>` and `&at=<latitude>,<longitude>&name=<name>`.
+`&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
 
 ### Daggerboards
 
@@ -151,6 +151,27 @@ waves, but does not bend or block the wind.
 
 Google's maps are not used: their terms do not allow the coast to be worked out
 from them, and they have no depths, weather or currents.
+
+### Night, sky and weather
+
+The sun, the moon and about 1,600 stars stand where they really are for the place
+and time, and the moon shows its real phase. Bright stars are in their true places;
+the faint ones are scattered, thicker along the Milky Way. *Sky* jumps to dawn, day,
+dusk or night, moves the clock an hour, or runs it 60 times faster. It also sets
+the clouds, rain or snow, how far you can see, and thunderstorms. At a real place
+all of these follow the live weather, and the clock follows the real time there.
+The made-up islands start on a mid-afternoon in the Virgin Islands.
+
+After dark the boats show navigation lights with the arcs the collision regulations
+give them: red to port, green to starboard, white astern. A steaming light comes on
+when the engines run, and under sail alone *Lights* can show a masthead tricolour
+instead. The lights come on by themselves at sunset and in poor visibility, and
+light up the bows and the water. Cabin lights glow through the windows, and there
+are a deck floodlight and red screens for night sailing. Race marks flash yellow,
+the islands have lighthouses and a village, and real shores show lights round
+their towns (the towns are real; each light's position is invented). **H** sounds
+the fog signal, and **L** steps through the light settings. Thunder follows
+lightning as late as the distance makes it.
 
 ### What the physics does
 
@@ -373,6 +394,8 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
   tide.js                 rise and fall of the water, and its streams
+  heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
+  lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tests/run.sh            the physics checks
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)

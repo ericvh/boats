@@ -33,6 +33,9 @@ export function depthAt(x, z) {
   return d + level;
 }
 
+/** Height of the made-up islands' ground above mean sea level. */
+export function groundAt(x, z) { let h = -40; for (const o of ISLANDS) { const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz); if (r < o.r * 2.6) { const edge = shore(o, Math.atan2(dz, dx)); h = Math.max(h, rise(o, r / edge, edge, x, z)); } } return h; }
+
 export class Chart {
   constructor() {
     this.group = new THREE.Group(); this.group.name = 'chart'; this.islands = new THREE.Group(); this.group.add(this.islands);
