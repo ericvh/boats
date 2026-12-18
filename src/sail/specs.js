@@ -231,6 +231,52 @@ export const SAILING = {
     residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0022, 0.0048, 0.0095, 0.018, 0.03, 0.04, 0.045, 0.046, 0.044, 0.043, 0.05] },   // est: planing dinghy; the hump, then the hull rises on to the plane
     fit: { traveller: [0, 0.2, 1.35], track: 0.08, lead: 0.42, leadAft: 2.35, shroud: [0.72, 1.3, 3.25], roll: 0.62, below: [-1, 0], tiller: [0.52, 0.95], dials: [0, 0.78, 3.3] },   // model
   },
+  dufour48: {
+    displacement: 13900 + 300,                                   // pub: builder, light ship 13,900 kg; plus crew and stores (est)
+    mono: true, lwl: 13.35,                                      // pub: builder (Yachting World gives 13.13)
+    hull: {                                                      // model: src/boats/dufour48/lines.js
+      c: 0,
+      keelLine: [[0, 0.16], [0.6, 0.0], [1.5, -0.2], [3, -0.4], [5, -0.54], [7, -0.58], [9, -0.52], [11, -0.35], [12.6, -0.16], [13.7, -0.02], [13.95, 0.1]],
+      deckHalf: [[0, 2.08], [0.6, 2.22], [1.5, 2.33], [3, 2.405], [4.5, 2.425], [6, 2.42], [7.5, 2.37], [9, 2.24], [10.5, 1.98], [11.8, 1.6], [12.8, 1.16], [13.6, 0.68], [14.05, 0.32], [14.32, 0.04]],
+      nS: [[0, 5.2], [2, 5.0], [5, 4.3], [8, 3.3], [10.5, 2.4], [12.5, 1.7], [14.32, 1.3]],
+      mS: [[0, 2.6], [2, 2.6], [5, 2.4], [8, 2.1], [10.5, 1.6], [12.5, 1.25], [14.32, 1.05]],
+      deck: 1.36, ends: [0.6, 13.8],
+    },
+    kg: 0.0,                                                     // est: 3,850 kg iron keel (pub) with its centre near -1.9 m
+    keel: { kind: 'fixed', draft: 2.35, chord: 1.2, s: 7.7 },   // draft pub (standard keel); outline model
+    rudder: { draft: 2.0, chord: 0.52, s: 1.5 },                 // model
+    main: { area: 64, neck: [2.98, 8.72], clew: [3.08, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.1, 7.7], 'pub'),
+      sail('gennaker', 'Gennaker', 'gennaker', 140, [1.75, 15.1], [19.3, 8.9], [3.2, 4.0], 'est'),
+    ],
+    windage: { front: 9, side: 26, y: 1.5 },                     // est from the model
+    engine: { n: 1, kw: 42, sep: 0 },                            // pub: 57 hp
+    fit: { traveller: [0, 0.9, 2.32], track: 0.85, lead: 1.75, leadAft: 7.0, shroud: [2.0, 3.2, 8.6], roll: 1.9, below: [0.5, 4.6] },   // model
+  },
+  dufour54: {
+    displacement: 16600 + 300,                                   // pub: YACHT, 16.6 t; plus crew and stores (est)
+    mono: true, lwl: 14.85,                                      // pub: builder, YACHT
+    hull: {                                                      // model: src/boats/dufour54/lines.js
+      c: 0,
+      keelLine: [[0, 0.17], [0.65, 0.0], [1.7, -0.21], [3.3, -0.42], [5.5, -0.56], [7.8, -0.6], [10, -0.54], [12.2, -0.36], [14, -0.16], [15.2, -0.02], [15.5, 0.1]],
+      deckHalf: [[0, 2.27], [0.7, 2.42], [1.7, 2.53], [3.3, 2.605], [5, 2.625], [6.7, 2.62], [8.3, 2.565], [10, 2.42], [11.7, 2.14], [13.1, 1.73], [14.2, 1.26], [15.1, 0.74], [15.6, 0.35], [15.9, 0.04]],
+      nS: [[0, 5.2], [2.2, 5.0], [5.5, 4.3], [8.9, 3.3], [11.7, 2.4], [13.9, 1.7], [15.9, 1.3]],
+      mS: [[0, 2.6], [2.2, 2.6], [5.5, 2.4], [8.9, 2.1], [11.7, 1.6], [13.9, 1.25], [15.9, 1.05]],
+      deck: 1.44, ends: [0.65, 15.3],
+    },
+    kg: 0.0,                                                     // est: 4,900 kg iron keel (pub, YACHT)
+    keel: { kind: 'fixed', draft: 2.4, chord: 1.28, s: 8.8 },   // draft pub (deep keel); outline model
+    rudder: { draft: 2.1, chord: 0.56, s: 1.62 },                // model
+    main: { area: 77, neck: [3.1, 9.77], clew: [3.2, 3.4], head: [22.4, 9.81], boomMax: 75 },   // area pub (YACHT); P and E est
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 56, [1.75, 15.8], [20.1, 10.05], [2.6, 10.25], 'pub'),
+      sail('gennaker', 'Gennaker', 'gennaker', 170, [1.9, 16.7], [21.5, 9.8], [3.4, 4.6], 'est'),
+    ],
+    windage: { front: 11, side: 31, y: 1.6 },                    // est from the model
+    engine: { n: 1, kw: 59, sep: 0 },                            // pub: 80 hp Yanmar (YACHT)
+    fit: { traveller: [0, 0.95, 2.55], track: 0.95, lead: 0.6, leadAft: 9.25, shroud: [2.2, 3.3, 9.65], roll: 2.05, below: [0.5, 5.1] },   // model
+  },
 };
 
 // The X54 shares the X5 Plus hull and mast. No sail areas were found for it, so it carries the X5 Plus sails.
@@ -261,4 +307,7 @@ export const TRIALS = [
   { boat: 'xquisitex5', tws: 10, angle: 80, set: 'genoa', low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn', src: 'SAIL' },
   { boat: 'catalina25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
   { boat: 'catalina25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },
+  { boat: 'dufour48', tws: 17.5, angle: 52, set: 'genoa', low: 7.2, high: 7.8, says: '7.5 kn just over 50 deg true in 16 to 19 kn', src: 'Yachting World' },
+  { boat: 'dufour48', tws: 15, angle: 130, set: 'genoa', low: 6.7, high: 7.3, says: '7 kn at 130 deg true in about 15 kn (sail not stated)', src: 'Yachting World' },
+  { boat: 'dufour54', tws: 9, angle: 45, set: 'jib', low: 6.5, high: 7.0, says: 'up to 6.8 kn at about 45 deg in 8 to 10 kn (test boat: shoal keel, furling main, optional genoa)', src: 'YACHT' },
 ];
