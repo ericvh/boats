@@ -1,6 +1,6 @@
 // The furniture and fittings down below: joinery with doors, drawers and handles, the galley's sink, hob, oven
 // and fridge, the saloon's settees and octagonal table, mattresses and pillows on every berth, the heads' WCs,
-// basins, mirrors and showers, cabin doors, downlights, LED strips, blinds on the hull windows.
+// basins, mirrors and showers, cabin doors, downlights, LED strips, oak surrounds on the hull windows.
 // interior.js builds the rooms (liner, bulkheads, soles) and calls this with what it measured.
 
 import * as THREE from 'three';
@@ -67,7 +67,7 @@ export function furnish(K, M, C, H, R) {
     const y = Y.cockpit - rise * (i + 1), s = st0 + runS * i;
     rb(K, -HW + 0.03, HW - 0.03, s, s + runS + 0.02, y - 0.035, y, C.oak, 0.008, walk);
     for (const k of [0.3, 0.6]) K.box(-HW + 0.06, HW - 0.06, s + runS * k - 0.012, s + runS * k + 0.012, y, y + 0.002, C.gap);   // non-slip strips
-    K.box(-HW + 0.04, HW - 0.04, s + 0.01, s + runS, Y.sole, y - 0.035, C.grey);
+    K.box(-HW + 0.04, HW - 0.04, s + 0.01, s + runS, Y.sole, y - 0.035, C.lacquer);
     if (i === n - 1) K.box(-HW + 0.03, HW - 0.03, s + runS - 0.01, s + runS + 0.02, Y.sole + 0.02, Y.sole + 0.05, M.lamp);   // step light
   }
   for (const sd of [-1, 1]) tube(K, [[sd * (HW - 0.02), Y.cockpit + 0.3, st0 - 0.05], [sd * (HW - 0.02), Y.sole + 0.95, st1 + 0.05], [sd * (HW - 0.02), Y.sole + 0.95, st1 + 0.12]], 0.014, M.steel, { bend: 0.05 });
@@ -111,7 +111,7 @@ export function furnish(K, M, C, H, R) {
     const [a, b] = S.head2, v = I.vanity, sb = Y.aftSole;
     block(1, v, a + 0.05, a + 0.85, sb, Y.counter - 0.03, C.gap, C.oak);
     run(1, v, [[a + 0.06, a + 0.45, sb + 0.08, Y.counter - 0.06, C.oak, 'slot'], [a + 0.45, a + 0.84, sb + 0.08, Y.counter - 0.06, C.oak, 'slot']], { bare: true });
-    slab(K, (() => { const ss = range(a + 0.04, a + 0.86, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [v - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, M.counter, 0.006);
+    slab(K, (() => { const ss = range(a + 0.04, a + 0.86, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [v - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, C.worktop, 0.006);
     basin(v + 0.27, a + 0.45, Y.counter);
     mixer(K, P, [v + 0.53, Y.counter, a + 0.45], [-1, 0], 0.16, 0.12);
     mirror(1, a + 0.12, Math.min(a + 0.82, firstWindow(a) - 0.06), Y.counter + 0.14, Math.min(sideTop(a) - 0.06, Y.counter + 0.62));
@@ -127,6 +127,20 @@ export function furnish(K, M, C, H, R) {
     lamp(CW + 0.45, (a + b) / 2, roofY((a + b) / 2, CW + 0.45) - ROOF);
   }
 
+  /** White gloss lockers along the hull over a worktop or settee on side sd, s0..s1, with one open lit oak niche
+   *  (Dufour's photos 01, 02, 05) and an LED strip under them. */
+  const overhead = (sd, s0, s1, U = I.locker) => {
+    const lo = Y.seat - 0.3, hi = Y.seat - 0.05;
+    block(sd, U, s0, s1, lo, hi, C.gap, C.lacquer, { under: true });
+    const nd = Math.max(2, Math.round((s1 - s0 - 0.05) / 0.5)), dl = (s1 - s0 - 0.05) / nd, nk = Math.floor(nd / 2);
+    const items = [];
+    for (let k = 0; k < nd; k++) if (k !== nk) items.push([s0 + k * dl, s0 + (k + 1) * dl, lo + 0.01, hi - 0.01, C.lacquer, 'slotB']);
+    run(sd, U, items, { bare: true });
+    const n0 = s0 + nk * dl, n1 = n0 + dl, nb = (s) => Math.min(lin(s, hi), lin(s, lo)) - 0.02;
+    K.box(sd * (U - 0.005), sd * Math.min(nb(n0), nb(n1)), n0 + 0.01, n1 - 0.01, lo + 0.015, hi - 0.015, C.niche);
+    K.box(sd * (U + 0.03), sd * (U + 0.06), s0 + 0.05, s1 - 0.05, lo - 0.004, lo, M.lamp);
+  };
+
   // ---------------------------------------------------------------- galley, port
   {
     const [a, b] = S.galley, G = I.galley, top = Y.counter, so = Y.sole;
@@ -134,7 +148,7 @@ export function furnish(K, M, C, H, R) {
     // worktop with two sink bowls let into it, an oak fiddle along its front
     const sk = [[a + 0.55, a + 0.86], [a + 0.9, a + 1.15]], tA = -(G + 0.1), tB = -(G + 0.42);
     const ss = range(a + 0.03, b + 0.02, 0.2), outline = [...ss.map((s) => [-(G - 0.02), s]), ...ss.slice().reverse().map((s) => [-(lin(s, top) - 0.005), s])];
-    K.prism(outline.reverse(), top - 0.04, top, M.counter, { holes: sk.map(([s0, s1]) => [[tB, s0], [tB, s1], [tA, s1], [tA, s0]]) });
+    K.prism(outline.reverse(), top - 0.04, top, C.worktop, { holes: sk.map(([s0, s1]) => [[tB, s0], [tB, s1], [tA, s1], [tA, s0]]) });
     for (const [s0, s1] of sk) bowl(tB, tA, s0, s1, top, 0.17);
     mixer(K, P, [tB - 0.08, top, (sk[0][1] + sk[1][0]) / 2], [1, 0], 0.27, 0.2);
     K.box(-(G - 0.02), -(G + 0.005), a + 0.03, b + 0.02, top, top + 0.025, C.dark);
@@ -147,21 +161,17 @@ export function furnish(K, M, C, H, R) {
     for (const p of rail) K.rod([p[0], top, p[2]], p, 0.005, M.steel, { seg: 4 });
     // fronts: drawers aft, the sink cupboard, a pull-out, the oven with a drawer under it, the fridge forward
     const yb = so + 0.09, yt = top - 0.07, third = (yt - yb) / 3, f = [];
-    for (let k = 0; k < 3; k++) f.push([a + 0.07, a + 0.5, yb + k * third, yb + (k + 1) * third, C.grey, 'slot']);
-    f.push([a + 0.5, a + 0.85, yb, yt, C.grey, 'slotR'], [a + 0.85, a + 1.2, yb, yt, C.grey, 'slotL'], [a + 1.2, h0, yb, yt, C.grey, 'slot'], [h0, h1, yb, yb + 0.15, C.grey, 'slot']);
+    for (let k = 0; k < 3; k++) f.push([a + 0.07, a + 0.5, yb + k * third, yb + (k + 1) * third, C.oak, 'slot']);
+    f.push([a + 0.5, a + 0.85, yb, yt, C.oak, 'slotR'], [a + 0.85, a + 1.2, yb, yt, C.oak, 'slotL'], [a + 1.2, h0, yb, yt, C.oak, 'slot'], [h0, h1, yb, yb + 0.15, C.oak, 'slot']);
     const fridge = [h1, b - 0.02];
-    if (fridge[1] - fridge[0] > 0.6) { const m = (fridge[0] + fridge[1]) / 2; f.push([fridge[0], m, yb, yt, C.grey, 'sideA'], [m, fridge[1], yb, yt, C.grey, 'side']); } else f.push([fridge[0], fridge[1], yb, yt, C.grey, 'sideA']);
+    if (fridge[1] - fridge[0] > 0.6) { const m = (fridge[0] + fridge[1]) / 2; f.push([fridge[0], m, yb, yt, C.oak, 'sideA'], [m, fridge[1], yb, yt, C.oak, 'side']); } else f.push([fridge[0], fridge[1], yb, yt, C.oak, 'sideA']);
     fronts(K, P, 't', -G, 1, f);
     oven(K, P, -G, 1, h0 + 0.01, h1 - 0.01, yb + 0.17, yt);
     // top-loading fridge lid in the worktop over the fridge
     K.box(tB - 0.03, tA + 0.02, fridge[0] + 0.05, fridge[1] - 0.05, top, top + 0.004, C.grey);
     K.box(tA - 0.02, tA + 0.01, (fridge[0] + fridge[1]) / 2 - 0.06, (fridge[0] + fridge[1]) / 2 + 0.06, top + 0.004, top + 0.01, M.steel);
     // lockers along the hull over the worktop: doors with grooves on their lower edge, a lit underside
-    const lo = Y.seat - 0.3, hi = Y.seat - 0.05, U = I.locker;
-    block(-1, U, a + 0.1, b - 0.05, lo, hi, C.gap, C.oak, { under: true });
-    const nd = Math.max(2, Math.round((b - a - 0.15) / 0.5)), dl = (b - a - 0.15) / nd;
-    run(-1, U, Array.from({ length: nd }, (_, k) => [a + 0.1 + k * dl, a + 0.1 + (k + 1) * dl, lo + 0.01, hi - 0.01, C.grey, 'slotB']), { bare: true });
-    K.box(-(U + 0.06), -(U + 0.03), a + 0.15, b - 0.1, lo - 0.004, lo, M.lamp);
+    overhead(-1, a + 0.1, b - 0.05);
     // on the worktop: a bottle and a jar
     bottle(K, [tB - 0.12, top, b - 0.25], M.hullGlass, 0.3, 0.035);
     lathe(K, [tB - 0.05, top, a + 0.25], [[0, 0], [0.05, 0], [0.05, 0.12], [0.03, 0.14], [0, 0.14]], C.dark, 10);
@@ -172,7 +182,18 @@ export function furnish(K, M, C, H, R) {
   {
     const [a, b] = S.settee, seat = Y.sole + 0.33, st = I.settee, [x0, x1] = I.tableT, cy = seat + 0.12;
     const pa = S.galley[1] + 0.1;
-    for (const [sd, s0] of [[1, a], [-1, pa]]) {
+    // port, forward of the galley: a sideboard at worktop height with smoked-oak drawers (photo 02, Dufour's plan)
+    const sbE = b - 0.25;   // stops short of the main bulkhead, where the hull pinches in at the sole
+    if (sbE - pa > 0.4) {
+      block(-1, I.galley, pa, sbE, Y.sole, Y.counter - 0.03, C.gap, C.oak);
+      slab(K, (() => { const ss = range(pa, sbE, 0.2); return [...ss.map((s) => [-(lin(s, Y.counter) - 0.005), s]).reverse(), ...ss.map((s) => [-(I.galley - 0.02), s])]; })(), Y.counter - 0.03, Y.counter, C.worktop, 0.006);
+      const nd = 3, dh = (Y.counter - 0.1 - Y.sole - 0.16) / nd;
+      run(-1, I.galley, Array.from({ length: nd }, (_, k) => [pa + 0.04, sbE - 0.04, Y.sole + 0.16 + k * dh, Y.sole + 0.16 + (k + 1) * dh - 0.01, C.dark, 'slot']), { bare: true });
+    }
+    overhead(1, a + 0.1, b - 0.1);
+    // two upholstered pouffes inboard of the table
+    for (const s of [S.table2[0] + 0.3, S.table2[0] + 0.8]) soft(I.tableT[0] - 0.55, I.tableT[0] - 0.12, s - 0.22, s + 0.22, Y.sole, Y.sole + 0.44, C.cushion, 0.06, walk);
+    for (const [sd, s0] of [[1, a]]) {
       block(sd, st, s0, b, Y.sole, seat, C.gap, C.oak);
       const n2 = Math.max(1, Math.round((b - s0 - 0.6) / 0.7)), l = (b - s0 - 0.6) / n2;   // drawers, clear of the L's corner
       run(sd, st, Array.from({ length: n2 }, (_, k) => [s0 + 0.04 + k * l, s0 + 0.04 + (k + 1) * l, Y.sole + 0.08, seat - 0.03, C.oak, 'slot']), { bare: true });
@@ -188,17 +209,20 @@ export function furnish(K, M, C, H, R) {
     const sp = (sd, s, mat, k = 0.42) => pillow(K, mat, sd * (st + 0.38), cy, s, sd > 0 ? 270 : 90, k, 0.34);
     sp(1, a + 0.45, C.accent); sp(1, a + 0.95, C.accent2, 0.38); sp(1, b - 0.75, C.accent);
     pillow(K, C.accent2, (x0 + st) / 2 + 0.1, cy, b - 0.28, 180, 0.4, 0.34);
-    sp(-1, pa + 0.4, C.accent2); sp(-1, b - 0.45, C.accent, 0.38);
     // octagonal table (Dufour's recent saloons) on an oak plinth, with a stainless foot rail
     const [t0, t1] = S.table2, c = 0.22, yT = Y.sole + 0.74;
     const oct = [[x0 + c, t0], [x1 - c, t0], [x1, t0 + c], [x1, t1 - c], [x1 - c, t1], [x0 + c, t1], [x0, t1 - c], [x0, t0 + c]];
-    slab(K, oct, yT - 0.045, yT, C.dark, 0.01);
+    slab(K, oct, yT - 0.045, yT, C.oak, 0.01);   // pale oak top (photos 01, 02)
     const xm = (x0 + x1) / 2, sm = (t0 + t1) / 2;
     rb(K, xm - 0.12, xm + 0.12, t0 + 0.35, t1 - 0.35, Y.sole, yT - 0.045, C.oak, 0.02);
     rb(K, xm - 0.2, xm + 0.2, t0 + 0.3, t1 - 0.3, Y.sole, Y.sole + 0.05, C.gap, 0.01);
     tube(K, [[xm - 0.13, Y.sole + 0.16, t0 + 0.45], [xm - 0.3, Y.sole + 0.16, t0 + 0.45], [xm - 0.3, Y.sole + 0.16, t1 - 0.45], [xm - 0.13, Y.sole + 0.16, t1 - 0.45]], 0.012, M.steel, { bend: 0.06 });
     bottle(K, [xm + 0.15, yT, sm + 0.3], M.hullGlass, 0.3, 0.035);
-    if (S.mast < MB - 0.2) K.rod([0, Y.sole, S.mast], [0, roofY(S.mast, 0) - ROOF, S.mast], 0.06, M.steel, { seg: 14 });   // mast pillar
+    if (S.mast < MB - 0.2) {   // mast compression post: a square white-lacquered column with grooves (photo 04)
+      const yt = roofY(S.mast, 0) - ROOF;
+      rb(K, -0.1, 0.1, S.mast - 0.1, S.mast + 0.1, Y.sole, yt, C.lacquer, 0.015);
+      for (let y = Y.sole + 0.25; y < yt - 0.1; y += 0.25) K.box(-0.102, 0.102, S.mast - 0.102, S.mast + 0.102, y - 0.004, y, C.gap);
+    }
     for (const s of [A1 + 0.5, (A1 + MB) / 2, MB - 1.0]) lamp(0, s, roofY(s, 0) - ROOF);
     for (const s of [t0 + 0.2, t1 - 0.1]) lamp(x1 - 0.1, s, roofY(s, x1 - 0.1) - ROOF);
     for (const s of [S.galley[1] + 0.4, MB - 0.4]) lamp(-1.0, s, roofY(s, 1.0) - ROOF);
@@ -206,13 +230,17 @@ export function furnish(K, M, C, H, R) {
     leaf(K, P, [-0.31, MB - 0.04], Y.sole + 0.01, door - 0.01, 0.62, 180, C.oak, 1);
   }
 
-  // ---------------------------------------------------------------- deckhead: grab rails, LED strips under the trunk windows, hatches seen from below
+  // ---------------------------------------------------------------- deckhead: LED strips under the trunk windows, hatches seen from below
   for (const sd of [-1, 1]) {
-    const rs = range(A1 + 0.3, MB - 0.4, 0.6), u = 0.55, y = (s) => roofY(s, u) - ROOF - 0.06;
-    tube(K, rs.map((s) => [sd * u, y(s), s]), 0.013, M.steel, { seg: 6 });
-    for (const s of rs) K.rod([sd * u, y(s), s], [sd * u, y(s) + 0.06, s], 0.009, M.steel, { seg: 6 });
+    // no grab rails: YACHT's test notes the saloon has none
     const ls = range(L.TRUNK_WINDOW[0], Math.min(L.TRUNK_WINDOW[1], S.windscreen[0]), 0.2);
     K.band(ls.map((s) => [sd * (trunkHalf(s) - 0.036), sideTop(s) + 0.006, s]), ls.map((s) => [sd * (trunkHalf(s) - 0.036), sideTop(s) + 0.022, s]), M.lamp, { face: [-sd, 0, 0] });
+  }
+  // long recessed LED panels down each side of the saloon deckhead (photos 01, 02, 04)
+  for (const sd of [-1, 1]) for (const [s0, s1] of [[A1 + 0.3, S.mast - 0.5], [S.mast + 0.4, MB - 0.3]]) {
+    if (s1 - s0 < 0.4) continue;
+    const ps = range(s0, s1, 0.2), u0 = 0.9, u1 = 1.12;
+    K.band(ps.map((s) => [sd * u0, roofY(s, u0) - ROOF - 0.004, s]), ps.map((s) => [sd * u1, roofY(s, u1) - ROOF - 0.004, s]), M.lamp, { face: [0, -1, 0] });
   }
   for (const s of L.ROOF_HATCHES) {
     const y = roofY(s, 0) - ROOF - 0.003;
@@ -243,7 +271,7 @@ export function furnish(K, M, C, H, R) {
     const vu = gw + 0.6;
     block(1, vu, a + 0.1, b - 0.5, Y.counter - 0.35, Y.counter - 0.03, C.gap, C.oak, { under: true });
     run(1, vu, [[a + 0.11, (a + b - 0.5) / 2, Y.counter - 0.33, Y.counter - 0.05, C.oak, 'slotB'], [(a + b - 0.5) / 2, b - 0.51, Y.counter - 0.33, Y.counter - 0.05, C.oak, 'slotB']], { bare: true });
-    slab(K, (() => { const ss = range(a + 0.09, b - 0.49, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [vu - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, M.counter, 0.006);
+    slab(K, (() => { const ss = range(a + 0.09, b - 0.49, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [vu - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, C.worktop, 0.006);
     basin(vu + 0.25, (a + b - 0.4) / 2, Y.counter);
     mixer(K, P, [vu + 0.5, Y.counter, (a + b - 0.4) / 2], [-1, 0], 0.16, 0.12);
     mirror(1, a + 0.15, Math.min(b - 0.55, firstWindow(a) - 0.06), Y.counter + 0.12, Math.min(sideTop(a) - 0.06, Y.counter + 0.6));
@@ -272,16 +300,19 @@ export function furnish(K, M, C, H, R) {
       const ls = b1 - 0.35, lt = sd * (lin(ls, Y.fwdBerth + 0.55) - 0.04);
       lathe(K, [lt, Y.fwdBerth + 0.5, ls], [[0.02, 0], [0.035, 0.07], [0, 0.07]], C.dark, 10, [-sd, -0.4, 0]);
     }
+    for (const sd of [-1, 1]) {   // white lockers along the hull over the shelves, as in the saloon (photo 08)
+      const e = b0 + 1.3, U = hullIn(b0 + 0.1, e, Y.seat - 0.3, Y.seat - 0.05) - 0.34;
+      if (U > 0.7) overhead(sd, b0 + 0.1, e, U);
+    }
     lamp(0, (b0 + b1) / 2, ceil((b0 + b1) / 2, 0)); lamp(-0.55, b0 + 0.3, ceil(b0 + 0.3, 0.55)); lamp(0.55, b0 + 0.3, ceil(b0 + 0.3, 0.55));
   }
 
-  // ---------------------------------------------------------------- blinds on the hull windows: a cassette and a pleated blind half drawn
+  // ---------------------------------------------------------------- hull windows from inside: a wide oak surround, no blind (photos 08, 10)
   for (const sd of [-1, 1]) for (const [w0, w1, y0, y1] of L.HULL_WINDOWS) {
-    const ws = range(w0 - 0.05, w1 + 0.05, 0.25), yb = y1 - (y1 - y0) * 0.45, at = (s, y, d) => [sd * (hb(s, y) - 0.043 - d), y, s];
-    K.band(ws.map((s) => at(s, y1 + 0.01, 0.025)), ws.map((s) => at(s, y1 + 0.055, 0.025)), C.dark, { face: [-sd, 0, 0] });
-    K.band(ws.map((s) => at(s, yb, 0.018)), ws.map((s) => at(s, y1 + 0.01, 0.018)), M.throw, { face: [-sd, 0, 0] });
-    K.band(ws.map((s) => at(s, yb - 0.012, 0.02)), ws.map((s) => at(s, yb, 0.02)), C.dark, { face: [-sd, 0, 0] });
-    for (const s of [w0 - 0.07, w1 + 0.05]) K.band([at(s, y0 - 0.03, 0.002), at(s, y1 + 0.055, 0.002)], [at(s + 0.02, y0 - 0.03, 0.002), at(s + 0.02, y1 + 0.055, 0.002)], C.dark, { face: [-sd, 0, 0] });
+    const at = (s, y, d) => [sd * (hb(s, y) - 0.043 - d), y, s], f = 0.07, ws = range(w0 - f, w1 + f, 0.2);
+    K.band(ws.map((s) => at(s, y1, 0.012)), ws.map((s) => at(s, y1 + f, 0.012)), C.oak, { face: [-sd, 0, 0] });
+    K.band(ws.map((s) => at(s, y0 - f, 0.012)), ws.map((s) => at(s, y0, 0.012)), C.oak, { face: [-sd, 0, 0] });
+    for (const [s0, s1] of [[w0 - f, w0], [w1, w1 + f]]) K.band([at(s0, y0, 0.012), at(s0, y1, 0.012)], [at(s1, y0, 0.012), at(s1, y1, 0.012)], C.oak, { face: [-sd, 0, 0] });
   }
 
   // ---------------------------------------------------------------- helpers for the wet rooms
