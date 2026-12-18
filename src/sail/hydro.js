@@ -68,7 +68,13 @@ export function buildHull(spec) {
     const poly = [...half.map(([b, y]) => [c + b, y]), ...half.slice(1).reverse().map(([b, y]) => [c - b, y])];
     const a0 = 2 * areaBelow(half) * ds;
     let girth = 0, bw = 0;
-    for (let j = 1; j < half.length; j++) { if (half[j - 1][1] < 0) { girth += Math.hypot(half[j][0] - half[j - 1][0], half[j][1] - half[j - 1][1]); bw = Math.max(bw, half[j][1] <= 0.02 ? half[j][0] : 0); } }
+    for (let j = 1; j < half.length; j++) {
+      let [b0, y0] = half[j - 1], [b1, y1] = half[j];
+      if (y0 >= 0) break;
+      bw = Math.max(bw, y1 <= 0.02 ? b1 : 0);
+      if (y1 > 0) { b1 = b0 + ((b1 - b0) * -y0) / (y1 - y0); y1 = 0; }     // only the part under water is wetted
+      girth += Math.hypot(b1 - b0, y1 - y0);
+    }
     stations.push({ side: sd, s, x: c, poly, ds, b: bw, T: -half[0][1], vol0: a0 });
     lcb += a0 * s; vtot += a0; wetted += 2 * girth * ds; awp += 2 * bw * ds; bMax = Math.max(bMax, bw); tMax = Math.max(tMax, -half[0][1]);
   }

@@ -18,19 +18,30 @@ export const REEFS = [1, 0.8, 0.62, 0.45];                       // luff kept at
 // Tuning constants shared by every boat. They stand for things the specifications do not give.
 export const TUNE = {
   sailCloth: 0.95,      // cruising sails and crews against ORC's racing-grade coefficients
+  catUpwind: 0.75,      // lift a catamaran's rig keeps close-hauled (25 deg apparent) against the ORC tables, all of it from 70 deg: high
+                        // booms over hardtops, open trampolines and wide-sheeted genoas. Set so the cruising cats match their reviews
+                        // and the Balance 502 its builder's VPP upwind
   seal: 0.87,          // trampolines and a tall cabin leak air under a catamaran's sails (1 = ORC monohull)
-  form: 1.2,           // viscous form factor of slender hulls in pairs (Southampton tests: about 1.2 to 1.45)
+  form: 1.2,           // viscous form factor of a keelboat's canoe body (a catamaran's comes from catForm below)
   rough: 1.05,         // antifouled, not polished
   wave: 1.0,           // multiplies the computed wave drag
   chop: 0.07,          // added resistance in waves, beyond what pitching and heaving already cost
   props: 0.011,        // drag area per folding propeller and leg, m2
 };
 
+/**
+ * Viscous form factor (1 + beta k) of a catamaran's hulls, with the two hulls' interference, from their slenderness
+ * L / vol^(1/3) of one hull. Read off the Southampton catamaran series (Molland, Wellicome and Couser 1994) at a hull
+ * spacing of about 0.4 L: fuller hulls disturb the flow more and the gap between them speeds it up.
+ */
+export const catForm = (slender) => lerp([[6.3, 1.5], [7.4, 1.38], [8.5, 1.3], [9.5, 1.26]], slender);
+
 export class Boat {
   constructor(id, spec, opts = {}) {
     this.id = id; this.spec = spec;
     this.hull = opts.hull || buildHull(spec);
     this.wave = waveDrag(spec, this.hull);
+    this.form = spec.mono ? TUNE.form : catForm(spec.lwl / Math.cbrt(spec.displacement / 1025 / 2));
     const H = this.hull, m = (this.mass = spec.displacement), L = spec.lwl;
     const n = H.sides.length;
     this.keelBuoy = RHO * G * H.keelVol;
@@ -176,7 +187,7 @@ export class Boat {
     const wb = this.toBody(ua * 0.8, 0, wa * 0.8), U = -(v[2] - wb[2]), lat = v[0] - wb[0];
 
     // drag of each hull, with the weight it is carrying
-    const Cf = friction(U, S.lwl) * TUNE.rough * TUNE.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
+    const Cf = friction(U, S.lwl) * TUNE.rough * this.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
     let chop = 0;                                                 // each sea that is running slows her; long swells hardly do
     (wx.seas || []).forEach((sea, i) => {
       const hs = Math.min(sea.hs, 0.09 * S.lwl), into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - sea.from) * DEG), 0.12, 1); // head seas stop a boat, following seas do not
@@ -287,7 +298,7 @@ export class Boat {
       const s = sailForce(kind, awa, keep ? Math.abs(ang) : ang * lee, F.depth, this._s, F.twist, F.entry), rec = this.sails[key];
       rec.side = lee; rec.cl = s.cl; rec.awa = awa; rec.aws = V; rec.alpha = s.alpha; rec.lift = (rec.lift ?? 1) + ((s.lift ?? 1) - (rec.lift ?? 1)) * Math.min(1, dt * 2);
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
-      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth), cd: s.cd, awa, lee, at: pos(ang) });
+      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth) * (S.mono ? 1 : TUNE.catUpwind + (1 - TUNE.catUpwind) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
     };
     const keep = this.reefNow, M = S.main;
