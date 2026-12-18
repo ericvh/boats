@@ -113,6 +113,7 @@ export function makeMats() {
     leather: std('oy-helm-leather', { color: 0x2b2b2d, roughness: 0.7 }),
     upholstery: std('oy-upholstery', { map: weave('#a9a8a5', 3, 0.1), roughness: 1 }),        // mid-grey woven saloon fabric (photos), cooler than the oak
     wallFabric: std('oy-wall-fabric', { map: weave('#8e8f91', 21, 0.06, 0.12), roughness: 1, side: THREE.DoubleSide }),   // the 60's cabins: grey fabric hull panels
+    mirror: std('oy-mirror', { color: 0xb3bec5, roughness: 0.18, metalness: 0.15 }),
     curtain: std('oy-curtain', { map: curtainMap, roughness: 1, side: THREE.DoubleSide }),
   };
   const { mat, paint } = makeAtlas(SWATCHES, PICTURES);
