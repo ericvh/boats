@@ -287,7 +287,7 @@ export class Boat {
       const s = sailForce(kind, awa, keep ? Math.abs(ang) : ang * lee, F.depth, this._s, F.twist, F.entry), rec = this.sails[key];
       rec.side = lee; rec.cl = s.cl; rec.awa = awa; rec.aws = V; rec.alpha = s.alpha; rec.lift = (rec.lift ?? 1) + ((s.lift ?? 1) - (rec.lift ?? 1)) * Math.min(1, dt * 2);
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
-      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * TUNE.sailCloth, cd: s.cd, awa, lee, at: pos(ang) });
+      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth), cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
     };
     const keep = this.reefNow, M = S.main;

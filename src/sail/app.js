@@ -10,6 +10,7 @@ import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { settings, changeSettings } from '../settings.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
+import { Look } from './look.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -74,7 +75,7 @@ async function load(id) {
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -6];
   Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew();
-  scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
+  app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
   const steer = k.model.places.find((p) => p.id === (HELM[id] || 'helm')), w = k.gear.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
@@ -82,7 +83,7 @@ async function load(id) {
   mountDials(steer);
   $('title').textContent = k.model.spec.name; $('boat').value = id; document.title = `Sailing the ${k.model.spec.name}`;
   const url = new URL(location.href); url.searchParams.set('boat', id); history.replaceState(null, '', url); $('walk').href = `./index.html?boat=${id}`;
-  app.ready = true; say(''); app.changed(); return true;
+  app.ready = true; say(''); await app.look.load(); app.changed(); return true;
 }
 
 /** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */

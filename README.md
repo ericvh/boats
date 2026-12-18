@@ -109,6 +109,22 @@ laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
 Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
 and Shift does the opposite.
 
+### Her look
+
+The menu's *Look* page paints her: the topsides, a boot-top and cove stripe and
+the antifouling; a name on the hull and a logo on the hull, the mainsail or both;
+the sail cloth (Dacron, laminate, carbon membrane or tanbark), its weight, a sail
+number and a window in the headsail. All of it works in a headset. On the desktop
+the page also has colour pickers, boxes for the name and number, a button for a
+picture of your own to use as the logo, and a box for a logo library: a folder or
+git repository (`github.com/owner/repo/tree/main/logos`) holding a `library.json`
+like `{ "images": [{ "name": "Club burgee", "url": "burgee.png" }] }`. Each boat
+keeps her own look in this browser.
+
+The racing cloths keep their shape better: laminate gives 3% more lift than
+Dacron, carbon 5%. Light cloth flutters more when it luffs; that is all the
+weight changes.
+
 ### Telltales
 
 Wool on the luffs (red to windward, green to leeward) and orange ribbons on the
@@ -487,6 +503,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   polars.js               target speeds, made by tests/make-polars.js
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
+  look.js                 her paint, name, logo and sail cloth (the Look page)
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now

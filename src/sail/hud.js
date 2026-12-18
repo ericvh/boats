@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { PAGES, rows } from './controls.js';
+import { mountLook } from './look.js';
 import { polarSpeed } from './crew.js';
 import { wrap } from './boat.js';
 
@@ -117,6 +118,7 @@ export class Hud {
 
   _panel() {
     for (const b of this.dom.tabs.children) b.classList.toggle('on', b.dataset.page === this.page);
+    const look = document.getElementById('look'); if (look) { look.hidden = this.page !== 'look'; if (!look.hidden) (this.lookFields ||= mountLook(look, this.app))(); }
     const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key) return;
     const focus = document.activeElement?.dataset?.at; this.key = key;
     this.dom.rows.replaceChildren(...list.map((r, y) => {

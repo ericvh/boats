@@ -4,10 +4,12 @@
 import { REEFS, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { goVR } from '../xrui.js';
+import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
+import { CLOTHS } from './rig.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['view', 'View']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View']];
 
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
@@ -93,6 +95,21 @@ export function rows(page, app) {
       pick('Deck floodlight', [['Off', false], ['On', true]], (v) => L.flood === v, (v) => { L.flood = v; }),
       pick('Screens at night', [['Normal', false], ['Red', true]], (v) => L.red === v, (v) => { L.red = v; }),
       { label: 'Fog signal: one long and two short blasts under sail, one long under power', items: [{ text: 'Sound it', act: go(() => app.sound.horn(b.hoisted > 0.1 || b.unfurled > 0.1)) }] },
+    ];
+  }
+  if (page === 'look') {
+    const L = app.look, s = L.s, put = (k) => go(() => L.set(k)), swatch = (label, list, key) => ({ label, items: list.map(([text, v]) => ({ text, on: s[key] === v, act: put({ [key]: v }) })) });
+    const logos = ['None', ...L.logos], rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+    const names = ['', app.model.spec.short, 'Wanderer', 'Seabird', 'Halcyon'];
+    return [
+      swatch('Topsides', HULLS, 'hull'), swatch('Boot top and cove stripes', STRIPES, 'stripe'), swatch('Antifouling', BOTTOMS, 'bottom'),
+      { label: `Name on the hull: ${s.name || 'none'}`, items: names.map((n) => ({ text: n || 'None', on: s.name === n, act: put({ name: n }) })) },
+      ...rowsOf(logos, 5).map((r, i) => ({ label: i ? '' : 'Logo', items: r.map((n) => ({ text: n, on: (s.logo || 'None') === n, act: put({ logo: n === 'None' ? null : n }) })) })),
+      { label: 'Logo on', items: [['The hull', 'hull'], ['The mainsail', 'main'], ['Both', 'both']].map(([text, v]) => ({ text, on: s.logoOn === v, act: put({ logoOn: v }) })) },
+      { label: `Sail cloth. ${CLOTHS[s.cloth].lift > 0.95 ? `A racing cloth: keeps its shape, ${Math.round((CLOTHS[s.cloth].lift / 0.95 - 1) * 100)}% more lift` : 'Cruising cloth'}`, items: Object.entries(CLOTHS).map(([k, C]) => ({ text: C.name, on: s.cloth === k, act: put({ cloth: k }) })) },
+      { label: 'Weight of cloth: light cloth flutters more when it luffs', items: [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']].map(([text, v]) => ({ text, on: s.weight === v, act: put({ weight: v }) })) },
+      { label: 'Window in the headsail', items: [['None', false], ['Window', true]].map(([text, v]) => ({ text, on: s.window === v, act: put({ window: v }) })) },
+      { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
     ];
   }
   if (page === 'boat') {
