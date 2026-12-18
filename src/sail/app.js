@@ -8,6 +8,7 @@ import { BOATS } from '../boats/registry.js';
 import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
+import { settings, changeSettings } from '../settings.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -71,7 +72,7 @@ async function load(id) {
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -6];
-  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat);
+  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew();
   scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
@@ -82,6 +83,10 @@ async function load(id) {
   const url = new URL(location.href); url.searchParams.set('boat', id); history.replaceState(null, '', url); $('walk').href = `./index.html?boat=${id}`;
   app.ready = true; say(''); app.changed(); return true;
 }
+
+/** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */
+function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n || 2; b.setCrew({ n, kg: settings.crewKg, at: settings.crewAt }); }
+app.seatCrew = seatCrew;
 
 function make(id, model) {
   const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ';

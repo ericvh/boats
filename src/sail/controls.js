@@ -94,7 +94,16 @@ export function rows(page, app) {
       { label: 'Fog signal: one long and two short blasts under sail, one long under power', items: [{ text: 'Sound it', act: go(() => app.sound.horn(b.hoisted > 0.1 || b.unfurled > 0.1)) }] },
     ];
   }
-  if (page === 'boat') return app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] }));
+  if (page === 'boat') {
+    const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
+    const where = { windward: 'on the windward rail', hike: 'hiking out to windward', middle: 'in the middle', leeward: 'to leeward', below: 'below' }[C.at];
+    return [
+      { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
+      { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
+      { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
+    ];
+  }
   const P = app.player, T = P.height, C = app.chart.course, places = app.model.places, out = [
     { label: `Your height ${heightText(T.now)}`, items: [{ text: '− 2 cm', act: go(() => T.step(-0.02)) }, { text: '+ 2 cm', act: go(() => T.step(0.02)) }, ...(P.inXR
       ? [{ text: 'As measured', on: !settings.fitHeadset, act: go(() => T.unfit()) }, { text: `Always ${settings.height.toFixed(2)} m`, on: settings.fitHeadset, act: go(() => T.fit()) }]

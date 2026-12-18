@@ -5,6 +5,9 @@ const KEY = 'boats.settings';
 const DEFAULTS = {
   height: 1.76,        // the visitor's height, metres
   fitHeadset: false,   // in a headset, use that height in place of the one the headset measures
+  crew: 0,             // people aboard in the simulator; 0 = what each boat's published figures count
+  crewKg: 80,          // their average weight, kg
+  crewAt: 'windward',  // where they sit: windward, hike, middle, leeward, below
 };
 
 export const HEIGHT = { min: 1.2, max: 2.1 };
@@ -21,6 +24,9 @@ export function heightText(height) {
 const clean = {
   height: (v) => (Number.isFinite(v) ? Math.round(Math.min(HEIGHT.max, Math.max(HEIGHT.min, v)) * 100) / 100 : DEFAULTS.height),
   fitHeadset: (v) => v === true,
+  crew: (v) => (Number.isFinite(v) ? Math.round(Math.min(12, Math.max(0, v))) : DEFAULTS.crew),
+  crewKg: (v) => (Number.isFinite(v) ? Math.round(Math.min(150, Math.max(30, v))) : DEFAULTS.crewKg),
+  crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
 };
 
 function load() {

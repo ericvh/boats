@@ -11,6 +11,7 @@ import { shapeOf, KINDS, sailForce, bestTrim, spanFactor } from './aero.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (knots, s) => { if (s <= knots[0][0]) return knots[0][1]; for (let i = 1; i < knots.length; i++) if (s <= knots[i][0]) { const [a, p] = knots[i - 1], [b, q] = knots[i]; return p + ((q - p) * (s - a)) / (b - a); } return knots[knots.length - 1][1]; };
 export const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
 export const REEFS = [1, 0.8, 0.62, 0.45];                       // luff kept at full main, first, second and third reef
 
@@ -40,18 +41,48 @@ export class Boat {
       const z = this.lcg - q.s, sway = RHO * (Math.PI / 2) * q.T * q.T * q.ds, heave = RHO * (Math.PI / 2) * q.b * q.b * q.ds * 0.9;
       a22 += sway; a33 += heave; a22zz += sway * z * z; a33zz += heave * z * z; a33xx += heave * (q.x * q.x + 0.1 * q.b * q.b);
     }
-    this.a22 = a22;
-    const half = spec.mono ? 1.1 : spec.hull.c, roll = spec.mono ? (spec.fit?.roll ?? 0.95) : 0.85 * half, rig = spec.main.head[0];
-    this.M = [m * 1.0 + a22 + 0.05 * m, m + a33, m * 1.04];
-    this.I = [m * (0.25 * L) ** 2 + a33zz, m * (0.25 * L) ** 2 + a22zz, m * roll * roll + a33xx + 0.012 * m * (rig * 0.5) ** 2];
+    this.a22 = a22; this._added = { a22, a33, a22zz, a33zz, a33xx };
+    // the crew: the published displacement may already count some (spec.crewIn); the rest of it is the empty boat
+    const cin = spec.crewIn || { n: 0, kg: 80 };
+    this.empty = m - cin.n * cin.kg;
+    this.crew = { n: cin.n, kg: cin.kg, at: opts.crewAt || 'middle', side: 1, x: 0, y: spec.kg, z: 0 };
+    this._mass();
     const k = RHO * G * H.awp, mh = m + a33;
     this.heaveDamp = (2 * 0.32 * Math.sqrt(k * mh)) / H.awp;     // per m2 of waterplane
     this.maxRM = spec.mono ? null : m * G * spec.hull.c;         // all the weight on one hull
-    this.mast = { area: spec.mono ? 0.75 : 3.6, y: (rig + spec.main.neck[0]) / 2, s: spec.main.neck[1] };
+    this.mast = { area: spec.mono ? 0.75 : 3.6, y: (spec.main.head[0] + spec.main.neck[0]) / 2, s: spec.main.neck[1] };
     this.luff = spec.main.head[0] - spec.main.neck[0];
     this.foot = spec.main.neck[1] - spec.main.clew[1];
     this._w = { h: 0, hd: 0, u: 0, w: 0 }; this._s = { cl: 0, cd: 0, luff: 0, stall: 0, alpha: 0 }; this._f = { cl: 0, cd: 0, stall: 0 };
     this.reset();
+  }
+
+  _mass() {
+    const S = this.spec, L = S.lwl, m = (this.mass = this.empty + this.crew.n * this.crew.kg), { a22, a33, a22zz, a33zz, a33xx } = this._added;
+    const half = S.mono ? 1.1 : S.hull.c, roll = S.mono ? (S.fit?.roll ?? 0.95) : 0.85 * half, rig = S.main.head[0];
+    this.M = [m * 1.0 + a22 + 0.05 * m, m + a33, m * 1.04];
+    this.I = [m * (0.25 * L) ** 2 + a33zz, m * (0.25 * L) ** 2 + a22zz, m * roll * roll + a33xx + 0.012 * m * (rig * 0.5) ** 2];
+  }
+
+  /**
+   * Who is aboard and where they sit. n people of kg each; at: 'windward' (on the windward rail, moving across when she tacks),
+   * 'hike' (hiked out over the windward rail), 'middle' (in the cockpit on the centreline), 'leeward' (light air, to heel her), 'below'.
+   */
+  setCrew({ n = this.crew.n, kg = this.crew.kg, at = this.crew.at } = {}) {
+    Object.assign(this.crew, { n: clamp(Math.round(n), 0, 12), kg: clamp(kg, 30, 150), at });
+    this._mass();
+  }
+
+  /** Where the crew's weight acts now, across (x, + starboard) and up (y) from the waterline, in body axes. */
+  _crewSpot(dt) {
+    const S = this.spec, C = this.crew, o = this.out;
+    // the windward side: across from the heel, or the side the wind comes from if she is upright
+    const wind = Math.abs(o.heel || 0) > 2 ? -Math.sign(o.heel) : Math.sign(o.awa || 1);
+    if (C.at === 'windward' || C.at === 'hike' || C.at === 'leeward') C.side += clamp((C.at === 'leeward' ? -wind : wind) - C.side, -dt / 2.5, dt / 2.5);   // a few seconds to cross the boat
+    const rail = (S.mono ? lerp(S.hull.deckHalf, S.lwl * 0.42) : S.hull.c + 0.6) - 0.15, deck = S.hull.deck;
+    const want = { windward: [rail * C.side, deck + 0.35], hike: [(rail + (S.lwl < 7 ? 0.55 : 0.3)) * C.side, deck + 0.2], leeward: [rail * C.side * 0.8, deck + 0.35], middle: [0, S.kg], below: [0, Math.max(-0.2, deck - 1.6)] }[C.at] || [0, S.kg];
+    const k = Math.min(1, dt * 1.5); C.x += (want[0] - C.x) * k; C.y += (want[1] - C.y) * k;
+    C.z += ((C.at === 'middle' ? 0 : this.lcg - S.lwl * 0.42) - (C.z ?? 0)) * k;   // 'middle' is where the published figures put them: at her centre of gravity
   }
 
   reset({ x = 0, z = 0, heading = 60, speed = 1.5 } = {}) {
@@ -102,8 +133,10 @@ export class Boat {
     const ux = R[3], uy = R[4], uz = R[5];                       // world "up" seen from the boat
     this._crew(dt);
 
-    const mg = this.mass * G;
+    // the boat's own weight at her centre of gravity, the crew's where they sit
+    const mc = this.crew.n * this.crew.kg, mg = (this.mass - mc) * G, cg = mc * G;
     F[0] -= mg * ux; F[1] -= mg * uy; F[2] -= mg * uz;
+    if (mc > 0) { this._crewSpot(dt); this._apply(F, T, -cg * ux, -cg * uy, -cg * uz, this.crew.x, this.crew.y - kg, this.crew.z); }
 
     // ---------------------------------------------------------------- hulls
     const side = {}; for (const sd of H.sides) side[sd] = { vol: 0, n: 0, u: 0, w: 0, wy: 0 };

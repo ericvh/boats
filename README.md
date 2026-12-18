@@ -109,6 +109,17 @@ laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
 Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
 and Shift does the opposite.
 
+### Crew
+
+The menu's *Boat* page sets who is aboard: how many (1 to 8), their average
+weight, and where they sit: on the windward rail (the default; they cross over
+when she tacks or gybes), hiking out, in the middle, to leeward (to heel her in
+light air), or below. Their weight acts where they sit, so on the Catalina 25
+two people on the rail take her from about 16° of heel to 12° close-hauled in
+14 knots, and four hiking hold her nearly upright. On the big catamarans it
+hardly shows. The published displacement of the Catalina 25 already counts two
+people; the other boats' figures count none, so the crew adds to them.
+
 ### Daggerboards
 
 The Balance 464, Balance 502 and both Windelo 54s have a board in each hull, and

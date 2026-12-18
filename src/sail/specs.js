@@ -158,6 +158,7 @@ export const SAILING = {
   },
   catalina25: {
     displacement: 1882 + 160,                                    // pub: 4,150 lb, plus a crew of two
+    crewIn: { n: 2, kg: 80 },                                    // the crew counted in that displacement (the menu's Crew changes it)
     mono: true, lwl: 6.76,                                       // pub
     hull: {
       c: 0,
