@@ -336,8 +336,9 @@ the berth is through the spot you chose, and how much room that leaves you. Get 
 by walking, or with *Stand*; the figure stays on the berth so you can look at it
 from the door, until *Clear figure*.
 
-Some boats have optional extras, such as the Dufours' sprayhood, shown or hidden
-with their toggles (off unless you turn them on); the choice is kept per boat in
+Some boats have optional extras, such as the Dufours' windscreen or the Beneteaus'
+sprayhood, shown or hidden with their toggles (each starts as the builder's photos
+show the boat); the choice is kept per boat in
 the browser's settings and is the same in the walkthrough and the simulator.
 
 ### Your height
@@ -529,7 +530,7 @@ src/env.js              sky, sea, sun and shadows
 src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height, boat options), kept in the browser
-src/options.js          a boat's optional extras (e.g. a sprayhood): shown or hidden per the settings
+src/options.js          a boat's optional extras (e.g. a windscreen): shown or hidden per the settings
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
