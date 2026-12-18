@@ -178,6 +178,56 @@ export const SAILING = {
     windage: { front: 2.6, side: 8.2, y: 0.75 },
     engine: { n: 1, kw: 6, sep: 0 },                             // the model shows an 8 to 10 hp outboard
   },
+  j80: {
+    displacement: 1315 + 350,                                    // pub: 2,900 lb, plus the class's 350 kg crew limit (pub)
+    mono: true, lwl: 6.71,                                       // pub
+    hull: {
+      c: 0,
+      keelLine: [[0, 0.06], [0.3, 0], [0.8, -0.08], [1.5, -0.17], [2.5, -0.25], [3.5, -0.29], [4.3, -0.29], [5, -0.26], [5.8, -0.2], [6.5, -0.11], [7.05, 0], [7.4, 0.24], [7.7, 0.5], [7.9, 0.77], [8, 0.95]],
+      deckHalf: [[0, 0.93], [0.5, 1.03], [1, 1.11], [1.5, 1.17], [2, 1.215], [2.5, 1.243], [3, 1.255], [3.5, 1.255], [4, 1.243], [4.5, 1.215], [5, 1.165], [5.5, 1.09], [6, 0.98], [6.5, 0.83], [7, 0.63], [7.4, 0.44], [7.7, 0.27], [7.9, 0.12], [8, 0.03]],
+      nS: [[0, 3.2], [1, 3.6], [2.5, 3.6], [4, 3.2], [5, 2.6], [6, 1.9], [7, 1.4], [8, 1.2]],
+      mS: [[0, 2.6], [1, 2.5], [2.5, 2.2], [4, 1.9], [5, 1.6], [6, 1.3], [7, 1.1], [8, 1]],
+      deck: 0.78,                                                // model: mean sheer
+      ends: [0.3, 7.05],                                         // model
+    },
+    kg: -0.45,                                                   // est: 635 kg of lead (pub) low on the fin, and a crew of four sitting out on the rail
+    keel: { kind: 'fixed', draft: 1.49, chord: 0.8, s: 4.45 },   // draft pub; chord and position model
+    rudder: { draft: 1.12, chord: 0.36, s: -0.2, tiller: true }, // model
+    main: { area: 17.42, neck: [1.78, 5.08], clew: [1.78, 1.27], head: [10.92, 5.08], boomMax: 80 },   // pub: P 9.14, E 3.81
+    headsails: [
+      sail('jib', 'Jib', 'jib', 13.9, [1.0, 7.9], [10.25, 5.12], [1.2, 4.75], 'pub'),                 // pub: I 9.60, J 2.90
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 65, [1.05, 9.25], [10.4, 5.12], [1.5, 1.4], 'pub'),
+    ],
+    windage: { front: 1.9, side: 5.4, y: 0.7 },                  // est
+    engine: { n: 1, kw: 3, sep: 0 },                             // est: a small outboard on a transom bracket
+    residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0024, 0.0055, 0.0112, 0.023, 0.043, 0.06, 0.07, 0.076, 0.082, 0.086, 0.1] },   // est: a light sportboat that surfs and planes
+    fit: { traveller: [0, 0.4, 1.05], track: 0.45, lead: 0.62, leadAft: 3.3, shroud: [1.05, 2.0, 5.0], roll: 1.0, below: [0.3, 3.8], tiller: [0.92, 1.3], dials: [0, 1.02, 3.74] },   // model
+  },
+  melges15: {
+    displacement: 104 + 6 + 141,                                 // pub: 230 lb rigged, plus sails (est) and a crew of two of 310 lb, mid-range of the class's 275 to 350 lb (pub)
+    mono: true, lwl: 4.4,                                        // est: plumb bow and transom
+    hull: {
+      c: 0,
+      keelLine: [[0, -0.03], [0.6, -0.06], [1.4, -0.085], [2.2, -0.098], [3, -0.09], [3.6, -0.068], [4.1, -0.034], [4.4, 0], [4.5, 0.12], [4.55, 0.3], [4.57, 0.5]],
+      deckHalf: [[0, 0.7], [0.5, 0.77], [1, 0.81], [1.5, 0.835], [2, 0.84], [2.5, 0.83], [3, 0.79], [3.5, 0.69], [3.9, 0.55], [4.2, 0.39], [4.4, 0.24], [4.52, 0.1], [4.57, 0.02]],
+      nS: [[0, 4], [1.5, 3.6], [3, 2.6], [3.8, 1.9], [4.3, 1.4], [4.57, 1.2]],
+      mS: [[0, 3.6], [1.5, 3], [3, 2], [3.8, 1.4], [4.3, 1.1], [4.57, 1]],
+      deck: 0.41,                                                // model
+      ends: [0.02, 4.4],                                         // model
+    },
+    kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
+    keel: { kind: 'board', draft: 0.79, draftUp: 0.3, chord: 0.3, s: 3.1 },   // draft pub; daggerboard
+    rudder: { draft: 0.72, chord: 0.24, s: -0.12, tiller: true },             // est: kick-up blade
+    main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 85 },     // area pub; spars est
+    headsails: [
+      sail('jib', 'Jib', 'jib', 3.7, [0.56, 4.42], [4.95, 3.44], [0.72, 2.75], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 14.5, [0.58, 5.45], [5.35, 3.42], [1.0, 1.1], 'pub'),
+    ],
+    windage: { front: 0.55, side: 1.6, y: 0.5 },                 // est: hull and two crew
+    engine: { n: 1, kw: 0.6, sep: 0 },                           // est: no engine; stands for a paddle
+    residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0022, 0.0048, 0.0095, 0.018, 0.03, 0.04, 0.045, 0.046, 0.044, 0.043, 0.05] },   // est: planing dinghy; the hump, then the hull rises on to the plane
+    fit: { traveller: [0, 0.2, 1.35], track: 0.08, lead: 0.42, leadAft: 2.35, shroud: [0.72, 1.3, 3.25], roll: 0.62, below: [-1, 0], tiller: [0.52, 0.95], dials: [0, 0.78, 3.3] },   // model
+  },
 };
 
 // The X54 shares the X5 Plus hull and mast. No sail areas were found for it, so it carries the X5 Plus sails.

@@ -13,7 +13,7 @@ export function rows(page, app) {
   if (page === 'sail') {
     const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
     const board = (name, i) => ({ label: `${name}, ${(i == null ? b.draftNow : b.draft(i)).toFixed(1)} m deep`, items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: (i == null ? c.boards : [c.boards[i]]).every((k) => near(k, v, 0.01)), act: go(() => crew.board(i, v)) })) });
-    const boards = !crew.hasBoards ? [] : S.mono ? [board('Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
+    const boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
     return [
       { label: 'Helm', items: [
         { text: 'I steer', on: c.helm === 'hand', act: go(() => crew.hand()) },

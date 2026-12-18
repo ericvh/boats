@@ -81,12 +81,13 @@ export function buildHull(spec) {
  * Catamarans: Michell's thin-ship integral over the actual hull lines, with the two hulls' wave trains
  * interfering. Thin-ship theory suits hulls this slender (length about 10 times beam).
  * The Catalina is far too beamy for it, so she uses a typical residuary-resistance curve for
- * a displacement keelboat of her length/displacement ratio.
+ * a displacement keelboat of her length/displacement ratio. Planing monohulls give their own (spec.residuary).
  */
 export function waveDrag(spec, hull) {
   const L = spec.lwl, out = { du: 0.25, R: [0] };
   if (spec.mono) {
-    const fn = [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1.5], rr = [0, 0.0003, 0.0009, 0.0024, 0.0055, 0.0115, 0.0245, 0.049, 0.074, 0.093, 0.107, 0.14, 0.2];
+    // a light planing boat may give its own curve: spec.residuary = { fn: [...], rr: [...] } (resistance / weight)
+    const fn = spec.residuary?.fn || [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1.5], rr = spec.residuary?.rr || [0, 0.0003, 0.0009, 0.0024, 0.0055, 0.0115, 0.0245, 0.049, 0.074, 0.093, 0.107, 0.14, 0.2];
     for (let i = 1; i < 60; i++) {
       const f = (i * out.du) / Math.sqrt(G * L); let k = 1;
       while (k < fn.length - 1 && f > fn[k]) k++;
