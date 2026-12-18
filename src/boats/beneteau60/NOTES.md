@@ -128,3 +128,5 @@ open, plain mirrors. The port aft head is tight between its door, WC and shower.
 Saloon headroom 2.02 m (companionway 2.05 m) from the builder's provisional spec sheet; the deckhead lining now hangs at
 sole + 2.02 m (was 2.26 m to the bare coachroof underside). Same oak, sole, lacquer, headlining, worktop and fabric finishes,
 oak deckhead spine and black rails as the 54.
+
+Third pass (heads, owner's cabin, L sofa, owner's door at t -0.55..+0.05): see ../beneteau54/NOTES.md, *Third pass*.

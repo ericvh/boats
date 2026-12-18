@@ -210,3 +210,25 @@ looking forward, the key view) and the plan `ocy60-plan-int.jpg`; for the 54 `oc
 
 Not done: heads are as before apart from the finishes; the 60's starboard sofa is not yet L-shaped; the owner's cabins have no
 TV or vanity; the 60's owner's door is still on the centreline (the photos put it a little to port).
+
+### Third pass: heads and owner's cabins
+
+Photos: ocy60-int7 (owner's head: white moulded shower with a teak seat, square integrated basin, wide mirror over an oak
+vanity, oak panels), ocy60-int8/9/10 (owner's cabin: grey fabric walls, upholstered bench along the hull, TV), ocy54-interior6
+and dsc06079 (54 owner's cabin: oak plinth berth, low headboard, oak shelves along the hull, LED cove).
+
+- **Heads** (all of them): square integrated white basin let into the top instead of a vessel bowl; a wider, taller mirror in an
+  oak surround, a light grey-blue mirror material (`C.mirror`) instead of the dark one; a long oak locker high along the hull
+  over the vanity and WC with an LED under it, reaching up to the coachroof's strip window where there is one. That locker
+  closes off the bare inner coachroof side that the 54's aft head looked onto. Showers get a teak seat.
+- **Owner's cabins** (`ownerFit`): an oak plinth berth with two drawers in its foot and an LED under it; one low upholstered
+  headboard across the forward bulkhead with an LED strip over it and reading lights; a bench along the hull either side while
+  there is room beside the berth (oak on the 54, upholstered on the 60); further forward, where the hull closes in, oak bedside
+  shelves with a drawer and an LED under them; an LED cove along the top of the hull sides.
+- **60 owner's cabin**: dressing table to port aft of the berth with drawers and a mirror; TV on the head's forward wall facing the
+  bed; the door moved to port, t = -0.55 to +0.05 (`ownerDoor` in lines.js).
+- **60 saloon**: the starboard sofa is an L, its return across the forward end towards the galley island, with an oak arm; the
+  low table sits in its corner.
+
+Doubts: the bow is too narrow at the berth's head for real bedside tables, so they are shelves on the hull; the TV position and
+the dressing table are from the photos' hints, not from a plan; heads' WC and shower positions are unchanged from before.

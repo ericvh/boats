@@ -53,7 +53,8 @@ export const L = makeLines({
   AFT: 1.6, S1: 7.7, lobby: 0.52, steps: 5,
   G0: 11.55,         // aft end of the galley
   BOWN: 12.95, BFORE: 16.45,   // forward bulkhead: far enough forward for a 1.85 m island berth past the owner's head
-  aftDoor: { port: [0.95, 1.6] },   // door from the port aft cabin into its head
+  aftDoor: { port: [0.95, 1.6] },
+  ownerDoor: [-0.55, 0.05],   // door into the owner's suite, a little to port (photos)
   // ---- rig
   mast: { s: 11.0, top: 24.5 }, GN: 3.55, boomEnd: 3.6,
   // composite top with the arch (top.js), from the builder's photographs (../beneteau54/NOTES.md): flat top
