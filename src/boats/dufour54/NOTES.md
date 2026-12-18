@@ -113,3 +113,32 @@ https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-plenty-of-volume-a-subs
   `LADDER = { edge: 0.3 }` like the 48. Aft soles lowered 8 cm (aft cabins ~2.0 m at the doors, scaled from YACHT's 48
   figures; no 54 figures published). Shares the 48's furniture changes (overhead lockers, sideboard, pouffes,
   compression post, LED panels, window surrounds). Owner's bed 0.58 m over its sole.
+
+## Photo pass on the 54's interior (Dec 2026, third pass)
+Sources: Dufour-54-Sailboat-Interior-01..13.jpg (full size) and D54-Classic-Master-scaled.png, under
+https://www.dufour-yachts.com/wp-content/uploads/sites/4/2025/10/. Unlike the 48, the 54's saloon is laid out
+differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its long galley):
+- 01 (looking aft from the galley) and the plan: no compression post in the saloon (`post: false`); a port room (storage or
+  office) opposite the second head; a light grey-beige oak sole (`MAT.sole`). Place: "Saloon, looking aft (photo 01)".
+- 02, 03 (starboard): U settee with returns at both ends, a square pale-oak table with a centre seam on a chrome pedestal,
+  a pouffe, LED under the plinth, white overhead lockers with a lit niche over hull windows; taupe upholstery and a warm
+  grey-beige lining (`MAT.cushion`, `MAT.hullLiner`). Place: "Saloon settee (photo 03)".
+- 04, 05 (port): a long sofa along the hull, a chart counter with the switch panel and VHF on the port room's forward wall,
+  a sideboard at worktop height forward of the sofa, a desk and stool in the port room. Places: "Port sofa", "Port room".
+- 06, 07, 08 (galley): an L galley forward to starboard: a run along the hull with the hob and oven, a peninsula across
+  its after end with the double sink, white overhead lockers. Place: "Galley (photo 08)".
+- 09, 10, 11 (owner's cabin): those photos show the athwartships "peninsula" bed option with a vanity and round mirror;
+  the model keeps the Classic Master plan's forward-facing island bed. Headroom: owner's sole lowered 8 cm (-0.08 ->
+  -0.16), 1.87 -> 1.95 m at the way in. The WC now moves inboard as far as the hull needs and stands on a 1-2 cm plinth,
+  the cistern narrows, and the shower tray follows the hull at its foot, so nothing pokes through the hull.
+- 12 (aft cabin), 13 (head): finishes already match closely enough (oak, white solid-surface basin, mirror over it).
+- Bug fixed for both Dufours (hull.js): each band of the hull skin above the antifouling joined port to starboard
+  across the boat, which drew a sheet across the saloon at sheer - 0.12 m. On the 54 that sheet sat just above eye level.
+  Now only the band that reaches the keel joins the two sides.
+- The vertex check (every interior vertex inside the hull skin) passes clean on both boats. That needed: galley and
+  sideboard fronts and the chart door starting where the hull leaves room, settee returns clamped to the hull, the
+  aft berth mattresses measured at their foot, and on the 48 its sideboard drawers and the L settee's foot cushion.
+- Doubts: everything is placed off the plan, ±15 cm. The ensuite still has the 48's sides (shower to port, WC to
+  starboard), but the plan puts the WC to port and the shower to starboard. The aft-cabin places look aft at the
+  trunk's lined face, because the berth lies under the cockpit, below eye level. The photo boat's owner's cabin is the
+  other bed option.

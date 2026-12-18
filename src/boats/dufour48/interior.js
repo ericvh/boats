@@ -83,6 +83,15 @@ export function buildInterior(K, M, C, H) {
     K.quad([[CW, Y.sole, a + 0.45], [CW, Y.sole, a + 1.05], [CW, Y.aftSole, a + 1.05], [CW, Y.aftSole, a + 0.45]], C.oak);
   }
 
+  // the 54's port room (storage or office) opposite the second head: the same walls, mirrored
+  if (L.SALOON && L.SALOON.portRoom) {
+    const [a, b] = S.head2, top = (s) => roofY(s, CW) - ROOF;
+    sheet(b, part(b, -1, CW, Y.sole));
+    K.box(-(CW + 0.015), -(CW - 0.015), a, a + 0.45, Y.sole, top(a), C.oak);
+    K.box(-(CW + 0.015), -(CW - 0.015), a + 1.05, b, Y.sole, top(b), C.oak);
+    K.box(-(CW + 0.015), -(CW - 0.015), a + 0.45, a + 1.05, door, top(a + 0.7), C.oak);
+  }
+
   // ---------------------------------------------------------------- soles
   const solBand = (s0, s1, y, uIn, sd, mat = C.floor) => { const ss = range(s0, s1, 0.2); K.band(ss.map((s) => [sd * uIn, y, s]), ss.map((s) => [sd * Math.max(uIn + 0.01, lin(s, y)), y, s]), mat, { ...walk, ...up }); };
   K.quad([[-CW, Y.sole, ta], [CW, Y.sole, ta], [CW, Y.sole, A1], [-CW, Y.sole, A1]], C.floor, { ...walk, ...up });   // foot of the stairs

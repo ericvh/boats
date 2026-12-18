@@ -36,8 +36,8 @@ export const Y = {
   sole: -0.3,         // saloon sole: about 2.05 m under the deckhead
   aftSole: -0.24,     // aft cabin and heads soles, a step up (lowered 8 cm as on the 48, after YACHT's 48 figures)
   berth: 0.32,        // top of the aft-cabin mattresses
-  fwdBerth: 0.5,      // owner's island bed, 0.58 m over its sole
-  fwdSole: -0.08,     // owner's suite sole, raised where the hull narrows
+  fwdBerth: 0.44,     // owner's island bed, 0.6 m over its sole
+  fwdSole: -0.16,     // owner's suite sole: 1.95 m at the way in (was -0.08, 1.87 m), the WC and shower tray drawn to fit the hull
   counter: 0.62,      // galley and vanity worktops
   cockpit: 0.9,       // cockpit sole
   seat: 1.36,         // cockpit benches and helm seats
@@ -115,4 +115,23 @@ export const WINDSCREEN = { s0: 3.0, halfAft: 1.86, top: 5.95, base: 6.36, half:
 /** Swim ladder at the starboard end of the bathing platform, as on the 48 (IMG-1-Dufour-54.jpg from astern). */
 export const LADDER = { edge: 0.3 };
 
-export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };
+/**
+ * The 54's saloon (D54-Classic-Master-scaled.png and Dufour-54-Sailboat-Interior-01..08.jpg), unlike the 48's: an L galley
+ * forward to starboard (galley: s of its run along the hull, galleyIn: |t| of its front; peninsula: |t| of the inboard
+ * end of the peninsula across its after end, which carries the sink), a U settee aft of it (settee: s, setteeIn: |t|
+ * of the seat fronts, returnIn: |t| of the inboard ends of the returns), a square table (table: s, tableT: |t|), a long
+ * sofa along the port side (sofa: s, sofaIn: |t|), a sideboard forward of it, a chart counter aft (chart: s of its
+ * after face) against a port room (storage or office, photo 04) opposite the second head; lockerIn: |t| of the white
+ * overhead lockers' fronts. All est off the plan against the 15.9 m hull, ±15 cm.
+ */
+export const SALOON = {
+  galley: [9.75, 11.0], galleyIn: 1.62, peninsula: 0.75,
+  settee: [7.55, 9.7], setteeIn: 1.75, returnIn: 0.9, table: [8.15, 9.1], tableT: [0.95, 1.62],
+  sofa: [8.4, 10.1], sofaIn: 1.75, sideboard: [10.1, 10.75], chart: 7.87, lockerIn: 2.1, portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
+};
+
+/** sole: colour of the saloon sole; the 54 in Dufour's photos has a light grey-beige oak (the 48's is smoked). */
+export const MAT = {
+  hullColour: 0xf2f2ee, stripe: 0x2f3438, sole: ['#b8ab98', '#7d7262'],
+  cushion: '#9b8e7f', hullLiner: '#a59c90',   // taupe upholstery and a warm grey-beige lining (photos 02, 03, 05)
+};
