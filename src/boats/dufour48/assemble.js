@@ -8,7 +8,7 @@ import { buildHull } from './hull.js';
 import { buildDeck } from './deck.js';
 import { buildInterior, dryOutline } from './interior.js';
 import { buildRig } from './rig.js';
-import { buildHardtop, buildSprayhood, buildHardware } from './topside.js';
+import { buildHardtop, buildWindscreen, buildHardware } from './topside.js';
 
 export function assemble(M, L, places, name) {
   const K = new Kit(), H = shape(L), C = makeMats(L);
@@ -21,9 +21,9 @@ export function assemble(M, L, places, name) {
   const out = K.build();
   out.group.name = name;
   // options: parts built apart, shown or hidden by the visitor (src/options.js)
-  const hood = buildSprayhood(M, C, H);
-  out.group.add(hood.group);
-  out.tris += hood.tris;
+  const screen = buildWindscreen(M, C, H);
+  out.group.add(screen.group);
+  out.tris += screen.tris;
   const { name: full, short, loa, beam, draft, layout } = L.SPEC;
-  return { ...out, places, spec: { name: full, short, loa, beam, draft, layout }, dry: [dryOutline(H)], options: [{ id: 'sprayhood', label: 'Sprayhood', on: false, group: hood.group }] };
+  return { ...out, places, spec: { name: full, short, loa, beam, draft, layout }, dry: [dryOutline(H)], options: [{ id: 'windscreen', label: 'Windscreen', on: true, group: screen.group }] };
 }

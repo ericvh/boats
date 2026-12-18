@@ -20,12 +20,22 @@ Felci Yacht Design, built by Dufour Yachts (La Rochelle) since 2023.
   back at a slant to a short front edge over the companionway. Solar panels cover nearly all of
   it inside a white margin; two skylights over the wheels for watching the main. It stands on a
   stainless frame on the helm benches (rising through the after edge into a grab rail), stainless
-  "ladder" legs on the coamings and two posts on the coachroof. The mainsheet traveller is on its
+  "ladder" legs on the coamings and, forward, a raked stainless tube each side from under the
+  slanted front corners down and forward to the coachroof inside the windscreen's corners (the
+  side header photo shows them leaning forward; est ±15 cm). The mainsheet traveller is on its
   top under the boom end. Dimensions below.
-- **Sprayhood: an option, off by default** (Dufour lists one; YACHT prices it at €6,425). Grey
-  canvas on three stainless bows with clear windows, folding forward from the hardtop's front
-  edge over the companionway; it leaves the coachroof winches and clutches outside. Shown or
-  hidden with the *Sprayhood* toggle (panel, headset menu, the simulator's *Boat* page).
+- **Windscreen: an option, on by default** (it is in every Dufour photo of the 48). It replaces the
+  folding canvas sprayhood modelled before: the photos show no canvas, but a fixed screen of
+  tinted glass in a black frame across the front of the cockpit - an arched top bar with two
+  mullions in a rounded, raked front, standing on the coachroof just ahead of the closed sliding
+  hatch, and sides that sweep aft and down along the coachroof edge and the coamings to just ahead
+  of the ladder legs; open aft, with about 0.3 m of air between its top and the hardtop's front edge
+  (which stops just aft of it). Measured off the side header and the starboard-quarter photo
+  (est ±15 cm): sides from s 3.35 m (|t| 1.72) to the top at s 5.3 m, 0.52 m over the coachroof on
+  the centreline, the front's foot at s 5.72-5.82 m; 3.1 m wide. The coachroof winches and
+  clutches are inside it. The halyards run forward under its front sill. Shown or hidden with the
+  *Windscreen* toggle (panel, headset menu, the simulator's *Boat* page); YACHT prices the 48's
+  "sprayhood" at €6,425, taken to be this.
 - Bathing platform shown folded down, with a swim ladder; no bimini or davits.
 
 ## Published numbers used
@@ -102,11 +112,12 @@ boom is low, so this is a compromise: without it the boom would hit the roof.
 
 **Windage** in the simulator rises from 9 / 26 m² (head-on / abeam) at 1.5 m to 10.2 / 27.3 m²
 at 1.6 m: the hardtop's edge, legs and posts add about 1.2 m² head-on and 1.3 m² abeam at
-about 2.6 m. The sprayhood would add about 1.5 m² head-on; it is not counted (it is an option
-and is off by default).
+about 2.6 m. The windscreen adds about 1.5 m² head-on and 0.5 m² abeam at about 2.0 m; it is counted, since it
+comes on by default.
 
 Sources:
 - Dufour Yachts, Dufour 48 page and its photos (hardtop from above, from the side and from the quarter): https://www.dufour-yachts.com/en/sailboats/dufour-48/
+- Windscreen and the hardtop's front tubes: https://www.dufour-yachts.com/wp-content/uploads/sites/4/2025/11/Header-Desktop-Dufour-48-2.jpg (side) and .../2025/11/Dufour-48-Sailboat-Exterior-05.jpg (starboard quarter)
 - Dufour Yachts, "the Dufour 48 presented without its hardtop": https://www.dufour-yachts.com/en/breaking-news/le-dufour-48-la-nouveaute-2025-presentee-sans-son-hardtop
 - Yachting Monthly, "Dufour 48 review": https://www.yachtingmonthly.com/reviews/yacht-reviews/dufour-48-review-pushing-the-cruising-concept-to-the-extreme
 - YACHT, "Dufour 48 on test": https://www.yacht.de/en/yachts/cruising-yachts/dufour-48-cruising-boat-with-edges-and-plenty-of-space-on-test/
@@ -133,7 +144,7 @@ Sources:
 
 ## Shared with the Dufour 54
 
-`assemble.js`, `shape.js`, `hull.js`, `deck.js`, `topside.js` (hardtop, sprayhood, deck
+`assemble.js`, `shape.js`, `hull.js`, `deck.js`, `topside.js` (hardtop, windscreen, deck
 hardware), `interior.js`, `furnish.js` (furniture and fittings), `parts.js`, `rig.js` and
 `mats.js` take a boat's `lines.js` as their argument. The Dufour 54 (`../dufour54/`) has its own `lines.js` and
 `index.js` and uses these builders. A change to a builder changes both boats.

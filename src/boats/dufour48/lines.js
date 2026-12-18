@@ -116,9 +116,17 @@ export const STANCHIONS = [2.5, 4.7, 6.9, 9.1, 11.3];
  */
 export const HARDTOP = {
   s0: 0.3, s1: 4.98, under: Y.cockpit + 1.97, aft: 1.17, wide: 1.71, nose: 0.92, notch: [1.6, 2.18], chamfer: 3.95,
-  legAft: 0.95, mid: 2.55, midKind: 'ladder', skylights: [1.45, 2.3, 0.4, 0.98],
+  legAft: 0.95, mid: 2.55, midKind: 'ladder', skylights: [1.45, 2.3, 0.4, 0.98], front: 'tubes',
 };
-/** Folding sprayhood (an option, off by default): where its foot crosses the coachroof, and its height there. */
-export const SPRAYHOOD = { s: 6.6, half: 1.5, top: 0.9 };
+/**
+ * Black-framed glass windscreen across the front of the cockpit (an option, on by default: every Dufour photo of the
+ * 48 shows it). Measured off the side and quarter photos (est, about ±15 cm): its sides start on the coamings at s0
+ * (|t| = halfAft), just ahead of the middle legs, and run forward onto the coachroof edge (|t| = half), the top rail
+ * rising in a straight line from h0 over the coaming to h over the roof at top (on the centreline; arch lower at the
+ * sides); the raked front comes down to the roof at base, just ahead of the closed sliding hatch. bow: how far the
+ * middle of the front stands forward of its ends, in plan; round: how much the front bulges (the 48's is rounder).
+ * posts: the front's mullions, as fractions of half; brace: a diagonal (the 54) or upright post in each side.
+ */
+export const WINDSCREEN = { s0: 3.35, halfAft: 1.72, top: 5.3, base: 5.72, half: 1.56, h0: 0.12, h: 0.52, arch: 0.06, bow: 0.1, round: 0.14, posts: [0.42], brace: false };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x3d4247 };

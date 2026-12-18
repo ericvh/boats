@@ -21,9 +21,22 @@ Felci Yacht Design (interior by Luca Ardizio), Dufour Yachts' flagship, unveiled
   underside 1.97 m over the cockpit sole. Solar panels over nearly all of it, two skylights over
   the wheels, the traveller on top. Aft it stands on a stainless frame on the helm benches that
   rises into a grab rail over the after edge (the photo from astern), in the middle on tapered
-  white composite legs on the coamings (the side photo), forward on posts on the coachroof.
-  Sources: https://www.dufour-yachts.com/en/sailboats/dufour-54/ (header, astern and from-above photos).
-- **Sprayhood: an option, off by default**, as on the 48 (*Sprayhood* toggle).
+  white composite legs on the coamings (the side photo), and forward on a white composite fairing
+  each side, raked forward from under the slanted front corners (s about 4.95 m) down onto the
+  windscreen's side rail (s 5.8 m), with a black frame post under it in the plane of the side glass
+  to the coachroof (the side header photo; est ±15 cm). With the windscreen hidden the post stays.
+  Sources: https://www.dufour-yachts.com/en/sailboats/dufour-54/ (header, astern and from-above photos;
+  for the windscreen and fairings .../wp-content/uploads/sites/4/2025/10/Header-Desktop-Dufour-54-1.jpg,
+  .../2025/10/Dufour-54-Sailboat-Exterior-04.jpg and -05.jpg).
+- **Windscreen: an option, on by default** (in every Dufour photo of the 54), in place of the
+  canvas sprayhood modelled before: tinted glass in a black frame across the front of the cockpit,
+  as on the 48 but taller and squarer in front, with a diagonal brace in each side. Its sides start
+  on the coamings just ahead of the composite legs (s 3.0 m, |t| 1.86) and rise in a straight line
+  to the top bar at s 5.95 m, 0.64 m over the coachroof on the centreline (about 0.4 m under the
+  hardtop's front edge, which stops 0.45 m aft of it); the raked front comes down to the roof at
+  s 6.36-6.48 m, ahead of the closed hatch; 3.4 m wide. Measured off the side header (crop x
+  830-1660, y 520-1000), the photo from the cockpit (Exterior-04) and the one from above
+  (Exterior-05), est ±15 cm. *Windscreen* toggle.
 - Bathing platform folded down, with a swim ladder.
 
 ## Published numbers used
@@ -69,7 +82,7 @@ No builder plans were traced. The model is the Dufour 48's, built by the same co
   waterline, here and in the simulator's `specs.js`), leaving about 0.3 m over the panels; P
   becomes about 19.0 m (from 19.3), the main keeps its published 77 m².
 - **Windage** in the simulator rises from 11 / 31 m² at 1.6 m to 12.4 / 32.5 m² at 1.7 m for the
-  hardtop (about 1.4 m² head-on and 1.5 m² abeam at about 2.7 m). The sprayhood is not counted.
+  hardtop (about 1.4 m² head-on and 1.5 m² abeam at about 2.7 m). The windscreen (about 2.0 m² head-on and 0.6 m² abeam at about 2.1 m) is counted.
 - Detail (hull windows and chine, deck hardware, the self-tacking jib track on the coachroof,
   cabinetry, galley, heads, soft furnishings, blinds, open doors): the Dufour 48's, from the same
   builders; see its NOTES. About 71k triangles, 38 materials.
