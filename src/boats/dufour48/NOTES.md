@@ -161,3 +161,18 @@ hardware), `interior.js`, `furnish.js` (furniture and fittings), `parts.js`, `ri
 - 54 only (Header-Desktop-Dufour-54-1.jpg): windscreen taller (h 0.64 → 0.8, h0 0.14 → 0.24) so its arched top
   bar stands about two-thirds of the way to the hardtop; the front struts now run from the roof's front corners down
   and forward onto the top bar (the black post under them dropped); the mid blades are wider (0.42 m) and near upright.
+
+## The 48's stern (Dec 2026, from a photo from astern)
+- Yachting Monthly's test photo with the platform down (Joe McCarthy; no hardtop on that boat):
+  https://keyassets.timeincuk.net/inspirewp/live/wp-content/uploads/sites/20/2025/12/YAM322.test_dufour_48_8pg.07_Joe_McCarthy_3051.jpg
+  and Dufour's beam-on photo with the platform down (Dufour-48-Sailboat-Exterior-07.jpg). YACHT's test notes wide
+  ways down to the water both sides, a plancha and outdoor galley at the stern and an enclosed liferaft space;
+  Yachting Monthly: the full-beam platform lowers on an electric winch.
+- Confirmed as already modelled: full-beam platform on wire stays from the quarters, a stepped walk-through each side
+  under each wheel (three teak treads from platform to sole), helm seats on the quarters, swim ladder to starboard.
+- Changed (COCKPIT.galley, 48 only; the 54 keeps its lounge cushion): the central block is an **outdoor galley**, not
+  a lounge — a plancha under a closed clear lid (0.72 × 0.52 m, 0.27 m tall, est) and a mixer tap on its top; on its
+  after face a locker door to port (t -0.62 to -0.1) and an open **liferaft recess** to starboard (t 0.06–0.64, 0.42 m
+  high, 0.42 m deep, est) holding a red valise; the shower box moved up to the starboard corner.
+- Doubts: where the hardtop's aft legs land on a hardtop boat (kept on the block's corners); the ladder sits nearer the
+  starboard edge in the photo than modelled; the platform's winch and the block's vents are not modelled.

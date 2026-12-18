@@ -26,7 +26,16 @@ export function buildDeck(K, M, C, H) {
   const yTop = (s, t) => deckY(s, t);
   const ss = range(0.02, h1, 0.15);
   K.band(ss.map((s) => [-gi, yTop(s, gi), s]), ss.map((s) => [gi, yTop(s, gi), s]), M.teak, { ...walk, ...up });   // lounge block top
-  K.rbox(-gi + 0.05, gi - 0.05, 0.1, h1 - 0.06, yTop(0.5, gi), yTop(0.5, gi) + 0.08, M.cushionOut, 0.03);
+  if (CP.galley) {
+    // the 48: an outdoor galley on the block (Yachting Monthly's photo from astern): a plancha under a clear lid
+    // aft, a mixer tap beside it, the rest a teak worktop
+    const yb = yTop(0.5, gi);
+    K.box(-0.34, 0.34, 0.12, 0.6, yb, yb + 0.03, M.steel);                          // plancha
+    K.box(-0.3, 0.3, 0.16, 0.56, yb + 0.03, yb + 0.035, M.darkGlass);                // its cooking plate
+    K.rbox(-0.36, 0.36, 0.1, 0.62, yb + 0.035, yb + 0.3, M.glass, 0.02);            // clear lid, closed
+    K.rod([0.5, yb, 0.35], [0.5, yb + 0.2, 0.35], 0.012, M.steel);                  // mixer tap
+    K.rod([0.5, yb + 0.2, 0.35], [0.5, yb + 0.2, 0.25], 0.01, M.steel);
+  } else K.rbox(-gi + 0.05, gi - 0.05, 0.1, h1 - 0.06, yTop(0.5, gi), yTop(0.5, gi) + 0.08, M.cushionOut, 0.03);
   K.sheet(h1, [[-gi, Y.cockpit], [gi, Y.cockpit], [gi, yTop(h1, gi)], [-gi, yTop(h1, gi)]], M.gel2);   // its front
   for (const sd of [-1, 1]) {
     K.band(ss.map((s) => [sd * go, deckY(s, go), s]), ss.map((s) => [sd * edge(s), deckY(s, edge(s)), s]), M.teak, { ...walk, ...up });   // quarter
