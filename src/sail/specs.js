@@ -36,6 +36,28 @@ export const SAILING = {
     windage: { front: 23, side: 42, y: 2.1 },                    // est from the model
     engine: { n: 2, kw: 44, sep: 2.9 },                          // pub: 2 x 60 hp
   },
+  // FP51 Fly: the Aura 51 hull and rig (model: ../boats/fp51fly/), with the boom raised over the flybridge hardtop
+  // and more windage up high. Main and genoa areas as published for the FP51 (YACHT, 27.10.2026).
+  fp51fly: {
+    displacement: 18100,                                         // est: the Aura 51's; none published for the Fly yet
+    lwl: 15.42,
+    hull: {
+      c: 2.915,
+      wl: [[0.05, 0.5], [1, 0.62], [3, 0.72], [6, 0.76], [9, 0.72], [11, 0.6], [13, 0.4], [14.5, 0.18], [15.2, 0.05], [15.47, 0]],
+      yk: [[0.05, -0.12], [1, -0.35], [3, -0.62], [6, -0.75], [9, -0.74], [12, -0.6], [14, -0.42], [15, -0.3], [15.47, -0.25]],
+      deck: 2.05,
+    },
+    kg: 1.6,                                                     // est: the flybridge and hardtop sit high
+    keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },
+    rudder: { draft: 1.05, chord: 0.55, s: 1.1 },
+    main: { area: 95, neck: [5.65, 9.38], clew: [5.8, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [3.3, 7.4], 'pub'),
+      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [3.4, 4.0], 'est'),
+    ],
+    windage: { front: 26, side: 47, y: 2.4 },                    // est from the model
+    engine: { n: 2, kw: 42, sep: 2.9 },                          // pub: FP51, 2 x 57 hp
+  },
   fp48: {
     displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
     hull: {

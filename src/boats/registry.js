@@ -6,6 +6,7 @@ import { importedEntries } from './imported.js';
 
 export const BOATS = [
   { id: 'aura51', name: 'Fountaine Pajot Aura 51', load: () => import('./aura51/index.js') },
+  { id: 'fp51fly', name: 'Fountaine Pajot FP51 Fly', load: () => import('./fp51fly/index.js') },
   { id: 'fp48', name: 'Fountaine Pajot FP48', load: () => import('./fp48/index.js') },
   { id: 'windelo54', name: 'Windelo 54, U galley', load: () => import('./windelo54/index.js') },
   { id: 'windelo54l', name: 'Windelo 54, L galley', load: () => import('./windelo54l/index.js') },

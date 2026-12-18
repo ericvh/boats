@@ -11,6 +11,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | id | Boat | Version modelled | Notes |
 |---|---|---|---|
 | `aura51` | Fountaine Pajot Aura 51 | Full Maestro: owner's hull to port, 4 cabins | this file, below |
+| `fp51fly` | Fountaine Pajot FP51 Fly | The Aura 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/fp51fly/NOTES.md` |
 | `fp48` | Fountaine Pajot FP48 | Full Maestro: owner's hull to port, 2 doubles to starboard | `src/boats/fp48/NOTES.md` |
 | `windelo54` | Windelo 54, U galley | Yachting, owner's hull to port, 3 cabins, U-shaped galley | `src/boats/windelo54/NOTES.md` |
 | `windelo54l` | Windelo 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/windelo54l/NOTES.md` |
@@ -27,7 +28,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `beneteau54` | Beneteau Oceanis Yacht 54 | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/beneteau54/NOTES.md` |
 | `beneteau60` | Beneteau Oceanis Yacht 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/beneteau60/NOTES.md` |
 
-All sixteen lie side by side in one row, sterns level, with about 6 m of water
+All seventeen lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you
 can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
