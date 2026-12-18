@@ -233,10 +233,17 @@ export function cushion(K, t0, t1, s0, s1, y0, y1, mat, pipe, r = 0.04, both = f
 }
 
 /** Flush deck hatch: thin aluminium frame, smoked acrylic lid and two black catches on its after edge. */
-export function hatch(K, P, [t, y, s], w, l) {
-  slab(K, rr(t - w / 2, t + w / 2, s - l / 2, s + l / 2, 0.035, 2), y - 0.01, y + 0.02, P.alu, 0.006, { seg: 1 });
-  slab(K, rr(t - w / 2 + 0.025, t + w / 2 - 0.025, s - l / 2 + 0.025, s + l / 2 - 0.025, 0.02, 2), y + 0.02, y + 0.03, P.hatch, 0.004, { seg: 1 });
-  for (const k of [-0.3, 0.3]) K.box(t + k * w - 0.03, t + k * w + 0.03, s - l / 2 + 0.03, s - l / 2 + 0.06, y + 0.03, y + 0.042, P.black);
+export function hatch(K, P, [t, y, s], w, l, pitch = 0) {
+  const gs = [
+    slab(K, rr(t - w / 2, t + w / 2, s - l / 2, s + l / 2, 0.035, 2), y - 0.01, y + 0.02, P.alu, 0.006, { seg: 1 }),
+    slab(K, rr(t - w / 2 + 0.025, t + w / 2 - 0.025, s - l / 2 + 0.025, s + l / 2 - 0.025, 0.02, 2), y + 0.02, y + 0.03, P.hatch, 0.004, { seg: 1 }),
+  ];
+  for (const k of [-0.3, 0.3]) gs.push(K.box(t + k * w - 0.03, t + k * w + 0.03, s - l / 2 + 0.03, s - l / 2 + 0.06, y + 0.03, y + 0.042, P.black));
+  // pitch: how far the deck falls towards the bow (radians), so the hatch lies on it rather than half in and half above it
+  if (pitch) {
+    const m = new THREE.Matrix4().makeTranslation(t, y, -s).multiply(new THREE.Matrix4().makeRotationX(-pitch)).multiply(new THREE.Matrix4().makeTranslation(-t, -y, s));
+    for (const g of gs) g.applyMatrix4(m);
+  }
 }
 
 /** Round downlight let into a ceiling at height y: steel ring and lit lens. */

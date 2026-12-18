@@ -62,7 +62,11 @@ export function buildExterior(K, M) {
     // aft bulkhead: one wide opening to the cockpit, down to the sole between the galley counter and the
     // helm stairs and down to counter height over the galley; a fixed pane outboard of it to port
     const bar = Y.sole + 0.93, lintel = 3.05, pane = [-2.67, HATCH[0] - 0.05], [d0, d1] = DOOR;
-    K.sheet(5.78, [[-2.76, Y.sole], [2.76, Y.sole], [2.76, Y.roof], [-2.76, Y.roof]], M.gel2, {
+    // (outboard of 2.08 the hull cabins run up beneath it to the deckhead: the bulkhead stops above them, or it would
+    // block the owner's passage forward and face the starboard aft cabin's oak bulkhead with gelcoat)
+    // (to port it stops just short of the fixed pane, which comes down lower than the deckhead)
+    const yP = bar - 0.02, yS = sheer(5.78) - 0.12;
+    K.sheet(5.78, [[-2.76, yP], [-2.08, yP], [-2.08, Y.sole], [2.08, Y.sole], [2.08, yS], [2.76, yS], [2.76, Y.roof], [-2.76, Y.roof]], M.gel2, {
       holes: [
         [[d0, Y.sole + 0.012], [d1, Y.sole + 0.012], [d1, lintel], [HATCH[0], lintel], [HATCH[0], bar], [d0, bar]],
         [[pane[0], bar], [pane[1], bar], [pane[1], lintel], [pane[0], lintel]],
@@ -195,7 +199,7 @@ export function buildExterior(K, M) {
   // ----------------------------------------------------------------- cockpit
   {
     const y = Y.sole, seat = y + 0.42;
-    K.box(-1.45, 1.45, 2.45, 5.74, y - 0.06, y, M.teak, { walk: true });
+    K.faces(-1.45, 1.45, 2.45, 5.74, y - 0.06, y, M.teak, ['top', 'bottom', 'aft', 'fwd'], { walk: true });   // (no sides: they would lie in the berth alcove walls below the settees)
     // port: L-shaped settee around the dining table, bar/fridge unit forward of it
     K.faces(-2.05, -1.45, 2.45, 4.9, y, seat, M.gel, ['+t', 'aft', 'top']); cush(-2.03, -1.47, 2.47, 4.88, seat, seat + 0.12);
     K.box(-1.45, -0.4, 4.35, 4.9, y, seat, M.gel); cush(-1.47, -0.42, 4.37, 4.88, seat, seat + 0.12);
@@ -288,8 +292,9 @@ export function buildExterior(K, M) {
 
   // ------------------------------------------------------------- deck hatches
   for (const sd of [-1, 1]) {
-    for (const [t, s, w] of [[3.25, 13.45, 0.5], [3.15, 12.67, 0.3], [3.25, 10.6, 0.5], [3.4, 8.2, 0.33], [3.4, 6.85, 0.5], [3.4, 5.1, 0.5], [3.4, 4.0, 0.33]]) {
-      hatch(K, M, [sd * t, sheer(s), s], w, w);                           // flush, framed hatches (aerial photographs)
+    // (the bow locker hatch sits midway across the narrow deck there, clear of the hull edge)
+    for (const [t, s, w] of [[2.88, 13.4, 0.42], [3.15, 12.67, 0.3], [3.25, 10.6, 0.5], [3.4, 8.2, 0.33], [3.4, 6.85, 0.5], [3.4, 5.1, 0.5], [3.4, 4.0, 0.33]]) {
+      hatch(K, M, [sd * t, sheer(s), s], w, w, Math.atan2(sheer(s - w / 2) - sheer(s + w / 2), w));   // flush, framed hatches (aerial photographs), following the sheer
     }
     K.box(sd * 3.9, sd * 3.98, 7.26, 7.42, sheer(7.34), sheer(7.34) + 0.06, M.steel); // chainplate
   }
