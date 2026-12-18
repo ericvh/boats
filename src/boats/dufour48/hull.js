@@ -73,7 +73,25 @@ export function buildHull(K, M, C, H) {
   const [gi, go] = L.COCKPIT.walk, d = (Y.cockpit - Y.platform) / 3, yst = Y.cockpit - d;
   const low = tr.filter(([, y]) => y < yst);
   K.sheet(0, [...low.map(([t, y]) => [-t, y]).reverse(), ...low, [hb(0, yst), yst], [-hb(0, yst), yst]], M.gel2);
-  K.sheet(0, [[-gi, yst], [gi, yst], [gi, sheer(0)], [-gi, sheer(0)]], M.gel2);
+  const G = L.COCKPIT.galley;
+  if (G) {
+    // the 48's block holds the galley: on its after face a locker door to port and an open liferaft recess to
+    // starboard (Yachting Monthly's photo from astern)
+    const [r0, r1] = G.raft, ya = yst + 0.05, yz = yst + 0.47, rd = 0.42;
+    K.sheet(0, [[-gi, yst], [gi, yst], [gi, ya], [-gi, ya]], M.gel2);
+    K.sheet(0, [[-gi, yz], [gi, yz], [gi, sheer(0)], [-gi, sheer(0)]], M.gel2);
+    K.sheet(0, [[-gi, ya], [r0, ya], [r0, yz], [-gi, yz]], M.gel2);
+    K.sheet(0, [[r1, ya], [gi, ya], [gi, yz], [r1, yz]], M.gel2);
+    K.quad([[r0, ya, rd], [r1, ya, rd], [r1, yz, rd], [r0, yz, rd]], M.gel2, { face: [0, 0, 1] });   // back
+    K.quad([[r0, ya, 0], [r1, ya, 0], [r1, ya, rd], [r0, ya, rd]], M.gel2, { face: [0, 1, 0] });     // floor
+    K.quad([[r0, yz, 0], [r1, yz, 0], [r1, yz, rd], [r0, yz, rd]], M.gel2, { face: [0, -1, 0] });    // roof
+    K.quad([[r0, ya, 0], [r0, ya, rd], [r0, yz, rd], [r0, yz, 0]], M.gel2, { face: [1, 0, 0] });
+    K.quad([[r1, ya, 0], [r1, ya, rd], [r1, yz, rd], [r1, yz, 0]], M.gel2, { face: [-1, 0, 0] });
+    rb(K, r0 + 0.06, r1 - 0.06, 0.05, 0.36, ya, ya + 0.26, C.navRed, 0.05);                       // liferaft valise
+    const [d0, d1] = G.door;
+    rb(K, d0, d1, -0.012, 0.0, ya + 0.02, yz - 0.02, M.gel, 0.01);                                 // locker door
+    rb(K, d1 - 0.07, d1 - 0.04, -0.03, -0.012, (ya + yz) / 2 - 0.05, (ya + yz) / 2 + 0.05, M.steel, 0.005);   // its latch
+  } else K.sheet(0, [[-gi, yst], [gi, yst], [gi, sheer(0)], [-gi, sheer(0)]], M.gel2);
   const hi = tr.filter(([, y]) => y > yst);
   for (const sd of [-1, 1]) K.sheet(0, [[sd * go, yst], [sd * hb(0, yst), yst], ...hi.map(([t, y]) => [sd * t, y]), [sd * go, sheer(0)]], M.gel2);
   // the platform, folded down, its teak top, and the lower step up into each walk-through
@@ -94,7 +112,8 @@ export function buildHull(K, M, C, H) {
   for (const sd of [-1, 1]) for (const t of [gi - 0.05, go + 0.05]) {
     tube(K, [[sd * t, yst + 0.1, -0.002], [sd * t, yst + 0.1, -0.06], [sd * t, Y.cockpit + 0.35, -0.06], [sd * t, Y.cockpit + 0.35, -0.002]], 0.012, M.steel, { bend: 0.04, seg: 6 });
   }
-  rb(K, -0.47, -0.33, -0.025, -0.001, Y.cockpit + 0.05, Y.cockpit + 0.17, M.black, 0.008);   // shower box
+  const shw = G ? G.shower : -0.47;
+  rb(K, shw, shw + 0.14, -0.025, -0.001, Y.cockpit + (G ? 0.33 : 0.05), Y.cockpit + (G ? 0.45 : 0.17), M.black, 0.008);   // shower box
   rb(K, -0.05, 0.05, -0.03, -0.001, Y.cockpit + 0.25, Y.cockpit + 0.31, M.ceramic, 0.01);   // stern light
 
   // fin keel with an iron bulb, and the spade rudder

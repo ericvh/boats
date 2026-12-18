@@ -86,7 +86,12 @@ export const TRUNK_HALF = [[4.6, 1.64], [7, 1.64], [9, 1.57], [10.5, 1.38], [11.
  * hardtop's aft frame stands on its corners) and inboard of the quarters (Dufour's photos from astern).
  * console: colour of the moulded instrument console in front of each wheel.
  */
-export const COCKPIT = { seatIn: 1.25, coaming: 1.8, walk: [1.0, 1.62], console: 'black' };
+export const COCKPIT = {
+  seatIn: 1.25, coaming: 1.8, walk: [1.0, 1.62], console: 'black',
+  // galley: the block across the stern is an outdoor galley (plancha under a clear lid on top; on its after face a
+  // locker door at |t| door and an open liferaft recess at t raft; shower box at t shower). Leave out for a lounge cushion.
+  galley: { door: [-0.62, -0.1], raft: [0.06, 0.64], shower: 0.74 },
+};
 
 // ---------------------------------------------------------------- rig (heights y, stations s)
 
