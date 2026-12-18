@@ -46,9 +46,10 @@ export const L = makeLines({
   roofHatches: [[6.9, 7.5, -0.3, 0.3], [8.5, 9.1, -0.3, 0.3], [6.9, 7.35, 0.85, 1.25], [6.9, 7.35, -1.25, -0.85]],
   jibTrack: { s: 10.75, w: 0.85 },
   stanchions: [1.7, 3.7, 5.7, 7.7, 9.7, 11.7, 13.4],
-  hullWin: [[6.5, 9.7, 0.98, 1.14], [10.9, 12.5, 1.05, 1.18]],   // [s0, s1, y0, y1] each side
+  hullWin: [[6.4, 8.05, 0.98, 1.14], [8.4, 9.95, 0.98, 1.14], [11.95, 13.4, 1.08, 1.2]],   // [s0, s1, y0, y1] each side: three long ports (Cruising World), the forward one in the owner's cabin
   // ---- interior
-  SOLE: -0.05,      // saloon, aft cabins and heads
+  SOLE: -0.05,      // saloon, lobby and heads
+  SOLEA: -0.3,      // aft cabins: a step down from the lobby, so the berths under the cockpit get about 0.7 m above the mattress
   SOLE2: 0.12,      // owner's cabin, a step up
   AFT: 1.5,          // aft wall of the aft cabins (forward wall of the tender garage)
   S1: 7.0,          // forward wall of the aft cabins; the lobby at the foot of the companionway ends here

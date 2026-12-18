@@ -6,6 +6,7 @@ import { buildDeck } from './deck.js';
 import { buildInterior } from './interior.js';
 import { buildRig } from './rig.js';
 import { range } from './shape.js';
+import { paints } from '../aura51/paint.js';
 
 /** Waterplane just inside the hull: the cabin soles lie below the waterline. */
 export function dryOutline(L) {
@@ -15,6 +16,7 @@ export function dryOutline(L) {
 
 export function assemble(K, M, L) {
   const C = makeMats();
+  paints(K, C.atlas);        // the kit takes the atlas cells (C.gap, C.glow ...) wherever it takes a material
   buildHull(K, M, C, L);
   buildDeck(K, M, C, L);
   buildInterior(K, M, C, L);

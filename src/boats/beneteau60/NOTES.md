@@ -12,8 +12,9 @@ whose door opens near the foot of the companionway. Rig: standard in-mast furlin
 draft), self-tacking jib. Keel: standard deep keel (2.65 m).
 
 Not modelled: the optional skipper's cabin forward (the sail locker is closed off instead), the
-shallow keel (2.20 m), the classic-mast performance rig, the hardtop and sliding bimini, the
-tender garage's inside, and the twin-single option in the starboard aft cabin.
+shallow keel (2.20 m), the classic-mast performance rig, the hardtop (a canvas bimini is rigged
+instead) and the twin-single option in the starboard aft cabin. The garage is open with a jet tender
+in it, the bathing platform lowered (folded up in the simulator).
 
 ## Sources
 
@@ -46,8 +47,10 @@ Nothing is traced from a drawing. The hull lines are the 54's, stretched to the 
 and beam and deepened about 10% so that the canoe body displaces about the published weight
 (19.8 m3 against about 20.2 m3 wanted). Heights: cockpit sole 1.0 m, sheer 1.46 m aft to 1.87 m at
 the stem, coachroof crown 2.28 m, saloon sole -0.05 m, owner's cabin +0.12 m. Stations: cockpit and
-coachroof aft face at 6.0 m, aft cabins 1.6 to 7.7 m, heads aft 7.7 to about 9.2 m, saloon to
-11.55 m, galley 11.55 to 12.95 m, owner's suite 12.95 to 16.05 m. Mast at 11.0 m; keel centre at 9.6 m (placed for a little weather helm close-hauled). Keel, rudder,
+coachroof aft face at 6.0 m, aft cabins 1.6 to 7.7 m (sole at -0.30 m, a step down from the lobby;
+the mattress top is about 0.76 m below the cockpit's underside, 1.18 m below the benches), heads aft
+7.7 to about 9.2 m, saloon to 11.55 m, galley 11.55 to 12.95 m, owner's suite 12.95 to 16.45 m (the
+forward bulkhead was moved 0.4 m forward in the detail pass so that the island berth is 1.80 m long). Mast at 11.0 m; keel centre at 9.6 m (placed for a little weather helm close-hauled). Keel, rudder,
 rig geometry, windows and colours: estimated as for the 54 (see `../beneteau54/NOTES.md`).
 
 ## Built with
@@ -56,7 +59,16 @@ This folder holds only the 60's numbers (`lines.js`), its places (`index.js`) an
 the model is built by the shared code in `src/boats/beneteau54/` (`assemble.js` and the files it
 calls), with `L.plan = '60'` choosing this boat's interior.
 
+## Detail
+
+The fit-out, deck gear and outside details are the 54's (see `../beneteau54/NOTES.md`): two long hull
+ports each side here (saloon and owner's cabin), overhead lockers, the C-shaped galley with a hood over
+the hob, the curved chart table with its plotter and switch panel, settees and the dinette with
+cushions, hung doors, dressed berths, the three heads with WC, basin, mirror and shower. The port aft
+head is entered from its cabin through a door in its after wall, so its WC faces outboard against the
+inboard wall and the door opens into the cabin.
+
 ## Known shortcomings
 
-The same as the 54's: little room over the aft berths, windows placed by eye, no doors hung,
-simplified heads. The galley's appliances are panels on the cabinet fronts.
+The same as the 54's: the aft cabins not checked against a plan, windows placed by eye, doors fixed
+open, plain mirrors. The port aft head is tight between its door, WC and shower.
