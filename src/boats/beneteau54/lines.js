@@ -59,7 +59,12 @@ export const L = makeLines({
   BFORE: 13.9,       // forward bulkhead (sail locker beyond)
   // ---- rig
   mast: { s: 10.0, top: 24.0 }, GN: 3.35, boomEnd: 3.45,
-  arch: { s: 5.75, top: 2.92 },
+  // arch, bimini and sprayhood (top.js), from the builder's photographs (NOTES.md): the arch's top at the
+  // mainsheet (s), its legs raked forward to feet on the coachroof sides (foot); the bimini from the arch
+  // to `aft`, half-widths aft and forward, its height aft (y), posts [t, s], clear windows [s, t]
+  arch: { s: 5.75, top: 2.92, foot: 6.25 },
+  top: { kind: 'bimini', aft: 1.0, half: [1.55, 1.45], y: 2.95, post: [0.75, 2.45], win: [2.1, 0.7] },
+  hood: { s1: 7.52, half: [1.24, 1.12] },   // sprayhood: foot on the coachroof, half-widths aft and at the foot
   spreaders: [9.6, 16.2],
   chain: { t: 1.82, s: 9.55 },
   tack: [0, 1.86, 15.88],

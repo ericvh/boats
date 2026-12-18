@@ -53,7 +53,12 @@ export const L = makeLines({
   aftDoor: { port: [0.95, 1.6] },   // door from the port aft cabin into its head
   // ---- rig
   mast: { s: 11.0, top: 24.5 }, GN: 3.55, boomEnd: 3.6,
-  arch: { s: 6.35, top: 3.1 },
+  // composite top with the arch (top.js), from the builder's photographs (../beneteau54/NOTES.md): flat top
+  // at y, the mainsheet at s on its front; blade legs from leg[0] to leg[1] at |t| = t; the top from the
+  // legs aft to `aft`, half-widths aft and forward, fascia depth, side rails' width, posts [t, s]
+  arch: { s: 6.35, top: 3.25, leg: [6.15, 6.55], t: 1.66 },
+  top: { kind: 'hardtop', aft: 0.95, half: [1.66, 1.72], y: 3.25, fascia: 0.28, rail: 0.25, post: [0.85, 2.95] },
+  hood: { s1: 8.15, half: [1.52, 1.35] },   // sprayhood: foot on the coachroof, half-widths aft and at the foot
   spreaders: [9.8, 16.6],
   chain: { t: 2.0, s: 10.5 },
   tack: [0, 1.97, 17.55],

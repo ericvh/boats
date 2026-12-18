@@ -7,15 +7,16 @@ with its head to starboard and a separate shower to port; two double cabins aft,
 cockpit, share a head on the starboard side aft. The galley runs along the port side of the
 saloon, with a short settee aft of it; to starboard a settee runs along the hull round the saloon
 table, and the chart table faces forward against the owner's bulkhead, with its instrument panel on
-the bulkhead (SAIL). Outside: the arch over the companionway carrying the mainsheet, the bimini rigged
-aft of it and the sprayhood folded on it; twin teak cockpit tables with folding leaves; the bathing
+the bulkhead (SAIL). Outside: the composite arch over the companionway carrying the mainsheet, the
+canvas bimini rigged aft of it and the sprayhood up forward of it (an option, on by default; see *Over
+the cockpit* below); twin teak cockpit tables with folding leaves; the bathing
 platform lowered (folded up in the simulator) with the garage open and a jet tender inside. Rig: the
 standard in-mast furling mast (24.0 m air draft) with a self-tacking jib. Keel: the standard deep
 cast-iron fin with a bulb (2.50 m).
 
 Not modelled: the 3-cabin / 3-head plan (a third head aft to port, which shortens the galley),
 the crew cabin that can replace the forward sail locker, the shoal keel (1.85 to 1.95 m), the
-performance (classic) rig, the optional hardtop, the twin rudders (one is modelled; Yachting World mentions two).
+performance (classic) rig, the twin rudders (one is modelled; Yachting World mentions two).
 
 ## Sources
 
@@ -78,8 +79,10 @@ out right, and checked by eye against published photographs (reviews and dealers
   Cruising World), white lacquer partitions, pale oak sole, oatmeal upholstery with navy and striped
   scatter cushions.
 - **Detail** (sizes from photographs, by eye): three long hull ports each side in dark surrounds
-  (blinds and rails inside, curtains in the cabins); a gelcoat bulwark with an aluminium cap; clutches,
-  roof winches and turning blocks at the mast foot, Flemish-coiled tails, cleats, genoa tracks and
+  (blinds and rails inside, curtains in the cabins); a gelcoat bulwark with an aluminium cap; halyard
+  winches and clutches on the side decks beside the forward end of the cockpit, just aft of the arch (where
+  the builder's photographs show them; they were on the coachroof, where the arch's feet and the sprayhood
+  now are), turning blocks at the mast foot, Flemish-coiled tails, cleats, genoa tracks and
   cars, a windlass and anchor, navigation lights; helm consoles with plotters, the throttle to
   starboard; overhead lockers with LED strips along both sides of the saloon, flush fronts with
   recessed pulls, downlights; a galley with a double sink, a gimballed three-burner hob, oven, fridge
@@ -88,14 +91,55 @@ out right, and checked by eye against published photographs (reviews and dealers
   vessel basin, mirror, WC, and a shower with a glass screen (the owner's in its own stall, with a teak
   seat).
 
+## Over the cockpit: arch, bimini, sprayhood
+
+Studied from the builder's gallery (<https://www.beneteau.com/en-us/oceanis-yacht/oceanis-yacht-54>),
+photographs cropped and scaled against the hull length, the freeboard at the transom, the wheels and the
+people aboard. Every photograph there shows the same thing, so it is taken as the boat as delivered:
+
+- side, under sail: <https://www.beneteau.com/sites/default/files/gmr_ocy54_1077.jpg-1900px.jpg>
+- from aft and above: <https://www.beneteau.com/sites/default/files/ocy54-exterior1.jpg>,
+  <https://www.beneteau.com/sites/default/files/gmr_ocy54_0069.jpg-1900px.jpg>
+- from overhead (drone): <https://www.beneteau.com/sites/default/files/ocy54-exterior3.jpg>
+- under the arch, looking forward: <https://www.beneteau.com/sites/default/files/ocy54_deplacement.jpg>
+
+What they show, and what is modelled (`top.js`; the numbers are in `lines.js`: `arch`, `top`, `hood`):
+
+- **Arch**: white composite, a thick round-to-oval section, its legs standing on the coachroof sides and
+  raking aft as they rise (about 30 degrees from upright), leaning inboard a little; the top is broad fore
+  and aft (about 0.55 m) and nearly flat. The mainsheet comes down to two blocks on its top. Modelled with
+  its top at 2.92 m above the waterline over s = 5.75 m (the mainsheet point the simulator uses), the feet
+  0.5 m further forward on the coachroof edges; section about 0.2 m across and 0.34 m fore and aft in the
+  legs, flaring at the feet.
+- **Bimini**: grey canvas on a stainless frame, from the after edge of the arch's top aft over the wheels to
+  about 1 m from the transom; **not tapered**: in plan it is close to a rectangle (the drone photograph
+  suggests it is a little wider aft than forward) with well-rounded after corners; its edges curve down,
+  so it reads as a thin wing in the stern-on view; its top is nearly level, a slight sag between the arch and
+  the after bow. Two clear windows in its after half, one each side. Two vertical stainless posts stand on
+  the cockpit sole just forward of the helm consoles, inboard of the wheels; the after part cantilevers about
+  1.4 m aft of them. Modelled 3.1 m wide aft, 2.9 m forward, from s = 1.0 to 5.55 m, 2.89 to 2.95 m above
+  the waterline (1.9 m above the cockpit sole where you stand under it, 0.2 m or more under the boom and its blocks); posts at
+  t = +-0.75, s = 2.45 m; windows 0.6 x 0.42 m at s = 2.1 m, t = +-0.7 m.
+- **Sprayhood**: up in every photograph: grey canvas from the front of the arch's top down to the coachroof,
+  a raked face with clear windows and windows in the sides. It is an option here (*Options* in the menu), on
+  by default. On the real boat it runs about 2.4 m forward of the arch; here it stops at s = 7.5 m (1.5 m),
+  short of the sun pads, because this model's coachroof is laid out differently.
+- **Estimated**: every dimension above, by eye from the photographs (plus or minus 0.1 to 0.2 m). The
+  photographs put the arch, the posts and the wheels about 0.5 to 1 m further aft relative to the transom
+  than this model's cockpit has them (the real cockpit is shorter, or the coachroof longer); the arch was
+  kept at the model's companionway and the bimini's after end measured from the transom.
+
 ## Built with
 
-`shape.js` (hull and cabin shape from the numbers), `hull.js`, `deck.js`, `interior.js`, `rig.js`,
-`mats.js`, `assemble.js` build both this boat and the Oceanis Yacht 60 (`src/boats/beneteau60`),
+`shape.js` (hull and cabin shape from the numbers), `hull.js`, `deck.js`, `top.js` (arch, bimini or
+composite top, sprayhood), `interior.js`, `rig.js`, `mats.js`, `assemble.js` build both this boat and the
+Oceanis Yacht 60 (`src/boats/beneteau60`),
 which supplies its own `lines.js`. `L.plan` picks the interior arrangement.
 
 `hullcheck.js` is a development check, run from the browser console, that no vertex of the model
 lies outside the hull skin (both boats pass with none).
+
+Options (src/options.js): `sprayhood`, on by default.
 
 Simulator parts: `boom`, `mainStow` (mainsheet and topping lift; the mainsail itself rolls into the
 mast), `jibStow` (the self-tacking jib rolled on the forestay), `wheel` (starboard) and `wheel2`

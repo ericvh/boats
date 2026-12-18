@@ -5,6 +5,7 @@ import { buildHull } from './hull.js';
 import { buildDeck } from './deck.js';
 import { buildInterior } from './interior.js';
 import { buildRig } from './rig.js';
+import { buildSprayhood } from './top.js';
 import { range } from './shape.js';
 import { paints } from '../aura51/paint.js';
 
@@ -21,5 +22,11 @@ export function assemble(K, M, L) {
   buildDeck(K, M, C, L);
   buildInterior(K, M, C, L);
   buildRig(K, M, C, L);
-  return { ...K.build(), dry: [dryOutline(L)] };
+  const out = K.build();
+  // options: parts built apart, shown or hidden by the visitor (src/options.js). Every photograph on the
+  // builder's pages shows the sprayhood up, so she comes with it.
+  const hood = buildSprayhood(M, C, L);
+  out.group.add(hood.group);
+  out.tris += hood.tris;
+  return { ...out, dry: [dryOutline(L)], options: [{ id: 'sprayhood', label: 'Sprayhood', on: true, group: hood.group }] };
 }

@@ -1,14 +1,15 @@
 // Decks, cockpit (benches, tables, twin helms), coachroof with its windows, hatches and companionway,
-// the mainsheet arch with the folded sprayhood and the bimini aft of it, deck gear, guard rails.
+// deck gear, guard rails. The arch, the top over the cockpit and the sprayhood are in top.js.
 //
 // From the reviews: the arch over the companionway carries the mainsheet, the bimini aft and the
 // sprayhood forward (CRUISING WORLD, SAIL); twin wheels with the sheet winches beside them (YACHTING
 // WORLD); two cockpit tables that drop to make sunbeds; sun pads on the coachroof (CRUISING WORLD: four);
-// a high bulwark along the side decks (hull.js). The bimini is shown rigged.
+// a high bulwark along the side decks (hull.js).
 
 import { range, uniq, mix } from './shape.js';
 import { V, sheet, sweep, turned, disc, ring } from './util.js';
 import { winch as awinch, cleat, hatch, slab, rr, tube, lathe, cushion, block, bar } from '../aura51/fittings.js';
+import { buildTop } from './top.js';
 
 /** Grid over s values, with t = tf(s, f) for each f in fs and y = yf(s, t). */
 function gridST(K, ss, fs, tf, yf, mat, face, o = {}) {
@@ -142,14 +143,8 @@ export function buildDeck(K, M, C, L) {
   // halyard winches, clutches and the lines led aft from the mast base
   lines(K, M, P, L);
 
-  // ---------------------------------------------------------------- mainsheet arch over the companionway, sprayhood folded on it, bimini aft of it
-  const A = L.arch, aw = L.half(A.s) - 0.12, foot = (sd) => [sd * aw, L.roofY(A.s, aw), A.s];
-  const archPts = (s, k = 1, dy = 0) => [foot(-1), [-aw * 0.98, A.top - 0.35, s], [-aw * 0.86, A.top - 0.12, s], [-aw * 0.6, A.top - 0.02, s], [0, A.top, s], [aw * 0.6, A.top - 0.02, s], [aw * 0.86, A.top - 0.12, s], [aw * 0.98, A.top - 0.35, s], foot(1)]
-    .map(([t, y, ss2], i, a) => (i === 0 || i === a.length - 1 ? [t, y, s] : [t * k, y + dy, ss2]));
-  sweep(K, archPts(A.s), 0.075, M.gel, { seg: 12 });
-  for (const sd of [-1, 1]) turned(K, [sd * 0.25, A.top - 0.08, A.s], [[0.035, 0], [0.035, 0.06]], M.black, { dir: [0, -1, 0], seg: 10 });
-  sweep(K, archPts(A.s + 0.12, 0.95, -0.11).map(([t, y, s], i, a) => (i === 0 || i === a.length - 1 ? [t * 0.96, y + 0.06, s] : [t, y, s])), 0.055, P.canvas, { seg: 8 });
-  bimini(K, M, P, L, A, aw);
+  // ---------------------------------------------------------------- the arch over the companionway and the top aft of it (top.js)
+  buildTop(K, M, C, L);
 
   rails(K, M, P, L);
 }
@@ -176,36 +171,23 @@ function sunpad(K, M, P, L, sd, s0, s1, u0, u1) {
   K.band(ts.map((u) => [sd * u, y(s1, sd * u) + h - 0.012, s1 + 0.003]), ts.map((u) => [sd * u, y(s1, sd * u) + h - 0.002, s1 + 0.003]), P.welt, { face: [0, 0, -1] });
 }
 
-/** Bimini from the arch aft over the cockpit tables: canvas on two bows, the after bow held by struts to the coamings. */
-function bimini(K, M, P, L, A, aw) {
-  const sB = L.table.s0 + 0.15, wb = aw * 0.9, drop = 0.26, yA = A.top - 0.03, yE = A.top - 0.1;
-  const yAt = (s, t) => mix(yE, yA, (s - sB) / (A.s - 0.08 - sB)) - drop * (t / wb) ** 2 - 0.05 * Math.sin(Math.PI * (s - sB) / (A.s - sB));
-  const sl = range(sB, A.s - 0.08, 0.3), fs = range(-1, 1, 0.125);
-  gridST(K, sl, fs, (s, f) => f * wb, yAt, P.canvas, [0, 1, 0]);
-  gridST(K, sl, fs, (s, f) => f * wb, (s, t) => yAt(s, t) - 0.004, P.canvasLight, [0, -1, 0]);
-  const bow = (s) => fs.map((f) => [f * wb, yAt(s, f * wb) - 0.015, s]);
-  tube(K, bow(sB + 0.02), 0.014, M.steel, { seg: 6 });
-  tube(K, bow(mix(sB, A.s, 0.5)), 0.012, M.steel, { seg: 6 });
-  for (const sd of [-1, 1]) {
-    const top = [sd * wb, yAt(sB, wb) - 0.015, sB + 0.02], ft = [sd * (L.WCP + 0.04), L.deckY(sB - 0.4, L.WCP) + 0.32, sB - 0.4];
-    K.rod(top, ft, 0.012, M.steel, { seg: 6 });
-    K.rod([sd * wb, yAt(sB, wb) - 0.03, sB + 0.02], [sd * (aw - 0.05), A.top - 0.4, A.s - 0.06], 0.005, P.canvasLight, { seg: 4 });   // side strap
-  }
-}
-
-/** Halyard winches and clutch banks at the after end of the roof, lines led aft from turning blocks at the mast base. */
+/**
+ * Halyard winches and clutch banks on the side decks beside the forward end of the cockpit, just aft of
+ * the arch (where the builder's photographs show them), the lines led aft under the deck from turning
+ * blocks at the mast base.
+ */
 function lines(K, M, P, L) {
-  const { TR0 } = L, ms = L.mast.s, ropes = [P.rope, P.ropeBlue, P.ropeRed, P.rope];
+  const { TR0, WCP } = L, ms = L.mast.s, ropes = [P.rope, P.ropeBlue, P.ropeRed, P.rope];
   for (const sd of [-1, 1]) {
-    const t = sd * (L.half(TR0 + 0.5) - 0.35);
-    awinch(K, P, [t, L.roofY(TR0 + 0.5, t), TR0 + 0.5], 0.55, P.rope);
-    const cs = TR0 + 0.85, yc = L.roofY(cs, t);
+    const t = sd * (WCP + 0.24), ws = TR0 - 0.78;
+    awinch(K, P, [t, L.deckY(ws, Math.abs(t)), ws], 0.55, P.rope);
+    const cs = TR0 - 0.3, yc = L.deckY(cs, Math.abs(t));
     K.box(t - 0.15, t + 0.15, cs - 0.1, cs + 0.12, yc, yc + 0.015, P.black);
     ropes.forEach((rope, i) => {
       const ti = t + sd * (i - 1.5) * -0.07;
       block(K, [ti, yc + 0.015, cs], 0.055, 0.045, 0.2, P.clutch, { r: 0.012 });
       bar(K, [ti, yc + 0.065, cs - 0.06], [ti, yc + 0.085, cs + 0.06], 0.03, 0.012, P.handle);
-      // the line comes up out of the roof just ahead of the clutch (CRUISING WORLD: the running rigging is led under the deck)
+      // the line comes up out of the deck just ahead of the clutch (CRUISING WORLD: the running rigging is led under the deck)
       tube(K, [[ti, yc + 0.008, cs + 0.2], [ti, yc + 0.03, cs + 0.14], [ti, yc + 0.035, cs + 0.1]], 0.006, rope, { seg: 4 });
       // and leaves the mast through a turning block at its foot, down into the deck
       const tb = sd * (0.12 + i * 0.05), sb = ms - 0.22, yr = L.roofY(sb, tb);

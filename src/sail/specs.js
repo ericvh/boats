@@ -297,7 +297,7 @@ export const SAILING = {
       sail('genoa', 'Genoa', 'genoa', 65, [1.86, 15.88], [23.0, 10.16], [2.0, 9.6], 'pub'),
       sail('code0', 'Code 0', 'code0', 123, [1.9, 16.9], [23.6, 10.0], [2.6, 5.0], 'pub'),
     ],
-    windage: { front: 11, side: 30, y: 1.45 },                   // est from the model, with the bimini rigged and the bulwark
+    windage: { front: 12.5, side: 31.5, y: 1.5 },                // est from the model: 11 / 30 m2 at 1.45 m with the bulwark, plus the sprayhood up, the longer bimini and its posts (about 1.5 m2 head-on, 1.5 m2 abeam) at about 2.6 m
     engine: { n: 1, kw: 59, sep: 0 },                            // pub: Yanmar 80 hp
     fit: { traveller: [0, 2.88, 5.75], track: 0.3, lead: 1.6, leadAft: 7.0, shroud: [1.72, 3.2, 9.55], roll: 2.0, below: [0.5, 1.5] },   // model
   },
@@ -321,7 +321,7 @@ export const SAILING = {
       sail('genoa', '109% genoa', 'genoa', 82, [1.97, 17.55], [23.5, 11.16], [2.1, 9.9], 'pub'),      // pub for the classic-mast boat; carried here as an option
       sail('code0', 'Code 0', 'code0', 125, [2.0, 18.65], [24.1, 11.0], [2.8, 5.6], 'pub'),
     ],
-    windage: { front: 12, side: 35, y: 1.5 },                    // est from the model, with the bimini rigged and the bulwark
+    windage: { front: 14, side: 37.5, y: 1.6 },                  // est from the model: 12 / 35 m2 at 1.5 m with the bulwark, plus the composite top's edge, its legs and the sprayhood up in place of the bimini (about 2.2 m2 head-on, 2.4 m2 abeam) at about 2.8 m
     engine: { n: 1, kw: 110, sep: 0 },                           // pub: 150 hp, shaft drive
     fit: { traveller: [0, 3.08, 6.35], track: 0.3, lead: 1.7, leadAft: 7.6, shroud: [1.9, 3.3, 10.5], roll: 2.1, below: [0.5, 1.6] },   // model
   },
