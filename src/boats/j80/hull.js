@@ -67,9 +67,13 @@ export function buildHull(K, M, C) {
     foil(K, M.antifoul, { y0: 0.02, y1: -1.12, s0: r, c0: 0.4, s1: r - 0.03, c1: 0.3, th: 0.11 });
     foil(K, M.gel, { y0: 0.8, y1: 0.02, s0: r, c0: 0.3, s1: r, c1: 0.4, th: 0.11 });
     for (const y of [0.15, 0.62]) { K.box(-0.03, 0.03, r - 0.02, r + 0.07, y - 0.02, y + 0.02, M.steel); K.rod([0, y - 0.05, r + 0.04], [0, y + 0.05, r + 0.04], 0.008, M.steel); }
-    // rudder head and the tiller, with its extension
+    // rudder head, the laminated tiller in its stainless straps, and the extension on a universal joint
     K.box(-0.035, 0.035, r - 0.24, r + 0.02, 0.8, 0.9, M.alu);
     K.rod([0, 0.87, r - 0.05], [0, 0.93, 1.25], 0.022, C.tiller, { r2: 0.016, seg: 10 });
-    K.rod([0, 0.93, 1.25], [0.18, 0.96, 0.7], 0.008, M.black);
+    for (const sd of [-1, 1]) K.box(sd * 0.019, sd * 0.025, r - 0.2, r + 0.16, 0.845, 0.912, M.steel);
+    K.rod([0, 0.924, 1.21], [0, 0.935, 1.27], 0.019, M.black, { seg: 10 });            // end cap
+    K.rod([0, 0.945, 1.12], [0, 0.965, 1.12], 0.012, M.black, { seg: 8 });            // universal joint
+    K.rod([0, 0.965, 1.12], [0.2, 0.985, 0.6], 0.009, M.black, { seg: 8 });
+    K.rod([0.142, 0.979, 0.75], [0.2, 0.985, 0.6], 0.014, C.trim, { seg: 8 });       // foam grip
   }, { at: [0, 0.5, S.rudder + 0.04] });
 }
