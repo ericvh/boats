@@ -9,7 +9,7 @@ const PLACES = [
   { id: 'cockpit', label: 'Cockpit', t: 0.35, s: 3.4, y: 1.1, heading: 0 },
   { id: 'saloon', label: 'Saloon', t: 0.2, s: 6.7, y: 1.1, heading: 20 },
   { id: 'galley', label: 'Galley', t: -1.15, s: 6.7, y: 1.1, heading: -70 },
-  { id: 'helm', label: 'Helm', t: 0.6, s: 5.75, y: FLY, heading: 0 },
+  { id: 'helm', label: 'Helm', t: 0.6, s: 5.75, y: FLY, heading: -25 },
   { id: 'fly', label: 'Flybridge', t: 0.8, s: 4.5, y: FLY, heading: 200 },
   { id: 'foredeck', label: 'Foredeck', t: 0, s: 12.3, y: 2.1, heading: 0 },
   { id: 'sidedeck', label: 'Side deck', t: -3.5, s: 7.5, y: 2.25, heading: 0 },

@@ -23,7 +23,12 @@ the cockpit: `buildAura51(M, variant)` swaps in the parts in `flybridge.js`.
   that a hardtop as low as the render's still gives standing headroom. It holds
   an aft sofa, a port settee round a table, and a sun lounge to starboard.
 - **Helm.** The helm stands one step up (3.37 m) on the after end of the
-  coachroof, at a central console with the wheel, plotter and engine controls.
+  coachroof. The console is rebuilt from Slider-11/-12: a slim white pedestal
+  (0.5 m wide, 0.32 m deep, centred 0.3 m to port), chest high, its head raked
+  steeply and faced in black glass (top 1.12 m above the platform) with a large
+  plotter over two small instruments and a compass on the crown. The wheel
+  (0.76 m) is on its after face. Two throttles and the thruster joystick sit in a
+  small pod on its starboard flank.
   It has a helm bench behind it and a coaming in front carrying five winches,
   with the clutches on the coachroof forward of it.
 - **Hardtop.** Rebuilt from Slider-4 (starboard profile, scaled on the 15.5 m
@@ -46,6 +51,10 @@ the cockpit: `buildAura51(M, variant)` swaps in the parts in `flybridge.js`.
   further forward to make room for the helm.
 
 ## Known differences
+
+- Helm athwartships: Slider-12 shows the teak stair landing to starboard of the
+  pedestal, and yacht.de calls the helm central. It stays just to port of the
+  centreline, which fits both. The renders show no throttle detail; the pod is a guess.
 
 - Hardtop plan width, nose shape and post positions are read from renders in
   perspective: treat them as good to about 0.2 m. Whether the port pylon also
