@@ -21,6 +21,8 @@ export const FLY = Y.well + 0.02;     // flybridge floor: teak in a well let int
 export const HELM = Y.roof + 0.02;    // helm platform: teak on the after end of the coachroof
 const HT = 5.15;                      // underside of the hardtop: the starboard profile render puts its top level with the
                                       // underside of the boom, which reads about 5.25 m; kept a little higher for 1.93 m of headroom
+const HTS0 = 2.85, HTS1 = 7.05;       // hardtop's after and forward ends (starboard profile, Slider-4: 4.2 m long)
+const htW = (s) => s < 4.3 ? 2.55 : 2.55 * Math.sqrt(Math.max(0, 1 - ((s - 4.3) / (HTS1 - 4.3)) ** 2)) ** 0.8;   // half-width: square aft, tapering to the nose
 const WELL = 2.72;                    // |t| of the well's sides
 const SEAT = FLY + 0.42;
 // stair wells: [inboard |t| at the cockpit, outboard |t| at the top, s0, s1]
@@ -118,16 +120,36 @@ export function flybridge(K, M, cush) {
     }
   }
 
-  // --- the hardtop: a thin white roof on six black posts, with solar panels on top and downlights under it
-  slab(K, rr(-2.5, 2.5, 2.2, 6.7, [0.25, 0.25, 0.45, 0.45], 4), HT, HT + 0.08, M.gel, 0.02);
-  K.prism([[-2.2, 2.5], [2.2, 2.5], [2.2, 6.4], [-2.2, 6.4]], HT + 0.08, HT + 0.092, M.solar);
+  // --- the hardtop (renders, Slider-4/-7/-11/-12): a teardrop in plan, square across the after end over the lounge and
+  // tapering forward to a rounded nose over the helm; in section a wing, thick in the middle and thinning to a fine
+  // edge, its underside bellied. It stands on raked black tubes: a pair aft leaning forward, a pair forward on the
+  // coaming leaning aft, and on each side amidships a pylon of two tubes converging upwards (rungs on the starboard
+  // one, the ladder to the roof). Solar panels in two strips along the top, a hatch between them.
+  const plan = (d, n = 32) => {
+    const w = (u) => Math.max(0.04, htW(u) * Math.sqrt(Math.min(1, (u - HTS0 + 0.02) / 0.35)) - d), S = (i) => HTS0 + d + ((HTS1 - HTS0 - 2 * d) * i) / n, out = [];
+    for (let i = 0; i <= n; i++) out.push([w(S(i)), S(i)]);
+    for (let i = n; i >= 0; i--) out.push([-w(S(i)), S(i)]);
+    return out;
+  };
+  const safe = plan;
+  slab(K, safe(0.3), HT, HT + 0.14, M.gel, 0.05, { seg: 3 });               // the bellied underside
+  slab(K, safe(0), HT + 0.1, HT + 0.17, M.gel, 0.03, { seg: 3 });            // the thin outer edge
+  slab(K, safe(0.22), HT + 0.16, HT + 0.22, M.gel, 0.025);                     // the crown
+  for (const sd of [-1, 1]) K.prism(sd < 0 ? [[-2.15, 3.2], [-0.35, 3.2], [-0.35, 6.2], [-1.2, 6.2]] : [[0.35, 3.2], [2.15, 3.2], [1.2, 6.2], [0.35, 6.2]], HT + 0.22, HT + 0.228, M.solar);
+  K.box(-0.28, 0.28, 5.3, 5.85, HT + 0.22, HT + 0.24, M.black);             // hatch between the panels
+  const post = (a, b, r = 0.035) => K.rod(a, b, r, M.black, { seg: 10 });
   for (const sd of [-1, 1]) {
-    for (const s of [2.24, 2.36]) K.box(sd * 2.36 - 0.03, sd * 2.36 + 0.03, s - 0.03, s + 0.03, Y.top, HT, M.black);   // (standing on the after rim)
-    for (const s of [6.5, 6.62]) K.box(sd * 2.36 - 0.03, sd * 2.36 + 0.03, s - 0.03, s + 0.03, HELM, HT, M.black);
-    K.box(sd * 2.36 - 0.025, sd * 2.36 + 0.025, 2.24, 2.36, FLY + 1.4, FLY + 1.45, M.black);   // ladder rungs between the twin posts
-    K.box(sd * 2.36 - 0.025, sd * 2.36 + 0.025, 6.5, 6.62, FLY + 1.4, FLY + 1.45, M.black);
+    post([sd * 2.62, Y.top, 2.3], [sd * 2.42, HT + 0.1, 3.25]);                // aft, raked forward
+    post([sd * 1.62, HELM + 0.42, 6.86], [sd * 1.42, HT + 0.1, 6.38]);        // forward, on the coaming, raked aft
+    // pylon amidships: two tubes off the rim converging upwards
+    post([sd * 2.84, Y.top, 4.28], [sd * 2.42, HT + 0.1, 4.47], 0.03);
+    post([sd * 2.84, Y.top, 4.76], [sd * 2.42, HT + 0.1, 4.57], 0.03);
   }
-  for (const [t, s] of [[-1.2, 3.2], [1.2, 3.2], [-1.2, 5.2], [1.2, 5.2], [0, 4.2], [-0.3, 6.2]]) roundLight(K, M, t, s, HT, 0.035);
+  for (let y = FLY + 0.55; y < HT - 0.1; y += 0.3) {                         // rungs on the starboard pylon: the ladder to the roof
+    const f = (y - Y.top) / (HT + 0.1 - Y.top), t = 2.84 - 0.42 * f;
+    K.rod([t, y, 4.28 + 0.19 * f], [t, y, 4.76 - 0.19 * f], 0.014, M.black, { seg: 6 });
+  }
+  for (const [t, s] of [[-1.2, 3.5], [1.2, 3.5], [-1.2, 4.8], [1.2, 4.8], [0, 4.2], [-0.3, 6.1]]) roundLight(K, M, t, s, HT, 0.035);
 }
 
 /** Cockpit: a stair up to the flybridge on each side against the saloon bulkhead, rising outboard (open treads in the renders; solid here, because the berth alcoves of the aft cabins run beneath). */
