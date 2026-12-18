@@ -109,6 +109,10 @@ if (params.has('photos')) {
 $('m-orbit').onclick = () => app.nav.setMode('orbit');
 $('m-walk').onclick = () => app.nav.setMode('walk');
 $('m-mini').onclick = () => app.nav.setMini(!app.nav.mini);
+$('p-sit').onclick = () => { if (app.nav.mode !== 'walk') app.nav.setMode('walk'); app.nav.posture.sit(); };
+$('p-lie').onclick = () => { if (app.nav.mode !== 'walk') app.nav.setMode('walk'); app.nav.posture.lie(); };
+$('p-stand').onclick = () => app.nav.posture.stand();
+$('p-clear').onclick = () => app.nav.posture.clear();
 $('hide').onclick = () => document.body.classList.toggle('compact');
 
 // The settings box. Changes show at once in the Walk view, and are remembered in this browser.
@@ -157,11 +161,15 @@ function refresh() {
   $('m-walk').classList.toggle('on', n.mode === 'walk' && !n.mini);
   $('m-mini').classList.toggle('on', n.mini);
   for (const b of $('places').children) b.classList.toggle('on', !n.mini && n.mode === 'walk' && b.dataset.place === n.place);
+  const P = n.posture, walking = n.mode === 'walk' && !n.mini;
+  $('posture').hidden = !walking;
+  $('p-sit').classList.toggle('on', P.mode === 'sit'); $('p-lie').classList.toggle('on', P.mode === 'lie'); $('p-stand').classList.toggle('on', P.mode === 'stand');
+  $('p-clear').hidden = !P.figure; $('posture-text').textContent = walking ? P.text : '';
   $('hint').textContent = n.mini
     ? 'Table-top model. Click any deck or cabin floor to stand there.'
     : n.mode === 'orbit'
       ? 'Drag to orbit, scroll to zoom. Click a deck to stand on it, or another boat to switch to it.'
-      : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there.';
+      : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there · look at a seat or berth and press X to sit, Z to lie down.';
   app.panel.redraw();
 }
 app.nav.onChange = refresh;

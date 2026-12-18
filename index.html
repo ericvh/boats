@@ -27,6 +27,8 @@
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
   #places { display: flex; flex-wrap: wrap; gap: 6px; }
   #places button { padding: 5px 9px; font-size: 12.5px; }
+  #posture { display: flex; gap: 6px; margin-top: 8px; } #posture button { flex: 1; padding: 5px 9px; font-size: 12.5px; }
+  #posture-text { margin: 6px 2px 0; font-size: 12px; } #posture-text:empty { display: none; }
   #hint { margin: 12px 2px 2px; color: var(--dim); font-size: 12px; }
   #stats { margin: 4px 2px 0; color: rgba(244,246,247,.38); font-size: 11px; }
   header button { padding: 3px 9px; font-size: 12px; }
@@ -75,6 +77,8 @@
     <button id="m-mini">Model</button>
   </div>
   <div id="places"></div>
+  <div id="posture" hidden><button id="p-sit" title="Sit on the seat you are looking at (X)">Sit</button><button id="p-lie" title="Lie on the berth you are looking at (Z)">Lie down</button><button id="p-stand" title="Stand up (or just walk)">Stand</button><button id="p-clear" title="Take away the figure laid on the berth" hidden>Clear figure</button></div>
+  <p id="posture-text" role="status"></p>
   <p id="hint"></p>
   <a id="sail" href="./sail.html" onclick="this.href='./sail.html?boat='+encodeURIComponent(document.getElementById('boat').value)">Sail this boat</a>
   <button id="export" title="Save the model as a .glb file (opens in Blender, Reality Converter, and most 3D tools)">Download model (.glb)</button>

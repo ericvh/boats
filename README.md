@@ -271,11 +271,22 @@ A game for learning and comparing, not a tool for planning a real passage.
 | Boats | *Boats* in the menu | Same | The boat picker, or click another boat from *Outside* |
 | Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside* or *Model* |
 | Your height | *Settings* in the menu | Same | The gear button in the panel |
+| Sit, lie down | Stand over a seat or berth, then *Sit* or *Lie down* in the menu | Same | Look at a seat or berth and press X (sit) or Z (lie down), or the buttons in the panel |
 
 You are at real scale, so you can also just take a step or lean to look around
 a cabin. Teleport targets are any floor, deck, stair tread, the trampoline, the
 coachroof and the swim platforms. Pointing through a wall at a floor beyond it
 works too, which helps in tight cabins.
+
+### Sitting and lying down
+
+Look at a seat, a settee or a berth and choose *Sit* (X) or *Lie down* (Z); in a
+headset, stand over it. Sitting puts your eyes where a seated person's would be,
+with your back to the seat back. Lying down finds which way the berth runs, lays
+a figure as tall as you along it (head to the pillows) and says how long and wide
+the berth is through the spot you chose, and how much room that leaves you. Get up
+by walking, or with *Stand*; the figure stays on the berth so you can look at it
+from the door, until *Clear figure*.
 
 ### Your height
 
@@ -450,6 +461,7 @@ src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height), kept in the browser
 src/headheight.js       applies the height in a headset
+src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken
 src/align.js            that page's two views, points and panos.json

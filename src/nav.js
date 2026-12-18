@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { settings, onSettings, eyeLevel } from './settings.js';
 import { HeadHeight } from './headheight.js';
+import { Posture } from './posture.js';
 
 const REACH = 14;        // longest teleport, metres
 const MINI_LENGTH = 0.7; // length of the table-top model, metres
@@ -44,6 +45,7 @@ export class Navigator {
     this.snapLatch = false;
     this.height = new HeadHeight(app.renderer, app.camera, (rise) => { if (app.panel) app.panel.group.position.y += rise; });
     this.onChange = () => {};
+    this.posture = new Posture(app);
 
     // teleport marker + pointer beams
     const ring = new THREE.Mesh(
@@ -90,6 +92,7 @@ export class Navigator {
    */
   boatChanged(shift, previous) {
     this.place = null;
+    this.posture.reset(); this.posture.clear();
     if (this.inXR) { this.goToXRStart(); this.onChange(); return; }
     const o = this.orbit, from = o.target.clone(), dist = o.dist;
     from.x += shift;
@@ -148,6 +151,7 @@ export class Navigator {
   /** Stand at a boat-space position facing a heading (degrees clockwise from the bow). */
   standAt(x, y, z, headingDeg) {
     this._land();
+    this.posture.reset();
     if (this.mini) this.setMini(false);
     const yaw = headingDeg == null ? null : -THREE.MathUtils.degToRad(headingDeg);
     if (this.inXR) {
@@ -229,6 +233,7 @@ export class Navigator {
 
   setMode(mode) {
     if (this.mini) this.setMini(false);
+    if (mode === 'orbit') this.posture.reset();
     if (mode === 'walk' && this.mode !== 'walk') { this.goTo(this.place || this.home); return; }
     this.mode = mode;
     if (mode === 'orbit') { this.rig.position.set(0, 0, 0); this.rig.rotation.set(0, 0, 0); this._applyOrbit(); }
@@ -247,6 +252,7 @@ export class Navigator {
 
   /** Eye height above the floor on the desktop: the visitor's own, unless the boat is too low to stand up in. */
   _eye() {
+    if (this.posture.eye != null && !this.mini) return this.posture.eye;   // sitting or lying down
     const eye = eyeLevel(settings.height), b = this.app.boat, p = this.rig.position;
     if (!b?.spec.stoop || this.mini) return eye;
     this.ray.set(_s.set(p.x, p.y + STOOP.above, p.z), UP);
@@ -307,6 +313,10 @@ export class Navigator {
       this.keys.add(e.code);
       if (e.code === 'KeyQ') this.turn(-30);
       if (e.code === 'KeyE') this.turn(30);
+      if (this.mode === 'walk' && !this.mini) {
+        if (e.code === 'KeyX') this.posture.mode === 'sit' ? this.posture.stand() : this.posture.sit();
+        if (e.code === 'KeyZ') this.posture.mode === 'lie' ? this.posture.stand() : this.posture.lie();
+      }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -325,6 +335,7 @@ export class Navigator {
     const turn = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
     if (turn) { this.look.yaw -= turn * 1.6 * dt; this._applyWalk(); }
     if (!f && !r) return;
+    if (this.posture.mode !== 'stand') { this.posture.stand(); return; }   // moving gets you up first
     const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.2 : 1.5) * dt;
     if (this._glide(this.rig.position, this.look.yaw, f * speed, r * speed, this.rig.position) && this.app.boat.spec.stoop) {
       this.camera.position.y += (this._eye() - this.camera.position.y) * Math.min(1, dt * 8);   // duck under a deck edge, not jump
@@ -447,6 +458,7 @@ export class Navigator {
         const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0], ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1];
         if (src.handedness === 'left') {
           if (Math.hypot(ax, ay) > 0.25) {
+            if (this.posture.mode !== 'stand') this.posture.stand();
             this.camera.getWorldDirection(_v);
             const yaw = Math.atan2(-_v.x, -_v.z);
             this.camera.getWorldPosition(_w);

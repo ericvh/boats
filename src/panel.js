@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { settings, heightText } from './settings.js';
 
-const W = 1024, H = 1180, PANEL_W = 0.56;            // canvas px, panel width in metres
+const W = 1024, H = 1290, PANEL_W = 0.56;            // canvas px, panel width in metres
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 const _head = new THREE.Vector3(), _fwd = new THREE.Vector3(), _target = new THREE.Vector3();
 
@@ -67,7 +67,7 @@ export class Panel {
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.font = `700 54px ${FONT}`; g.fillText(this.app.boat.spec.short, 56, 82);
     g.font = `400 30px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.fillText(this.note || { places: 'Look at a floor and pinch to move there', boats: 'Choose a boat', settings: 'Settings' }[this.page], 56, 134);
+    g.fillText(this.note || { places: 'Pinch a floor to move there; stand over a seat or berth to sit or lie', boats: 'Choose a boat', settings: 'Settings' }[this.page], 56, 134);
 
     const btn = (x, y, w, h, label, action, active, accent) => {
       rr(g, x, y, w, h, 26);
@@ -95,9 +95,21 @@ export class Panel {
       ['\u2212 and + make you shorter or taller than you are now.', '\u201cAlways\u201d gives you that height even sitting down. Choose it', 'again after you sit down or stand up.']
         .forEach((t, i) => text(t, top + 376 + i * 44, 30, 400, 'rgba(255,255,255,0.6)'));
     } else {
+      const yp = H - 56 - bh * 2 - 18, rows = Math.ceil(places.length / cols), row = Math.min(bh + 18, (yp - 104 - top) / rows);
       places.forEach((p, i) => {
-        btn(56 + (i % cols) * (bw + 24), top + Math.floor(i / cols) * (bh + 18), bw, bh, p.label, `place:${p.id}`, !nav.mini && nav.place === p.id);
+        btn(56 + (i % cols) * (bw + 24), top + Math.floor(i / cols) * row, bw, row - Math.min(18, row * 0.16), p.label, `place:${p.id}`, !nav.mini && nav.place === p.id);
       });
+      // sit or lie down on whatever is under your head
+      const P = nav.posture, t = (W - 56 * 2 - 24 * 3) / 4;
+      if (P.text) { // wrap what the berth measures into two lines over the buttons
+        g.font = `400 28px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.textAlign = 'left';
+        const words = P.text.split(' '), lines = ['']; for (const w of words) { const l = lines.at(-1) ? `${lines.at(-1)} ${w}` : w; if (g.measureText(l).width > W - 112 && lines.length < 2) lines.push(w); else lines[lines.length - 1] = l; }
+        lines.forEach((l, i) => g.fillText(l, 56, yp - 70 + i * 34));
+      }
+      btn(56, yp, t, bh, 'Sit', 'sit', P.mode === 'sit', true);
+      btn(56 + (t + 24), yp, t, bh, 'Lie down', 'lie', P.mode === 'lie', true);
+      btn(56 + (t + 24) * 2, yp, t, bh, 'Stand', 'stand', P.mode === 'stand', true);
+      btn(56 + (t + 24) * 3, yp, t, bh, 'Clear figure', 'clearFigure', false, !!P.figure);
     }
     const y2 = H - 56 - bh, q = (W - 56 * 2 - 24 * 4) / 5;
     btn(56, y2, q, bh, '↶ Turn', 'turnL', false, true);
@@ -138,6 +150,10 @@ export class Panel {
       this.note = 'Loading\u2026'; this.redraw();
       this.app.selectBoat(a.slice(5)).then((ok) => { this.note = ok ? '' : 'That boat is not built yet'; if (ok) this.page = 'places'; this.redraw(); });
     }
+    else if (a === 'sit') { nav.posture.sit(); this.redraw(); }
+    else if (a === 'lie') { nav.posture.lie(); this.redraw(); }
+    else if (a === 'stand') { nav.posture.stand(); this.redraw(); }
+    else if (a === 'clearFigure') { nav.posture.clear(); this.redraw(); }
     else if (a === 'turnL') nav.turn(-45);
     else if (a === 'turnR') nav.turn(45);
     else if (a === 'mini') { nav.setMini(!nav.mini); this.setOpen(false); }
