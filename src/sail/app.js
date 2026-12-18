@@ -9,6 +9,7 @@ import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { settings, changeSettings } from '../settings.js';
+import { applyOptions } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
 import { Feedback, mountDeveloper } from '../feedback.js';
@@ -97,7 +98,7 @@ function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n 
 app.seatCrew = seatCrew;
 
 function make(id, model) {
-  const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ';
+  const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model);
   const gear = new Rig(model, spec, materials), screens = new Screens(app, model, quest), skip = new Set(); gear.group.add(screens.group);
   gear.group.traverse((m) => skip.add(m)); for (const p of Object.values(model.parts)) p.group.traverse((m) => skip.add(m));
   model.group.traverse((m) => { if (m.isMesh) m.frustumCulled = m.frustumCulled && !m.material.transparent; });

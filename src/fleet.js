@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { addSeaMask } from './seamask.js';
+import { applyOptions } from './options.js';
 
 const BERTH = 14;     // metres between centrelines: about 6 m of water between two catamarans
 const HOUSE_TOP = 5;  // boats block the view up to about here; above it there is only rigging
@@ -46,10 +47,11 @@ export class Fleet {
     if (!entry) return null;
     const boat = (await entry.load()).build(this.materials);
     boat.id = id;
+    applyOptions(boat);
     addSeaMask(boat);
     boat.bulk = new THREE.Box3();   // hulls and superstructure, in the boat's own coordinates
     for (const m of boat.group.children) {
-      if (m === boat.navMesh) continue;
+      if (m === boat.navMesh || !m.geometry) continue;   // options (groups) are left out
       m.geometry.computeBoundingBox();
       boat.bulk.union(m.geometry.boundingBox);
     }
@@ -123,7 +125,7 @@ export class Fleet {
     raycaster.far = 500;
     const parts = this.boats.filter((b) => b.group.visible).flatMap((b) => b.group.children.filter((m) => m !== b.navMesh));
     const hit = raycaster.intersectObjects(parts, false)[0];
-    const boat = hit && this.boats.find((b) => b.group === hit.object.parent);
+    const boat = hit && this.boats.find((b) => b.group === hit.object.parent);   // options' parts are not looked at: they sit inside the boat's outline
     return boat && boat !== this.selected ? boat : null;
   }
 }

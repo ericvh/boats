@@ -27,6 +27,7 @@
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
   #places { display: flex; flex-wrap: wrap; gap: 6px; }
   #places button { padding: 5px 9px; font-size: 12.5px; }
+  #options { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 12px; color: var(--dim); } #options:empty { display: none; } #options button { padding: 4px 9px; font-size: 12px; }
   #feedback { margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; } #feedback h2 { margin: 0 0 6px; font-size: 13px; }
   #feedback .items, .dev .items { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; } #feedback button { padding: 4px 8px; font-size: 12px; }
   #feedback textarea { width: 100%; font: inherit; font-size: 12px; color: var(--ink); background: rgba(255,255,255,.09); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
@@ -83,6 +84,7 @@
     <button id="m-mini">Model</button>
   </div>
   <section id="feedback" hidden></section>
+  <div id="options"></div>
   <div id="places"></div>
   <div id="posture" hidden><button id="p-sit" title="Sit on the seat you are looking at (X)">Sit</button><button id="p-lie" title="Lie on the berth you are looking at (Z)">Lie down</button><button id="p-stand" title="Stand up (or just walk)">Stand</button><button id="p-clear" title="Take away the figure laid on the berth" hidden>Clear figure</button></div>
   <p id="posture-text" role="status"></p>

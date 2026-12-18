@@ -14,8 +14,13 @@ Felci Yacht Design (interior by Luca Ardizio), Dufour Yachts' flagship, unveiled
   table and L settee to starboard with a short settee to port; second head to starboard aft of the
   saloon; two double aft cabins. The athwartships "peninsula" master bed is the other forecabin
   option, not modelled.
-- Bathing platform folded down; no arch or hardtop (both optional).
-- Mainsheet on a cockpit-floor traveller ahead of the wheels (the "Ocean" pack).
+- **Hardtop with solar panels, built in** (YACHT describes the optional arch carrying a large,
+  well-supported hardtop with solar on top): the Dufour 48's design scaled up, 4.65 m long
+  (s 0.9 to 5.55 m), 4.36 m wide aft and 3.84 m forward, its underside 1.97 m over the cockpit
+  sole, with two skylights and 2 x 4 solar panels (about 6.6 m², estimated). The mainsheet
+  traveller is on its top.
+- **Sprayhood: an option, off by default**, as on the 48 (*Sprayhood* toggle).
+- Bathing platform folded down, with a swim ladder.
 
 ## Published numbers used
 
@@ -56,5 +61,16 @@ No builder plans were traced. The model is the Dufour 48's, built by the same co
 - **Keel position**: about 1.1 m aft of the mast, set so that the simulator's boat carries a
   little weather helm close-hauled.
 - `kg`, windage and the gennaker (170 m²) are estimates.
-- Left out: as for the Dufour 48 (deck hardware detail, the outdoor galley and barbecue at the
-  transom, arch and hardtop, interior doors and cabinet detail, the chine as a crease).
+- **Rig change for the hardtop**: the gooseneck is raised 0.3 m (3.1 to 3.4 m above the
+  waterline, here and in the simulator's `specs.js`), leaving about 0.3 m over the panels; P
+  becomes about 19.0 m (from 19.3), the main keeps its published 77 m².
+- **Windage** in the simulator rises from 11 / 31 m² at 1.6 m to 12.4 / 32.5 m² at 1.7 m for the
+  hardtop (about 1.4 m² head-on and 1.5 m² abeam at about 2.7 m). The sprayhood is not counted.
+- Detail (hull windows and chine, deck hardware, the self-tacking jib track on the coachroof,
+  cabinetry, galley, heads, soft furnishings, blinds, open doors): the Dufour 48's, from the same
+  builders; see its NOTES. About 71k triangles, 38 materials.
+- Left out: the outdoor galley and barbecue at the transom, the targa arch as a separate
+  structure (the hardtop has legs instead), the peninsula-bed forecabin option.
+
+Source for the hardtop: YACHT, "Dufour 54: plenty of volume":
+https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-plenty-of-volume-a-substantial-boat-and-plenty-of-variety/

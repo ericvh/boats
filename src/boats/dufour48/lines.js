@@ -44,7 +44,7 @@ export const Y = {
   roofEdge: 1.74,     // cabin top at its edge
   roofCrown: 1.82,    // cabin top on the centreline
   platform: 0.42,     // bathing platform, folded down
-  neck: 2.98,         // gooseneck: the boom clears a standing helmsman by 0.3 m
+  neck: 3.28,         // gooseneck: raised 0.3 m (from 2.98) so that the boom clears the hardtop and its panels by about 0.25 m
 };
 
 // ---------------------------------------------------------------- stations (s, metres forward of the transom)
@@ -55,7 +55,7 @@ export const S = {
   wheel: 1.6, wheelT: 1.2, wheelR: 0.55,
   seats: [2.2, 4.6],               // cockpit benches
   table: [2.6, 4.15], tableW: 0.42,
-  traveller: 2.32, track: 0.85,    // mainsheet traveller across the cockpit sole, ahead of the wheels
+  traveller: 2.32, track: 0.85,    // track: length of the mainsheet traveller, on the hardtop under the boom end (topside.js)
   trunkAft: 4.6,                   // aft face of the cabin trunk, companionway
   hatch: 5.65,                     // forward end of the sliding hatch
   stairs: [4.65, 5.75],
@@ -86,7 +86,7 @@ export const COCKPIT = { seatIn: 1.25, coaming: 1.8, helmGap: 0.6 };
 // ---------------------------------------------------------------- rig (heights y, stations s)
 
 export const RIG = {
-  main: { area: 64, neck: [Y.neck, 8.72], clew: [Y.neck + 0.1, 2.6], head: [19.8, 8.76] },     // area pub; P 16.8, E 6.1 est
+  main: { area: 64, neck: [Y.neck, 8.72], clew: [Y.neck + 0.1, 2.6], head: [19.8, 8.76] },     // area pub; P 16.5 (16.8 before the hardtop raised the boom), E 6.1 est
   hounds: 18.3,
   genoa: { area: 53, tack: [1.6, 14.22], head: [18.1, 9.0], clew: [2.1, 7.7] },              // area pub
   gennaker: { area: 140, tack: [1.75, 15.1], head: [19.3, 8.9], clew: [3.2, 4.0] },            // est
@@ -104,5 +104,15 @@ export const ROOF_HATCHES = [7.2, 9.7, 10.9];
 export const DECK_HATCHES = [12.95];
 /** Stanchions along each side. */
 export const STANCHIONS = [2.5, 4.7, 6.9, 9.1, 11.3];
+
+/**
+ * Composite hardtop over the cockpit (est: Dufour's option, with 1,300 W of solar panels; no drawing published).
+ * s0..s1: its aft and forward edges; under: underside on the centreline at the aft edge, 1.97 m over the cockpit
+ * sole; half0/half1: half-widths aft and forward; leg: where each after leg stands on the deck, [|t|, s];
+ * front: the stainless posts on the coachroof, [|t|, s]; panels: rows x columns of solar panels ahead of the traveller.
+ */
+export const HARDTOP = { s0: 0.85, s1: 5.05, under: Y.cockpit + 1.97, half0: 2.0, half1: 1.78, leg: [1.95, 0.62], front: [1.42, 4.98], panels: [2, 4] };
+/** Folding sprayhood (an option, off by default): where its foot crosses the coachroof, and its height there. */
+export const SPRAYHOOD = { s: 6.6, half: 1.5, top: 0.9 };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x3d4247 };

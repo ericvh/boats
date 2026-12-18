@@ -245,14 +245,14 @@ export const SAILING = {
     kg: 0.0,                                                     // est: 3,850 kg iron keel (pub) with its centre near -1.9 m
     keel: { kind: 'fixed', draft: 2.35, chord: 1.2, s: 7.7 },   // draft pub (standard keel); outline model
     rudder: { draft: 2.0, chord: 0.52, s: 1.5 },                 // model
-    main: { area: 64, neck: [2.98, 8.72], clew: [3.08, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est
+    main: { area: 64, neck: [3.28, 8.72], clew: [3.38, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est (model: boom raised 0.3 m to clear the hardtop)
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.1, 7.7], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 140, [1.75, 15.1], [19.3, 8.9], [3.2, 4.0], 'est'),
     ],
-    windage: { front: 9, side: 26, y: 1.5 },                     // est from the model
+    windage: { front: 10.2, side: 27.3, y: 1.6 },                // est from the model: 9 / 26 m2 at 1.5 m, plus the hardtop (about 1.2 m2 head-on and 1.3 m2 abeam: its edge, legs and posts) at about 2.6 m
     engine: { n: 1, kw: 42, sep: 0 },                            // pub: 57 hp
-    fit: { traveller: [0, 0.9, 2.32], track: 0.85, lead: 1.75, leadAft: 7.0, shroud: [2.0, 3.2, 8.6], roll: 1.9, below: [0.5, 4.6] },   // model
+    fit: { traveller: [0, 3.03, 2.52], track: 0.85, lead: 1.75, leadAft: 7.0, shroud: [2.0, 3.2, 8.6], roll: 1.9, below: [0.5, 4.6] },   // model
   },
   dufour54: {
     displacement: 16600 + 300,                                   // pub: YACHT, 16.6 t; plus crew and stores (est)
@@ -268,14 +268,14 @@ export const SAILING = {
     kg: 0.0,                                                     // est: 4,900 kg iron keel (pub, YACHT)
     keel: { kind: 'fixed', draft: 2.4, chord: 1.28, s: 8.8 },   // draft pub (deep keel); outline model
     rudder: { draft: 2.1, chord: 0.56, s: 1.62 },                // model
-    main: { area: 77, neck: [3.1, 9.77], clew: [3.2, 3.4], head: [22.4, 9.81], boomMax: 75 },   // area pub (YACHT); P and E est
+    main: { area: 77, neck: [3.4, 9.77], clew: [3.5, 3.4], head: [22.4, 9.81], boomMax: 75 },   // area pub (YACHT); P and E est (model: boom raised 0.3 m to clear the hardtop)
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 56, [1.75, 15.8], [20.1, 10.05], [2.6, 10.25], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 170, [1.9, 16.7], [21.5, 9.8], [3.4, 4.6], 'est'),
     ],
-    windage: { front: 11, side: 31, y: 1.6 },                    // est from the model
+    windage: { front: 12.4, side: 32.5, y: 1.7 },                // est from the model: 11 / 31 m2 at 1.6 m, plus the hardtop (about 1.4 m2 head-on and 1.5 m2 abeam) at about 2.7 m
     engine: { n: 1, kw: 59, sep: 0 },                            // pub: 80 hp Yanmar (YACHT)
-    fit: { traveller: [0, 0.95, 2.55], track: 0.95, lead: 0.6, leadAft: 9.25, shroud: [2.2, 3.3, 9.65], roll: 2.05, below: [0.5, 5.1] },   // model
+    fit: { traveller: [0, 3.09, 3.32], track: 0.95, lead: 0.6, leadAft: 9.25, shroud: [2.2, 3.3, 9.65], roll: 2.05, below: [0.5, 5.1] },   // model
   },
   beneteau54: {
     displacement: 16600 + 300,                                   // pub: 16.6 t (YACHT, Cruising World), plus crew and stores (est)

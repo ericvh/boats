@@ -9,6 +9,7 @@ import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 import { XR_FEATURES, carryOn } from './xrui.js';
 import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
+import { optionOn, setOption } from './options.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -71,6 +72,7 @@ async function selectBoat(id) {
     return b;
   }));
   $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
+  showOptions();
   if (app.nav) { app.nav.boatChanged(shift, previous); fleet.fill(); }
   const url = new URL(location.href);
   url.searchParams.set('boat', id);
@@ -78,6 +80,22 @@ async function selectBoat(id) {
   history.replaceState(null, '', url);
   return true;
 }
+
+/** The boat's options (a sprayhood, say), as buttons that turn them on and off. */
+function showOptions() {
+  const boat = app.boat, list = boat.options || [];
+  $('options').replaceChildren(...(list.length ? ['Options'] : []), ...list.map((o) => {
+    const b = document.createElement('button');
+    b.textContent = o.label;
+    b.classList.toggle('on', optionOn(boat.id, o));
+    b.setAttribute('aria-pressed', optionOn(boat.id, o));
+    b.onclick = () => { setOption(boat, o.id, !optionOn(boat.id, o)); app.panel?.redraw(); b.blur(); };
+    return b;
+  }));
+}
+
+// the headset menu changes them too: follow the settings, and draw the shadows again
+onSettings(() => { if (!app.boat) return; showOptions(); renderer.shadowMap.needsUpdate = true; });
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
