@@ -1,0 +1,52 @@
+# Fountaine Pajot FP51 Fly
+
+The flybridge version of the Aura 51. Fountaine Pajot announced it in 2026 as
+the FP51, with the premiere planned for 2027. The interior is the Aura 51's, so
+the model is the Aura 51 (`src/boats/aura51/`) built with a different deck over
+the cockpit: `buildAura51(M, variant)` swaps in the parts in `flybridge.js`.
+
+## Sources
+
+- Fountaine Pajot's FP51 renders (22 images, `.../uploads/sites/3/2026/01/FP51-Fountaine-Pajot-new-catamaran-2026-Flybridge-Slider[-N].jpg`).
+  Slider-4, a clean starboard profile, sets the heights. Slider-7, an aerial
+  view, sets the layout.
+- yacht.de's first look (27 October 2026): central helm and sail controls at
+  the forward end of the flybridge, a seating area with a table behind it, a
+  sun lounge opposite, stairs to port and starboard, an optional hardtop, and
+  the Aura 51's interior. Hull 15.91 m, beam 8.08 m, draft 1.58 m, main 95 m²,
+  genoa 59 m².
+
+## What changes from the Aura 51
+
+- **Flybridge.** The Aura's lounge deck on the cockpit roof goes. In its place
+  is a teak floor in a well let into the roof (floor 3.22 m above the water), so
+  that a hardtop as low as the render's still gives standing headroom. It holds
+  an aft sofa, a port settee round a table, and a sun lounge to starboard.
+- **Helm.** The helm stands one step up (3.37 m) on the after end of the
+  coachroof, at a central console with the wheel, plotter and engine controls.
+  It has a helm bench behind it and a coaming in front carrying five winches,
+  with the clutches on the coachroof forward of it.
+- **Hardtop.** The hardtop is a slab on twin black posts at each corner, with
+  its underside at 5.15 m. The render puts its top level with the underside of
+  the boom, about 5.25 m.
+- **Boom.** The gooseneck is raised to 5.65 m and the clew to 5.8 m, to clear
+  the hardtop. The sail area is the published 95 m². `src/sail/specs.js` has
+  the matching rig, a little more weight and more windage.
+- **Cockpit.** The Aura's helm station and the bar unit go. Steep stairs rise
+  athwartships on each side, just aft of the saloon bulkhead.
+- **Cockpit roof.** It is the same shape, with the solar panels moved: along
+  the after overhang and on the hardtop. The port coachroof panel starts
+  further forward to make room for the helm.
+
+## Known differences
+
+- The hull is the Aura 51's (15.54 m modelled). The FP51 is published at
+  15.91 m with a 1.58 m draft, against the Aura's 1.3 m. The lines were not
+  redrawn.
+- The port stair stands in front of the galley's pass-through window to the
+  cockpit. The renders don't show that corner, so this is a guess.
+- The flybridge furniture is read from renders, not from a plan. Treat seat
+  sizes and the table position as estimates to within about 0.2 m.
+- Displacement (18.1 t) and the engines (2 × 57 hp, the Aura's) are
+  estimates. The sailing figures (polars) come from the model, not from
+  Fountaine Pajot.

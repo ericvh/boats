@@ -26,16 +26,17 @@ export const PLACES = [
   { id: 'swim', label: 'Swim platform', t: 2.9, s: 0.32, y: 0.45, heading: 0 },
 ];
 
-export function buildAura51(M) {
+/** V (optional) builds a sister version on this boat: { id, places, spec, fly, boom } (see exterior.js and ../fp51fly/). */
+export function buildAura51(M, V = {}) {
   const K = new Kit();
   const F = auraFinishes(M);   // colours measured from photographs of the real boat
   paints(K, F.atlas);
   buildHulls(K, F);
-  buildExterior(K, F);
+  buildExterior(K, F, V);
   buildInterior(K, F);
   const out = K.build();
-  out.group.name = 'aura51';
-  return { ...out, places: PLACES, spec: { ...SPEC, short: 'Aura 51' } };
+  out.group.name = V.id || 'aura51';
+  return { ...out, places: V.places || PLACES, spec: { ...SPEC, short: 'Aura 51', ...V.spec } };
 }
 
-export const build = buildAura51;
+export const build = (M) => buildAura51(M);

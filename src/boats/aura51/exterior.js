@@ -29,7 +29,11 @@ export const HATCH = [-2.32, DOOR[0]];    // ... and where it carries on over th
 const BEAM = 0.46;                        // height of the moulded aft beam above the cockpit sole
 export const SKYLIGHTS = [[-0.75, -0.12], [0.12, 0.75]].map(([a, b]) => [[a, 7.62], [b, 7.62], [b, 9.35], [a, 9.35]]);
 
-export function buildExterior(K, M) {
+/**
+ * V (optional) makes a sister version: V.fly = { deck(K, M, cush), cockpit(K, M) } replaces the lounge deck, the helm
+ * station and the cockpit bar unit with a flybridge (see ../fp51fly/); V.boom = { neck, clew } raises the boom (heights).
+ */
+export function buildExterior(K, M, V = {}) {
   // outdoor cushions: dark slate with a piped top edge, as in the press photographs
   const cush = (t0, t1, s0, s1, y0, y1, mat = M.cushionOut) => cushion(K, t0, t1, s0, s1, y0, y1, mat, M.welt, 0.045);
 
@@ -88,7 +92,8 @@ export function buildExterior(K, M) {
     K.rod([d1 + 0.02, Y.sole + 0.85, 5.57], [d1 + 0.02, Y.sole + 1.25, 5.57], 0.012, M.steel);
 
     // solar panels (flush) on the coachroof
-    K.prism([[-2.78, 6.3], [-1.4, 6.3], [-1.4, 9.3], [-2.6, 9.3]], Y.roof, Y.roof + 0.012, M.solar);
+    const sp = V.fly ? 7.0 : 6.3;                                          // (a flybridge covers the after end of the roof)
+    K.prism([[-2.78, sp], [-1.4, sp], [-1.4, 9.3], [-2.6, 9.3]], Y.roof, Y.roof + 0.012, M.solar);
     K.prism([[1.35, 7.2], [2.78, 7.2], [2.6, 9.2], [1.35, 9.2]], Y.roof, Y.roof + 0.012, M.solar);
 
     // port: glazed fin carrying the roof line aft over the cockpit
@@ -96,7 +101,8 @@ export function buildExterior(K, M) {
   }
 
   // ---------------------------------------- cockpit hardtop and lounge deck
-  {
+  if (V.fly) V.fly.deck(K, M, cush);
+  else {
     const W = Y.well, R = Y.top;
     const port = [[0, 0.95], [-2.5, 1.0], [-2.78, 1.4], [-2.85, 2.0], [-2.9, 3.0], [-2.95, 4.0], [-2.95, 5.74]];
     // starboard side stops short: the helm station is open to the sky
@@ -132,7 +138,7 @@ export function buildExterior(K, M) {
   }
 
   // ------------------------------------------------------------ helm station
-  {
+  if (!V.fly) {
     const f = Y.helm, W = Y.well;
     K.faces(1.45, 2.05, 4.2, 5.74, Y.sole, f - 0.06, M.gel, ['-t', 'aft']); // moulded base seen from the cockpit
     K.box(0.8, 1.45, 4.2, 4.93, Y.sole, f, M.gel);                        // ... which also carries the steps to the lounge deck
@@ -206,9 +212,12 @@ export function buildExterior(K, M) {
     cush(-2.05, -1.9, 2.47, 4.88, seat + 0.1, seat + 0.62);
     K.box(-1.45, -0.4, 4.9, 4.96, y, seat + 0.62, M.gel); K.box(-2.05, -1.45, 4.9, 4.96, seat, seat + 0.62, M.gel);
     cush(-1.9, -0.42, 4.78, 4.9, seat + 0.1, seat + 0.6);
-    K.faces(-2.05, -1.45, 4.96, 5.74, y, y + 0.9, M.gel, ['+t']); slab(K, rr(-2.07, -1.42, 4.94, 5.74, [0, 0.03, 0, 0], 2), y + 0.9, y + 0.935, M.counter, 0.01);
-    K.faces(-1.452, -1.45, 5.0, 5.7, y + 0.08, y + 0.84, M.gap, ['+t']); K.faces(-1.45, -1.44, 5.006, 5.694, y + 0.086, y + 0.834, M.gel, ['+t', 'aft', 'fwd', 'top', 'bottom']);   // fridge door
-    K.box(-1.44, -1.425, 5.05, 5.11, y + 0.7, y + 0.76, M.steel);
+    if (V.fly) V.fly.cockpit(K, M);                                       // flybridge stairs where the bar unit was
+    else {
+      K.faces(-2.05, -1.45, 4.96, 5.74, y, y + 0.9, M.gel, ['+t']); slab(K, rr(-2.07, -1.42, 4.94, 5.74, [0, 0.03, 0, 0], 2), y + 0.9, y + 0.935, M.counter, 0.01);
+      K.faces(-1.452, -1.45, 5.0, 5.7, y + 0.08, y + 0.84, M.gap, ['+t']); K.faces(-1.45, -1.44, 5.006, 5.694, y + 0.086, y + 0.834, M.gel, ['+t', 'aft', 'fwd', 'top', 'bottom']);   // fridge door
+      K.box(-1.44, -1.425, 5.05, 5.11, y + 0.7, y + 0.76, M.steel);
+    }
     // dining table: varnished teak top with rounded corners on two stainless pillars with round feet (press photographs)
     slab(K, rr(-1.38, -0.37, 2.68, 4.35, 0.07, 3), y + 0.715, y + 0.755, M.tableTop, 0.008);
     for (const s of [3.05, 3.98]) {
@@ -319,8 +328,8 @@ export function buildExterior(K, M) {
     K.box(-0.06, 0.06, rd[2] + 0.13, rd[2] + 0.42, 7.85, 7.88, M.spar);
     lathe(K, [0, 7.88, rd[2] + 0.42], [[0, 0], [0.3, 0], [0.3, 0.08], [0.24, 0.2], [0.12, 0.25], [0, 0.26]], M.white, 16);
     { const d = at(9.95); K.box(-0.07, 0.07, d[2] + 0.12, d[2] + 0.2, 9.9, 10.0, M.black); }
-    const neck = [0, 4.4, 9.38], clew = [0, 5.3, 1.85], by = (s) => neck[1] + ((clew[1] - neck[1]) * (neck[2] - s)) / (neck[2] - clew[2]);
-    K.box(-0.07, 0.07, 9.36, 9.46, 4.28, 4.55, M.alu);                     // gooseneck
+    const neck = [0, V.boom?.neck ?? 4.4, 9.38], clew = [0, V.boom?.clew ?? 5.3, 1.85], by = (s) => neck[1] + ((clew[1] - neck[1]) * (neck[2] - s)) / (neck[2] - clew[2]);
+    K.box(-0.07, 0.07, 9.36, 9.46, neck[1] - 0.12, neck[1] + 0.15, M.alu);  // gooseneck
     K.as('boom', () => {
       K.rod(neck, clew, 0.13, M.gel, { seg: 14 });                          // white boom
       lathe(K, clew, [[0, 0], [0.13, 0], [0.13, 0.05], [0.1, 0.09], [0, 0.1]], M.alu, 12, [0, 0.12, 1]);   // end cap

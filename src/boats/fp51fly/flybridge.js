@@ -1,0 +1,154 @@
+// FP51 Fly: the flybridge that takes the place of the Aura 51's lounge deck, and the cockpit stairs up to it.
+//
+// Placed from the builder's renders of the FP51 Fly (catamarans-fountaine-pajot.com, FP51 page, flybridge slides;
+// yacht.de, 27.10.2026), scaled on the Aura 51 model it shares everything else with. No plan of the flybridge
+// was published, so positions are estimates good to perhaps +/-15 cm; see NOTES.md.
+//
+//   * The flybridge floor is let into the cockpit roof, as the Aura 51's lounge deck is (on the starboard profile
+//     render the hardtop's top is level with the underside of the boom, about 5.25 m above the water, which leaves
+//     standing room only over a recessed floor); the helm stands a step up, on the after end of the coachroof.
+//   * At its forward end: a central helm (console, wheel, two-seat bench), and the winches on a coaming ahead of it.
+//   * Behind it a sofa across the after end with a return to port round a table, and a second sofa opposite,
+//     along the starboard side.
+//   * Steep open-tread stairs from the cockpit on both sides, against the saloon bulkhead.
+//   * The hardtop on black posts is an option on the real boat; it is shown, as in every render.
+
+import { Y } from '../aura51/lines.js';
+import { winch, lathe, ring, tube, block, roundLight, slab, rr } from '../aura51/fittings.js';
+import { pillow } from '../aura51/soft.js';
+
+export const FLY = Y.well + 0.02;     // flybridge floor: teak in a well let into the cockpit roof
+export const HELM = Y.roof + 0.02;    // helm platform: teak on the after end of the coachroof
+const HT = 5.15;                      // underside of the hardtop: the starboard profile render puts its top level with the
+                                      // underside of the boom, which reads about 5.25 m; kept a little higher for 1.93 m of headroom
+const WELL = 2.72;                    // |t| of the well's sides
+const SEAT = FLY + 0.42;
+// stair wells: [inboard |t| at the cockpit, outboard |t| at the top, s0, s1]
+const PORT = { t0: 1.45, t1: 2.71, s0: 4.96, s1: 5.74, n: 8, first: 1.52 };   // rises outboard from the settee's height
+const STBD = { t0: 1.05, t1: 2.595, s0: 4.9, s1: 5.5, n: 9, first: null };   // ... and from the cockpit sole
+
+export function flybridge(K, M, cush) {
+  // cockpit roof, open over the two stairs; its top is the flybridge floor (and solar panels outside the seating)
+  const outline = [
+    [0, 0.95], [-2.5, 1.0], [-2.78, 1.4], [-2.85, 2.0], [-2.9, 3.0], [-2.95, 4.0], [-2.95, 5.74],
+    [-PORT.t1 - 0.005, 5.74], [-PORT.t1 - 0.005, PORT.s0], [-1.4, PORT.s0], [-1.4, 5.74],
+    [1.0, 5.74], [1.0, STBD.s0], [STBD.t1 + 0.005, STBD.s0], [STBD.t1 + 0.005, 5.74],
+    [2.95, 5.74], [2.95, 4.0], [2.9, 3.0], [2.85, 2.0], [2.78, 1.4], [2.5, 1.0],
+  ];
+  K.prism(outline, Y.hardUnder, Y.well, M.gel);
+  // rim round the well: across the after overhang and a narrow upstand down each side
+  K.prism([[0, 0.95], [-2.5, 1.0], [-2.78, 1.4], [-2.85, 2.0], [-2.87, 2.3], [2.87, 2.3], [2.85, 2.0], [2.78, 1.4], [2.5, 1.0]], Y.well, Y.top, M.gel, { walk: true });
+  for (const sd of [-1, 1]) K.prism([[sd * WELL, 2.3], [sd * 2.87, 2.3], [sd * 2.9, 3.0], [sd * 2.95, 4.0], [sd * 2.95, 5.74], [sd * WELL, 5.74]], Y.well, Y.top, M.gel);
+  K.box(-1.6, 1.5, 1.5, 1.62, Y.top, Y.top + 0.05, M.black);                // mainsheet traveller, as on the Aura 51
+  K.box(-0.12, 0.12, 1.48, 1.64, Y.top + 0.05, Y.top + 0.1, M.steel);
+  for (const sd of [-1, 1]) K.rod([sd * 2.0, Y.sole + 0.46, 1.46], [sd * 2.0, Y.hardUnder, 1.46], 0.032, M.steel, { seg: 12 });
+  // solar panels across the after overhang (renders)
+  K.prism([[-2.6, 1.68], [2.6, 1.68], [2.6, 2.2], [-2.6, 2.2]], Y.top, Y.top + 0.012, M.solar);
+  // underside over the cockpit: edge frame and spine, downlights (as on the Aura 51)
+  const yS = Y.hardUnder - 0.06, soffit = (t0, t1, s0, s1) => K.faces(t0, t1, s0, s1, yS, Y.hardUnder, M.gel, ['bottom', '+t', '-t', 'aft', 'fwd']);
+  soffit(-2.5, 2.5, 1.02, 1.36); soffit(-2.84, -2.42, 1.36, PORT.s0 - 0.02); soffit(-0.16, 0.16, 1.36, 5.74); soffit(2.42, 2.84, 1.36, STBD.s0 - 0.02);
+  for (const [t, s, y] of [[-1.3, 2.3, 0], [-1.3, 3.5, 0], [-1.3, 4.7, 0], [1.3, 2.3, 0], [1.3, 3.5, 0], [1.3, 4.5, 0], [0, 2.0, 1], [0, 3.2, 1], [0, 4.4, 1], [-2.63, 2.6, 1], [-2.63, 4.4, 1], [2.63, 2.6, 1], [2.63, 4.4, 1]]) roundLight(K, M, t, s, y ? yS : Y.hardUnder, 0.035);
+  for (const t of [-1.3, 1.3]) K.pic(M.speaker, [t, Y.hardUnder - 0.004, 1.62], [0, -1, 0], 0.16, 0.16, [0, 0, -1]);
+
+  // teak floor: the seating area, the strip between the stair wells, and the helm platform a step up on the coachroof
+  K.box(-WELL, WELL, 2.3, STBD.s0, Y.well, FLY, M.teak, { walk: true });
+  K.box(-1.4, 1.0, STBD.s0, 5.74, Y.well, FLY, M.teak, { walk: true });
+  K.box(-WELL, -PORT.t1 - 0.005, STBD.s0, PORT.s0, Y.well, FLY, M.teak, { walk: true });
+  K.box(-2.42, 2.42, 5.74, 6.75, Y.roof, HELM, M.teak, { walk: true });
+
+  // --- seating: sofa across the after end with a return to port, a table, and a second sofa along the starboard side
+  K.box(-2.4, 1.35, 2.36, 2.98, FLY, SEAT, M.gel); cush(-2.38, 1.33, 2.52, 2.96, SEAT, SEAT + 0.12);
+  cush(-2.38, 1.33, 2.36, 2.52, SEAT + 0.08, SEAT + 0.58);
+  K.box(-2.4, -1.78, 2.98, 4.45, FLY, SEAT, M.gel); cush(-2.24, -1.8, 2.98, 4.43, SEAT, SEAT + 0.12);
+  cush(-2.4, -2.24, 2.98, 4.43, SEAT + 0.08, SEAT + 0.58);
+  K.box(1.78, 2.4, 3.15, 4.82, FLY, SEAT, M.gel); cush(1.8, 2.24, 3.17, 4.8, SEAT, SEAT + 0.12);
+  cush(2.24, 2.4, 3.17, 4.8, SEAT + 0.08, SEAT + 0.58);
+  pillow(K, M.diamonds, -1.95, SEAT + 0.12, 2.75, 45); pillow(K, M.zigzag, -0.6, SEAT + 0.12, 2.68, 0, 0.38);
+  pillow(K, M.diamonds, 2.08, SEAT + 0.12, 3.5, 270); pillow(K, M.zigzag, -2.05, SEAT + 0.12, 4.1, 90, 0.38);
+  // table: pale wood top on a white pedestal (renders)
+  K.rbox(-1.2, -0.2, 3.35, 4.15, FLY, FLY + 0.68, M.gel, 0.04);
+  slab(K, rr(-1.45, 0.05, 3.15, 4.35, 0.08, 3), FLY + 0.68, FLY + 0.72, M.tableTop, 0.008);
+  // stainless rail round the open sides
+  for (const sd of [-1, 1]) {
+    K.pipe([[sd * 2.8, Y.top, 2.35], [sd * 2.8, FLY + 1.0, 2.35], [sd * 2.8, FLY + 1.0, 5.7], [sd * 2.8, Y.top, 5.7]], 0.016, M.steel);
+    K.pipe([[sd * 2.4, HELM, 5.8], [sd * 2.4, HELM + 0.9, 5.8], [sd * 2.4, HELM + 0.9, 6.7]], 0.016, M.steel);
+  }
+  // ... and along the inboard edge of each stair well
+  K.pipe([[-1.4, FLY, PORT.s0 + 0.03], [-1.4, FLY + 0.92, PORT.s0 + 0.03], [-1.4, FLY + 0.92, 5.7], [-1.4, FLY, 5.7]], 0.016, M.steel);
+  K.pipe([[1.0, FLY, STBD.s0 + 0.03], [1.0, FLY + 0.92, STBD.s0 + 0.03], [1.0, FLY + 0.92, 5.7], [1.0, FLY, 5.7]], 0.016, M.steel);
+
+  // --- helm at the forward end, a little to port of the centreline (renders): console, wheel, two-seat bench
+  const f = HELM, tw = -0.3;
+  K.box(-2.42, 2.42, 6.75, 6.95, Y.roof, f + 0.42, M.gel);                     // coaming carrying the winches
+  K.rbox(-0.8, 0.2, 6.36, 6.78, f, f + 0.92, M.gel, 0.05);                    // console
+  lathe(K, [tw, f, 6.27], [[0.18, 0], [0.18, 0.05], [0.14, 0.12], [0.11, 0.55], [0.1, 0.8], [0, 0.8]], M.gel, 14);
+  K.as('wheel', () => {
+    const c = [tw, f + 0.92, 6.08];
+    ring(K, c, 0.4, 0.0145, M.steel, [0, 0, 1], 44, 6);
+    K.rod(c, [tw, f + 0.88, 6.22], 0.028, M.steel, { seg: 10 });
+    lathe(K, [tw, f + 0.92, 6.04], [[0, 0], [0.03, 0.004], [0.055, 0.03], [0.06, 0.06], [0, 0.06]], M.steel, 12, [0, 0, -1]);
+    for (const a of [0, 2.094, 4.189]) tube(K, [[tw + 0.05 * Math.sin(a), f + 0.92 + 0.05 * Math.cos(a), 6.07], [tw + 0.24 * Math.sin(a + 0.05), f + 0.92 + 0.24 * Math.cos(a + 0.05), 6.075], [tw + 0.395 * Math.sin(a), f + 0.92 + 0.395 * Math.cos(a), 6.08]], 0.011, M.steel, { seg: 6 });
+  }, { at: [tw, f + 0.92, 6.08], r: 0.4 });
+  K.box(-0.68, 0.08, 6.5, 6.56, f + 0.94, f + 1.3, M.appliance);             // large plotter on the console (renders)
+  K.screen('chart', [[-0.66, f + 0.96, 6.5], [0.06, f + 0.96, 6.5], [0.06, f + 1.28, 6.5], [-0.66, f + 1.28, 6.5]], [0, 0, 1]);
+  K.box(-0.7, 0.1, 6.52, 6.6, f + 0.9, f + 0.94, M.black);
+  K.quad([[-0.02, f + 0.86, 6.36], [0.18, f + 0.86, 6.36], [0.18, f + 0.92, 6.42], [-0.02, f + 0.92, 6.42]], M.appliance, { face: [0, 0.4, 1] });
+  K.screen('num', [[-0.01, f + 0.865, 6.365], [0.08, f + 0.865, 6.365], [0.08, f + 0.915, 6.415], [-0.01, f + 0.915, 6.415]], [0, 0.4, 1]);
+  K.screen('wind', [[0.09, f + 0.865, 6.365], [0.17, f + 0.865, 6.365], [0.17, f + 0.915, 6.415], [0.09, f + 0.915, 6.415]], [0, 0.4, 1]);
+  K.box(-0.78, -0.62, 6.38, 6.5, f + 0.86, f + 0.88, M.steel);                 // engine controls to port of the wheel
+  for (const t of [-0.74, -0.66]) {
+    block(K, [t, f + 0.88, 6.44], 0.03, 0.05, 0.06, M.black, { r: 0.012 });
+    tube(K, [[t, f + 0.92, 6.44], [t, f + 1.02, 6.38], [t, f + 1.06, 6.35]], 0.008, M.steel);
+    block(K, [t, f + 1.04, 6.34], 0.075, 0.035, 0.035, M.black, { r: 0.014 });
+  }
+  // helm bench for two with a stainless back rail
+  K.box(-0.95, 0.35, 5.5, 5.92, f, f + 0.6, M.gel);
+  cush(-0.93, 0.33, 5.52, 5.9, f + 0.6, f + 0.72);
+  K.pipe([[-0.9, f + 0.6, 5.52], [-0.9, f + 1.05, 5.52], [0.3, f + 1.05, 5.52], [0.3, f + 0.6, 5.52]], 0.018, M.steel);
+  // winches on the coaming: three to port of the helm, two to starboard; a bank of clutches ahead of each group
+  const wy = f + 0.42;
+  [[-2.1, M.ropeTan], [-1.6, M.ropeDark], [-1.1, M.ropeGrey], [0.75, M.ropeDark], [1.3, M.ropeTan]].forEach(([t, rope]) => winch(K, M, [t, wy, 6.84], 0.9, rope));
+  for (const [t0, n] of [[-2.25, 5], [0.6, 3]]) {
+    const lines = [M.ropeDark, M.ropeTan, M.rope, M.ropeGrey, M.ropeDark];
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * 0.2, rope = lines[i];
+      K.rbox(t - 0.028, t + 0.028, 6.97, 7.15, Y.roof, Y.roof + 0.055, M.black, 0.015);
+      K.pic(M.clutch, [t, Y.roof + 0.056, 7.06], [0, 1, 0], 0.03, 0.08, [0, 0, -1]);
+      K.rod([t, Y.roof + 0.03, 7.15], [t, Y.roof + 0.012, 7.5], 0.006, rope, { seg: 5 });
+    }
+  }
+
+  // --- the hardtop: a thin white roof on six black posts, with solar panels on top and downlights under it
+  slab(K, rr(-2.5, 2.5, 2.2, 6.7, [0.25, 0.25, 0.45, 0.45], 4), HT, HT + 0.08, M.gel, 0.02);
+  K.prism([[-2.2, 2.5], [2.2, 2.5], [2.2, 6.4], [-2.2, 6.4]], HT + 0.08, HT + 0.092, M.solar);
+  for (const sd of [-1, 1]) {
+    for (const s of [2.24, 2.36]) K.box(sd * 2.36 - 0.03, sd * 2.36 + 0.03, s - 0.03, s + 0.03, Y.top, HT, M.black);   // (standing on the after rim)
+    for (const s of [6.5, 6.62]) K.box(sd * 2.36 - 0.03, sd * 2.36 + 0.03, s - 0.03, s + 0.03, HELM, HT, M.black);
+    K.box(sd * 2.36 - 0.025, sd * 2.36 + 0.025, 2.24, 2.36, FLY + 1.4, FLY + 1.45, M.black);   // ladder rungs between the twin posts
+    K.box(sd * 2.36 - 0.025, sd * 2.36 + 0.025, 6.5, 6.62, FLY + 1.4, FLY + 1.45, M.black);
+  }
+  for (const [t, s] of [[-1.2, 3.2], [1.2, 3.2], [-1.2, 5.2], [1.2, 5.2], [0, 4.2], [-0.3, 6.2]]) roundLight(K, M, t, s, HT, 0.035);
+}
+
+/** Cockpit: a stair up to the flybridge on each side against the saloon bulkhead, rising outboard (open treads in the renders; solid here, because the berth alcoves of the aft cabins run beneath). */
+export function cockpitStairs(K, M) {
+  const ys = Y.sole, deck = 2.2;               // the side deck outboard of the coaming (|t| 2.08)
+  for (const [sd, S] of [[-1, PORT], [1, STBD]]) {
+    // the top tread is level with the flybridge floor, which runs on aft of it
+    const go = (S.t1 - S.t0) / S.n, y0 = S.first ?? ys + (FLY - ys) / S.n, rise = (FLY - y0) / (S.n - 1);
+    for (let i = 0; i < S.n; i++) {
+      const a = S.t0 + go * i, b = a + go, y = y0 + rise * i, base = b > 2.085 ? deck : ys;
+      const [t0, t1] = [sd * a, sd * b].sort((p, q) => p - q);
+      K.box(t0, t1, S.s0, S.s1, base, y - 0.03, M.gel);
+      K.box(t0 - 0.004, t1 + 0.004, S.s0 - 0.01, S.s1, y - 0.03, y, M.teak, { walk: true });
+    }
+    // hand rail up the forward side of each stair
+    K.pipe([[sd * S.t0, y0 + 0.9, S.s1 - 0.05], [sd * (S.t1 - go), FLY + 0.9, S.s1 - 0.05], [sd * (S.t1 + 0.1), FLY + 0.9, S.s1 - 0.05]], 0.016, M.steel);
+  }
+  // starboard: a moulded block between the daybed and the stair (a locker), and a cheek forward of the stair,
+  // closing the aft cabin's berth alcove under them; the sliding doors' pocket stays clear forward of it
+  K.box(1.17, 2.08, 4.19, STBD.s0, ys, 2.2, M.gel);
+  K.box(1.44, 2.08, STBD.s1, 5.78, ys, Y.hardUnder, M.gel);
+  K.box(2.08, STBD.t1, STBD.s1, 5.78, deck, Y.hardUnder, M.gel);
+  K.box(STBD.t1, 2.95, 5.74, 5.82, deck, Y.roof + 0.06, M.gel);
+}
