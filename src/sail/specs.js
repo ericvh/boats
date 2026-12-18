@@ -178,6 +178,54 @@ export const SAILING = {
     windage: { front: 2.6, side: 8.2, y: 0.75 },
     engine: { n: 1, kw: 6, sep: 0 },                             // the model shows an 8 to 10 hp outboard
   },
+  beneteau54: {
+    displacement: 16600 + 300,                                   // pub: 16.6 t (YACHT, Cruising World), plus crew and stores (est)
+    mono: true, lwl: 15.4,                                       // pub: Cruising World (50 ft 6 in)
+    hull: {                                                      // model: src/boats/beneteau54/lines.js
+      c: 0,
+      keelLine: [[0, 0.12], [0.5, 0.0], [1.5, -0.14], [3, -0.32], [4.5, -0.46], [6, -0.56], [7.5, -0.6], [9, -0.59], [10.5, -0.53], [12, -0.43], [13.5, -0.28], [14.8, -0.11], [15.55, 0.0]],
+      deckHalf: [[0, 2.2], [1, 2.33], [2, 2.42], [3, 2.47], [4.5, 2.5], [6, 2.5], [7.5, 2.47], [9, 2.37], [10.5, 2.18], [12, 1.88], [13, 1.6], [14, 1.24], [14.8, 0.88], [15.4, 0.52], [15.8, 0.22], [15.98, 0.05]],
+      nS: [[0, 4.6], [3, 4.4], [6, 3.8], [9, 3.2], [12, 2.6], [14, 2.2], [15.98, 1.8]],
+      mS: [[0, 2.8], [3, 2.6], [6, 2.3], [9, 2.1], [12, 1.7], [14, 1.35], [15.98, 1.1]],
+      deck: 1.47, ends: [0.45, 15.55],
+    },
+    kg: -0.2,                                                    // est: 4.5 t cast-iron keel (pub) with its centre near -2.0 m
+    keel: { kind: 'fixed', draft: 2.5, chord: 1.3, s: 8.6 },     // draft pub (deep keel); outline model
+    rudder: { draft: 1.9, chord: 0.63, s: 1.6 },                 // model (est)
+    main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75 },    // area pub: in-mast furling main (YACHT); rig model
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 51, [1.86, 15.88], [23.0, 10.16], [2.7, 10.75], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 65, [1.86, 15.88], [23.0, 10.16], [2.0, 9.6], 'pub'),
+      sail('code0', 'Code 0', 'code0', 123, [1.9, 16.9], [23.6, 10.0], [2.6, 5.0], 'pub'),
+    ],
+    windage: { front: 10, side: 28, y: 1.45 },                   // est from the model
+    engine: { n: 1, kw: 59, sep: 0 },                            // pub: Yanmar 80 hp
+    fit: { traveller: [0, 2.88, 5.75], track: 0.3, lead: 1.6, leadAft: 7.0, shroud: [1.72, 3.2, 9.55], roll: 2.0, below: [0.5, 1.5] },   // model
+  },
+  beneteau60: {
+    displacement: 21500 + 400,                                   // pub: 21.5 t light (Yachting World, SAIL-WORLD), plus crew and stores (est)
+    mono: true, lwl: 16.9,                                       // est: not published
+    hull: {                                                      // model: src/boats/beneteau60/lines.js
+      c: 0,
+      keelLine: [[0, 0.12], [0.55, 0], [1.66, -0.15], [3.31, -0.35], [4.97, -0.51], [6.62, -0.62], [8.28, -0.66], [9.94, -0.65], [11.59, -0.58], [13.25, -0.47], [14.9, -0.31], [16.34, -0.12], [17.17, 0]],
+      deckHalf: [[0, 2.33], [1.1, 2.47], [2.2, 2.57], [3.31, 2.62], [4.97, 2.65], [6.62, 2.65], [8.28, 2.62], [9.94, 2.51], [11.59, 2.31], [13.25, 1.99], [14.35, 1.7], [15.46, 1.31], [16.34, 0.93], [17.0, 0.55], [17.44, 0.23], [17.64, 0.05]],
+      nS: [[0, 4.6], [3.3, 4.4], [6.6, 3.8], [9.9, 3.2], [13.25, 2.6], [15.46, 2.2], [17.64, 1.8]],
+      mS: [[0, 2.8], [3.3, 2.6], [6.6, 2.3], [9.9, 2.1], [13.25, 1.7], [15.46, 1.35], [17.64, 1.1]],
+      deck: 1.56, ends: [0.5, 17.17],
+    },
+    kg: -0.22,                                                   // est: 5.0 t ballast (pub)
+    keel: { kind: 'fixed', draft: 2.65, chord: 1.4, s: 9.6 },    // draft pub (standard keel); outline model
+    rudder: { draft: 2.05, chord: 0.68, s: 1.75 },               // model (est)
+    main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75 },   // area pub: in-mast furling main (SAIL-WORLD); rig model
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 62, [1.97, 17.55], [23.5, 11.16], [2.9, 11.8], 'pub'),
+      sail('genoa', '109% genoa', 'genoa', 82, [1.97, 17.55], [23.5, 11.16], [2.1, 9.9], 'pub'),      // pub for the classic-mast boat; carried here as an option
+      sail('code0', 'Code 0', 'code0', 125, [2.0, 18.65], [24.1, 11.0], [2.8, 5.6], 'pub'),
+    ],
+    windage: { front: 11, side: 33, y: 1.5 },                    // est from the model
+    engine: { n: 1, kw: 110, sep: 0 },                           // pub: 150 hp, shaft drive
+    fit: { traveller: [0, 3.08, 6.35], track: 0.3, lead: 1.7, leadAft: 7.6, shroud: [1.9, 3.3, 10.5], roll: 2.1, below: [0.5, 1.6] },   // model
+  },
 };
 
 // The X54 shares the X5 Plus hull and mast. No sail areas were found for it, so it carries the X5 Plus sails.
@@ -208,4 +256,7 @@ export const TRIALS = [
   { boat: 'xquisitex5', tws: 10, angle: 80, set: 'genoa', low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn', src: 'SAIL' },
   { boat: 'catalina25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
   { boat: 'catalina25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },
+  { boat: 'beneteau54', tws: 14.5, angle: 45, set: 'jib', low: 7.3, high: 8.6, says: '8.3 kn closehauled in 14 to 15 kn (YACHT: 7.3 kn in 14 kn and a swell)', src: 'Cruising World' },
+  { boat: 'beneteau60', tws: 12, angle: 50, set: 'jib', low: 7.2, high: 8.1, says: 'about 7.5 kn at roughly 50 deg in about 12 kn', src: 'Yachting World' },
+  { boat: 'beneteau60', tws: 15, angle: 45, set: 'jib', low: 7.9, high: 8.7, says: 'up to 8.3 kn at roughly 45 deg in about 15 kn', src: 'Yachting World' },
 ];
