@@ -26,9 +26,16 @@ the cockpit: `buildAura51(M, variant)` swaps in the parts in `flybridge.js`.
   coachroof, at a central console with the wheel, plotter and engine controls.
   It has a helm bench behind it and a coaming in front carrying five winches,
   with the clutches on the coachroof forward of it.
-- **Hardtop.** The hardtop is a slab on twin black posts at each corner, with
-  its underside at 5.15 m. The render puts its top level with the underside of
-  the boom, about 5.25 m.
+- **Hardtop.** Rebuilt from Slider-4 (starboard profile, scaled on the 15.5 m
+  hull), Slider-7 (aerial) and Slider-11/-12 (close starboard views). It is a
+  teardrop in plan: square and 5.1 m wide across the after end over the lounge
+  (s 2.85 m), tapering from about s 4.3 m to a rounded nose over the helm
+  (s 7.05 m), 4.2 m long. In section it is a wing: a bellied underside (5.15 m,
+  unchanged, for 1.93 m of headroom) thinning to a fine outer edge, crown at
+  about 5.37 m, two strips of solar panels and a hatch on top. It stands on raked
+  black tubes: a pair aft leaning forward, a pair on the helm coaming leaning
+  aft, and amidships on each side a pylon of two tubes converging upwards; the
+  starboard one has rungs and is the ladder to the roof.
 - **Boom.** The gooseneck is raised to 5.65 m and the clew to 5.8 m, to clear
   the hardtop. The sail area is the published 95 m². `src/sail/specs.js` has
   the matching rig, a little more weight and more windage.
@@ -39,6 +46,10 @@ the cockpit: `buildAura51(M, variant)` swaps in the parts in `flybridge.js`.
   further forward to make room for the helm.
 
 ## Known differences
+
+- Hardtop plan width, nose shape and post positions are read from renders in
+  perspective: treat them as good to about 0.2 m. Whether the port pylon also
+  has rungs is not shown; only starboard has them here.
 
 - The hull is the Aura 51's (15.54 m modelled). The FP51 is published at
   15.91 m with a 1.58 m draft, against the Aura's 1.3 m. The lines were not
