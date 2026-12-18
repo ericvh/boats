@@ -24,11 +24,14 @@ export function buildHull(K, M, C, H) {
   const st = uniq([...range(0, end - 1.2, 0.25), ...range(end - 1.2, end - 0.002, 0.08)]);
 
   // skin in bands: antifouling, a grey boot stripe, white topsides, the grey cove stripe under the deck edge
-  const skin = (mat, lo, hi, n) => K.grid(st.map((s) => {
-    const a = Math.max(keelLine(s), lo(s)), b = Math.max(a, hi(s));
-    const half = range(0, 1, 1 / n).map((f) => { const y = a + (b - a) * f; return [hb(s, y), y]; });
-    return [...half.slice().reverse().map(([t, y]) => V(-t, y, s)), ...half.slice(1).map(([t, y]) => V(t, y, s))];
-  }), mat, { flip: false });
+  // Only the band that reaches the keel joins port to starboard: the others are drawn a side at a time, or the grid
+  // would span the beam between the two lower edges (a sheet across the boat at that height, seen from inside).
+  const skin = (mat, lo, hi, n) => {
+    const halfAt = (s) => { const a = Math.max(keelLine(s), lo(s)), b = Math.max(a, hi(s)); return range(0, 1, 1 / n).map((f) => { const y = a + (b - a) * f; return [hb(s, y), y]; }); };
+    if (lo(st[0]) < -5) return K.grid(st.map((s) => { const half = halfAt(s); return [...half.slice().reverse().map(([t, y]) => V(-t, y, s)), ...half.slice(1).map(([t, y]) => V(t, y, s))]; }), mat, { flip: false });
+    K.grid(st.map((s) => halfAt(s).slice().reverse().map(([t, y]) => V(-t, y, s))), mat, { flip: false });
+    K.grid(st.map((s) => halfAt(s).map(([t, y]) => V(t, y, s))), mat, { flip: false });
+  };
   skin(M.antifoul, () => -9, () => 0.05, 12);
   skin(C.stripe, () => 0.05, () => 0.11, 1);
   skin(M.gel, () => 0.11, (s) => sheer(s) - 0.2, 10);
