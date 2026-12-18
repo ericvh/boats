@@ -100,19 +100,29 @@ export function buildDeck(K, M, C, L) {
     roofGrid(TR0, TR1, () => hh, (s) => Math.max(hh, w(s)), up);
     roofGrid(TR0, TR1, (s) => -Math.max(hh, w(s)), () => -hh, up);
   }
-  // sides, with the long windows
-  const w0 = TR0 + 0.4, w1 = TRF - 0.25, sideS = (a, b) => ss.filter((s) => s >= a - 1e-6 && s <= b + 1e-6);
-  const winLo = (s) => L.deckY(s, L.half(s)) + 0.2, winHi = (s) => L.roofY(s, L.half(s)) - 0.08;
+  // sides, with slim strip windows (the builder's photos: a long strip and a shorter one each side, set high under the
+  // roof edge, each with a small opening port at its forward end; L.roofWin = [[s0, s1], ...], L.roofWinH their depth)
+  const sideS = (a, b) => uniq([a, ...ss.filter((s) => s > a + 1e-6 && s < b - 1e-6), b]);
+  const winHi = (s) => L.roofY(s, L.half(s)) - 0.09, winLo = (s) => winHi(s) - (L.roofWinH || 0.2);
+  const wins = (L.roofWin || [[TR0 + 0.4, TRF - 0.25]]).map(([a, b]) => [Math.max(a, TR0 + 0.1), Math.min(b, TRF - 0.05)]);
+  const solids = []; { let c = TR0; for (const [a, b] of wins) { solids.push([c, a]); c = b; } solids.push([c, TR1]); }
   for (const sd of [-1, 1]) {
     const out = (sl, y0, y1) => K.band(sl.map((s) => [sd * L.half(s), y0(s), s]), sl.map((s) => [sd * L.half(s), y1(s), s]), M.gel, { face: [sd, 0, 0] });
     const inn = (sl, y0, y1) => K.band(sl.map((s) => [sd * L.hI(s), y0(s), s]), sl.map((s) => [sd * L.hI(s), y1(s), s]), M.liner, { face: [-sd, 0, 0] });
     const deck = (s) => L.deckY(s, L.half(s)), edgeY = (s) => L.roofY(s, L.half(s)), under = (s) => L.deckU(s, L.hI(s)), inTop = (s) => L.roofIn(s, L.hI(s));
-    for (const [a, b] of [[TR0, w0], [w1, TR1]]) { out(sideS(a, b), deck, edgeY); if (a < TRF) inn(sideS(a, Math.min(b, TRF)), under, inTop); }
-    const win = sideS(w0, w1);
-    out(win, deck, winLo); out(win, winHi, edgeY); inn(win, under, winLo); inn(win, winHi, inTop);
-    K.band(win.map((s) => [sd * (L.half(s) - 0.02), winLo(s), s]), win.map((s) => [sd * (L.half(s) - 0.02), winHi(s), s]), M.glass, { face: [sd, 0, 0] });
-    K.band(win.map((s) => [sd * L.hI(s), winLo(s), s]), win.map((s) => [sd * L.half(s), winLo(s), s]), M.gel, { face: [0, 1, 0] });
-    K.band(win.map((s) => [sd * L.hI(s), winHi(s), s]), win.map((s) => [sd * L.half(s), winHi(s), s]), M.gel, { face: [0, -1, 0] });
+    for (const [a, b] of solids) { if (b - a < 0.01) continue; out(sideS(a, b), deck, edgeY); if (a < TRF) inn(sideS(a, Math.min(b, TRF)), under, inTop); }
+    for (const [a, b] of wins) {
+      const win = sideS(a, b);
+      out(win, deck, winLo); out(win, winHi, edgeY); inn(win, under, winLo); inn(win, winHi, inTop);
+      K.band(win.map((s) => [sd * (L.half(s) - 0.02), winLo(s), s]), win.map((s) => [sd * (L.half(s) - 0.02), winHi(s), s]), M.glass, { face: [sd, 0, 0] });
+      K.band(win.map((s) => [sd * L.hI(s), winLo(s), s]), win.map((s) => [sd * L.half(s), winLo(s), s]), M.liner, { face: [0, 1, 0] });
+      K.band(win.map((s) => [sd * L.hI(s), winHi(s), s]), win.map((s) => [sd * L.half(s), winHi(s), s]), M.liner, { face: [0, -1, 0] });
+      for (const [q, d] of [[a, 1], [b, -1]]) K.quad([[sd * L.hI(q), winLo(q), q], [sd * L.half(q), winLo(q), q], [sd * L.half(q), winHi(q), q], [sd * L.hI(q), winHi(q), q]], M.liner, { face: [0, 0, -d] });
+      // the opening port at the forward end: a black frame inside the glass, its hinge along the top
+      const p1 = b - 0.06, p0 = Math.max(a + 0.05, p1 - 0.42), tp = (q) => sd * (L.half(q) - 0.035), yl = winLo(p1) + 0.025, yh = winHi(p1) - 0.025;
+      for (const [q0, q1, y0, y1] of [[p0, p1, yl, yl + 0.025], [p0, p1, yh - 0.025, yh], [p0, p0 + 0.03, yl, yh], [p1 - 0.03, p1, yl, yh]]) K.box(Math.min(tp(q0), tp(q0) + sd * 0.02), Math.max(tp(q0), tp(q0) + sd * 0.02), q0, q1, y0, y1, P.black);
+      for (const q of [p0 + 0.12, p1 - 0.12]) K.box(Math.min(tp(q) - sd * 0.03, tp(q)), Math.max(tp(q) - sd * 0.03, tp(q)), q - 0.03, q + 0.03, yl + 0.03, yl + 0.06, P.black);   // latches
+    }
     // the companionway opening's sides
     const hs = sideS(TR0, h0);
     K.band(hs.map((s) => [sd * hh, L.roofIn(s, hh), s]), hs.map((s) => [sd * hh, L.roofY(s, hh), s]), M.gel, { face: [-sd, 0, 0] });
