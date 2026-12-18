@@ -105,9 +105,10 @@ export const STANCHIONS = [2.7, 5.1, 7.5, 9.9, 12.3, 14.0];
 /** Composite hardtop over the cockpit with solar panels (est from Dufour's photos; see ../dufour48/lines.js for the fields). */
 export const HARDTOP = {
   s0: 0.32, s1: 5.5, under: Y.cockpit + 1.97, aft: 1.14, wide: 1.86, nose: 1.0, notch: [1.75, 2.4], chamfer: 4.35,
-  legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96],
+  legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96], front: 'fairing',
 };
-/** Folding sprayhood (an option, off by default). */
-export const SPRAYHOOD = { s: 7.15, half: 1.64, top: 0.95 };
+/** Black-framed glass windscreen across the front of the cockpit (an option, on by default; see ../dufour48/lines.js for the
+ *  fields). Taller and squarer-fronted than the 48's, with a diagonal brace in each side (the header photo). */
+export const WINDSCREEN = { s0: 3.0, halfAft: 1.86, top: 5.95, base: 6.36, half: 1.7, h0: 0.14, h: 0.64, arch: 0.07, bow: 0.12, round: 0.06, posts: [0.36], brace: true };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };

@@ -1,7 +1,6 @@
-// Over the cockpit and on deck: the composite hardtop with its solar panels and skylights, the folding
-// sprayhood (an option), and the deck hardware - winches, clutches, tracks, cleats, handrails, nav lights.
+// Over the cockpit and on deck: the composite hardtop with its solar panels and skylights, the black-framed glass
+// windscreen over the companionway (an option), and the deck hardware - winches, clutches, tracks, cleats, handrails, nav lights.
 
-import * as THREE from 'three';
 import { Kit } from '../../kit.js';
 import { V, range, uniq, mix } from './shape.js';
 import { tube, lathe, disc, bar, winch, cleat, stanchion, roundLight } from '../aura51/fittings.js';
@@ -10,7 +9,7 @@ import { rb } from './parts.js';
 // ---------------------------------------------------------------- hardtop
 
 /**
- * The hardtop's plan and heights, shared by the roof and the sprayhood. In plan it is narrow aft, over the helm
+ * The hardtop's plan and heights. In plan it is narrow aft, over the helm
  * stations, steps out at a raked notch ahead of the wheels to its full width over the cockpit, and has its front
  * corners cut back at a slant to a short front edge over the companionway (Dufour's photos from above).
  * half(s) is its half-width; outline(inset, a, b) its plan as a polygon, trimmed to a..b and shrunk by inset.
@@ -138,49 +137,98 @@ export function buildHardtop(K, M, C, H) {
       }
     }
   }
-  // forward: stainless posts on the coachroof just ahead of its after face, under the slanted front corners
-  const fs2 = S.trunkAft + 0.12, ft2 = half(fs2) - 0.13;
+  // forward, from the slanted front corners down onto the coachroof beside the windscreen (Dufour's photos): on the
+  // 54 a white composite fairing raked forward, landing on the windscreen's side rail, with a black post in the
+  // plane of the side glass under it to the coachroof; on the 48 a raked stainless tube each side, its foot on the
+  // coachroof inside the windscreen's corner, outboard of the clutches
+  const W = screenShape(H);
   for (const sd of [-1, 1]) {
-    const yb = roofY(fs2, ft2);
-    K.rod([sd * ft2, yb, fs2], [sd * ft2, y0 + 0.01, fs2], 0.025, M.steel, { seg: 10 });
-    lathe(K, [sd * ft2, yb, fs2], [[0.05, 0], [0.05, 0.01], [0.03, 0.03], [0.026, 0.06]], M.steel, 10);
+    if (T.front === 'fairing') {
+      const sh = s1 - 0.55, sp = W.top - 0.14, tp = W.tSide(sp), P = [sd * tp, W.rail(sp) + 0.07, sp], head = [sd * (half(sh) - 0.13), y0 + 0.01, sh];
+      bar(K, P, head, 0.08, 0.34, M.gel, 0.03, 2);
+      K.rod([sd * tp, W.foot(sp), sp], P, 0.022, M.black, { seg: 8 });
+      rb(K, sd * tp - 0.04, sd * tp + 0.04, sp - 0.06, sp + 0.06, W.foot(sp) - 0.02, W.foot(sp) + 0.02, M.black, 0.01);
+    } else {
+      const sh = s1 - 0.3, sf = Math.min(s1 + 0.5, W.top - 0.12), tf = W.tSide(sf) - 0.2;
+      const head = [sd * (half(sh) - 0.1), y0 + 0.01, sh], foot = [sd * tf, roofY(sf, tf), sf];
+      K.rod(foot, head, 0.025, M.steel, { seg: 10 });
+      lathe(K, foot, [[0.05, 0], [0.05, 0.01], [0.03, 0.03], [0.026, 0.06]], M.steel, 10);
+      disc(K, [head[0], y0 - 0.004, sh], 0.045, 0.01, M.steel, undefined, 10);
+    }
   }
   void C;
   return { area };
 }
 
-// ---------------------------------------------------------------- sprayhood (an option)
+// ---------------------------------------------------------------- windscreen (an option)
 
 /**
- * Folding canvas sprayhood over the companionway on three stainless bows, clear windows in its face. Built in a
- * Kit of its own, so that it can be shown or hidden; returns that Kit's group.
+ * The windscreen's shape (lines.js WINDSCREEN), shared by the windscreen and the hardtop's front supports.
+ * rail(s): height of the side top rail at s (s0..top); front(t, f): point [t, y, s] on the raked front, f = 0 at
+ * its foot, 1 at the top bar; side(): the side top rail from aft to the foot of the front, as [s, y] pairs.
  */
-export function buildSprayhood(M, C, H) {
-  const K = new Kit(), { L, roofY, trunkHalf } = H, D = L.SPRAYHOOD, R = hardtopShape(H);
-  const hood = new THREE.MeshStandardMaterial({ color: 0x7d8288, roughness: 0.92, side: THREE.DoubleSide, name: `${L.SPEC.short}-sprayhood` });
-  // profile of the crown, foot (s = D.s) to the after edge, which stops a hand's width under the hardtop's front
-  const sb = D.s, sa = R.s1 + 0.1, crown = roofY(sb, 0), lift = R.under(sa, 0) - 0.12 - crown;
-  const prof = [[0, 0], [0.05, 0.24], [0.13, 0.5], [0.24, 0.72], [0.42, 0.87], [0.62, 0.95], [0.82, 0.99], [1, 1]].map(([f, h]) => [mix(sb, sa, f), h * lift]);
-  const w = (s) => Math.min(D.half, trunkHalf(s) - 0.1) + 0.06 * (sb - s) / (sb - sa);
-  const qs = range(-1, 1, 0.1), P = 4;
-  const pt = (s, h, q) => { const t = q * w(s), base = roofY(s, t) + 0.01; return V(t, base + h * Math.pow(1 - Math.abs(q) ** P, 1 / P), s); };
-  const win = (i, j) => { const q = Math.abs((qs[j] + qs[j + 1]) / 2); return i >= 1 && i <= 2 && (q < 0.28 || (q > 0.36 && q < 0.84)); };
-  const G = prof.map(([s, h]) => qs.map((q) => pt(s, h, q)));
-  K.grid(G, hood, { only: (i, j) => !win(i, j) });
-  K.grid(G, M.glass, { only: win });
-  // stainless bows on the canvas, a binding round the after edge, and the foot along the coachroof
-  const row = (k, off = 0.012) => qs.map((q) => { const p = pt(prof[k][0], prof[k][1] + off, q); return [p.x, p.y, -p.z]; });
-  for (const k of [3, 5, 7]) tube(K, row(k), 0.011, M.steel, { seg: 5 });
-  tube(K, row(7, 0.002), 0.016, M.black, { seg: 5 });
-  tube(K, row(0, 0.005), 0.014, M.black, { seg: 4 });
-  for (const sd of [-1, 1]) {   // side edges, and the hinges the bows fold on
-    tube(K, prof.map(([s, h]) => { const p = pt(s, h, sd); return [p.x, p.y + 0.005, -p.z]; }), 0.012, M.black, { seg: 4 });
-    const s = prof[3][0], p = pt(s, 0, sd);
-    disc(K, [p.x, p.y - 0.005, -p.z], 0.03, 0.02, M.steel, undefined, 8);
+export function screenShape(H) {
+  const { L, roofY } = H, W = L.WINDSCREEN, { s0, top, base, half, halfAft, h0, h, arch, bow, round } = W, ta = L.S.trunkAft;
+  const q = (t) => Math.min(1, (t / half) ** 2);
+  const sT = (t) => top + bow * (1 - q(t)), sB = (t) => base + bow * (1 - q(t));
+  const yTop = (t) => roofY(top, Math.abs(t)) + h - arch * q(t);
+  /** |t| of the side at s, and what its foot stands on there: the coaming aft of the trunk, the coachroof on it. */
+  const tSide = (s) => mix(halfAft, half, clamp01((s - s0) / (top - s0)));
+  const foot = (s, t = tSide(s)) => (s < ta ? L.Y.coaming : roofY(s, Math.abs(t))) + 0.012;
+  const rail = (s) => mix(L.Y.coaming + h0, yTop(half), clamp01((s - s0) / (top - s0)));
+  const sill = 0.05;   // the front's glass stops short of the roof, over the halyards' run forward from the clutches
+  const front = (t, f) => {
+    const sb = sB(t), ss = mix(sb, sT(t), f) + round * 4 * f * (1 - f) * (1 - f);
+    return [t, mix(roofY(sb, Math.abs(t)) + sill, yTop(t), f), ss];
+  };
+  const fs = range(0, 1, 0.1);
+  /** The side's top edge, aft to the foot of the front, as [s, y, |t|]. */
+  const side = () => uniq([...range(s0, top, 0.1), ta - 0.001, ta]).filter((s) => s <= top).map((s) => [s, rail(s), tSide(s)])
+    .concat(fs.slice(0, -1).reverse().map((f) => { const p = front(half, f); return [p[2], p[1], half]; }));
+  return { ...W, sT, sB, yTop, tSide, foot, rail, front, side, fs, sill };
+}
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+/**
+ * Fixed windscreen over the companionway, as in every Dufour photo of the 48 and 54: tinted glass in a black
+ * aluminium frame, an arched top bar across the front under the hardtop's front edge (a hand's breadth or more of
+ * air between them), the sides sweeping aft and down along the coachroof to its after end, open aft into the
+ * cockpit. Built in a Kit of its own, so that it can be shown or hidden; returns that Kit's group.
+ */
+export function buildWindscreen(M, C, H) {
+  const K = new Kit(), { L, roofY } = H, W = screenShape(H), { s0, half, fs } = W, r = 0.018;
+  const ts = range(-half, half, half / 8), P = (a) => V(a[0], a[1], a[2]);
+  // glass: the front, and each side from its after end to the foot of the front
+  K.grid(fs.map((f) => ts.map((t) => P(W.front(t, f)))), M.glass);
+  const side = W.side();
+  for (const sd of [-1, 1]) K.grid(side.map(([s, y, t]) => [V(sd * t, W.foot(s, t), s), V(sd * t, y, s)]), M.glass);
+  // frame: the arched top bar, a thin sill and mullions in the front, the side rails and their feet
+  tube(K, ts.map((t) => W.front(t, 1)), 0.024, M.black, { seg: 8 });
+  tube(K, ts.map((t) => W.front(t, 0)), 0.014, M.black, { seg: 6 });
+  const feet = [];
+  for (const p of W.posts) for (const sd of [-1, 1]) {
+    const t = sd * p * half;
+    tube(K, fs.map((f) => W.front(t, f)), r, M.black, { seg: 6 });
+    feet.push(W.front(t, 0));
   }
+  for (const sd of [-1, 1]) {
+    const t = sd * half, ts0 = sd * W.halfAft;
+    tube(K, [[ts0, W.foot(s0), s0], ...side.map(([s, y, u]) => [sd * u, y, s]), [t, roofY(W.sB(half), half), W.sB(half)]], r, M.black, { seg: 6, bend: 0.05 });
+    tube(K, side.map(([s, , u]) => [sd * u, W.foot(s, u), s]), 0.016, M.black, { seg: 6 });
+    const post = (a, b) => K.rod([sd * W.tSide(a), W.rail(a), a], [sd * W.tSide(b), W.foot(b), b], r, M.black, { seg: 6 });
+    if (W.brace) post(mix(s0, W.top, 0.8), mix(s0, W.top, 0.6));   // the 54's diagonal, from the rail down aft
+    else post(mix(s0, W.top, 0.62), mix(s0, W.top, 0.62));
+    post(L.S.trunkAft, L.S.trunkAft);   // where the side steps from the coaming up onto the coachroof
+    feet.push(W.front(t, 0), [ts0, W.foot(s0), s0]);
+  }
+  for (const [t, y, s] of feet) {
+    const yr = W.foot(s, Math.abs(t)) - 0.012;
+    rb(K, t - 0.03, t + 0.03, s - 0.035, s + 0.035, yr - 0.005, y + 0.01, M.black, 0.01);
+  }
+  void C;
   const out = K.build();
   out.group.remove(out.navMesh);
-  out.group.name = 'option:sprayhood';
+  out.group.name = 'option:windscreen';
   return out;
 }
 
