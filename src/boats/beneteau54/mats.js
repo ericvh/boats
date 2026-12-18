@@ -1,11 +1,11 @@
 // Finishes particular to the Oceanis Yacht 54 and 60 (the rest come from src/materials.js).
-// All drawn in code: walnut (the standard joinery, CRUISING WORLD and SAIL-WORLD), a pale oak
+// All drawn in code: light oak joinery (the builder's interior photographs), a greyer limed-oak
 // sole, white lacquer panels, the dark grey hull band. Everything small or plain-coloured (handles,
 // shadow gaps, lamps, appliances, scatter cushions, screens, deck fittings) is a cell of one atlas
 // (src/boats/aura51/paint.js), so it all costs a single draw call. Shared by both boats.
 
 import * as THREE from 'three';
-import { tex, veneer, planks, rng } from '../../materials.js';
+import { tex, planks, rng } from '../../materials.js';
 import { makeAtlas } from '../aura51/paint.js';
 
 /** Plain colours: hex, roughness, metalness, glow. */
@@ -65,23 +65,54 @@ let cache = null;
 export function makeMats() {
   if (cache) return cache;
   const std = (name, p) => { const m = new THREE.MeshStandardMaterial(p); m.name = name; m.shadowSide = THREE.DoubleSide; return m; };
-  const walnut = tex(512, 1.2, 1.2, veneer(512, '#6e4a31', 54));
-  const curtainMap = tex(64, 0.06, 1, (g, n) => {           // pleats
-    for (let x = 0; x < n; x++) { const v = 0.5 + 0.5 * Math.sin((x / n) * Math.PI * 2); g.fillStyle = `rgb(${196 + v * 32},${188 + v * 31},${174 + v * 30})`; g.fillRect(x, 0, 1, n); }
+  // Light oak (the standard Alpi joinery in every one of the builder's interior photographs): pale honey
+  // with visible straight grain and a few darker flame streaks, so it reads as wood next to the white
+  // lacquer and the grey fabric. Vertical faces get the same oak; the sole is a greyer, darker
+  // limed oak in narrow planks with dark seams, so floor and furniture separate.
+  const oakGrain = (base, seed, dark = '120,88,52', streaks = 500) => (g, n) => {
+    const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, n, n);
+    for (let k = 0; k < streaks; k++) {
+      const y = r() * n, dk = r() < 0.6;
+      g.fillStyle = dk ? `rgba(${dark},${0.02 + r() * 0.06})` : `rgba(255,248,232,${0.02 + r() * 0.05})`;
+      g.fillRect(r() * n - n * 0.2, y, n * (0.4 + r() * 0.9), 0.6 + r() * 1.8);
+    }
+    for (let k = 0; k < 10; k++) {   // flame (cathedral) figure
+      const y0 = r() * n, x0 = r() * n, w = 30 + r() * 80;
+      g.strokeStyle = `rgba(${dark},0.09)`; g.lineWidth = 1.2;
+      for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(x0, y0, w + j * 9, 5 + j * 3, 0, 0, Math.PI * 2); g.stroke(); }
+    }
+  };
+  const oak = tex(512, 1.1, 1.1, oakGrain('#d7bf98', 54));
+  const oak2 = tex(512, 1.1, 1.1, oakGrain('#cbb08a', 77));
+  const sole = tex(512, 0.84, 2.4, (g, n) => {
+    planks(512, 6, '#bba78a', '#5b4c3c', 3, 31, 0.16)(g, n);
+    oakGrain('rgba(0,0,0,0)', 9, '90,70,50', 600)(g, n);
   });
-  const weave = (base, seed, contrast = 0.07, tile = 0.16) => tex(128, tile, tile, (g, n) => {
+  const lacquerMap = tex(128, 0.5, 0.5, (g, n) => {   // a faint orange-peel so the lacquer is not a flat fill
+    const r = rng(5); g.fillStyle = '#f2efe8'; g.fillRect(0, 0, n, n);
+    for (let k = 0; k < 1500; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},0.012)`; g.fillRect(r() * n, r() * n, 1, 1); }
+  });
+  const curtainMap = tex(64, 0.06, 1, (g, n) => {           // pleats
+    for (let x = 0; x < n; x++) { const v = 0.5 + 0.5 * Math.sin((x / n) * Math.PI * 2); g.fillStyle = `rgb(${170 + v * 40},${170 + v * 38},${168 + v * 36})`; g.fillRect(x, 0, 1, n); }
+  });
+  const weave = (base, seed, contrast = 0.07, tile = 0.16, basket = true) => tex(128, tile, tile, (g, n) => {
     const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, n, n);
     for (let y = 0; y < n; y += 2) for (let x = 0; x < n; x += 2) { const v = (r() - 0.5) * 2 * contrast; g.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(x, y, 2, 2); }
+    if (basket) g.fillStyle = 'rgba(0,0,0,0.08)'; if (basket) for (let k = 0; k < n; k += 4) { g.fillRect(k, 0, 1, n); g.fillRect(0, k, n, 1); }   // basket weave
   });
   const C = {
-    wal: std('oy-walnut', { map: walnut, roughness: 0.45 }),
-    wal2: std('oy-walnut-2s', { map: walnut, roughness: 0.45, side: THREE.DoubleSide }),
-    floor: std('oy-sole', { map: tex(512, 0.96, 2.4, planks(512, 6, '#9c7a58', '#4a3a2c', 2, 31, 0.1)), roughness: 0.42 }),
-    lacquer: std('oy-lacquer-2s', { color: 0xf3f2ee, roughness: 0.28, side: THREE.DoubleSide }),
+    wal: std('oy-oak', { map: oak, roughness: 0.5 }),
+    wal2: std('oy-oak-2s', { map: oak2, roughness: 0.5, side: THREE.DoubleSide }),
+    floor: std('oy-sole', { map: sole, roughness: 0.55 }),
+    lacquer: std('oy-lacquer-2s', { map: lacquerMap, roughness: 0.22, side: THREE.DoubleSide }),
+    // deckhead and hull lining: bright white, matt, with a fine vinyl grain (the builder's photos: white deckhead, oak around the ports)
+    liner: std('oy-headlining', { map: weave('#f7f6f2', 12, 0.012, 0.3, false), roughness: 0.9 }),
+    counter: std('oy-worktop', { color: 0xfafaf8, roughness: 0.18 }),   // white solid-surface worktops, a little gloss
     stripe: std('oy-hull-band', { color: 0x3b4046, roughness: 0.3 }),
     furled: std('oy-furled', { color: 0x8f969c, roughness: 0.9 }),
     leather: std('oy-helm-leather', { color: 0x2b2b2d, roughness: 0.7 }),
-    upholstery: std('oy-upholstery', { map: weave('#cfc9bf', 3), roughness: 1 }),        // pale grey-beige saloon fabric
+    upholstery: std('oy-upholstery', { map: weave('#a9a8a5', 3, 0.1), roughness: 1 }),        // mid-grey woven saloon fabric (photos), cooler than the oak
+    wallFabric: std('oy-wall-fabric', { map: weave('#8e8f91', 21, 0.06, 0.12), roughness: 1, side: THREE.DoubleSide }),   // the 60's cabins: grey fabric hull panels
     curtain: std('oy-curtain', { map: curtainMap, roughness: 1, side: THREE.DoubleSide }),
   };
   const { mat, paint } = makeAtlas(SWATCHES, PICTURES);

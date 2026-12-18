@@ -19,8 +19,9 @@ export function assemble(K, M, L) {
   const C = makeMats();
   paints(K, C.atlas);        // the kit takes the atlas cells (C.gap, C.glow ...) wherever it takes a material
   buildHull(K, M, C, L);
-  buildDeck(K, M, C, L);
-  buildInterior(K, M, C, L);
+  const Mi = { ...M, liner: C.liner, counter: C.counter };   // the boat's own headlining and worktops
+  buildDeck(K, Mi, C, L);
+  buildInterior(K, Mi, C, L);
   buildRig(K, M, C, L);
   const out = K.build();
   // options: parts built apart, shown or hidden by the visitor (src/options.js). Every photograph on the

@@ -122,3 +122,9 @@ inboard wall and the door opens into the cabin.
 
 The same as the 54's: the aft cabins not checked against a plan, windows placed by eye, doors fixed
 open, plain mirrors. The port aft head is tight between its door, WC and shower.
+
+## Interior pass (see ../beneteau54/NOTES.md, *Interior pass*)
+
+Saloon headroom 2.02 m (companionway 2.05 m) from the builder's provisional spec sheet; the deckhead lining now hangs at
+sole + 2.02 m (was 2.26 m to the bare coachroof underside). Same oak, sole, lacquer, headlining, worktop and fabric finishes,
+oak deckhead spine and black rails as the 54.

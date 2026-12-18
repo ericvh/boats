@@ -156,3 +156,57 @@ marked as displays.
   real one is longer.
 - No hull chine (Cruising World says there is none, though photographs show a crease aft).
 - Mirrors are plain dark panels; nothing reflects.
+
+## Interior pass from the builder's photographs (both boats)
+
+Photos studied (beneteau.com, Oceanis Yacht 54 page, files under `https://www.beneteau.com/sites/default/files/`):
+`ocy54-interior1.jpg` (saloon looking aft: stairs, galley, deckhead), `ocy54-interior2.jpg` … `ocy54-interior7_.jpg`
+(saloon, galley, owner's cabin), `dsc06039-hdr.jpg-1900px.jpg`, `dsc06067…`, `dsc06074-hdr…`, `dsc06079…` (the darker
+wood option), and the 3-cabin/2-head plan `ocy54-3cab2t.jpg`.
+
+Published figures: saloon headroom **2.00 m** (54; 1.97–2.00 m) and **2.02 m** (60), companionway 2.00 / 2.05 m, from the
+builder's provisional North American spec sheets (via web search; not seen first-hand). SAIL: "well over 6 ft".
+
+What changed:
+- **Headroom**: the deckhead lining now hangs flat at sole + `head` (lines.js; 2.00 m on the 54, 2.02 m on the 60), curving up
+  in a 0.32 m white cove to the coachroof sides, where the side windows sit (`roofIn` in shape.js). Before: 2.16 m (54) and
+  2.26 m (60) — the bare underside of the coachroof. The exterior is unchanged.
+- Forward of TRF the owner's cabin deckhead follows the coachroof's sloping front down to the foredeck instead of a 0.4 m step
+  at eye height across the cabin (`ceilY`, `section`).
+- Deckhead: an oak spine down the middle between two black anodised grab rails (were stainless, hung lower), as photographed.
+- **Finishes** (mats.js): light oak joinery with visible straight grain and flame figure (was walnut; every builder photo shows
+  light oak); a greyer limed-oak plank sole with dark seams, so floor and furniture separate; white lacquer with a faint sheen;
+  a bright white matt headlining (the boat's own, `C.liner`, used for deck and interior in place of the shared liner); glossy
+  white solid-surface worktops (`C.counter`); mid-grey woven upholstery with a basket weave (was beige, close to the wood);
+  grey curtains. The hull sides inside are oak panelling round the ports, as photographed.
+- Companionway: thick oak treads over white lacquer risers with the step lights (were teak on walnut).
+
+Still estimated / not done: the coachroof windows are the exterior's single tall band, where the photos show a slimmer strip
+with a small opening port; galley and saloon layouts were left as they were (they match the plan in broad terms); bed,
+heads and aft cabins only took the new finishes.
+
+### Second interior pass: windows and rooms
+
+More photos: the 60's page (<https://www.beneteau.com/en-us/oceanis-yacht/oceanis-yacht-60>), files
+`https://www.beneteau.com/sites/default/files/2022-09/ocy60-int{1-v5,2,3,4,7,8,9,10,11,12,13,14}-v2.jpg` (int2: saloon and galley
+looking forward, the key view) and the plan `ocy60-plan-int.jpg`; for the 54 `ocy54-interior3_.jpg` (galley), `-interior4`
+(chart table and L settee), `-interior5` (looking aft: oven column, peninsula, stairs) and `gmr_ocy54_1077.jpg-1900px.jpg` (side).
+
+- **Coachroof side windows** (deck.js, exterior and interior, both boats): the single tall glazed band became slim strips
+  0.20 m deep set 0.09 m under the roof edge, each with a black-framed opening port at its forward end (`roofWin`, `roofWinH` in
+  lines.js; 54: 6.1–8.55, 8.85–10.1, 10.45–11.75 m; 60: 6.9–9.55, 9.85–10.75, 11.2–12.6, 12.9–14.2 m). Inside they sit in the
+  white cove of the deckhead lining. Positions by eye from the interior photos.
+- **Deckhead**: the oak centre panel is now `spine` wide (54: 0.72 m, 60: 1.4 m as in ocy60-int2), cut round the hatches in it;
+  rails at its edges, downlights outboard of them.
+- **54 galley**: a tall oak column at the after end beside the stairs with the oven at eye level and a microwave under it, the
+  counter (hob, sink) along the hull, and a peninsula with a white top at the forward end facing the saloon (photos).
+- **54 saloon**: the starboard settee is L-shaped, with a return across its after end against the head's wall; the table moved
+  into its corner. Hull ports show the white mullion between their two panes.
+- **60 galley**: a tall stainless fridge-freezer to port at the after end, an island across the galley's after end joined to the
+  starboard counter (white top, drawers facing forward), lockers on the forward bulkhead with an open lit niche and a cream
+  splashback (ocy60-int2).
+- **60 owner's cabin**: grey fabric hull panels (ocy60-int8/9; `C.wallFabric`). Aft cabins' forward walls are oak (int13/14).
+- **LED kick strips** under every settee, galley plinth, peninsula, island and berth (all the photos).
+
+Not done: heads are as before apart from the finishes; the 60's starboard sofa is not yet L-shaped; the owner's cabins have no
+TV or vanity; the 60's owner's door is still on the centreline (the photos put it a little to port).
