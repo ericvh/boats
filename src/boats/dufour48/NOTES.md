@@ -15,9 +15,13 @@ Felci Yacht Design, built by Dufour Yachts (La Rochelle) since 2023.
   separate shower, two double cabins, a second bathroom and a storage space; the storage /
   utility room it puts ahead of the port aft cabin is here part of the galley run.
 - **Hardtop with solar panels, built in** (an option on the real boat, standard here): a GRP roof
-  over the cockpit carried on two raked aft legs and two stainless posts on the coachroof, with
-  two skylights for watching the main and eight solar panels (about 7 m², roughly the 1,300 W
-  Dufour quotes). The mainsheet traveller is on its top under the boom end. Dimensions below.
+  over the cockpit, shaped as in Dufour's photos - narrow aft over the helm stations, stepping out
+  at a raked notch ahead of the wheels to its full width over the cockpit, its front corners cut
+  back at a slant to a short front edge over the companionway. Solar panels cover nearly all of
+  it inside a white margin; two skylights over the wheels for watching the main. It stands on a
+  stainless frame on the helm benches (rising through the after edge into a grab rail), stainless
+  "ladder" legs on the coamings and two posts on the coachroof. The mainsheet traveller is on its
+  top under the boom end. Dimensions below.
 - **Sprayhood: an option, off by default** (Dufour lists one; YACHT prices it at €6,425). Grey
   canvas on three stainless bows with clear windows, folding forward from the hardtop's front
   edge over the companionway; it leaves the coachroof winches and clutches outside. Shown or
@@ -79,12 +83,17 @@ they are estimated from photos against the published beam and cockpit length:
 
 | | value |
 |---|---|
-| Length | 4.2 m (s 0.85 to 5.05 m, from just ahead of the wheels to the companionway) |
-| Width | 4.0 m aft, 3.56 m forward, a squarish plan with rounded corners |
-| Underside | 1.97 m over the cockpit sole (2.82 m above the waterline), rising 3 cm forward, 6 cm camber |
-| Roof | 7 cm thick; solar panels on top, about 2.97 m above the waterline |
-| Solar | 2 x 4 panels, about 7.0 m² |
-| Supports | two aft legs from the coaming at |t| 1.95 m; two stainless posts on the coachroof |
+| Length | 4.68 m (s 0.3 to 4.98 m, from just inside the transom to over the companionway) |
+| Plan | 2.34 m wide over the helm stations (to s 1.6), stepping out over 0.58 m to 3.42 m over the cockpit, the front corners cut back from s 3.95 to a 1.84 m front edge; outer corners rounded |
+| Underside | 1.97 m over the cockpit sole (2.82 m above the waterline), flat |
+| Roof | 9 cm thick; solar panels on top, about 2.93 m above the waterline |
+| Solar | panels over nearly the whole top inside a 10 cm margin, about 10 m² after the skylights and the traveller's strip |
+| Supports | a stainless frame on the helm benches at |t| 0.95 m; stainless ladder legs from the coamings to the corners of the wide part (s 2.55 m); two stainless posts on the coachroof |
+
+The plan is measured off Dufour's photo from straight above (Exterior-03), scaled by the 4.85 m
+beam; the side photo (the page's header) and the three-quarter view from the starboard quarter
+(Exterior-05) give the legs and the thickness. The earlier version had this the wrong way round:
+a near-rectangle, wider aft than forward.
 
 **Rig change for it**: the gooseneck is raised 0.3 m (2.98 to 3.28 m above the waterline, in
 `lines.js` and the simulator's `specs.js`), leaving about 0.25 m between the boom and the
@@ -97,6 +106,7 @@ about 2.6 m. The sprayhood would add about 1.5 m² head-on; it is not counted (i
 and is off by default).
 
 Sources:
+- Dufour Yachts, Dufour 48 page and its photos (hardtop from above, from the side and from the quarter): https://www.dufour-yachts.com/en/sailboats/dufour-48/
 - Dufour Yachts, "the Dufour 48 presented without its hardtop": https://www.dufour-yachts.com/en/breaking-news/le-dufour-48-la-nouveaute-2025-presentee-sans-son-hardtop
 - Yachting Monthly, "Dufour 48 review": https://www.yachtingmonthly.com/reviews/yacht-reviews/dufour-48-review-pushing-the-cruising-concept-to-the-extreme
 - YACHT, "Dufour 48 on test": https://www.yacht.de/en/yachts/cruising-yachts/dufour-48-cruising-boat-with-edges-and-plenty-of-space-on-test/

@@ -102,8 +102,11 @@ export const ROOF_HATCHES = [8.0, 10.7, 12.0];
 export const DECK_HATCHES = [14.25];
 export const STANCHIONS = [2.7, 5.1, 7.5, 9.9, 12.3, 14.0];
 
-/** Composite hardtop over the cockpit with solar panels (est; see ../dufour48/lines.js for the fields). */
-export const HARDTOP = { s0: 0.9, s1: 5.55, under: Y.cockpit + 1.97, half0: 2.18, half1: 1.92, leg: [2.13, 0.66], front: [1.55, 5.48], panels: [2, 4] };
+/** Composite hardtop over the cockpit with solar panels (est from Dufour's photos; see ../dufour48/lines.js for the fields). */
+export const HARDTOP = {
+  s0: 0.32, s1: 5.5, under: Y.cockpit + 1.97, aft: 1.14, wide: 1.86, nose: 1.0, notch: [1.75, 2.4], chamfer: 4.35,
+  legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96],
+};
 /** Folding sprayhood (an option, off by default). */
 export const SPRAYHOOD = { s: 7.15, half: 1.64, top: 0.95 };
 

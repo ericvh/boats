@@ -106,12 +106,18 @@ export const DECK_HATCHES = [12.95];
 export const STANCHIONS = [2.5, 4.7, 6.9, 9.1, 11.3];
 
 /**
- * Composite hardtop over the cockpit (est: Dufour's option, with 1,300 W of solar panels; no drawing published).
- * s0..s1: its aft and forward edges; under: underside on the centreline at the aft edge, 1.97 m over the cockpit
- * sole; half0/half1: half-widths aft and forward; leg: where each after leg stands on the deck, [|t|, s];
- * front: the stainless posts on the coachroof, [|t|, s]; panels: rows x columns of solar panels ahead of the traveller.
+ * Composite hardtop over the cockpit (est: Dufour's option, with 1,300 W of solar panels; no drawing published - the
+ * plan is measured off Dufour's photo from straight above, against the 4.85 m beam). s0..s1: its aft and forward
+ * edges; under: its underside, 1.97 m over the cockpit sole; aft / wide / nose: half-widths of the narrow part over
+ * the helm stations, of the full-width part over the cockpit, and of the short front edge; notch: where it steps
+ * out from the one to the other, s from..to; chamfer: where the slanted front corners begin; legAft: |t| of the
+ * stainless frame on the helm benches; mid, midKind: where the middle legs stand, and what they are;
+ * skylights: [s from, s to, |t| from, |t| to] of the two openings over the wheels.
  */
-export const HARDTOP = { s0: 0.85, s1: 5.05, under: Y.cockpit + 1.97, half0: 2.0, half1: 1.78, leg: [1.95, 0.62], front: [1.42, 4.98], panels: [2, 4] };
+export const HARDTOP = {
+  s0: 0.3, s1: 4.98, under: Y.cockpit + 1.97, aft: 1.17, wide: 1.71, nose: 0.92, notch: [1.6, 2.18], chamfer: 3.95,
+  legAft: 0.95, mid: 2.55, midKind: 'ladder', skylights: [1.45, 2.3, 0.4, 0.98],
+};
 /** Folding sprayhood (an option, off by default): where its foot crosses the coachroof, and its height there. */
 export const SPRAYHOOD = { s: 6.6, half: 1.5, top: 0.9 };
 

@@ -9,75 +9,143 @@ import { rb } from './parts.js';
 
 // ---------------------------------------------------------------- hardtop
 
-/** The hardtop's surfaces as functions, shared by the roof, the rig check and the sprayhood. */
+/**
+ * The hardtop's plan and heights, shared by the roof and the sprayhood. In plan it is narrow aft, over the helm
+ * stations, steps out at a raked notch ahead of the wheels to its full width over the cockpit, and has its front
+ * corners cut back at a slant to a short front edge over the companionway (Dufour's photos from above).
+ * half(s) is its half-width; outline(inset, a, b) its plan as a polygon, trimmed to a..b and shrunk by inset.
+ */
 export function hardtopShape(H) {
-  const T = H.L.HARDTOP, { s0, s1 } = T, len = s1 - s0, CAMBER = 0.06, RISE = 0.03, THICK = 0.07;
-  /** Half-width at s, with rounded corners (a superellipse in plan). */
-  const half = (s) => { const f = Math.min(1, Math.abs((s - (s0 + s1) / 2) / (len / 2))); return mix(T.half0, T.half1, (s - s0) / len) * Math.pow(1 - f ** 10, 1 / 10); };
-  const under = (s, t) => { const h = mix(T.half0, T.half1, (s - s0) / len); return T.under + RISE * (s - s0) / len + CAMBER * (1 - Math.min(1, (t / h) ** 2)); };
-  const top = (s, t) => under(s, t) + THICK;
-  return { T, s0, s1, half, under, top, THICK };
+  const T = H.L.HARDTOP, { s0, s1 } = T, THICK = 0.09, R = 0.22, D = 0.12;
+  const knots = [[s0, T.aft], [T.notch[0], T.aft], [T.notch[1], T.wide], [T.chamfer, T.wide], [s1, T.nose]];
+  const lin = (s) => {
+    for (let i = 1; i < knots.length; i++) if (s <= knots[i][0]) { const [a, ha] = knots[i - 1], [b, hb] = knots[i]; return mix(ha, hb, (s - a) / (b - a)); }
+    return T.nose;
+  };
+  // the three inner corners eased over ±D with a parabola, the four outer ones rounded to about R
+  const ease = (s) => {
+    for (const [k] of knots.slice(1, -1)) if (Math.abs(s - k) < D) {
+      const u = (s - k + D) / (2 * D), a = lin(k - D), m = lin(k), b = lin(k + D);
+      return (1 - u) ** 2 * a + 2 * u * (1 - u) * m + u * u * b;
+    }
+    return lin(s);
+  };
+  const half = (s) => {
+    if (s < s0 + R) return ease(s) - R + Math.sqrt(Math.max(0, R * R - (s0 + R - s) ** 2));
+    if (s > s1 - R) return ease(s) - R + Math.sqrt(Math.max(0, R * R - (s - s1 + R) ** 2));
+    return ease(s);
+  };
+  const ss = uniq([...range(s0, s1, 0.04), ...knots.map(([s]) => s)]);
+  const outline = (inset = 0, a = s0, b = s1) => {
+    const rows = uniq([a, b, ...ss.filter((s) => s > a && s < b)]);
+    return [...rows.map((s) => [half(s) - inset, s]), ...rows.slice().reverse().map((s) => [inset - half(s), s])];
+  };
+  const under = () => T.under, top = () => T.under + THICK;
+  return { T, s0, s1, ss, half, outline, under, top, THICK };
 }
 
+const rect = (t0, t1, a, b) => [[t0, a], [t1, a], [t1, b], [t0, b]];
+const area2 = (P) => Math.abs(P.reduce((x, [t, s], i) => { const [u, v] = P[(i + 1) % P.length]; return x + t * v - u * s; }, 0)) / 2;
+
 export function buildHardtop(K, M, C, H) {
-  const { L, S, Y, deckY, roofY } = H, R = hardtopShape(H), { T, s0, s1, half, under, top } = R, P = { ...M, winch: M.black };
-  // rows: dense at the rounded ends; columns: through the skylight edges
-  const ss = uniq([...range(s0, s0 + 0.3, 0.05), ...range(s0 + 0.3, s1 - 0.3, 0.2), ...range(s1 - 0.3, s1, 0.05), s0 + 0.35, s0 + 1.2]);
-  const qs = uniq([...range(-1, 1, 0.1), -0.78, -0.33, 0.33, 0.78]);
-  const sky = (i, j) => { const s = (ss[i] + ss[i + 1]) / 2, q = Math.abs((qs[j] + qs[j + 1]) / 2); return s > s0 + 0.35 && s < s0 + 1.2 && q > 0.33 && q < 0.78; };
-  const at = (f) => (s, q) => V(q * half(s), f(s, q * half(s)), s);
-  K.grid(ss.map((s) => qs.map((q) => at(top)(s, q))), M.gel, { face: [0, 1, 0], only: (i, j) => !sky(i, j) });
-  K.grid(ss.map((s) => qs.map((q) => at(under)(s, q))), M.liner, { face: [0, -1, 0], only: (i, j) => !sky(i, j) });
-  for (const sd of [-1, 1]) K.band(ss.map((s) => [sd * half(s), top(s, half(s)), s]), ss.map((s) => [sd * half(s), under(s, half(s)), s]), M.gel, { face: [sd, 0, 0] });
-  // the two skylights over the wheels, to watch the main: tinted acrylic in an aluminium frame, open below
-  const i0 = ss.indexOf(+(s0 + 0.35).toFixed(4)), i1 = ss.indexOf(+(s0 + 1.2).toFixed(4));
-  for (const sd of [-1, 1]) {
-    const qa = sd * 0.33, qb = sd * 0.78, rows = ss.slice(i0, i1 + 1);
-    for (const q of [qa, qb]) K.band(rows.map((s) => [q * half(s), top(s, q * half(s)), s]), rows.map((s) => [q * half(s), under(s, q * half(s)), s]), M.liner, { face: [-Math.sign(q - sd * 0.55), 0, 0] });
-    for (const s of [rows[0], rows[rows.length - 1]]) K.band([qa, (qa + qb) / 2, qb].map((q) => [q * half(s), top(s, q * half(s)), s]), [qa, (qa + qb) / 2, qb].map((q) => [q * half(s), under(s, q * half(s)), s]), M.liner, { face: [0, 0, s === rows[0] ? -1 : 1] });
-    K.grid(rows.map((s) => [qa, (qa + qb) / 2, qb].map((q) => V(q * half(s), top(s, q * half(s)) + 0.012, s))), M.hullGlass, { face: [0, 1, 0] });
-    const fr = (q, s) => [q * half(s), top(s, q * half(s)) + 0.006, s], a = rows[0] - 0.02, b = rows[rows.length - 1] + 0.02;
-    tube(K, [fr(qa * 0.94, a), fr(qb * 1.03, a), fr(qb * 1.03, b), fr(qa * 0.94, b)], 0.012, M.alu, { closed: true, seg: 4 });
-  }
-  // solar panels ahead of the skylights and the traveller: dark cells in thin aluminium frames, following the camber
-  const tr = L.RIG.main.clew[1] - 0.08, tw = S.track;
-  const [nr, nc] = T.panels, pa = Math.max(s0 + 1.55, tr + 0.16), pb = s1 - 0.2, gap = 0.04, rowL = (pb - pa - gap * (nr - 1)) / nr;
+  const { L, S, Y, roofY } = H, R = hardtopShape(H), { T, s0, s1, half, outline } = R, CP = L.COCKPIT;
+  const y0 = T.under, y1 = y0 + R.THICK, [ka, kb, ta, tb] = T.skylights, tr = L.RIG.main.clew[1] - 0.08;
+
+  // the moulded roof, open over the two skylights (over the wheels, to watch the main)
+  const lights = [-1, 1].map((sd) => rect(sd * ta, sd * tb, ka, kb));
+  K.prism(outline(), y0, y1, M.gel, { holes: lights });
+
+  // solar panels over nearly all of it, inside a white margin, either side of a strip for the traveller;
+  // the seams between the panels in silver
+  const m = 0.1, py = y1 + 0.012;
   let area = 0;
-  for (let r = 0; r < nr; r++) {
-    const a = pa + r * (rowL + gap), b = a + rowL, w = Math.min(half(a), half(b)) - 0.18, colW = (2 * w - gap * (nc - 1)) / nc;
-    for (let c = 0; c < nc; c++) {
-      const t0 = -w + c * (colW + gap), t1 = t0 + colW, ts = [t0, (t0 + t1) / 2, t1], sr = [a, (a + b) / 2, b];
-      K.grid(sr.map((s) => ts.map((t) => V(t, top(s, t) + 0.022, s))), M.solar, { face: [0, 1, 0] });
-      const e = (t, s) => [t, top(s, t) + 0.012, s];
-      for (const [p, q] of [[e(t0, a), e(t1, a)], [e(t1, a), e(t1, b)], [e(t1, b), e(t0, b)], [e(t0, b), e(t0, a)]]) bar(K, p, q, 0.025, 0.025, M.alu);
-      area += colW * rowL;
+  for (const [a, b] of [[s0 + m, tr - 0.13], [tr + 0.13, s1 - m]]) {
+    // (a hole may not cross the outline, or the triangulation fails: keep it 2 cm inside the margin)
+    const edge = Math.min(...range(ka - 0.04, kb + 0.04, 0.02).map((s) => half(s) - m - 0.02));
+    const poly = outline(m, a, b), holes = lights.filter((h) => h[0][1] >= a && h[2][1] <= b).map(([[t0, sa], [t1], , [, sb]]) => rect(t0 - Math.sign(t0) * 0.04, Math.sign(t1) * Math.min(edge, Math.abs(t1) + 0.04), sa - 0.04, sb + 0.04));
+    K.prism(poly, y1, py, M.solar, { holes });
+    area += area2(poly) - holes.reduce((x, h) => x + area2(h), 0);
+    const n = Math.max(1, Math.round((b - a) / 0.62)), rows = range(a, b, (b - a) / n).slice(1, -1);
+    for (const s of rows) {
+      const w = half(s) - m, cut = s > ka - 0.04 && s < kb + 0.04;
+      const spans = cut ? [[-w, -tb - 0.04], [-ta + 0.04, ta - 0.04], [tb + 0.04, w]] : [[-w, w]];
+      for (const [p, q] of spans) if (q - p > 0.05) bar(K, [p, py + 0.002, s], [q, py + 0.002, s], 0.022, 0.004, M.alu);
+    }
+    for (let j = -3; j <= 3; j++) {   // fore-and-aft seams, broken where they cross a skylight
+      const t = j * 0.56;
+      const inside = (s) => half(s) - m > Math.abs(t) + 0.03 && !(Math.abs(t) > ta - 0.06 && Math.abs(t) < tb + 0.06 && s > ka - 0.06 && s < kb + 0.06);
+      let run = [];
+      const flush = () => { if (run.length > 1) bar(K, [t, py + 0.002, run[0]], [t, py + 0.002, run[run.length - 1]], 0.022, 0.004, M.alu); run = []; };
+      for (const s of range(a, b, 0.04)) if (inside(s)) run.push(s); else flush();
+      flush();
     }
   }
+  // two small hatches forward, outboard, and the skylights: tinted acrylic set in the opening, an aluminium frame
+  for (const sd of [-1, 1]) {
+    const hs = T.chamfer - 0.7, ht = sd * (T.wide - 0.38);
+    rb(K, ht - 0.13, ht + 0.13, hs - 0.13, hs + 0.13, py - 0.004, py + 0.018, M.gel, 0.01);
+    rb(K, ht - 0.1, ht + 0.1, hs - 0.1, hs + 0.1, py + 0.018, py + 0.024, M.hullGlass, 0.004);
+    const t0 = sd * ta, t1 = sd * tb, g = y1 - 0.025;
+    K.quad([[t0, g, ka], [t1, g, ka], [t1, g, kb], [t0, g, kb]], M.hullGlass, { face: [0, 1, 0] });
+    K.quad([[t0, g, ka], [t1, g, ka], [t1, g, kb], [t0, g, kb]], M.hullGlass, { face: [0, -1, 0] });
+    const e = 0.03, fr = [[t0 - sd * e, py, ka - e], [t1 + sd * e, py, ka - e], [t1 + sd * e, py, kb + e], [t0 - sd * e, py, kb + e]];
+    tube(K, fr, 0.013, M.alu, { closed: true, seg: 4 });
+  }
+
   // mainsheet traveller across the top, under the end of the boom
-  for (const [ta, tb] of range(-tw, tw, tw / 3).slice(0, -1).map((t, i, a) => [t, a[i + 1] ?? tw])) bar(K, [ta, top(tr, ta) + 0.015, tr], [tb, top(tr, tb) + 0.015, tr], 0.045, 0.03, M.alu);
-  rb(K, -0.08, 0.08, tr - 0.06, tr + 0.06, top(tr, 0) + 0.03, top(tr, 0) + 0.07, M.black, 0.015);
+  const tw = S.track;
+  for (const [p, q] of range(-tw, tw, tw / 3).slice(0, -1).map((t, i, a) => [t, a[i + 1] ?? tw])) bar(K, [p, y1 + 0.015, tr], [q, y1 + 0.015, tr], 0.045, 0.03, M.alu);
+  rb(K, -0.08, 0.08, tr - 0.06, tr + 0.06, y1 + 0.03, y1 + 0.07, M.black, 0.015);
   if (!Kit.split) {   // the sheet, with the boom amidships (the simulator draws its own as the boom swings)
     const by = L.RIG.main.clew[0] - 0.12;
-    for (const d of [-0.03, 0.03]) K.rod([d, top(tr, 0) + 0.07, tr], [d, by, tr + 0.02], 0.005, M.rope);
+    for (const d of [-0.03, 0.03]) K.rod([d, y1 + 0.07, tr], [d, by, tr + 0.02], 0.005, M.rope);
     disc(K, [0, by - 0.06, tr + 0.02], 0.04, 0.06, M.black, [1, 0, 0], 10);
   }
-  // grab rails under the long edges, and downlights
+
+  // underneath: grab rails along the wide part, downlights, and an instrument pod over the companionway
+  const [n0, n1] = T.notch;
   for (const sd of [-1, 1]) {
-    const rs = range(s0 + 0.5, s1 - 0.5, 0.5), u = (s) => sd * (half(s) - 0.12);
-    tube(K, rs.map((s) => [u(s), under(s, half(s) - 0.12) - 0.06, s]), 0.014, M.steel, { seg: 6 });
-    for (const s of [rs[0], rs[rs.length - 1], rs[rs.length >> 1]]) K.rod([u(s), under(s, half(s) - 0.12) - 0.06, s], [u(s), under(s, half(s) - 0.12), s], 0.01, M.steel, { seg: 6 });
-    for (const s of [s0 + 2.0, s0 + 3.2]) roundLight(K, M, sd * 0.9, s, under(s, 0.9) - 0.001, 0.035);
+    const rs = range(n1 + 0.2, T.chamfer - 0.1, 0.4), u = sd * (T.wide - 0.22);
+    tube(K, rs.map((s) => [u, y0 - 0.06, s]), 0.014, M.steel, { seg: 6 });
+    for (const s of [rs[0], rs[rs.length - 1]]) K.rod([u, y0 - 0.06, s], [u, y0, s], 0.01, M.steel, { seg: 6 });
+    for (const s of [n0 - 0.5, n1 + 0.5, T.chamfer - 0.3]) roundLight(K, M, sd * 0.7, s, y0 - 0.001, 0.035);
   }
-  // after legs: tapering composite posts from the deck beside the helm seats; stainless posts forward on the coachroof
+  const ps = s1 - 0.62;
+  rb(K, -0.36, 0.36, ps, ps + 0.34, y0 - 0.13, y0 + 0.001, M.gel, 0.03);
+  K.quad([[-0.3, y0 - 0.115, ps - 0.002], [0.3, y0 - 0.115, ps - 0.002], [0.3, y0 - 0.02, ps - 0.002], [-0.3, y0 - 0.02, ps - 0.002]], M.black, { face: [0, 0, 1] });
+
+  // supports. Aft: a stainless frame on the helm benches either side of the walk-through, rising through the roof's
+  // after edge into a grab rail over it, with a crossbar underneath
+  const fs = s0 + 0.13, ft = T.legAft;
+  tube(K, [[-ft, Y.seat, fs], [-ft, y1 + 0.14, fs], [ft, y1 + 0.14, fs], [ft, Y.seat, fs]], 0.025, M.steel, { bend: 0.09, seg: 10 });
+  K.rod([-ft, y0 - 0.09, fs], [ft, y0 - 0.09, fs], 0.02, M.steel, { seg: 8 });
+  for (const sd of [-1, 1]) lathe(K, [sd * ft, Y.seat, fs], [[0.05, 0], [0.05, 0.01], [0.032, 0.03], [0.027, 0.06]], M.steel, 10);
+  // middle: from the coamings ahead of the primary winches to the corners of the wide part - a stainless
+  // "ladder" (two tubes and rungs) on the 48, a tapered composite blade on the 54
   for (const sd of [-1, 1]) {
-    const [lt, ls] = T.leg, foot = [sd * lt, deckY(ls, lt), ls], head = [sd * (lt - 0.06), under(s0 + 0.3, lt - 0.06) + 0.02, s0 + 0.3];
-    bar(K, foot, head, 0.1, 0.2, M.gel, 0.035, 2);
-    rb(K, sd * (lt - 0.08), sd * (lt + 0.08), ls - 0.14, ls + 0.14, foot[1] - 0.01, foot[1] + 0.03, M.gel, 0.012);
-    const [ft, fs] = T.front, y0 = roofY(fs, ft);
-    K.rod([sd * ft, y0, fs], [sd * ft, under(fs, ft) + 0.01, fs], 0.025, M.steel, { seg: 10 });
-    lathe(K, [sd * ft, y0, fs], [[0.05, 0], [0.05, 0.01], [0.03, 0.03], [0.026, 0.06]], M.steel, 10);
+    const sm = T.mid, foot = [sd * CP.coaming, Y.coaming, sm - 0.05], head = [sd * (T.wide - 0.14), y0 + 0.01, sm];
+    if (T.midKind === 'blade') {
+      bar(K, foot, head, 0.09, 0.3, M.gel, 0.035, 2);
+      rb(K, foot[0] - 0.08, foot[0] + 0.08, sm - 0.25, sm + 0.15, Y.coaming - 0.01, Y.coaming + 0.03, M.gel, 0.012);
+    } else {
+      for (const d of [-0.07, 0.07]) {
+        K.rod([foot[0], foot[1], foot[2] + d], [head[0], head[1], head[2] + d], 0.022, M.steel, { seg: 10 });
+        lathe(K, [foot[0], foot[1], foot[2] + d], [[0.045, 0], [0.045, 0.01], [0.028, 0.03], [0.024, 0.05]], M.steel, 10);
+      }
+      for (const f of [0.3, 0.55, 0.8]) {
+        const p = [mix(foot[0], head[0], f), mix(foot[1], head[1], f), mix(foot[2], head[2], f)];
+        K.rod([p[0], p[1], p[2] - 0.07], [p[0], p[1], p[2] + 0.07], 0.012, M.steel, { seg: 6 });
+      }
+    }
   }
-  void P; void Y;
+  // forward: stainless posts on the coachroof just ahead of its after face, under the slanted front corners
+  const fs2 = S.trunkAft + 0.12, ft2 = half(fs2) - 0.13;
+  for (const sd of [-1, 1]) {
+    const yb = roofY(fs2, ft2);
+    K.rod([sd * ft2, yb, fs2], [sd * ft2, y0 + 0.01, fs2], 0.025, M.steel, { seg: 10 });
+    lathe(K, [sd * ft2, yb, fs2], [[0.05, 0], [0.05, 0.01], [0.03, 0.03], [0.026, 0.06]], M.steel, 10);
+  }
+  void C;
   return { area };
 }
 

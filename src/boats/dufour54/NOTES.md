@@ -15,10 +15,14 @@ Felci Yacht Design (interior by Luca Ardizio), Dufour Yachts' flagship, unveiled
   saloon; two double aft cabins. The athwartships "peninsula" master bed is the other forecabin
   option, not modelled.
 - **Hardtop with solar panels, built in** (YACHT describes the optional arch carrying a large,
-  well-supported hardtop with solar on top): the Dufour 48's design scaled up, 4.65 m long
-  (s 0.9 to 5.55 m), 4.36 m wide aft and 3.84 m forward, its underside 1.97 m over the cockpit
-  sole, with two skylights and 2 x 4 solar panels (about 6.6 m², estimated). The mainsheet
-  traveller is on its top.
+  well-supported hardtop with solar on top): shaped as in Dufour's photos of the 54 - narrow aft
+  (2.28 m) over the helm stations, stepping out ahead of the wheels to 3.72 m over the cockpit,
+  the front corners cut back at a slant to a 2.0 m front edge; 5.18 m long (s 0.32 to 5.5 m), its
+  underside 1.97 m over the cockpit sole. Solar panels over nearly all of it, two skylights over
+  the wheels, the traveller on top. Aft it stands on a stainless frame on the helm benches that
+  rises into a grab rail over the after edge (the photo from astern), in the middle on tapered
+  white composite legs on the coamings (the side photo), forward on posts on the coachroof.
+  Sources: https://www.dufour-yachts.com/en/sailboats/dufour-54/ (header, astern and from-above photos).
 - **Sprayhood: an option, off by default**, as on the 48 (*Sprayhood* toggle).
 - Bathing platform folded down, with a swim ladder.
 
