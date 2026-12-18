@@ -108,3 +108,8 @@ https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-plenty-of-volume-a-subs
 ## Interior finishes (Dec 2026)
 - Shares the 48's new finishes (see ../dufour48/NOTES.md): smoked-oak sole, pale oak, white deckhead, grey worktops and
   upholstery. Ladder position unchanged. Headroom unchanged (no published figure found, YACHT's test gives none).
+- Second pass (Dec 2026): Dufour-54-Sailboat-Interior-01..13.jpg, D54-Classic-Master-scaled.png (galley to port, as
+  modelled), IMG-1-Dufour-54.jpg: the swim ladder is at the starboard end of the platform, so the 54 now has
+  `LADDER = { edge: 0.3 }` like the 48. Aft soles lowered 8 cm (aft cabins ~2.0 m at the doors, scaled from YACHT's 48
+  figures; no 54 figures published). Shares the 48's furniture changes (overhead lockers, sideboard, pouffes,
+  compression post, LED panels, window surrounds). Owner's bed 0.58 m over its sole.

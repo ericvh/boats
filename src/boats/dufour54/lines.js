@@ -34,9 +34,9 @@ export const WATERLINE = [0.65, 15.3];
 
 export const Y = {
   sole: -0.3,         // saloon sole: about 2.05 m under the deckhead
-  aftSole: -0.16,     // aft cabin and heads soles, a step up
+  aftSole: -0.24,     // aft cabin and heads soles, a step up (lowered 8 cm as on the 48, after YACHT's 48 figures)
   berth: 0.32,        // top of the aft-cabin mattresses
-  fwdBerth: 0.54,     // owner's island bed
+  fwdBerth: 0.5,      // owner's island bed, 0.58 m over its sole
   fwdSole: -0.08,     // owner's suite sole, raised where the hull narrows
   counter: 0.62,      // galley and vanity worktops
   cockpit: 0.9,       // cockpit sole
@@ -111,5 +111,8 @@ export const HARDTOP = {
  *  fields). Taller and squarer-fronted than the 48's, with a diagonal brace in each side (the header photo): its top
  *  bar stands about two-thirds of the way from the coachroof up to the hardtop, which the front struts land on. */
 export const WINDSCREEN = { s0: 3.0, halfAft: 1.86, top: 5.95, base: 6.36, half: 1.7, h0: 0.24, h: 0.8, arch: 0.07, bow: 0.12, round: 0.06, posts: [0.36], brace: true };
+
+/** Swim ladder at the starboard end of the bathing platform, as on the 48 (IMG-1-Dufour-54.jpg from astern). */
+export const LADDER = { edge: 0.3 };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };

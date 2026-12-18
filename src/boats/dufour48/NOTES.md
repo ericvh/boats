@@ -188,3 +188,24 @@ hardware), `interior.js`, `furnish.js` (furniture and fittings), `parts.js`, `ri
 - Headroom unchanged (about 2.0 m saloon sole to deckhead): YACHT, Yachting Monthly, Yachting World and SAIL tests give
   no figure in their text. Layout (galley to port etc.) not rebuilt: the photo shows the galley on the right looking
   forward, which may be the other galley option or a mirrored hull; still a doubt.
+
+## Interior pass from Dufour's photos and YACHT's plan (Dec 2026, second commit)
+- Sources: Dufour-48-Sailboat-Interior-01..13.jpg and the layout D48-3-cabines-cuisine-en-long-scaled.png
+  (dufour-yachts.com/wp-content/uploads/sites/4/2025/11/); YACHT's test layout with measured headroom
+  (media.delius-klasing.de/.../yacht/dufour48_61181c982ff7409775094fe72a57092b/, on the yacht.de test page).
+- **Galley side settled**: Dufour's plan of the 3-cabin long-galley version has the galley along the **port** side; photo
+  01 looks aft (the stairs are at the far end), so its galley on the right is port too. The model was right.
+- **YACHT's measured headroom** (read off a low-resolution image, ±2 cm): saloon 1.98-2.08 m, aft cabins 2.02-2.03 m
+  by the doors, heads 1.91-1.94 m, forward cabin 1.91-1.95 m. Aft berths 2.06 x 1.60/1.43 m, owner's bed 2.20 x 1.65 m.
+- Headroom before -> after: saloon 2.00 m (unchanged, inside YACHT's range); aft cabins and second head by the doors
+  1.87 -> 1.95 m (aftSole -0.12 -> -0.20); owner's suite 1.81 m unchanged. Lowering that sole would put the ensuite WC
+  and shower tray through the hull (tried); the 1.91-1.95 m figure is probably measured under the hatch.
+- Changed from the photos: white gloss overhead lockers with one lit oak niche over the galley, over the starboard
+  settee and along the owner's cabin (photos 01, 02, 05, 08); galley base fronts in oak; pale oak table; two pouffes
+  inboard of the table; port short settee replaced by a sideboard with smoked-oak drawers (plan, photo 02); white
+  grooved compression post instead of a steel pillar (photo 04); no deckhead grab rails (YACHT: there are none); long
+  recessed LED panels down each side of the saloon deckhead; white stair risers; mid-grey fabric hull lining (photo 08);
+  wide oak surrounds on the hull windows, no blinds (photo 10); island bed unchanged in height; the aft cabins' view
+  aft onto the trunk's after face is lined. New place: "Saloon, looking aft" (matches photo 01).
+- A vertex check of the interior against the hull shows only what was already there before (a WC cistern corner,
+  a shower tray edge and a settee backrest corner by 1-2 cm).

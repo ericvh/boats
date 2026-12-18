@@ -43,9 +43,11 @@ export function makeMats(L) {
     cushion: std(`${n}-cushion`, { map: tex(128, 0.18, 0.18, weave('#aaa7a2', 3)), roughness: 1 }),   // saloon upholstery: warm light grey, woven, cooler than the oak
     accent: std(`${n}-accent`, { map: tex(128, 0.18, 0.18, weave('#3f5d6b', 9)), roughness: 1 }),    // scatter cushions, blue
     accent2: std(`${n}-accent2`, { map: tex(128, 0.18, 0.18, weave('#c39a52', 12)), roughness: 1 }), // scatter cushions, ochre
+    lacquer: std(`${n}-white-lacquer`, { color: 0xf3f1ec, roughness: 0.18, metalness: 0 }),   // gloss white overhead lockers (photos 01, 02, 05)
+    niche: std(`${n}-niche`, { map: tex(512, 1.4, 1.4, veneer(512, '#e0a868', 29)), roughness: 0.5, emissive: 0x6a3a10, emissiveIntensity: 0.6 }),   // lit oak niche in the lockers
     worktop: std(`${n}-worktop`, { map: tex(256, 0.6, 0.6, stone('#d9d8d4', 31)), roughness: 0.25 }),   // light grey solid surface
     head: std(`${n}-deckhead`, { map: tex(128, 0.6, 0.6, panel('#f6f5f1', 44)), roughness: 0.8 }),   // white deckhead panels
-    hullLiner: std(`${n}-hull-liner`, { map: tex(128, 0.25, 0.25, weave('#dcd8d0', 51)), roughness: 0.95, side: THREE.DoubleSide }),   // fabric hull lining
+    hullLiner: std(`${n}-hull-liner`, { map: tex(128, 0.25, 0.25, weave('#8e8b86', 51)), roughness: 0.95, side: THREE.DoubleSide }),   // mid-grey fabric hull lining (photos 08, 10)
     navRed: std(`${n}-nav-red`, { color: 0xb3262b, roughness: 0.3, emissive: 0x400000 }),
     navGreen: std(`${n}-nav-green`, { color: 0x1f8a4c, roughness: 0.3, emissive: 0x003010 }),
   };

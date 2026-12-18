@@ -32,11 +32,11 @@ export const WATERLINE = [0.6, 13.8];
 // ---------------------------------------------------------------- the vertical stack (y above the waterline)
 
 export const Y = {
-  sole: -0.25,        // saloon sole: 2.0 m under the deckhead
-  aftSole: -0.12,     // aft cabin and heads soles, a step up
+  sole: -0.25,        // saloon sole: 2.0 m under the deckhead (YACHT measured 1.98-2.08 m in the saloon)
+  aftSole: -0.2,      // aft cabin and heads soles, a step up: 1.95-2.0 m by the doors (YACHT 2.02 m aft cabin, 1.91-1.94 m heads; was -0.12)
   berth: 0.33,        // top of the aft-cabin mattresses
-  fwdBerth: 0.52,     // owner's island bed
-  fwdSole: -0.05,     // owner's suite sole, raised where the hull narrows
+  fwdBerth: 0.52,     // owner's island bed, 0.57 m over its sole
+  fwdSole: -0.05,     // owner's suite sole, raised where the hull narrows: 1.81 m at the way in (YACHT 1.91-1.95 m; lower puts the WC and shower tray through the hull)
   counter: 0.66,      // galley and vanity worktops
   cockpit: 0.85,      // cockpit sole
   seat: 1.3,          // cockpit benches and helm seats
@@ -140,7 +140,7 @@ export const HARDTOP = {
 export const WINDSCREEN = { s0: 3.35, halfAft: 1.72, top: 5.3, base: 5.72, half: 1.56, h0: 0.12, h: 0.52, arch: 0.06, bow: 0.1, round: 0.14, posts: [0.42], brace: false };
 
 /** Swim ladder: its centre stands `edge` m in from the starboard end of the bathing platform (Yachting Monthly's photo
- *  from astern). Leave out (the 54) for a ladder 45% of the way out to starboard. */
+ *  from astern). Leave out for a ladder 45% of the way out to starboard. */
 export const LADDER = { edge: 0.3 };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x3d4247 };
