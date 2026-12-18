@@ -80,7 +80,7 @@ export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.68, aftLo
 /** Cabin trunk half-width. */
 export const TRUNK_HALF = [[5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
 /** Cockpit: bench fronts and coamings at |t|. */
-export const COCKPIT = { seatIn: 1.36, coaming: 1.95, helmGap: 0.65 };
+export const COCKPIT = { seatIn: 1.36, coaming: 1.95, walk: [1.0, 1.76], console: 'white' };
 
 // ---------------------------------------------------------------- rig (heights y, stations s)
 
@@ -108,7 +108,8 @@ export const HARDTOP = {
   legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96], front: 'fairing',
 };
 /** Black-framed glass windscreen across the front of the cockpit (an option, on by default; see ../dufour48/lines.js for the
- *  fields). Taller and squarer-fronted than the 48's, with a diagonal brace in each side (the header photo). */
-export const WINDSCREEN = { s0: 3.0, halfAft: 1.86, top: 5.95, base: 6.36, half: 1.7, h0: 0.14, h: 0.64, arch: 0.07, bow: 0.12, round: 0.06, posts: [0.36], brace: true };
+ *  fields). Taller and squarer-fronted than the 48's, with a diagonal brace in each side (the header photo): its top
+ *  bar stands about two-thirds of the way from the coachroof up to the hardtop, which the front struts land on. */
+export const WINDSCREEN = { s0: 3.0, halfAft: 1.86, top: 5.95, base: 6.36, half: 1.7, h0: 0.24, h: 0.8, arch: 0.07, bow: 0.12, round: 0.06, posts: [0.36], brace: true };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };
