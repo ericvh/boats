@@ -17,7 +17,7 @@ const SWATCHES = {
   duvet: ['#eeeae2', 1], throw: ['#5a6673', 1], navy: ['#2c3a52', 1], sand: ['#cdb894', 1], rust: ['#a95a40', 1], welt: ['#5d5f63', 0.9], weltLight: ['#a9a59f', 1],
   rope: ['#e6e2d6', 0.9], ropeBlue: ['#2f4f8a', 0.9], ropeRed: ['#a3312e', 0.9], clutch: ['#202224', 0.5], tube: ['#5a5f66', 0.8], tubeFloor: ['#3d4146', 0.9],
   glassDark: ['#1d2a1c', 0.1], paper: ['#efe9dc', 0.95], book1: ['#31506a', 0.8], book2: ['#a8473a', 0.8], book3: ['#cbb894', 0.8], green: ['#58724a', 0.95],
-  canvas: ['#3d4450', 0.92], canvasLight: ['#8b9095', 0.9], screen: ['#0b0d0f', 0.1], bezel: ['#1b1d20', 0.4, 0.3],
+  canvas: ['#77746f', 0.92], canvasLight: ['#b3afa8', 0.9], screen: ['#0b0d0f', 0.1], bezel: ['#1b1d20', 0.4, 0.3],
 };
 
 /** Drawn pictures: x, y, width, height in the atlas, roughness, how to draw it, glow. */
