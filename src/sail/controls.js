@@ -110,16 +110,27 @@ export function rows(page, app) {
   if (page === 'look') {
     const L = app.look, s = L.s, put = (k) => go(() => L.set(k)), swatch = (label, list, key) => ({ label, items: list.map(([text, v]) => ({ text, on: s[key] === v, act: put({ [key]: v }) })) });
     const logos = ['None', ...L.logos], rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
-    const names = ['', app.model.spec.short, 'Wanderer', 'Seabird', 'Halcyon'];
+    const names = ['', app.model.spec.short, 'Wanderer', 'Seabird', 'Halcyon'], mine = [...L.designs(), ...L.shared].filter((d) => d.boat === b.id).slice(-7);
+    const place = (what, shown) => {
+      if (!shown) return [];
+      const at = s[what + 'At'], Name = what === 'name' ? 'Name' : 'Logo', nudge = (df, dv, dk) => go(() => L.nudge(what, df, dv, dk));
+      return [
+        { label: `${Name}: ${L.armed === what ? 'click or pinch the hull where it goes' : at ? 'where you put it' : 'finds a clear spot, off the windows'}`, items: [{ text: '◀ Aft', act: nudge(-0.02, 0, 1) }, { text: 'Forward ▶', act: nudge(0.02, 0, 1) }, { text: 'Up', act: nudge(0, 0.08, 1) }, { text: 'Down', act: nudge(0, -0.08, 1) }] },
+        { label: '', items: [{ text: 'Smaller', act: nudge(0, 0, 1 / 1.15) }, { text: 'Larger', act: nudge(0, 0, 1.15) }, { text: 'Point at the hull', on: L.armed === what, act: go(() => L.arm(what)) }, { text: 'Find a clear spot', on: !at, act: go(() => L.auto(what)) }] },
+      ];
+    };
     return [
       swatch('Topsides', HULLS, 'hull'), swatch('Boot top and cove stripes', STRIPES, 'stripe'), swatch('Antifouling', BOTTOMS, 'bottom'),
       { label: `Name on the hull: ${s.name || 'none'}`, items: names.map((n) => ({ text: n || 'None', on: s.name === n, act: put({ name: n }) })) },
       ...rowsOf(logos, 5).map((r, i) => ({ label: i ? '' : 'Logo', items: r.map((n) => ({ text: n, on: (s.logo || 'None') === n, act: put({ logo: n === 'None' ? null : n }) })) })),
       { label: 'Logo on', items: [['The hull', 'hull'], ['The mainsail', 'main'], ['Both', 'both']].map(([text, v]) => ({ text, on: s.logoOn === v, act: put({ logoOn: v }) })) },
+      ...place('name', s.name), ...place('logo', s.logo && s.logoOn !== 'main'),
       { label: `Sail cloth. ${CLOTHS[s.cloth].lift > 0.95 ? `A racing cloth: keeps its shape, ${Math.round((CLOTHS[s.cloth].lift / 0.95 - 1) * 100)}% more lift` : 'Cruising cloth'}`, items: Object.entries(CLOTHS).map(([k, C]) => ({ text: C.name, on: s.cloth === k, act: put({ cloth: k }) })) },
       { label: 'Weight of cloth: light cloth flutters more when it luffs', items: [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']].map(([text, v]) => ({ text, on: s.weight === v, act: put({ weight: v }) })) },
       { label: 'Window in the headsail', items: [['None', false], ['Window', true]].map(([text, v]) => ({ text, on: s.window === v, act: put({ window: v }) })) },
       { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
+      ...rowsOf([...mine.map((d) => ({ text: d.name.slice(0, 18), act: go(() => L.use(d)) })), { text: 'Save this look', act: go(() => L.saveDesign().then((d) => { L.said = `Saved as “${d.name}”.`; app.changed(); }, (e) => { L.said = `Not saved: ${e.message}`; app.changed(); })) }], 4)
+        .map((r, i) => ({ label: i ? '' : L.said || `Designs for this boat${mine.length ? '' : ': none saved yet'}`, items: r })),
     ];
   }
   if (page === 'boat') {

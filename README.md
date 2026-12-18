@@ -127,6 +127,21 @@ git repository (`github.com/owner/repo/tree/main/logos`) holding a `library.json
 like `{ "images": [{ "name": "Club burgee", "url": "burgee.png" }] }`. Each boat
 keeps her own look in this browser.
 
+Left to themselves, the name and logo find a clear spot near their usual places
+(the name aft, the logo forward), off the hull windows, portlights and anything
+else set into the topsides. They shrink if no spot is big enough, and they sit
+in the same place on both sides when the boat allows it. Each has buttons to move
+it aft, forward, up or down, to make it smaller or larger, and *Point at the hull*:
+click or pinch the topsides where it should go. *Find a clear spot* hands it back.
+
+A look can be kept as a **design**. *Save this look* keeps it in this browser
+under a name; the desktop page also lists every design, for any boat, to use
+(changing boat if need be), download as a `.boat.json` file to share, or forget,
+and opens such a file. A library can share designs too: add
+`"designs": [{ "name": "Club colours", "boat": "dufour48", "url": "club.boat.json" }]`
+to its `library.json`. A logo from a library or your own picture goes inside the
+design file, so it travels with it.
+
 The racing cloths keep their shape better: laminate gives 3% more lift than
 Dacron, carbon 5%. Light cloth flutters more when it luffs; that is all the
 weight changes.

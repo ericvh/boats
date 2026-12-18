@@ -92,6 +92,8 @@ async function load(id) {
   app.ready = true; say(''); await app.look.load(); app.changed(); return true;
 }
 
+app.load = load;   // a design made for another boat changes boat (look.js)
+
 /** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */
 function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n || 2; b.setCrew({ n, kg: settings.crewKg, at: settings.crewAt }); }
 app.seatCrew = seatCrew;
