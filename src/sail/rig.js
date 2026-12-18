@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { settings } from '../settings.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -136,7 +137,15 @@ export class Rig {
 
     // telltales: wool on the luff of the headsail, on both sides, and on the shrouds near eye level
     this.wool = { lee: new THREE.MeshBasicMaterial({ color: 0x1f9d55, side: THREE.DoubleSide }), wind: new THREE.MeshBasicMaterial({ color: 0xd8342b, side: THREE.DoubleSide }) };
-    this.tales = [0.14, 0.3, 0.5, 0.7].flatMap((v) => ['wind', 'lee'].map((which) => ({ v, which, mesh: this._yarn(this.wool[which]), ph: Math.random() * 9 })));
+    this.wool.leech = new THREE.MeshBasicMaterial({ color: 0xf0a020, side: THREE.DoubleSide });
+    const pair = (set, sail, vs) => vs.flatMap((v) => ['wind', 'lee'].map((which) => ({ set, sail, v, which, mesh: this._yarn(this.wool[which]), ph: Math.random() * 9 })));
+    const leech = (set, sail, vs) => vs.map((v) => ({ set, sail, v, which: 'leech', mesh: this._yarn(this.wool.leech), ph: Math.random() * 9 }));
+    this.tales = [
+      ...pair('headLuff', 'head', [0.14, 0.3, 0.5, 0.7]),           // wool a hand's breadth back from the luff, both sides
+      ...leech('headLeech', 'head', [0.25, 0.5, 0.75]),            // ribbons on the leech: streaming aft or curled behind the sail
+      ...pair('mainLuff', 'main', [0.3, 0.55, 0.8]),
+      ...leech('mainLeech', 'main', [0.2, 0.4, 0.6, 0.82]),        // at the batten ends; the top one is the one to watch
+    ];
     const shroud = F.shroud ? [F.shroud] : spec.mono ? [[0.93, 2.3, 4.4]] : [[spec.hull.c * 1.12, spec.hull.deck + 2.1, M.neck[1] - 1.7]];
     this.yarns = [-1, 1].map((sd) => ({ at: new THREE.Vector3(sd * shroud[0][0], shroud[0][1], -shroud[0][2]), mesh: this._yarn(this.wool.wind), ph: sd }));
 
@@ -174,7 +183,8 @@ export class Rig {
   }
   /** Lay a yarn from a point along a direction, hanging and flapping as told. */
   _blow(mesh, from, dir, len, limp, flap, t) {
-    const P = mesh.geometry.attributes.position, n = P.count / 2, w = 0.006; let x = from.x, y = from.y, z = from.z;
+    const big = { normal: 1, large: 2.2, huge: 4 }[settings.taleSize] || 1; len *= Math.sqrt(big);
+    const P = mesh.geometry.attributes.position, n = P.count / 2, w = 0.006 * big; let x = from.x, y = from.y, z = from.z;
     for (let i = 0; i < n; i++) {
       P.setXYZ(i * 2, x, y + w, z); P.setXYZ(i * 2 + 1, x, y - w, z);
       const k = len / (n - 1), wob = flap * Math.sin(t * 16 + i * 1.1) * (i / n);
@@ -213,15 +223,28 @@ export class Rig {
     });
 
     // ---- telltales
+    const on = new Set(settings.tales);
     for (const w of this.tales) {
-      w.mesh.visible = set >= 0 && boat.unfurled > 0.5; if (!w.mesh.visible) continue;
-      const sail = this.heads[set], j = Math.round(w.v * sail.nv) * (sail.nu + 1) + 2, P = sail.geometry.attributes.position, N = sail.geometry.attributes.normal;
-      _a.fromBufferAttribute(P, j); _b.fromBufferAttribute(N, j); if (_b.x * js.side < 0) _b.negate();
+      const head = w.sail === 'head', sail = head ? this.heads[set] : this.main, st = head ? js : ms;
+      w.mesh.visible = on.has(w.set) && (head ? set >= 0 && boat.unfurled > 0.5 : this.main.mesh.visible && up * keep > w.v + 0.05); if (!w.mesh.visible) continue;
+      const v = head ? w.v : w.v / Math.max(0.05, up * keep), row = Math.min(sail.nv, Math.round(v * sail.nv)) * (sail.nu + 1), P = sail.geometry.attributes.position, N = sail.geometry.attributes.normal;
+      const calm = clamp(1.4 - (st.aws ?? 5) / 2.5, 0, 0.9), len = S.mono ? 0.16 : 0.3;
+      if (w.which === 'leech') {
+        // off the leech: streams straight aft while the flow leaves the sail cleanly; when the leech is too closed (sheeted too hard,
+        // too little twist) or the sail is stalled, the upper ones curl round behind it to leeward; when luffing they flap
+        const j = row + sail.nu; _a.fromBufferAttribute(P, j); _d.copy(_a).sub(_b.fromBufferAttribute(P, j - 2)).normalize(); _b.fromBufferAttribute(N, j); if (_b.x * st.side < 0) _b.negate();
+        const twist = boat.shape?.[head ? 'jib' : 'main'].twist ?? 0, closed = clamp((w.v - 0.35) * Math.max(0, 5 - twist) / 6, 0, 0.8), stall = clamp(st.stall * 2 + closed, 0, 1);
+        _d.addScaledVector(_b, 1.6 * stall).normalize();
+        this._blow(w.mesh, _a, _d, len * 1.3, Math.max(calm, stall * 0.5), 0.05 + clamp(st.luff * 1.4, 0, 1) * 0.8 + stall * 0.25, this.clock + w.ph);
+        continue;
+      }
+      const j = row + 2; _a.fromBufferAttribute(P, j); _b.fromBufferAttribute(N, j); if (_b.x * st.side < 0) _b.negate();
       _d.fromBufferAttribute(P, j + 4).sub(_a).normalize();
       const out = w.which === 'lee' ? 1 : -1; _a.addScaledVector(_b, 0.02 * out); _d.addScaledVector(_b, 0.06 * out).normalize();
-      const trouble = w.which === 'lee' ? clamp(js.stall * 2.2, 0, 1) : clamp(js.luff * 1.6, 0, 1), calm = clamp(1.4 - (js.aws ?? 5) / 2.5, 0, 0.9);
-      this._blow(w.mesh, _a, _d, S.mono ? 0.16 : 0.3, Math.max(calm, trouble * 0.45), 0.06 + trouble * 0.9, this.clock + w.ph);
+      const trouble = w.which === 'lee' ? clamp(st.stall * 2.2, 0, 1) : clamp(st.luff * 1.6, 0, 1);
+      this._blow(w.mesh, _a, _d, len, Math.max(calm, trouble * 0.45), 0.06 + trouble * 0.9, this.clock + w.ph);
     }
+    for (const y of this.yarns) y.mesh.visible = on.has('shrouds');
     const awa = (boat.out.awa || 0) * DEG, V = boat.out.aws || 0; _d.set(-Math.sin(awa), 0, Math.cos(awa));
     const dir = _d.clone(); for (const y of this.yarns) this._blow(y.mesh, y.at, dir, S.mono ? 0.22 : 0.4, clamp(1.1 - V / 9, 0, 0.95), clamp(V / 60, 0.03, 0.35), this.clock + y.ph);
     this.vane.rotation.y = -awa;

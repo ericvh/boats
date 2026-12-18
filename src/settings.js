@@ -8,7 +8,11 @@ const DEFAULTS = {
   crew: 0,             // people aboard in the simulator; 0 = what each boat's published figures count
   crewKg: 80,          // their average weight, kg
   crewAt: 'windward',  // where they sit: windward, hike, middle, leeward, below
+  tales: ['headLuff', 'mainLeech', 'shrouds'],   // which telltales the simulator shows (TALES)
+  taleSize: 'normal',  // normal, large (easier to see in a headset), huge
 };
+/** The sets of telltales on offer. */
+export const TALES = [['headLuff', 'Headsail luff'], ['headLeech', 'Headsail leech'], ['mainLuff', 'Main luff'], ['mainLeech', 'Main leech'], ['shrouds', 'Shrouds']];
 
 export const HEIGHT = { min: 1.2, max: 2.1 };
 const EYES_BELOW_TOP = 0.11;   // eyes to the top of the head, metres
@@ -26,6 +30,8 @@ const clean = {
   fitHeadset: (v) => v === true,
   crew: (v) => (Number.isFinite(v) ? Math.round(Math.min(12, Math.max(0, v))) : DEFAULTS.crew),
   crewKg: (v) => (Number.isFinite(v) ? Math.round(Math.min(150, Math.max(30, v))) : DEFAULTS.crewKg),
+  tales: (v) => (Array.isArray(v) ? TALES.map(([k]) => k).filter((k) => v.includes(k)) : DEFAULTS.tales),
+  taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
 };
 

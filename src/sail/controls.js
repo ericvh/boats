@@ -2,7 +2,7 @@
 // A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force.
 
 import { REEFS, wrap } from './boat.js';
-import { settings, changeSettings, heightText } from '../settings.js';
+import { settings, changeSettings, heightText, TALES } from '../settings.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
@@ -110,6 +110,8 @@ export function rows(page, app) {
       : [{ text: 'In a headset too', on: settings.fitHeadset, act: go(() => changeSettings({ fitHeadset: !settings.fitHeadset })) }])] },
     { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
+    { label: 'Telltales: red and green wool on the luffs, orange ribbons on the leeches', items: TALES.map(([k, text]) => ({ text, on: settings.tales.includes(k), act: go(() => changeSettings({ tales: settings.tales.includes(k) ? settings.tales.filter((x) => x !== k) : [...settings.tales, k] })) })) },
+    { label: 'Telltale size', items: [['Normal', 'normal'], ['Large', 'large'], ['Huge', 'huge']].map(([text, v]) => ({ text, on: settings.taleSize === v, act: go(() => changeSettings({ taleSize: v })) })) },
     { label: 'Extra instrument panel at the helm, in VR', items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.hud.podOn === on, act: go(() => { app.hud.pod = on; }) })) },
     { label: 'When I let go of the helm', items: [{ text: 'Pilot takes over', on: crew.mate, act: go(() => { crew.mate = true; }) }, { text: 'Wheel stays put', on: !crew.mate, act: go(() => { crew.mate = false; }) }] },
     { label: 'View', items: [{ text: 'Turn left', act: go(() => P.turn(-30)) }, { text: 'Turn right', act: go(() => P.turn(30)) }, { text: 'Sound', on: app.sound.on, act: go(() => app.sound.toggle()) }, { text: 'Start again', act: go(() => app.restart()) }] },

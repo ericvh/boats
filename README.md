@@ -109,6 +109,15 @@ laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
 Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
 and Shift does the opposite.
 
+### Telltales
+
+Wool on the luffs (red to windward, green to leeward) and orange ribbons on the
+leeches show how the air leaves each sail. Leech ribbons stream straight aft
+while the flow is clean; when the main is sheeted too hard, or has too little
+twist, the top ones curl round behind the sail to leeward. *View → Telltales*
+picks which sets are shown (headsail luff, headsail leech, main luff, main
+leech, shrouds) and their size: *Large* or *Huge* are easier to see in a headset.
+
 ### Crew
 
 The menu's *Boat* page sets who is aboard: how many (1 to 8), their average
