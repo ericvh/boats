@@ -5,13 +5,17 @@
 The standard owner's three-cabin boat: **3 cabins, 2 heads**. The owner's suite is forward,
 with its head to starboard and a separate shower to port; two double cabins aft, under the
 cockpit, share a head on the starboard side aft. The galley runs along the port side of the
-saloon; the chart table and an L settee round the saloon table are to starboard. Rig: the
+saloon, with a short settee aft of it; to starboard a settee runs along the hull round the saloon
+table, and the chart table faces forward against the owner's bulkhead, with its instrument panel on
+the bulkhead (SAIL). Outside: the arch over the companionway carrying the mainsheet, the bimini rigged
+aft of it and the sprayhood folded on it; twin teak cockpit tables with folding leaves; the bathing
+platform lowered (folded up in the simulator) with the garage open and a jet tender inside. Rig: the
 standard in-mast furling mast (24.0 m air draft) with a self-tacking jib. Keel: the standard deep
 cast-iron fin with a bulb (2.50 m).
 
 Not modelled: the 3-cabin / 3-head plan (a third head aft to port, which shortens the galley),
 the crew cabin that can replace the forward sail locker, the shoal keel (1.85 to 1.95 m), the
-performance (classic) rig, the bimini and hardtop, the tender garage's inside.
+performance (classic) rig, the optional hardtop, the twin rudders (one is modelled; Yachting World mentions two).
 
 ## Sources
 
@@ -34,6 +38,16 @@ performance (classic) rig, the bimini and hardtop, the tender garage's inside.
 | Berths | owner's island berth 1.60 m wide at the shoulders; aft doubles over 2 m by 1.40 m | YACHT |
 | Cockpit | twin wheels, two tables that drop electrically, straight path from the companionway to the transom, mainsheet arch over the companionway | Cruising World, Murray Yacht Sales |
 
+For the detail pass (fit-out and deck gear) three boat tests were read: Yachting World (the arch
+carries the mainsheet and a large sprayhood, a bimini over the cockpit, twin tables that lower to
+sunbeds, a liferaft locker in the cockpit sole, a high bulwark, a push-button bathing platform and a
+garage for a 2.4 m tender; light-oak or walnut Alpi joinery, soft-close drawers, a teak seat in the
+owner's shower), Cruising World (a trio of long horizontal hull windows each side, "no hull chines",
+a double-ended mainsheet on the arch with the bimini aft of it and the dodger forward, a large
+bulwark, the running rigging led under the deck, four sun pads) and SAIL (a C-shaped galley with tall
+fiddles, flush doors, overhead grab rails). They disagree on which side the galley and the chart
+table are; the existing arrangement (galley to port) was kept.
+
 The builder's own pages (beneteau.com) refused automated fetches, so no builder drawing was
 traced. Published reviews disagree slightly on the draft (2.49 or 2.50 m) and on the shoal draft
 (1.85 or 1.95 m).
@@ -48,10 +62,12 @@ out right, and checked by eye against published photographs (reviews and dealers
   of the water. The canoe body displaces 15.2 m3 against about 15.6 m3 wanted (16.6 t, less the keel);
   the physics scales the sections to float her on her marks.
 - **Heights**: cockpit sole 0.95 m above the waterline, sheer 1.38 m aft to 1.76 m at the stem,
-  coachroof crown 2.18 m, saloon sole -0.05 m (about 2.15 m headroom under the coachroof), owner's
-  cabin sole +0.12 m.
+  coachroof crown 2.18 m, saloon sole -0.05 m (about 2.15 m headroom under the coachroof), aft cabins'
+  sole -0.30 m (a step down from the lobby, `SOLEA`), owner's cabin sole +0.12 m.
 - **Stations**: cockpit and coachroof aft face at 5.4 m from the transom, companionway 1.0 m long,
-  aft cabins from 1.5 m to 7.0 m (berths under the cockpit sole, about 0.5 m clear above the mattress),
+  aft cabins from 1.5 m to 7.0 m (berths under the cockpit sole: with the cabin sole stepped down the
+  mattress top is at 0.18 m, about 0.71 m below the cockpit's underside and 1.13 m below the bench,
+  where the deckhead steps up under the cockpit seats and the side deck),
   saloon 7.0 to 10.25 m, owner's suite 10.25 to 13.9 m, sail locker forward. Mast at 10.0 m.
 - **Rig**: mast position, spreaders, boom height (3.35 m) and the sail corners are placed so the
   published sail areas fit the published air draft.
@@ -59,13 +75,27 @@ out right, and checked by eye against published photographs (reviews and dealers
   transom, 1.4 m aft of the mast) was placed so that she carries a little weather helm close-hauled
   in the simulator (`tests/physics.test.js`).
 - **Colours**: white gelcoat, grey non-skid, teak cockpit sole; walnut joinery (the standard wood,
-  Cruising World), white lacquer partitions, pale oak sole.
+  Cruising World), white lacquer partitions, pale oak sole, oatmeal upholstery with navy and striped
+  scatter cushions.
+- **Detail** (sizes from photographs, by eye): three long hull ports each side in dark surrounds
+  (blinds and rails inside, curtains in the cabins); a gelcoat bulwark with an aluminium cap; clutches,
+  roof winches and turning blocks at the mast foot, Flemish-coiled tails, cleats, genoa tracks and
+  cars, a windlass and anchor, navigation lights; helm consoles with plotters, the throttle to
+  starboard; overhead lockers with LED strips along both sides of the saloon, flush fronts with
+  recessed pulls, downlights; a galley with a double sink, a gimballed three-burner hob, oven, fridge
+  drawers and tall fiddles; settees with seat and back cushions; hung doors (shown open); mattresses
+  with duvets and pillows on every berth, upholstered headboards and reading lights; heads with a
+  vessel basin, mirror, WC, and a shower with a glass screen (the owner's in its own stall, with a teak
+  seat).
 
 ## Built with
 
 `shape.js` (hull and cabin shape from the numbers), `hull.js`, `deck.js`, `interior.js`, `rig.js`,
 `mats.js`, `assemble.js` build both this boat and the Oceanis Yacht 60 (`src/boats/beneteau60`),
 which supplies its own `lines.js`. `L.plan` picks the interior arrangement.
+
+`hullcheck.js` is a development check, run from the browser console, that no vertex of the model
+lies outside the hull skin (both boats pass with none).
 
 Simulator parts: `boom`, `mainStow` (mainsheet and topping lift; the mainsail itself rolls into the
 mast), `jibStow` (the self-tacking jib rolled on the forestay), `wheel` (starboard) and `wheel2`
@@ -74,9 +104,11 @@ marked as displays.
 
 ## Known shortcomings
 
-- The aft cabins' berths lie under the cockpit with little room above them; real boats have more,
-  and the real aft cabins' arrangement was not checked against a plan.
+- The aft cabins' arrangement was not checked against a plan; about 0.7 m over the mattress at the
+  foot (1.1 m at the head, under the bench) is a guess at what the real boat gives.
 - Hull windows and coachroof glazing are placed from photographs by eye.
-- No doors are hung; doorways are open.
-- The head compartments are simplified (basin, toilet, mirror, shower), and there are no
-  overhead lockers in the saloon.
+- Doors are hung but fixed open; cabinet doors and drawers are fronts only.
+- The owner's berth is 1.80 m long between the head compartment and the forward bulkhead; the
+  real one is longer.
+- No hull chine (Cruising World says there is none, though photographs show a crease aft).
+- Mirrors are plain dark panels; nothing reflects.

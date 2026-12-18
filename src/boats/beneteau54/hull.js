@@ -1,12 +1,16 @@
-// Hull skin, toe rail, transom, hull windows, keel and bulb, rudder, bowsprit.
+// Hull skin, bulwark, transom with the tender garage and the swim platform, hull windows, keel and
+// bulb, rudder, bowsprit.
 
+import { Kit } from '../../kit.js';
 import { range, uniq, mix } from './shape.js';
 import { V, plate, sheet, blob, spar, turned } from './util.js';
+import { tube, slab, rr, lathe } from '../aura51/fittings.js';
 
 export function buildHull(K, M, C, L) {
   const H = L.hull;
-  const winYs = uniq(L.hullWin.flatMap((w) => [w[2], w[3]]));
-  const st = uniq([...range(0, H - 0.7, 0.25), ...range(H - 0.7, H - 0.015, 0.07), ...L.hullWin.flatMap((w) => [w[0], w[1]])]);
+  const MG = 0.035;   // the dark surround that makes the hull ports read as long slots
+  const winYs = uniq(L.hullWin.flatMap((w) => [w[2] - MG, w[2], w[3], w[3] + MG]));
+  const st = uniq([...range(0, H - 0.7, 0.25), ...range(H - 0.7, H - 0.015, 0.07), ...L.hullWin.flatMap((w) => [w[0] - MG * 1.6, w[0], w[1], w[1] + MG * 1.6])]);
   const G = [0, 0.015, 0.05, 0.12, 0.24, 0.42, 0.65, 1];   // keel to the boot top: dense near the keel
   const rowsAt = (s) => {
     const k = L.keel(s), h = L.sheer(s), b = Math.min(k, 0.0);
@@ -22,29 +26,33 @@ export function buildHull(K, M, C, L) {
     if (y < 0.06) return M.antifoul;
     if (y < 0.12 || (y > h - 0.13 && y < h - 0.07)) return C.stripe;
     if (L.hullWin.some(([s0, s1, y0, y1]) => s > s0 && s < s1 && y > y0 && y < y1)) return M.hullGlass;
+    if (L.hullWin.some(([s0, s1, y0, y1]) => s > s0 - MG * 1.6 && s < s1 + MG * 1.6 && y > y0 - MG && y < y1 + MG)) return C.stripe;
     return M.gel;
   };
   for (const mat of [M.antifoul, C.stripe, M.gel, M.hullGlass]) K.grid(P, mat, { flip: false, only: (i, j) => finish(i, j) === mat });
 
-  // low aluminium toe rail along the deck edge
-  const rs = uniq([...range(0.02, H - 0.5, 0.3), ...range(H - 0.5, H - 0.03, 0.08)]);
+  // bulwark along the deck edge (CRUISING WORLD: "a large bulwark"), gelcoat with an aluminium capping
+  const rs = uniq([...range(0.02, H - 0.5, 0.3), ...range(H - 0.5, H - 0.03, 0.08)]), BW = 0.1;
   for (const sd of [-1, 1]) {
-    const e = (s, d) => sd * Math.max(0.01, L.Do(s) - 0.02 - d);
-    const o = rs.map((s) => [e(s, 0), L.sheer(s), s]), oT = rs.map((s) => [e(s, 0), L.sheer(s) + 0.045, s]);
-    const iT = rs.map((s) => [e(s, 0.035), L.sheer(s) + 0.045, s]), i0 = rs.map((s) => [e(s, 0.035), L.deckY(s, L.Do(s) - 0.055), s]);
-    K.band(o, oT, M.alu, { face: [sd, 0, 0] });
-    K.band(oT, iT, M.alu, { face: [0, 1, 0] });
-    K.band(iT, i0, M.alu, { face: [-sd, 0, 0] });
+    const e = (s, d) => sd * Math.max(0.01, L.Do(s) - 0.02 - d), up = (s) => L.sheer(s) + BW * Math.min(1, (H - 0.03 - s) / 0.6);
+    const o = rs.map((s) => [e(s, 0), L.sheer(s), s]), oT = rs.map((s) => [e(s, 0), up(s), s]);
+    const iT = rs.map((s) => [e(s, 0.035), up(s), s]), i0 = rs.map((s) => [e(s, 0.035), L.deckY(s, L.Do(s) - 0.055), s]);
+    K.band(o, oT, M.gel, { face: [sd, 0, 0] });
+    K.band(iT, i0, M.gel, { face: [-sd, 0, 0] });
+    K.band(oT.map(([t, y, s]) => [t + sd * 0.004, y, s]), oT.map(([t, y, s]) => [t + sd * 0.004, y + 0.012, s]), M.alu, { face: [sd, 0, 0] });
+    K.band(oT.map(([t, y, s]) => [t + sd * 0.004, y + 0.012, s]), iT.map(([t, y, s]) => [t - sd * 0.004, y + 0.012, s]), M.alu, { face: [0, 1, 0] });
+    K.band(iT.map(([t, y, s]) => [t - sd * 0.004, y + 0.012, s]), iT.map(([t, y, s]) => [t - sd * 0.004, y, s]), M.alu, { face: [-sd, 0, 0] });
   }
 
-  // transom: the hull section, cut down across the cockpit to the cockpit sole (the swim platform folds up into it)
+  // transom: the hull section, cut down across the cockpit to the cockpit sole, with the tender garage's door below
   const R = range(L.keel(0) + 0.001, L.sheer(0), 0.06).map((y) => [L.hb(0, y) + 0.002, y]);
-  const W = L.WCP;
-  sheet(K, 0, [...R, [W, L.sheer(0)], [W, L.CP], [-W, L.CP], [-W, L.sheer(0)], ...R.slice().reverse().map(([t, y]) => [-t, y])], M.gel, -1);
-  // the platform's teak face, folded up, and its hinge line
-  K.quad([[-0.9, 0.42, -0.012], [0.9, 0.42, -0.012], [0.9, L.CP - 0.02, -0.012], [-0.9, L.CP - 0.02, -0.012]], M.teak, { face: [0, 0, 1] });
-  K.box(-0.95, 0.95, -0.03, 0.0, 0.38, 0.42, M.steel);
-
+  const W = L.WCP, gw = 0.95, gy0 = 0.44, gy1 = L.CP - 0.05;
+  sheet(K, 0, [...R, [W, L.sheer(0)], [W, L.CP], [-W, L.CP], [-W, L.sheer(0)], ...R.slice().reverse().map(([t, y]) => [-t, y])], M.gel, -1, { holes: [[[-gw, gy0], [gw, gy0], [gw, gy1], [-gw, gy1]]] });
+  // In the walkthrough the platform is lowered on its rams and the garage is open; under sail (Kit.split) it is folded up, closing the garage.
+  if (Kit.split) {
+    K.quad([[-gw - 0.05, gy0 - 0.02, -0.012], [gw + 0.05, gy0 - 0.02, -0.012], [gw + 0.05, L.CP - 0.02, -0.012], [-gw - 0.05, L.CP - 0.02, -0.012]], M.teak, { face: [0, 0, 1] });
+    K.box(-gw, gw, -0.03, 0.0, gy0 - 0.06, gy0 - 0.02, M.steel);
+  } else platform(K, M, C, L, gw, gy0, gy1);
   // fin keel with a bulb (deep keel)
   const kc = L.keelFin;
   plate(K, [[kc.root[0], L.keel(kc.root[0]) + 0.1], [kc.root[1], L.keel(kc.root[1]) + 0.1], [kc.tip[1], kc.y], [kc.tip[0], kc.y]], -0.075, 0.075, M.antifoul);
@@ -65,4 +73,33 @@ export function buildHull(K, M, C, L) {
   K.box(-0.05, 0.05, H - 0.1, L.sprit - 0.05, L.sheer(H) - 0.08, L.sheer(H) - 0.0, M.steel);
   turned(K, [-0.06, L.sheer(H) - 0.06, L.sprit - 0.25], [[0.05, 0], [0.05, 0.12]], M.black, { dir: [1, 0, 0], seg: 12 });
   K.box(-0.02, 0.02, L.sprit - 0.08, L.sprit + 0.02, L.sheer(H) + 0.04, L.sheer(H) + 0.14, M.steel);   // tack fitting
+}
+
+/** Swim platform lowered from the transom, and the tender garage behind it with a jet tender inside. */
+function platform(K, M, C, L, gw, gy0, gy1) {
+  const P = C, y = gy0 - 0.04, d = 1.05, w = Math.min(L.hb(0, y) - 0.08, 1.95);
+  K.box(-w, w, -d, 0, y - 0.07, y - 0.002, M.gel);
+  K.box(-w, w, -d, 0, y - 0.002, y, M.teak, { walk: true });
+  K.box(-gw, gw, -0.04, 0.0, y - 0.06, y - 0.01, M.steel);                                  // hinge
+  for (const sd of [-1, 1]) K.rod([sd * (gw - 0.1), y - 0.06, -0.55], [sd * (gw - 0.1), gy0 - 0.06, -0.01], 0.025, M.steel, { seg: 8 });   // rams
+  // swim ladder folded down from the after edge, its steps in the water
+  for (const t of [-0.17, 0.17]) K.rod([t + 0.9, y, -d + 0.03], [t + 0.9, y - 0.75, -d - 0.02], 0.012, M.steel, { seg: 6 });
+  for (let k = 1; k <= 3; k++) K.box(0.73, 1.07, -d + 0.03 - k * 0.018, -d + 0.07 - k * 0.018, y - k * 0.22, y - k * 0.22 + 0.025, M.steel);
+  // the garage: a white box under the cockpit sole, out to the aft cabins' bulkhead
+  const g1 = L.AFT - 0.05, gi = gw + 0.32;
+  K.quad([[-gi, gy0, 0], [gi, gy0, 0], [gi, gy0, g1], [-gi, gy0, g1]], M.gel, { face: [0, 1, 0] });
+  K.quad([[-gi, gy1, 0], [gi, gy1, 0], [gi, gy1, g1], [-gi, gy1, g1]], M.gel, { face: [0, -1, 0] });
+  K.quad([[-gi, gy0, g1], [gi, gy0, g1], [gi, gy1, g1], [-gi, gy1, g1]], M.gel, { face: [0, 0, 1] });
+  for (const sd of [-1, 1]) {
+    K.quad([[sd * gi, gy0, 0], [sd * gi, gy0, g1], [sd * gi, gy1, g1], [sd * gi, gy1, 0]], M.gel, { face: [-sd, 0, 0] });
+    K.quad([[sd * gw, gy0, 0.004], [sd * gi, gy0, 0.004], [sd * gi, gy1, 0.004], [sd * gw, gy1, 0.004]], M.gel, { face: [0, 0, -1] });
+  }
+  K.box(-0.2, 0.2, g1 - 0.02, g1, gy1 - 0.03, gy1 - 0.01, P.led);
+  // jet tender lying athwartships: grey tubes round a white hull, the seat and the engine hood
+  const tl = Math.min(gi - 0.06, 1.25), ts0 = 0.12, ts1 = Math.min(g1 - 0.08, 1.3), r = Math.min(0.17, (gy1 - gy0) / 2 - 0.04), yc = gy0 + 0.06 + r;
+  tube(K, rr(-tl + r, tl - r, ts0 + r, ts1 - r, Math.min(0.35, (ts1 - ts0) / 2 - r - 0.01), 4).map(([t, s]) => [t, yc, s]), r, P.tube, { closed: true, seg: 10 });
+  slab(K, rr(-tl + 0.1, tl - 0.1, ts0 + 0.1, ts1 - 0.1, 0.25, 3), gy0 + 0.02, yc - 0.02, M.gel, 0.03);
+  slab(K, rr(-tl + 2 * r, tl - 2 * r, ts0 + 2 * r - 0.04, ts1 - 2 * r + 0.04, 0.12, 3), yc - 0.02, yc, P.tubeFloor, 0.01);
+  K.rbox(0.0, 0.45, ts0 + 0.32, ts1 - 0.32, yc, yc + r + 0.02, P.tube, 0.05);
+  K.rbox(-0.65, -0.25, ts0 + 0.3, ts1 - 0.3, yc, yc + r - 0.02, M.gel, 0.05);
 }

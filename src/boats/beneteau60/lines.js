@@ -44,12 +44,12 @@ export const L = makeLines({
   roofHatches: [[7.6, 8.2, -0.32, 0.32], [9.4, 10.0, -0.32, 0.32], [7.6, 8.1, 0.9, 1.3], [7.6, 8.1, -1.3, -0.9], [12.1, 12.6, -0.3, 0.3]],
   jibTrack: { s: 11.8, w: 0.9 },
   stanchions: [1.8, 4.0, 6.2, 8.4, 10.6, 12.8, 14.9],
-  hullWin: [[7.8, 11.3, 1.02, 1.2], [13.4, 15.0, 1.1, 1.26]],
+  hullWin: [[7.8, 11.3, 1.02, 1.2], [14.4, 15.75, 1.14, 1.27]],   // the forward pair in the owner's cabin, beside the berth
   // ---- interior
-  SOLE: -0.05, SOLE2: 0.12,
+  SOLE: -0.05, SOLE2: 0.12, SOLEA: -0.3,
   AFT: 1.6, S1: 7.7, lobby: 0.52, steps: 5,
   G0: 11.55,         // aft end of the galley
-  BOWN: 12.95, BFORE: 16.05,
+  BOWN: 12.95, BFORE: 16.45,   // forward bulkhead: far enough forward for a 1.85 m island berth past the owner's head
   aftDoor: { port: [0.95, 1.6] },   // door from the port aft cabin into its head
   // ---- rig
   mast: { s: 11.0, top: 24.5 }, GN: 3.55, boomEnd: 3.6,
