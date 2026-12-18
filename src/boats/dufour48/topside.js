@@ -124,7 +124,7 @@ export function buildHardtop(K, M, C, H) {
   for (const sd of [-1, 1]) {
     const sm = T.mid, foot = [sd * CP.coaming, Y.coaming, sm - 0.05], head = [sd * (T.wide - 0.14), y0 + 0.01, sm];
     if (T.midKind === 'blade') {
-      bar(K, foot, head, 0.09, 0.3, M.gel, 0.035, 2);
+      bar(K, foot, head, 0.12, 0.42, M.gel, 0.04, 2);
       rb(K, foot[0] - 0.08, foot[0] + 0.08, sm - 0.25, sm + 0.15, Y.coaming - 0.01, Y.coaming + 0.03, M.gel, 0.012);
     } else {
       for (const d of [-0.07, 0.07]) {
@@ -138,16 +138,14 @@ export function buildHardtop(K, M, C, H) {
     }
   }
   // forward, from the slanted front corners down onto the coachroof beside the windscreen (Dufour's photos): on the
-  // 54 a white composite fairing raked forward, landing on the windscreen's side rail, with a black post in the
-  // plane of the side glass under it to the coachroof; on the 48 a raked stainless tube each side, its foot on the
+  // 54 a white composite strut raked down and forward from the roof's front corner onto the windscreen's top bar; on the 48 a raked stainless tube each side, its foot on the
   // coachroof inside the windscreen's corner, outboard of the clutches
   const W = screenShape(H);
   for (const sd of [-1, 1]) {
-    if (T.front === 'fairing') {
-      const sh = s1 - 0.55, sp = W.top - 0.14, tp = W.tSide(sp), P = [sd * tp, W.rail(sp) + 0.07, sp], head = [sd * (half(sh) - 0.13), y0 + 0.01, sh];
-      bar(K, P, head, 0.08, 0.34, M.gel, 0.03, 2);
-      K.rod([sd * tp, W.foot(sp), sp], P, 0.022, M.black, { seg: 8 });
-      rb(K, sd * tp - 0.04, sd * tp + 0.04, sp - 0.06, sp + 0.06, W.foot(sp) - 0.02, W.foot(sp) + 0.02, M.black, 0.01);
+    if (T.front === 'fairing') {   // from the front corner of the roof, landing on the windscreen's top bar
+      const sh = s1 - 0.12, sp = W.top - 0.1, tp = W.tSide(sp), P = [sd * (tp - 0.06), W.rail(sp) + 0.03, sp], head = [sd * (half(sh) - 0.16), y0 + 0.02, sh];
+      bar(K, P, head, 0.1, 0.3, M.gel, 0.035, 2);
+      rb(K, P[0] - 0.08, P[0] + 0.08, sp - 0.16, sp + 0.12, P[1] - 0.04, P[1], M.black, 0.01);   // its shoe on the frame
     } else {
       const sh = s1 - 0.3, sf = Math.min(s1 + 0.5, W.top - 0.12), tf = W.tSide(sf) - 0.2;
       const head = [sd * (half(sh) - 0.1), y0 + 0.01, sh], foot = [sd * tf, roofY(sf, tf), sf];

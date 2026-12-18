@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { V, range, uniq } from './shape.js';
-import { tube } from '../aura51/fittings.js';
+import { tube, bar } from '../aura51/fittings.js';
 import { rb } from './parts.js';
 
 export function buildDeck(K, M, C, H) {
@@ -20,17 +20,26 @@ export function buildDeck(K, M, C, H) {
   // anchor locker lid
   K.box(-0.32, 0.32, end - 1.15, end - 0.5, deckY(end - 0.8, 0) - 0.01, deckY(end - 0.8, 0) + 0.006, M.gel);
 
-  // ---------------------------------------------------------------- helm seats across the stern, cockpit sole
-  const [h0, h1] = S.helmSeat, g = CP.helmGap;
+  // ---------------------------------------------------------------- the stern: a raised lounge block in the middle,
+  // a walk-through each side (under the wheels) down the steps to the platform, the quarters outboard of them
+  const [, h1] = S.helmSeat, [gi, go] = CP.walk, st = 0.3;
+  const yTop = (s, t) => deckY(s, t);
+  const ss = range(0.02, h1, 0.15);
+  K.band(ss.map((s) => [-gi, yTop(s, gi), s]), ss.map((s) => [gi, yTop(s, gi), s]), M.teak, { ...walk, ...up });   // lounge block top
+  K.rbox(-gi + 0.05, gi - 0.05, 0.1, h1 - 0.06, yTop(0.5, gi), yTop(0.5, gi) + 0.08, M.cushionOut, 0.03);
+  K.sheet(h1, [[-gi, Y.cockpit], [gi, Y.cockpit], [gi, yTop(h1, gi)], [-gi, yTop(h1, gi)]], M.gel2);   // its front
   for (const sd of [-1, 1]) {
-    const ss = range(0.02, h1, 0.15);
-    K.band(ss.map((s) => [sd * g, deckY(s, g), s]), ss.map((s) => [sd * edge(s), deckY(s, edge(s)), s]), M.teak, { ...walk, ...up });
-    K.quad([[sd * g, Y.cockpit, 0.0], [sd * g, Y.cockpit, h1], [sd * g, deckY(h1, g), h1], [sd * g, deckY(0, g), 0.0]], M.gel2);         // inner end
-    K.sheet(h1, [[sd * g, Y.cockpit], [sd * coam, Y.cockpit], [sd * coam, deckY(h1, coam)], [sd * g, deckY(h1, g)]], M.gel2);           // front
+    K.band(ss.map((s) => [sd * go, deckY(s, go), s]), ss.map((s) => [sd * edge(s), deckY(s, edge(s)), s]), M.teak, { ...walk, ...up });   // quarter
+    for (const t of [gi, go]) K.quad([[sd * t, Y.cockpit - 0.3, 0.0], [sd * t, Y.cockpit - 0.3, h1], [sd * t, deckY(h1, t), h1], [sd * t, deckY(0, t), 0.0]], M.gel2);   // walk-through walls
+    K.sheet(h1, [[sd * go, Y.cockpit], [sd * coam, Y.cockpit], [sd * coam, deckY(h1, coam)], [sd * go, deckY(h1, go)]], M.gel2);       // quarter front
+    // the walk-through's sole, and its top step just inside the transom (the lower one is outside it: hull.js)
+    const ys = Y.cockpit - (Y.cockpit - Y.platform) / 3;
+    K.quad([[sd * gi, Y.cockpit, st], [sd * go, Y.cockpit, st], [sd * go, Y.cockpit, h1], [sd * gi, Y.cockpit, h1]], M.teak, { ...walk, face: [0, 1, 0] });
+    K.box(sd * gi, sd * go, 0.0, st, ys - 0.04, ys, M.teak, walk);
+    K.sheet(st, [[sd * gi, ys], [sd * go, ys], [sd * go, Y.cockpit], [sd * gi, Y.cockpit]], M.gel2);   // riser
   }
-  void h0;
   const sole = (t, s0, s1) => K.quad([[-t, Y.cockpit, s0], [t, Y.cockpit, s0], [t, Y.cockpit, s1], [-t, Y.cockpit, s1]], M.teak, { ...walk, ...up });
-  sole(g, 0.0, h1); sole(coam, h1, S.seats[0]); sole(CP.seatIn, S.seats[0], ta);
+  sole(coam, h1, S.seats[0]); sole(CP.seatIn, S.seats[0], ta);
 
   // benches, backrests (coamings) and their teak caps
   for (const sd of [-1, 1]) {
@@ -68,12 +77,22 @@ export function buildDeck(K, M, C, H) {
   tube(K, [[-0.19, yt - 0.02, t0 + 0.04], [-0.19, yt + 0.25, t0 + 0.04], [0.19, yt + 0.25, t0 + 0.04], [0.19, yt - 0.02, t0 + 0.04]], 0.014, M.steel, { bend: 0.06, seg: 6 });
   void tw;
 
-  // ---------------------------------------------------------------- twin wheels on pedestals, instruments
+  // ---------------------------------------------------------------- twin wheels, each on a raked black pedestal under
+  // a moulded console (Dufour's photos from astern and the quarter): the console a wide box, its top sloped toward the
+  // helmsman with the chartplotter or instruments let into it, the engine controls on its outboard side
+  const cons = CP.console === 'white' ? M.gel : M.black;
   for (const [i, sd] of [[0, -1], [1, 1]]) {
-    const t = sd * S.wheelT, r = S.wheelR, at = [t, Y.cockpit + r + 0.13, S.wheel], tilt = 0.2;
-    K.rod([t, Y.cockpit, S.wheel + 0.22], [t, at[1] + 0.12, S.wheel + 0.2], 0.075, M.gel, { seg: 14 });
-    rb(K, t - 0.16, t + 0.16, S.wheel + 0.1, S.wheel + 0.34, at[1] + 0.1, at[1] + 0.3, M.gel, 0.04);
-    K.quad([[t - 0.13, at[1] + 0.14, S.wheel + 0.096], [t + 0.13, at[1] + 0.14, S.wheel + 0.096], [t + 0.13, at[1] + 0.28, S.wheel + 0.096], [t - 0.13, at[1] + 0.28, S.wheel + 0.096]], M.black, { face: [0, 0, 1], screen: i ? 'chart' : 'data' });
+    const t = sd * S.wheelT, r = S.wheelR, at = [t, Y.cockpit + r + 0.13, S.wheel], tilt = 0.2, w = S.wheel;
+    bar(K, [t, Y.cockpit, w + 0.5], [t, at[1] + 0.1, w + 0.2], 0.2, 0.14, M.black, 0.04, 2);   // pedestal, raked aft
+    rb(K, t - 0.2, t + 0.2, w + 0.4, w + 0.62, Y.cockpit, Y.cockpit + 0.03, M.black, 0.01);   // its foot
+    rb(K, t - 0.27, t + 0.27, w + 0.14, w + 0.44, at[1] + 0.06, at[1] + 0.26, cons, 0.04);   // console
+    const sc = [[t - 0.22, at[1] + 0.27, w + 0.16], [t + 0.22, at[1] + 0.27, w + 0.16], [t + 0.22, at[1] + 0.37, w + 0.39], [t - 0.22, at[1] + 0.37, w + 0.39]];
+    rb(K, t - 0.27, t + 0.27, w + 0.4, w + 0.5, at[1] + 0.2, at[1] + 0.42, cons, 0.03);   // the hood over the screen
+    K.quad(sc, M.black, { face: [0, 0.9, 0.45], screen: i ? 'chart' : 'data' });
+    if (sd > 0) {   // engine controls: a throttle lever on the outboard side of the starboard console
+      rb(K, t + 0.27, t + 0.33, w + 0.2, w + 0.36, at[1] + 0.08, at[1] + 0.22, M.black, 0.01);
+      K.rod([t + 0.31, at[1] + 0.18, w + 0.28], [t + 0.36, at[1] + 0.3, w + 0.22], 0.012, M.steel, { seg: 6 });
+    }
     K.as(i ? 'wheel2' : 'wheel', () => {
       const rim = new THREE.TorusGeometry(r, 0.022, 8, 48).rotateX(tilt).translate(t, at[1], -at[2]);
       K.add(rim, C.leather);

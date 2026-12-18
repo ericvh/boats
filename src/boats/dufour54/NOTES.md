@@ -91,3 +91,16 @@ No builder plans were traced. The model is the Dufour 48's, built by the same co
 
 Source for the hardtop: YACHT, "Dufour 54: plenty of volume":
 https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-plenty-of-volume-a-substantial-boat-and-plenty-of-variety/
+
+## Stern, helm consoles, windscreen-to-hardtop (Dec 2026, from Dufour's photos)
+- Stern (IMG-1-Dufour-54.jpg from astern; Dufour-48-Sailboat-Exterior-05.jpg): a raised lounge block with a cushion
+  across the middle of the stern (|t| < COCKPIT.walk[0] = 1.0; the hardtop's aft frame stands on its corners), and a
+  walk-through each side under the wheel (COCKPIT.walk: 48 1.0–1.62, 54 1.0–1.76, est) down to the platform: a step
+  outside the transom and one just inside it, three equal risers from the platform to the sole. Grab handles either
+  side of each walk-through; shower and stern light on the block's after face. Previously one central walk-through.
+- Helm consoles: each wheel on a raked black pedestal under a wide moulded console (white on the 54, black on the
+  48 – COCKPIT.console) with its top sloped toward the helmsman holding the display, a hood forward, throttle on the
+  starboard console's outboard side. Sizes est (console about 0.54 m wide).
+- 54 only (Header-Desktop-Dufour-54-1.jpg): windscreen taller (h 0.64 → 0.8, h0 0.14 → 0.24) so its arched top
+  bar stands about two-thirds of the way to the hardtop; the front struts now run from the roof's front corners down
+  and forward onto the top bar (the black post under them dropped); the mid blades are wider (0.42 m) and near upright.

@@ -80,8 +80,13 @@ export const IN = { galley: 1.5, locker: 1.95, settee: 1.35, vanity: 1.55, aftLo
 
 /** Cabin trunk half-width. */
 export const TRUNK_HALF = [[4.6, 1.64], [7, 1.64], [9, 1.57], [10.5, 1.38], [11.55, 1.08], [12.3, 0.72]];
-/** Cockpit: bench fronts and coamings at |t|. */
-export const COCKPIT = { seatIn: 1.25, coaming: 1.8, helmGap: 0.6 };
+/**
+ * Cockpit: bench fronts and coamings at |t|. walk: |t| from..to of the two walk-throughs aft, one each side down
+ * the stern steps to the platform, either side of a raised lounge block across the middle of the stern (the
+ * hardtop's aft frame stands on its corners) and inboard of the quarters (Dufour's photos from astern).
+ * console: colour of the moulded instrument console in front of each wheel.
+ */
+export const COCKPIT = { seatIn: 1.25, coaming: 1.8, walk: [1.0, 1.62], console: 'black' };
 
 // ---------------------------------------------------------------- rig (heights y, stations s)
 
