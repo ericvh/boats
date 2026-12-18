@@ -6,10 +6,13 @@ import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { goVR } from '../xrui.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
+import { KINDS } from '../feedback.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+/** Pages shown now: Report only with the developer setting on. */
+export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
@@ -95,6 +98,13 @@ export function rows(page, app) {
       pick('Deck floodlight', [['Off', false], ['On', true]], (v) => L.flood === v, (v) => { L.flood = v; }),
       pick('Screens at night', [['Normal', false], ['Red', true]], (v) => L.red === v, (v) => { L.red = v; }),
       { label: 'Fog signal: one long and two short blasts under sail, one long under power', items: [{ text: 'Sound it', act: go(() => app.sound.horn(b.hoisted > 0.1 || b.unfurled > 0.1)) }] },
+    ];
+  }
+  if (page === 'report') {
+    const F = app.feedback;
+    return [
+      { label: F.text || 'Design feedback: mark a spot on the boat, then say what is wrong. It is filed as a GitHub issue, or kept for the desktop panel.', items: [{ text: F.armed ? 'Now click or pinch the spot…' : 'Mark a spot', on: F.armed, act: go(() => F.arm()) }, { text: 'Cancel', act: go(() => F.cancel()) }] },
+      ...[KINDS.slice(0, 4), KINDS.slice(4)].map((r, i) => ({ label: i ? '' : F.spot ? 'What is wrong there?' : '', items: r.map(([id, text]) => ({ text, act: go(() => F.spot && F.send(id, document.getElementById('fb-note')?.value?.trim() || '')) })) })),
     ];
   }
   if (page === 'look') {

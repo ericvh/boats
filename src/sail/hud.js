@@ -1,7 +1,8 @@
 // Instruments, the in-headset menu and the desktop panel.
 
 import * as THREE from 'three';
-import { PAGES, rows } from './controls.js';
+import { PAGES, rows, pagesNow } from './controls.js';
+import { mountFeedback } from '../feedback.js';
 import { mountLook } from './look.js';
 import { polarSpeed } from './crew.js';
 import { wrap } from './boat.js';
@@ -107,7 +108,7 @@ export class Hud {
       if (this.buttons.length === this.hoverAt) { rr(g, x - 3, y - 3, w + 6, h + 6, 22); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
       this.buttons.push({ x, y, w, h, act });
     };
-    const nt = PAGES.length, tw = (W - 80 - nt * 10) / (nt + 1); PAGES.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false));
+    const P = pagesNow(), nt = P.length, tw = (W - 80 - nt * 10) / (nt + 1); P.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
     const room = H - 150 - 36, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = 146;
     list.forEach((r, i) => {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.label, 44, y + 22); } y += labelled[i];
@@ -117,7 +118,9 @@ export class Hud {
   }
 
   _panel() {
-    for (const b of this.dom.tabs.children) b.classList.toggle('on', b.dataset.page === this.page);
+    const shown = new Set(pagesNow().map(([id]) => id)); if (!shown.has(this.page)) this.page = 'sail';
+    for (const b of this.dom.tabs.children) { b.classList.toggle('on', b.dataset.page === this.page); b.hidden = !shown.has(b.dataset.page); }
+    const rep = document.getElementById('report'); if (rep) { (this.feedbackBox ||= mountFeedback(rep, this.app.feedback))(); rep.hidden = this.page !== 'report' || !this.app.feedback.on; }
     const look = document.getElementById('look'); if (look) { look.hidden = this.page !== 'look'; if (!look.hidden) (this.lookFields ||= mountLook(look, this.app))(); }
     const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key) return;
     const focus = document.activeElement?.dataset?.at; this.key = key;

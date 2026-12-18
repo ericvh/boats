@@ -105,6 +105,7 @@ export class Player {
     el.addEventListener('pointerup', (e) => {
       const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR) return;
       const r = el.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.app.camera);
+      if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
       const screen = this.mode === 'deck' && this.app.screens.raycast(this.ray); if (screen) return screen.act?.();
       const hit = this._floorHit(this.ray, 200); if (!hit) return;
       const look = this.mode === 'chase' ? 0 : null; this.mode = 'deck'; this._stand(hit.x, hit.y, hit.z, look); this.app.changed();
@@ -230,7 +231,8 @@ export class Player {
   _lift(src, frame) {
     if (this.grab?.src === src) { this._release(); this.aims.delete(src); return; }
     const held = src.targetRayMode === 'transient-pointer' ? this.aims.get(src) : this._aim(src, frame), a = held || this._aim(src, frame); a.down = false;
-    if (a.kind === 'ui') a.act?.(); else if (a.kind === 'floor') { this._stand(a.local.x, a.local.y, a.local.z, null); this.app.changed(); }
+    if (a.kind !== 'ui' && this.app.feedback?.armed) { this.ray.set(a.origin, a.dir); this.app.feedback.pick(this.ray); }
+    else if (a.kind === 'ui') a.act?.(); else if (a.kind === 'floor') { this._stand(a.local.x, a.local.y, a.local.z, null); this.app.changed(); }
     this.aims.delete(src);
   }
 

@@ -292,6 +292,7 @@ export class Navigator {
       const r = el.getBoundingClientRect();
       this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
       // from outside, clicking another boat selects it
+      if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
       const other = this.mode === 'orbit' && this.app.fleet.neighbourAt(this.ray);
       if (other) { this.app.selectBoat(other.id); return; }
       const hit = this.floorHit(this.ray, 200);
@@ -427,7 +428,8 @@ export class Navigator {
     const a = this.aims.get(src);
     if (!a) return;
     a.down = false;
-    if (a.kind === 'ui') this.app.panel.click(a.ui);
+    if (a.kind !== 'ui' && this.app.feedback?.armed) { this.ray.set(a.origin, a.dir); this.app.feedback.pick(this.ray); }
+    else if (a.kind === 'ui') this.app.panel.click(a.ui);
     else if (a.kind === 'floor') { this.place = null; this.standAt(a.local.x, a.local.y, a.local.z, null); }
     if (src.targetRayMode === 'transient-pointer') this.aims.delete(src);
     a.kind = null;

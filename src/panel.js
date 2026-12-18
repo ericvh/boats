@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { settings, heightText, changeSettings } from './settings.js';
 import { goVR } from './xrui.js';
+import { KINDS } from './feedback.js';
 
 const W = 1024, H = 1290, PANEL_W = 0.56;            // canvas px, panel width in metres
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -68,9 +69,9 @@ export class Panel {
     g.fillStyle = 'rgba(16,22,28,0.9)'; g.fill();
     g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.22)'; g.stroke();
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = `700 54px ${FONT}`; g.fillText(this.app.boat.spec.short, 56, 82);
+    { const room = (settings.developer ? 330 : 524) - 56 - 16; let size = 54; do g.font = `700 ${size}px ${FONT}`; while (g.measureText(this.app.boat.spec.short).width > room && --size > 26); g.fillText(this.app.boat.spec.short, 56, 82); }
     g.font = `400 30px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.fillText(this.note || { places: 'Pinch a floor to move there; stand over a seat or berth to sit or lie', boats: 'Choose a boat', settings: 'Settings' }[this.page], 56, 134);
+    g.fillText(this.note || { feedback: 'Design feedback', places: 'Pinch a floor to move there; stand over a seat or berth to sit or lie', boats: 'Choose a boat', settings: 'Settings' }[this.page], 56, 134);
 
     const btn = (x, y, w, h, label, action, active, accent) => {
       rr(g, x, y, w, h, 26);
@@ -86,9 +87,20 @@ export class Panel {
     const cols = 2, bw = (W - 56 * 2 - 24) / cols, bh = 92, top = 186;
     btn(W - 56 - 230, 40, 230, 76, this.page === 'places' ? 'Boats \u203a' : 'Places', this.page === 'places' ? 'page:boats' : 'page:places', false, true);
     btn(W - 56 - 230 - 24 - 190, 40, 190, 76, 'Sail \u203a', 'sail', false, true);   // straight to the simulator with this boat
+    if (settings.developer) btn(W - 56 - 230 - 24 - 190 - 24 - 170, 40, 170, 76, 'Report', 'page:feedback', this.page === 'feedback', true);
     if (this.page === 'boats') {
       const n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - top) / n); // shrink the rows to stay clear of the buttons below
       this.app.boats.forEach((b, i) => btn(56, top + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+    } else if (this.page === 'feedback') {
+      const fb = this.app.feedback, t2 = (W - 56 * 2 - 24) / 2;
+      btn(56, top, t2, bh, fb.armed ? 'Now pinch the spot\u2026' : 'Mark a spot', 'fb:mark', fb.armed, true);
+      btn(56 + t2 + 24, top, t2, bh, 'Cancel', 'fb:cancel', false, true);
+      g.font = `400 28px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.textAlign = 'left';
+      const words = (fb.text || 'Mark the spot, then say what is wrong. It is filed as a GitHub issue, or kept for the desktop.').split(' '), lines = [''];
+      for (const w of words) { const l = lines.at(-1) ? `${lines.at(-1)} ${w}` : w; if (g.measureText(l).width > W - 112 && lines.length < 3) lines.push(w); else lines[lines.length - 1] = l; }
+      lines.forEach((l, i) => g.fillText(l, 56, top + bh + 50 + i * 34));
+      KINDS.forEach(([id, label], i) => btn(56 + (i % cols) * (bw + 24), top + bh + 170 + Math.floor(i / cols) * (bh + 18), bw, bh, label, `fb:${id}`, false, !!fb.spot));
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText(`${fb.kept.length} kept for the desktop`, 56, top + bh + 170 + 4 * (bh + 18) + 30);
     } else if (this.page === 'settings') {
       const text = (t, y, size, weight, color, align = 'left') => { g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(t, align === 'left' ? 56 : W / 2, y); };
       text('Your height', top + 40, 36, 600, '#fff');
@@ -168,6 +180,9 @@ export class Panel {
     else if (a === 'lie') { nav.posture.lie(); this.redraw(); }
     else if (a === 'stand') { nav.posture.stand(); this.redraw(); }
     else if (a === 'clearFigure') { nav.posture.clear(); this.redraw(); }
+    else if (a === 'fb:mark') { this.app.feedback.arm(); this.setOpen(false); }
+    else if (a === 'fb:cancel') { this.app.feedback.cancel(); this.redraw(); }
+    else if (a.startsWith('fb:')) { if (this.app.feedback.spot) this.app.feedback.send(a.slice(3)); this.redraw(); }
     else if (a.startsWith('beam:')) { changeSettings({ beamWidth: a.slice(5) }); this.redraw(); }
     else if (a.startsWith('palm:')) { changeSettings({ palmMenu: a === 'palm:on' }); this.redraw(); }
     else if (a === 'sail') { this.note = 'Going to the sailing simulator\u2026'; this.redraw(); goVR(`./sail.html?boat=${encodeURIComponent(this.app.boat.id)}`); }

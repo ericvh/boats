@@ -40,6 +40,11 @@
   #look input[type=file] { font-size: 12px; color: var(--dim); } #look .pick { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink); margin: 0; }
   #look input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
   #look .note { margin: 0 2px 8px; color: var(--dim); font-size: 12px; } #look .note:empty { display: none; }
+  #report h2 { display: none; } #report .items { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; } #report .items:first-of-type, #report .kinds, #report .fb-text { display: none; }
+  #report textarea { width: 100%; font: inherit; font-size: 12px; color: var(--ink); background: rgba(255,255,255,.09); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+  #report .kept p { margin: 4px 2px; font-size: 12px; color: var(--dim); } #report .kept div { display: flex; gap: 6px; align-items: center; font-size: 12px; } #report .kept a { color: var(--accent); flex: 1; }
+  .dev { margin-top: 10px; font-size: 12.5px; } .dev .check { display: flex; gap: 8px; } .dev small { color: var(--dim); } .dev .token { display: block; margin-top: 6px; font-size: 12px; }
+  .dev .token input { width: 100%; margin-top: 3px; font: inherit; color: var(--ink); background: rgba(255,255,255,.09); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
   #foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; }
   #foot a, #keys-toggle, #settings-toggle { color: var(--dim); background: none; border: 0; padding: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   #keys { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; color: var(--dim); }
@@ -68,6 +73,7 @@
   <div id="tabs"></div>
   <div id="rows"></div>
   <div id="look" hidden></div>
+  <section id="report" hidden></section>
   <div id="foot"><button id="keys-toggle" aria-expanded="false" aria-controls="keys">Keys</button><button id="settings-toggle" aria-expanded="false" aria-controls="imports">Settings</button><a id="walk" href="./index.html">Boat walkthrough</a></div>
   <div id="imports" hidden></div>
   <dl id="keys" hidden>

@@ -12,6 +12,8 @@ const DEFAULTS = {
   taleSize: 'normal',  // normal, large (easier to see in a headset), huge
   beamWidth: 'normal', // headset pointer beams: thin, normal, thick
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
+  developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
+  ghToken: '',         // GitHub token for filing them; kept in this browser only
 };
 /** The sets of telltales on offer. */
 export const TALES = [['headLuff', 'Headsail luff'], ['headLeech', 'Headsail leech'], ['mainLuff', 'Main luff'], ['mainLeech', 'Main leech'], ['shrouds', 'Shrouds']];
@@ -35,6 +37,8 @@ const clean = {
   tales: (v) => (Array.isArray(v) ? TALES.map(([k]) => k).filter((k) => v.includes(k)) : DEFAULTS.tales),
   beamWidth: (v) => (['thin', 'normal', 'thick'].includes(v) ? v : DEFAULTS.beamWidth),
   palmMenu: (v) => v !== false,
+  developer: (v) => v === true,
+  ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
 };

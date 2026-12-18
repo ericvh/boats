@@ -325,6 +325,23 @@ again after you sit down or stand up). The sailing simulator uses the same
 height; there it is on the *View* page of the menu. Settings are kept in the
 browser, so a headset and a desktop each have their own.
 
+### Design feedback
+
+For people fixing the models. Turn on *Developer: design feedback* in the
+settings (the gear button in the walkthrough, *Settings* under the simulator's
+panel). A *Report* page then appears in both pages' menus, in a headset too:
+*Mark a spot*, click or pinch the place on the boat (light showing through, a
+gap, something poking out of the hull), and say what is wrong. The report gives
+the spot and where it was seen from in boat coordinates, the material there, and
+how to stand at that spot from the console, so a person or a coding agent can
+find it. It goes to this repository's issues, or for a boat imported from GitHub
+to that boat's own repository, labelled `design-feedback` and the boat's id.
+
+With a GitHub token in the settings (fine-grained, *Issues: read and write*;
+kept in this browser only and never put in a report) each report is filed at
+once. Without one, reports are kept, and the desktop panel lists them as links
+that open GitHub's new-issue page already filled in.
+
 ### More boats, from git
 
 Anyone can add a boat without changing this repository. Put it in a git
@@ -487,6 +504,7 @@ src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height), kept in the browser
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
+src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
 src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken

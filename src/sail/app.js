@@ -11,6 +11,7 @@ import { mountImporter } from '../boats/import-ui.js';
 import { settings, changeSettings } from '../settings.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
+import { Feedback, mountDeveloper } from '../feedback.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -56,6 +57,11 @@ const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 
 const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
   skies: SKIES, load, restart, race, setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+app.feedback = new Feedback(scene, 'simulator', () => ({
+  boat: { id: app.boat.id, name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
+  group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
+}));
+app.feedback.onChange = () => app.changed();
 window.sim = app; app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
@@ -261,6 +267,7 @@ for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
 }
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+mountDeveloper($('imports'));
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
 $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);

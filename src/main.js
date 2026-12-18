@@ -8,6 +8,7 @@ import { Fleet } from './fleet.js';
 import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 import { XR_FEATURES, carryOn } from './xrui.js';
+import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -92,6 +93,10 @@ $('boat').onchange = async () => {
 const wanted = params.get('boat') || BOATS[0].id;
 if (!(await selectBoat(wanted)) && !(await selectBoat(BOATS[0].id))) throw new Error('No boat could be loaded');
 
+app.feedback = new Feedback(scene, 'walkthrough', () => ({
+  boat: { id: app.boat.id, name: app.boat.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
+  group: app.boat.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.boat.navMesh],
+}));
 app.nav = new Navigator(app);
 app.panel = new Panel(app);
 
@@ -156,6 +161,9 @@ $('export').onclick = async () => {
   $('export').disabled = false;
 };
 
+const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
+app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
+onSettings(() => { showDeveloper(); drawFeedback(); });
 function refresh() {
   const n = app.nav;
   $('m-orbit').classList.toggle('on', n.mode === 'orbit' && !n.mini);
