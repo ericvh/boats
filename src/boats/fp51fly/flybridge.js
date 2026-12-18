@@ -82,27 +82,40 @@ export function flybridge(K, M, cush) {
   // --- helm at the forward end, a little to port of the centreline (renders): console, wheel, two-seat bench
   const f = HELM, tw = -0.3;
   K.box(-2.42, 2.42, 6.75, 6.95, Y.roof, f + 0.42, M.gel);                     // coaming carrying the winches
-  K.rbox(-0.8, 0.2, 6.36, 6.78, f, f + 0.92, M.gel, 0.05);                    // console
-  lathe(K, [tw, f, 6.27], [[0.18, 0], [0.18, 0.05], [0.14, 0.12], [0.11, 0.55], [0.1, 0.8], [0, 0.8]], M.gel, 14);
-  K.as('wheel', () => {
-    const c = [tw, f + 0.92, 6.08];
-    ring(K, c, 0.4, 0.0145, M.steel, [0, 0, 1], 44, 6);
-    K.rod(c, [tw, f + 0.88, 6.22], 0.028, M.steel, { seg: 10 });
-    lathe(K, [tw, f + 0.92, 6.04], [[0, 0], [0.03, 0.004], [0.055, 0.03], [0.06, 0.06], [0, 0.06]], M.steel, 12, [0, 0, -1]);
-    for (const a of [0, 2.094, 4.189]) tube(K, [[tw + 0.05 * Math.sin(a), f + 0.92 + 0.05 * Math.cos(a), 6.07], [tw + 0.24 * Math.sin(a + 0.05), f + 0.92 + 0.24 * Math.cos(a + 0.05), 6.075], [tw + 0.395 * Math.sin(a), f + 0.92 + 0.395 * Math.cos(a), 6.08]], 0.011, M.steel, { seg: 6 });
-  }, { at: [tw, f + 0.92, 6.08], r: 0.4 });
-  K.box(-0.68, 0.08, 6.5, 6.56, f + 0.94, f + 1.3, M.appliance);             // large plotter on the console (renders)
-  K.screen('chart', [[-0.66, f + 0.96, 6.5], [0.06, f + 0.96, 6.5], [0.06, f + 1.28, 6.5], [-0.66, f + 1.28, 6.5]], [0, 0, 1]);
-  K.box(-0.7, 0.1, 6.52, 6.6, f + 0.9, f + 0.94, M.black);
-  K.quad([[-0.02, f + 0.86, 6.36], [0.18, f + 0.86, 6.36], [0.18, f + 0.92, 6.42], [-0.02, f + 0.92, 6.42]], M.appliance, { face: [0, 0.4, 1] });
-  K.screen('num', [[-0.01, f + 0.865, 6.365], [0.08, f + 0.865, 6.365], [0.08, f + 0.915, 6.415], [-0.01, f + 0.915, 6.415]], [0, 0.4, 1]);
-  K.screen('wind', [[0.09, f + 0.865, 6.365], [0.17, f + 0.865, 6.365], [0.17, f + 0.915, 6.415], [0.09, f + 0.915, 6.415]], [0, 0.4, 1]);
-  K.box(-0.78, -0.62, 6.38, 6.5, f + 0.86, f + 0.88, M.steel);                 // engine controls to port of the wheel
-  for (const t of [-0.74, -0.66]) {
-    block(K, [t, f + 0.88, 6.44], 0.03, 0.05, 0.06, M.black, { r: 0.012 });
-    tube(K, [[t, f + 0.92, 6.44], [t, f + 1.02, 6.38], [t, f + 1.06, 6.35]], 0.008, M.steel);
-    block(K, [t, f + 1.04, 6.34], 0.075, 0.035, 0.035, M.black, { r: 0.014 });
+  // console (Slider-11/-12): not a wide dash but a slim white pedestal, about 0.5 m wide and chest high, its top
+  // cut back at a steep rake and faced in black glass carrying one large plotter; the wheel on its after face,
+  // the throttles and thruster joystick in a small pod on its starboard flank, a compass on the crown.
+  const c0 = tw - 0.25, c1 = tw + 0.25, cs0 = 6.3, cs1 = 6.62, yTop = f + 1.12, yBrk = f + 0.9;
+  K.prism([[c0, cs0], [c1, cs0], [c1, cs1], [c0, cs1]], f, yBrk, M.gel);
+  // raked head: a wedge from yBrk aft to yTop forward, built as a prism across t
+  const head = [[cs0, yBrk], [cs1, yBrk], [cs1, yTop], [cs1 - 0.06, yTop]];
+  for (const [t, n] of [[c0, -1], [c1, 1]]) K.quad(head.map(([s, y]) => [t, y, s]), M.gel, { face: [n, 0, 0] });
+  K.quad([[c0, yBrk, cs1], [c1, yBrk, cs1], [c1, yTop, cs1], [c0, yTop, cs1]], M.gel, { face: [0, 0, -1] });
+  K.quad([[c0, yTop, cs1 - 0.06], [c1, yTop, cs1 - 0.06], [c1, yTop, cs1], [c0, yTop, cs1]], M.gel, { face: [0, 1, 0] });
+  const glass = [[c0 + 0.02, yBrk + 0.01, cs0 + 0.01], [c1 - 0.02, yBrk + 0.01, cs0 + 0.01], [c1 - 0.02, yTop - 0.005, cs1 - 0.065], [c0 + 0.02, yTop - 0.005, cs1 - 0.065]];
+  K.quad([[c0, yBrk, cs0], [c1, yBrk, cs0], [c1, yTop, cs1 - 0.06], [c0, yTop, cs1 - 0.06]], M.black, { face: [0, 0.8, 1] });
+  const lerp = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u), off = (p) => [p[0], p[1] + 0.004, p[2] + 0.003];
+  const L = (u) => lerp(glass[0], glass[3], u), R = (u) => lerp(glass[1], glass[2], u);
+  K.screen('chart', [L(0.32), R(0.32), R(0.98), L(0.98)].map(off), [0, 0.8, 1]);       // 16" plotter, upper glass
+  const mid = (u, v) => lerp(L(u), R(u), v);
+  K.screen('num', [mid(0.05, 0.08), mid(0.05, 0.46), mid(0.27, 0.46), mid(0.27, 0.08)].map(off), [0, 0.8, 1]);
+  K.screen('wind', [mid(0.05, 0.54), mid(0.05, 0.92), mid(0.27, 0.92), mid(0.27, 0.54)].map(off), [0, 0.8, 1]);
+  lathe(K, [tw, yTop, cs1 - 0.03], [[0.05, 0], [0.05, 0.03], [0.04, 0.06], [0, 0.065]], M.black, 12);   // compass
+  // engine pod on the starboard flank: two throttles and the bow-thruster joystick
+  K.rbox(c1, c1 + 0.16, 6.32, 6.56, f + 0.78, f + 0.9, M.gel, 0.03);
+  K.box(c1 + 0.01, c1 + 0.15, 6.34, 6.54, f + 0.9, f + 0.91, M.black);
+  for (const t of [c1 + 0.045, c1 + 0.105]) {
+    tube(K, [[t, f + 0.91, 6.46], [t, f + 1.0, 6.42], [t, f + 1.04, 6.38]], 0.008, M.steel);
+    block(K, [t, f + 1.04, 6.37], 0.05, 0.03, 0.03, M.black, { r: 0.012 });
   }
+  K.rod([c1 + 0.075, f + 0.91, 6.37], [c1 + 0.075, f + 0.97, 6.37], 0.012, M.black, { seg: 8 });
+  K.as('wheel', () => {
+    const c = [tw, f + 0.86, 6.12];
+    ring(K, c, 0.38, 0.0145, M.steel, [0, 0, 1], 44, 6);
+    K.rod(c, [tw, f + 0.86, cs0], 0.028, M.steel, { seg: 10 });
+    lathe(K, [tw, f + 0.86, 6.08], [[0, 0], [0.03, 0.004], [0.055, 0.03], [0.06, 0.06], [0, 0.06]], M.steel, 12, [0, 0, -1]);
+    for (const a of [0, 2.094, 4.189]) tube(K, [[tw + 0.05 * Math.sin(a), f + 0.86 + 0.05 * Math.cos(a), 6.11], [tw + 0.23 * Math.sin(a + 0.05), f + 0.86 + 0.23 * Math.cos(a + 0.05), 6.115], [tw + 0.375 * Math.sin(a), f + 0.86 + 0.375 * Math.cos(a), 6.12]], 0.011, M.steel, { seg: 6 });
+  }, { at: [tw, f + 0.86, 6.12], r: 0.38 });
   // helm bench for two with a stainless back rail
   K.box(-0.95, 0.35, 5.5, 5.92, f, f + 0.6, M.gel);
   cush(-0.93, 0.33, 5.52, 5.9, f + 0.6, f + 0.72);
