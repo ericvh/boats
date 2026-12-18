@@ -176,3 +176,15 @@ hardware), `interior.js`, `furnish.js` (furniture and fittings), `parts.js`, `ri
   high, 0.42 m deep, est) holding a red valise; the shower box moved up to the starboard corner.
 - Doubts: where the hardtop's aft legs land on a hardtop boat (kept on the block's corners); the ladder sits nearer the
   starboard edge in the photo than modelled; the platform's winch and the block's vents are not modelled.
+
+## Swim ladder and interior finishes (Dec 2026)
+- Swim ladder moved to the starboard end of the bathing platform (`LADDER.edge` 0.3 m in from its edge, 48 only), from
+  Yachting Monthly's photo from astern (keyassets.timeincuk.net/.../YAM322.test_dufour_48_8pg.07_Joe_McCarthy_3051.jpg).
+  The 54 keeps its ladder 45% of the way out to starboard (not re-checked against its photo).
+- Finishes, from Dufour's Dufour-48-Sailboat-Interior-01.jpg (dufour-yachts.com/wp-content/uploads/sites/4/2025/11/):
+  dark smoked-oak sole, pale oak joinery and bulkheads, white deckhead panels (mats.js `head`), a light fabric hull
+  lining (`hullLiner`), light grey speckled solid-surface worktops (`worktop`), warm light-grey woven upholstery,
+  mid-grey lacquered galley fronts. Shared by the 54 (same builders).
+- Headroom unchanged (about 2.0 m saloon sole to deckhead): YACHT, Yachting Monthly, Yachting World and SAIL tests give
+  no figure in their text. Layout (galley to port etc.) not rebuilt: the photo shows the galley on the right looking
+  forward, which may be the other galley option or a mirrored hull; still a doubt.

@@ -106,7 +106,7 @@ export function buildHull(K, M, C, H) {
 
   // swimming ladder let down from the platform's after edge, grab handles either side of each walk-through, a shower
   // and the stern light on the lounge block's after face
-  const lt = pw * 0.45, ls = S.platform + 0.06;
+  const lt = L.LADDER ? pw - L.LADDER.edge : pw * 0.45, ls = S.platform + 0.06;
   for (const d2 of [-0.17, 0.17]) tube(K, [[lt + d2, Y.platform - 0.01, ls + 0.12], [lt + d2, Y.platform + 0.02, ls], [lt + d2, Y.platform - 0.12, ls - 0.04], [lt + d2, -0.85, ls - 0.04]], 0.012, M.steel, { bend: 0.05, seg: 6 });
   for (let i = 0; i < 4; i++) { const y = Y.platform - 0.32 - i * 0.28; rb(K, lt - 0.18, lt + 0.18, ls - 0.08, ls, y - 0.02, y + 0.01, M.steel, 0.008); }
   for (const sd of [-1, 1]) for (const t of [gi - 0.05, go + 0.05]) {

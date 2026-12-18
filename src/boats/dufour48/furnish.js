@@ -111,7 +111,7 @@ export function furnish(K, M, C, H, R) {
     const [a, b] = S.head2, v = I.vanity, sb = Y.aftSole;
     block(1, v, a + 0.05, a + 0.85, sb, Y.counter - 0.03, C.gap, C.oak);
     run(1, v, [[a + 0.06, a + 0.45, sb + 0.08, Y.counter - 0.06, C.oak, 'slot'], [a + 0.45, a + 0.84, sb + 0.08, Y.counter - 0.06, C.oak, 'slot']], { bare: true });
-    slab(K, (() => { const ss = range(a + 0.04, a + 0.86, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [v - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, M.counter, 0.006);
+    slab(K, (() => { const ss = range(a + 0.04, a + 0.86, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [v - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, C.worktop, 0.006);
     basin(v + 0.27, a + 0.45, Y.counter);
     mixer(K, P, [v + 0.53, Y.counter, a + 0.45], [-1, 0], 0.16, 0.12);
     mirror(1, a + 0.12, Math.min(a + 0.82, firstWindow(a) - 0.06), Y.counter + 0.14, Math.min(sideTop(a) - 0.06, Y.counter + 0.62));
@@ -134,7 +134,7 @@ export function furnish(K, M, C, H, R) {
     // worktop with two sink bowls let into it, an oak fiddle along its front
     const sk = [[a + 0.55, a + 0.86], [a + 0.9, a + 1.15]], tA = -(G + 0.1), tB = -(G + 0.42);
     const ss = range(a + 0.03, b + 0.02, 0.2), outline = [...ss.map((s) => [-(G - 0.02), s]), ...ss.slice().reverse().map((s) => [-(lin(s, top) - 0.005), s])];
-    K.prism(outline.reverse(), top - 0.04, top, M.counter, { holes: sk.map(([s0, s1]) => [[tB, s0], [tB, s1], [tA, s1], [tA, s0]]) });
+    K.prism(outline.reverse(), top - 0.04, top, C.worktop, { holes: sk.map(([s0, s1]) => [[tB, s0], [tB, s1], [tA, s1], [tA, s0]]) });
     for (const [s0, s1] of sk) bowl(tB, tA, s0, s1, top, 0.17);
     mixer(K, P, [tB - 0.08, top, (sk[0][1] + sk[1][0]) / 2], [1, 0], 0.27, 0.2);
     K.box(-(G - 0.02), -(G + 0.005), a + 0.03, b + 0.02, top, top + 0.025, C.dark);
@@ -243,7 +243,7 @@ export function furnish(K, M, C, H, R) {
     const vu = gw + 0.6;
     block(1, vu, a + 0.1, b - 0.5, Y.counter - 0.35, Y.counter - 0.03, C.gap, C.oak, { under: true });
     run(1, vu, [[a + 0.11, (a + b - 0.5) / 2, Y.counter - 0.33, Y.counter - 0.05, C.oak, 'slotB'], [(a + b - 0.5) / 2, b - 0.51, Y.counter - 0.33, Y.counter - 0.05, C.oak, 'slotB']], { bare: true });
-    slab(K, (() => { const ss = range(a + 0.09, b - 0.49, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [vu - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, M.counter, 0.006);
+    slab(K, (() => { const ss = range(a + 0.09, b - 0.49, 0.2); return [...ss.map((s) => [lin(s, Y.counter) - 0.005, s]).reverse(), ...ss.map((s) => [vu - 0.02, s])]; })().reverse(), Y.counter - 0.03, Y.counter, C.worktop, 0.006);
     basin(vu + 0.25, (a + b - 0.4) / 2, Y.counter);
     mixer(K, P, [vu + 0.5, Y.counter, (a + b - 0.4) / 2], [-1, 0], 0.16, 0.12);
     mirror(1, a + 0.15, Math.min(b - 0.55, firstWindow(a) - 0.06), Y.counter + 0.12, Math.min(sideTop(a) - 0.06, Y.counter + 0.6));

@@ -104,3 +104,7 @@ https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-plenty-of-volume-a-subs
 - 54 only (Header-Desktop-Dufour-54-1.jpg): windscreen taller (h 0.64 → 0.8, h0 0.14 → 0.24) so its arched top
   bar stands about two-thirds of the way to the hardtop; the front struts now run from the roof's front corners down
   and forward onto the top bar (the black post under them dropped); the mid blades are wider (0.42 m) and near upright.
+
+## Interior finishes (Dec 2026)
+- Shares the 48's new finishes (see ../dufour48/NOTES.md): smoked-oak sole, pale oak, white deckhead, grey worktops and
+  upholstery. Ladder position unchanged. Headroom unchanged (no published figure found, YACHT's test gives none).

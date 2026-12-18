@@ -17,20 +17,35 @@ const weave = (base, seed) => (g, n) => {
   }
 };
 
+/** A speckled stone (solid-surface worktops): fine light and dark flecks on a base colour. */
+const stone = (base, seed) => (g, n) => {
+  const r = rng(seed);
+  g.fillStyle = base; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < n * n / 6; i++) { g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.08})` : `rgba(255,255,255,${0.08 + r() * 0.1})`; g.fillRect(r() * n, r() * n, 1, 1); }
+};
+/** Deckhead vinyl: a soft pin-dot grain, with faint panel seams every quarter tile. */
+const panel = (base, seed) => (g, n) => {
+  weave(base, seed)(g, n);
+  g.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < n; i += n / 2) { g.fillRect(i, 0, 1, n); }
+};
+
 export function makeMats(L) {
   const std = (name, p) => Object.assign(new THREE.MeshStandardMaterial(p), { name, shadowSide: THREE.DoubleSide });
   const n = L.SPEC.short;
   return {
     stripe: std(`${n}-stripe`, { color: L.MAT.stripe, roughness: 0.35 }),           // cove and boot stripes, hull-window surrounds
-    floor: std(`${n}-floor`, { map: tex(512, 0.9, 2.4, planks(512, 6, '#b89a72', '#6b5842', 2, 41, 0.08)), roughness: 0.55 }),   // light oak sole
-    oak: std(`${n}-oak`, { map: tex(512, 1.4, 1.4, veneer(512, '#c9b18c', 17)), roughness: 0.5, side: THREE.DoubleSide }),   // furniture and bulkheads, both faces
+    floor: std(`${n}-floor`, { map: tex(512, 0.9, 2.4, planks(512, 6, '#5a4a3c', '#2a221c', 2, 41, 0.1)), roughness: 0.5 }),   // smoked-oak sole, darker than the joinery (Dufour's photos)
+    oak: std(`${n}-oak`, { map: tex(512, 1.4, 1.4, veneer(512, '#d6bd93', 17)), roughness: 0.5, side: THREE.DoubleSide }),   // pale oak: furniture and bulkheads, both faces
     dark: std(`${n}-smoked-oak`, { map: tex(512, 1.2, 1.2, veneer(512, '#6e5440', 23)), roughness: 0.45 }),   // table top, trims, fiddles, headboards
-    grey: std(`${n}-grey`, { map: tex(256, 0.5, 0.5, veneer(256, '#74767a', 5)), roughness: 0.42 }),   // lacquered fronts: a faint brushed grain
+    grey: std(`${n}-grey`, { map: tex(256, 0.5, 0.5, veneer(256, '#8b8e93', 5)), roughness: 0.3 }),   // lacquered fronts: a faint brushed grain
     gap: std(`${n}-gap`, { color: 0x2b2622, roughness: 0.95 }),                       // shadow gaps, plinths, carcass behind the fronts
     leather: std(`${n}-leather`, { color: 0x2a2724, roughness: 0.7 }),                // wheel rims
-    cushion: std(`${n}-cushion`, { map: tex(128, 0.18, 0.18, weave('#c2b9a8', 3)), roughness: 1 }),   // saloon upholstery, woven
+    cushion: std(`${n}-cushion`, { map: tex(128, 0.18, 0.18, weave('#aaa7a2', 3)), roughness: 1 }),   // saloon upholstery: warm light grey, woven, cooler than the oak
     accent: std(`${n}-accent`, { map: tex(128, 0.18, 0.18, weave('#3f5d6b', 9)), roughness: 1 }),    // scatter cushions, blue
     accent2: std(`${n}-accent2`, { map: tex(128, 0.18, 0.18, weave('#c39a52', 12)), roughness: 1 }), // scatter cushions, ochre
+    worktop: std(`${n}-worktop`, { map: tex(256, 0.6, 0.6, stone('#d9d8d4', 31)), roughness: 0.25 }),   // light grey solid surface
+    head: std(`${n}-deckhead`, { map: tex(128, 0.6, 0.6, panel('#f6f5f1', 44)), roughness: 0.8 }),   // white deckhead panels
+    hullLiner: std(`${n}-hull-liner`, { map: tex(128, 0.25, 0.25, weave('#dcd8d0', 51)), roughness: 0.95, side: THREE.DoubleSide }),   // fabric hull lining
     navRed: std(`${n}-nav-red`, { color: 0xb3262b, roughness: 0.3, emissive: 0x400000 }),
     navGreen: std(`${n}-nav-green`, { color: 0x1f8a4c, roughness: 0.3, emissive: 0x003010 }),
   };

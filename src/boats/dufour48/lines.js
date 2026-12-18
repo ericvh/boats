@@ -139,4 +139,8 @@ export const HARDTOP = {
  */
 export const WINDSCREEN = { s0: 3.35, halfAft: 1.72, top: 5.3, base: 5.72, half: 1.56, h0: 0.12, h: 0.52, arch: 0.06, bow: 0.1, round: 0.14, posts: [0.42], brace: false };
 
+/** Swim ladder: its centre stands `edge` m in from the starboard end of the bathing platform (Yachting Monthly's photo
+ *  from astern). Leave out (the 54) for a ladder 45% of the way out to starboard. */
+export const LADDER = { edge: 0.3 };
+
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x3d4247 };

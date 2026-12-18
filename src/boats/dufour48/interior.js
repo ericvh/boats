@@ -22,27 +22,27 @@ export function buildInterior(K, M, C, H) {
 
   // ---------------------------------------------------------------- hull liner and deckheads
   const ls = range(A0, FB, 0.2), low = (s) => Math.max(Y.sole - 0.02, keelLine(s) + 0.05);
-  for (const sd of [-1, 1]) K.grid(ls.map((s) => range(0, 1, 0.1).map((f) => { const y = low(s) + (sideTop(s) + 0.01 - low(s)) * f; return V(sd * lin(s, y), y, s); })), M.liner2);
+  for (const sd of [-1, 1]) K.grid(ls.map((s) => range(0, 1, 0.1).map((f) => { const y = low(s) + (sideTop(s) + 0.01 - low(s)) * f; return V(sd * lin(s, y), y, s); })), C.hullLiner);
   // aft cabins: under the cockpit sole, then the benches and side decks (with the step between them)
   for (const sd of [-1, 1]) {
-    K.quad([[sd * CW, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, ta], [sd * CW, Y.cockpit - 0.07, ta]], M.liner, down);
+    K.quad([[sd * CW, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, ta], [sd * CW, Y.cockpit - 0.07, ta]], C.head, down);
     const ss = range(A0, ta, 0.25);
-    K.band(ss.map((s) => [sd * CP.seatIn, Y.seat - 0.08, s]), ss.map((s) => [sd * lin(s, Y.seat), Y.seat - 0.08, s]), M.liner, down);
-    K.quad([[sd * CP.seatIn, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, ta], [sd * CP.seatIn, Y.seat - 0.08, ta], [sd * CP.seatIn, Y.seat - 0.08, A0]], M.liner, { face: [sd, 0, 0] });
+    K.band(ss.map((s) => [sd * CP.seatIn, Y.seat - 0.08, s]), ss.map((s) => [sd * lin(s, Y.seat), Y.seat - 0.08, s]), C.head, down);
+    K.quad([[sd * CP.seatIn, Y.cockpit - 0.07, A0], [sd * CP.seatIn, Y.cockpit - 0.07, ta], [sd * CP.seatIn, Y.seat - 0.08, ta], [sd * CP.seatIn, Y.seat - 0.08, A0]], C.head, { face: [sd, 0, 0] });
   }
   // under the side decks, the cabin top, and the foredeck
   const ds = range(ta, S.trunkFwd, 0.2);
   for (const sd of [-1, 1]) {
-    K.band(ds.map((s) => [sd * (trunkHalf(s) - 0.03), sideTop(s), s]), ds.map((s) => [sd * lin(s, sideTop(s)), sideTop(s), s]), M.liner, down);
+    K.band(ds.map((s) => [sd * (trunkHalf(s) - 0.03), sideTop(s), s]), ds.map((s) => [sd * lin(s, sideTop(s)), sideTop(s), s]), C.head, down);
     // inside of the trunk sides, dark where the windows are
-    K.band(ds.map((s) => [sd * (trunkHalf(s) - 0.03), sideTop(s), s]), ds.map((s) => [sd * (trunkHalf(s) - 0.03), Math.max(sideTop(s), roofY(s, trunkHalf(s)) - ROOF), s]), M.liner, { face: [-sd, 0, 0] });
+    K.band(ds.map((s) => [sd * (trunkHalf(s) - 0.03), sideTop(s), s]), ds.map((s) => [sd * (trunkHalf(s) - 0.03), Math.max(sideTop(s), roofY(s, trunkHalf(s)) - ROOF), s]), C.head, { face: [-sd, 0, 0] });
     const [a, b] = L.TRUNK_WINDOW, ws = range(a, b, 0.2);
     K.band(ws.map((s) => [sd * (trunkHalf(s) - 0.035), deckY(s, trunkHalf(s)) + 0.1, s]), ws.map((s) => [sd * (trunkHalf(s) - 0.035), roofY(s, trunkHalf(s)) - 0.06, s]), M.darkGlass, { face: [-sd, 0, 0] });
   }
   const HW = 0.42, cols = (a, b, n = 4) => range(0, 1, 1 / n).map((q) => a + (b - a) * q);
-  for (const sd of [-1, 1]) K.grid(range(ta, S.hatch, 0.2).map((s) => cols(HW, trunkHalf(s) - 0.03).map((t) => V(sd * t, roofY(s, t) - ROOF, s))), M.liner, down);
-  K.grid(range(S.hatch, S.trunkFwd, 0.2).map((s) => range(-1, 1, 0.1).map((q) => { const t = q * (trunkHalf(s) - 0.03); return V(t, roofY(s, t) - ROOF, s); })), M.liner, down);
-  K.grid(range(S.trunkFwd, FB, 0.2).map((s) => range(-1, 1, 0.125).map((q) => { const t = q * lin(s, sideTop(s)); return V(t, deckY(s, t) - 0.05, s); })), M.liner, down);
+  for (const sd of [-1, 1]) K.grid(range(ta, S.hatch, 0.2).map((s) => cols(HW, trunkHalf(s) - 0.03).map((t) => V(sd * t, roofY(s, t) - ROOF, s))), C.head, down);
+  K.grid(range(S.hatch, S.trunkFwd, 0.2).map((s) => range(-1, 1, 0.1).map((q) => { const t = q * (trunkHalf(s) - 0.03); return V(t, roofY(s, t) - ROOF, s); })), C.head, down);
+  K.grid(range(S.trunkFwd, FB, 0.2).map((s) => range(-1, 1, 0.125).map((q) => { const t = q * lin(s, sideTop(s)); return V(t, deckY(s, t) - 0.05, s); })), C.head, down);
 
   // ---------------------------------------------------------------- bulkheads, shaped to the hull and the deckhead
   /** Outline at s from |t| = u0 outwards on side sd, floor y0 up to the deckhead, as [t, y]. */
