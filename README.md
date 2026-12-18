@@ -20,6 +20,8 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `xquisitex5` | Xquisite X5 Plus | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex5/NOTES.md` |
 | `xquisitex54` | Xquisite X54′ E-PLUS | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex54/NOTES.md` |
 | `catalina25` | Catalina 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/catalina25/NOTES.md` |
+| `dufour48` | Dufour 48 | Deep keel, genoa; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour48/NOTES.md` |
+| `dufour54` | Dufour 54 | Deep keel, self-tacking jib; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour54/NOTES.md` |
 
 All ten lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you

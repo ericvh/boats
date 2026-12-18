@@ -1,0 +1,105 @@
+// Dufour 54 - principal dimensions, hull lines, the vertical stack and the stations of the layout.
+//
+// Version modelled: deep keel, standard rig with the self-tacking jib, three cabins with the owner's
+// suite forward (forward-facing island bed, shower and WC either side of the way in), longitudinal
+// galley to port, second head to starboard. Sources: NOTES.md.
+//
+// The model is built by ../dufour48/assemble.js from this file, which has the same shape as the
+// Dufour 48's. It imports nothing.
+//
+// Coordinates: t to starboard, y above the waterline, s forward of the transom (metres).
+
+export const SPEC = {
+  name: 'Dufour 54', short: 'Dufour 54',
+  layout: 'deep keel, self-tacking jib, 3 cabins, owner’s suite forward, longitudinal galley',
+  loa: 16.84, hull: 15.9, beam: 5.25, draft: 2.4, lwl: 14.85, displacement: 16600, ballast: 4900,
+  airDraft: 24.0,                                     // pub: YACHT, mast height above the water
+};
+
+// ---------------------------------------------------------------- hull lines, [s, value] knots
+
+/** Deck-edge half-breadth: plumb bow, the beam carried well aft to a broad transom. */
+export const DECK_HALF = [[0, 2.27], [0.7, 2.42], [1.7, 2.53], [3.3, 2.605], [5, 2.625], [6.7, 2.62], [8.3, 2.565], [10, 2.42], [11.7, 2.14], [13.1, 1.73], [14.2, 1.26], [15.1, 0.74], [15.6, 0.35], [15.9, 0.04]];
+/** Deck-edge height. */
+export const SHEER = [[0, 1.38], [3.3, 1.39], [6.7, 1.42], [10, 1.48], [13.3, 1.58], [15.9, 1.72]];
+/** Underside of the canoe body on the centreline, then up the near-vertical stem. */
+export const KEEL_LINE = [[0, 0.17], [0.65, 0.0], [1.7, -0.21], [3.3, -0.42], [5.5, -0.56], [7.8, -0.6], [10, -0.54], [12.2, -0.36], [14, -0.16], [15.2, -0.02], [15.5, 0.1], [15.68, 0.5], [15.82, 1.05], [15.9, 1.72]];
+/** Section exponents: firm bilges (the chine) aft, softer and finer forward. */
+export const N_S = [[0, 5.2], [2.2, 5.0], [5.5, 4.3], [8.9, 3.3], [11.7, 2.4], [13.9, 1.7], [15.9, 1.3]];
+export const M_S = [[0, 2.6], [2.2, 2.6], [5.5, 2.4], [8.9, 2.1], [11.7, 1.6], [13.9, 1.25], [15.9, 1.05]];
+/** Where the canoe body meets the water, aft and forward. */
+export const WATERLINE = [0.65, 15.3];
+
+// ---------------------------------------------------------------- the vertical stack (y above the waterline)
+
+export const Y = {
+  sole: -0.3,         // saloon sole: about 2.05 m under the deckhead
+  aftSole: -0.16,     // aft cabin and heads soles, a step up
+  berth: 0.32,        // top of the aft-cabin mattresses
+  fwdBerth: 0.54,     // owner's island bed
+  fwdSole: -0.08,     // owner's suite sole, raised where the hull narrows
+  counter: 0.62,      // galley and vanity worktops
+  cockpit: 0.9,       // cockpit sole
+  seat: 1.36,         // cockpit benches and helm seats
+  coaming: 1.7,       // cockpit backrests
+  roofEdge: 1.76,     // cabin top at its edge
+  roofCrown: 1.85,    // cabin top on the centreline
+  platform: 0.45,     // bathing platform, folded down
+  neck: 3.1,          // gooseneck: the boom clears a standing helmsman
+};
+
+// ---------------------------------------------------------------- stations (s, metres forward of the transom)
+
+export const S = {
+  platform: -0.95,
+  helmSeat: [0.12, 1.0],
+  wheel: 1.75, wheelT: 1.32, wheelR: 0.6,
+  seats: [2.4, 5.1],
+  table: [2.85, 4.55], tableW: 0.45,
+  traveller: 2.55, track: 0.95,
+  trunkAft: 5.1,
+  hatch: 6.2,
+  stairs: [5.15, 6.35],
+  aftCabin: [2.15, 6.45], aftBerth: [2.25, 4.75], cabinWall: 0.9,
+  head2: [6.45, 7.85],
+  galley: [6.5, 9.4],
+  table2: [8.4, 10.25],
+  settee: [7.95, 10.95],
+  mainBulk: 11.05,
+  mast: 9.9,                       // on the cabin top over the saloon, with a pillar under it
+  ensuite: [11.1, 12.35],
+  bed: [12.4, 14.45],
+  fwdBulk: 14.65,
+  windscreen: [12.75, 13.6],
+  trunkFwd: 13.6,
+  sprit: 16.84,
+};
+
+export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.68, aftLocker: 1.8, ensuiteWall: 0.5, tableT: [0.35, 1.32] };
+
+/** Cabin trunk half-width. */
+export const TRUNK_HALF = [[5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
+/** Cockpit: bench fronts and coamings at |t|. */
+export const COCKPIT = { seatIn: 1.36, coaming: 1.95, helmGap: 0.65 };
+
+// ---------------------------------------------------------------- rig (heights y, stations s)
+
+export const RIG = {
+  main: { area: 77, neck: [Y.neck, 9.77], clew: [Y.neck + 0.1, 3.4], head: [22.4, 9.81] },     // area pub; P 19.3, E 6.4 est
+  hounds: 20.3,
+  jib: { area: 56, tack: [1.75, 15.8], head: [20.1, 10.05], clew: [2.6, 10.25] },             // area pub: self-tacking jib
+  gennaker: { area: 170, tack: [1.9, 16.7], head: [21.5, 9.8], clew: [3.4, 4.6] },           // est
+  spreaders: [7.2, 12.4, 17.2], chainT: 2.35, chainS: 9.65,
+};
+
+/** Fin keel (iron, with a bulb) and spade rudder: leading edges s0 at the root, s1 at the tip. */
+export const KEEL = { s0: 9.55, root: 1.55, s1: 9.15, tip: 1.0, draft: SPEC.draft, bulb: 1.7 };
+export const RUDDER = { s0: 1.95, root: 0.66, tip: 0.45, draft: 2.1 };
+/** Hull windows [s0, s1, y0, y1] (each side), and the trunk-side window band [s0, s1]. */
+export const HULL_WINDOWS = [[7.2, 10.1, 0.78, 0.95], [11.9, 13.3, 0.9, 1.04], [3.6, 4.5, 0.92, 1.05]];
+export const TRUNK_WINDOW = [5.7, 12.5];
+export const ROOF_HATCHES = [8.0, 10.7, 12.0];
+export const DECK_HATCHES = [14.25];
+export const STANCHIONS = [2.7, 5.1, 7.5, 9.9, 12.3, 14.0];
+
+export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };

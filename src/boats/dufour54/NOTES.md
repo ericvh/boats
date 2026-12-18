@@ -1,0 +1,60 @@
+# Dufour 54: notes
+
+Felci Yacht Design (interior by Luca Ardizio), Dufour Yachts' flagship, unveiled in 2025.
+
+## Version modelled
+
+- Deep (2.40 m) iron keel with a bulb, single spade rudder, twin wheels.
+- Standard rig with the **self-tacking jib** (56 m²). The larger 107% genoa is an option and is
+  not modelled. The furling mast option is not modelled either (the main is a slab-reefed main in
+  a lazy bag).
+- **Three cabins, owner's version**: owner's suite forward with the forward-facing island bed
+  (the first of the two forecabin options), its shower to port and WC and basin to starboard
+  either side of the way in; **longitudinal galley** along the port side of the saloon; saloon
+  table and L settee to starboard with a short settee to port; second head to starboard aft of the
+  saloon; two double aft cabins. The athwartships "peninsula" master bed is the other forecabin
+  option, not modelled.
+- Bathing platform folded down; no arch or hardtop (both optional).
+- Mainsheet on a cockpit-floor traveller ahead of the wheels (the "Ocean" pack).
+
+## Published numbers used
+
+| | value | source |
+|---|---|---|
+| LOA | 16.84 m | builder, YACHT, Yachting World |
+| Hull length | 15.90 m | YACHT, Yachting World |
+| LWL | 14.85 m | YACHT, Yachting World |
+| Beam | 5.25 m | builder, YACHT, Yachting World |
+| Draft | 2.40 m (short keel 2.00 m) | builder, YACHT, Yachting World |
+| Displacement | 16.6 t | YACHT (another listing gives 16.95 t) |
+| Ballast | 4,900 kg | YACHT, Yachting World |
+| Mast height above water | 24.0 m | YACHT |
+| Mainsail | 77 m² | YACHT |
+| Self-tacking jib | 56 m² | YACHT |
+| Engine | 80 hp Yanmar (110 hp option) | YACHT, builder |
+| Sailing | up to 6.8 kn at about 45° true in 8–10 kn (test boat: short keel, furling main, optional genoa) | YACHT test (used in `TRIALS`) |
+
+Sources:
+- YACHT, "Dufour 54 review": https://www.yacht.de/en/yachts/cruising-yachts/dufour-54-review-a-comfort-package-with-surprisingly-good-performance/
+- Yachting World, "Dufour 54 first look": https://www.yachtingworld.com/yachts-and-gear/dufour-54-first-look-trademark-dufour-features-with-innovative-cabin-options-159706
+- Dufour Yachts, Dufour 54 page: https://dufour-yachts.com/en/luxury-yachts/dufour-54
+
+## Traced, estimated, left out
+
+No builder plans were traced. The model is the Dufour 48's, built by the same code
+(`../dufour48/assemble.js`) from this boat's own `lines.js`: published dimensions, the rest
+**estimated**.
+
+- **Hull lines**: the Dufour 48's shape stretched to the 54's hull length, beam and freeboard,
+  with the section exponents kept; it floats on its marks at the published displacement (depth
+  scale 0.98 in the physics).
+- **Vertical stack**: saloon sole 0.30 m under the waterline, about 2.05 m headroom (estimated).
+- **Stations**: estimated, scaled from the 48 and fitted to the 54's length and beam.
+- **Rig**: P, E, I, J are not published. The mast is placed so that the self-tacking jib's
+  triangle carries about the published area; P and E are set for the published main with a
+  square-topped roach, inside the published 24 m air draft.
+- **Keel position**: about 1.1 m aft of the mast, set so that the simulator's boat carries a
+  little weather helm close-hauled.
+- `kg`, windage and the gennaker (170 m²) are estimates.
+- Left out: as for the Dufour 48 (deck hardware detail, the outdoor galley and barbecue at the
+  transom, arch and hardtop, interior doors and cabinet detail, the chine as a crease).
