@@ -79,7 +79,7 @@ async function load(id) {
   built.set(id, k); if (turn !== asked) return true;
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
-  app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -6];
+  app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -(k.model.spec.loa ?? 12) / 2];   // an open boat: over the middle of her
   Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew();
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
@@ -105,10 +105,10 @@ function make(id, model) {
   return { model, gear, screens, map, nav, roof };
 }
 
-/** Instruments: just ahead of the wheel, or on the cabin bulkhead of the little keelboat. */
+/** Instruments: just ahead of the wheel, or where a tiller boat's spec.fit.dials puts them (the Catalina's cabin bulkhead if not given). */
 function mountDials(steer) {
   const g = app.gear, floor = app.player.pos.y, eye = new THREE.Vector3(app.player.pos.x, floor + app.player.eye, app.player.pos.z), w = g.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
-  const at = w ? new THREE.Vector3(w.at.x, Math.min(w.at.y + w.r + 0.08, eye.y - 0.2), w.at.z - 0.34) : new THREE.Vector3(0.0, 1.62, -2.35);
+  const D = app.boat.spec.fit?.dials, at = w ? new THREE.Vector3(w.at.x, Math.min(w.at.y + w.r + 0.08, eye.y - 0.2), w.at.z - 0.34) : D ? new THREE.Vector3(D[0], D[1], -D[2]) : new THREE.Vector3(0.0, 1.62, -2.35);
   app.hud.spare = app.screens.list.filter((s) => s.at.distanceTo(eye) < 1.6).length >= 2;             // two or more of her own screens in front of the helm
   app.hud.dials.mesh.scale.setScalar(0.78); app.hud.mount(app.model, at, eye);
 }

@@ -132,7 +132,11 @@ compare with the boat there most like yours (`catalina25` is the monohull;
   sail.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
-  values fall back to the Catalina 25's.
+  values fall back to the Catalina 25's. With a tiller,
+  `tiller: [height, length]` and `dials: [t, y, s]`, where the instruments go.
+- `residuary` (optional, monohulls): `{ fn, rr }`, residuary resistance over
+  weight against Froude number, for a light boat that planes. Leave it out for
+  the displacement keelboat curve.
 
 Mark each value `pub` (and where it was published), `model` or `est`.
 

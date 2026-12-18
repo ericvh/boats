@@ -20,6 +20,8 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `xquisitex5` | Xquisite X5 Plus | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex5/NOTES.md` |
 | `xquisitex54` | Xquisite X54′ E-PLUS | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex54/NOTES.md` |
 | `catalina25` | Catalina 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/catalina25/NOTES.md` |
+| `j80` | J/80 | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/j80/NOTES.md` |
+| `melges15` | Melges 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/melges15/NOTES.md` |
 
 All ten lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you
@@ -148,7 +150,7 @@ people; the other boats' figures count none, so the crew adds to them.
 ### Daggerboards
 
 The Balance 464, Balance 502 and both Windelo 54s have a board in each hull, and
-the Catalina 25 a swing keel (B, or the menu). Each board has its own setting on
+the Catalina 25 a swing keel and the Melges 15 a daggerboard (B, or the menu). Each board has its own setting on
 the menu's *Sail* page. They take 6 to 10 seconds to move, the boards on deck rise
 and fall with them, and the two bars beside the wind dial show how deep they are.
 Down, they hold the boat against the sideways push of the sails: raising both on
