@@ -36,6 +36,7 @@ export const L = makeLines({
   trunkHalf: [[5.4, 1.78], [7, 1.76], [8.5, 1.68], [10, 1.5], [11, 1.32], [12, 1.05], [12.8, 0.7]],
   crown: [[5.4, 2.17], [8, 2.18], [10, 2.16], [12, 2.07]],
   roofDrop: 0.1,
+  head: 2.0, cove: 0.32,   // saloon headroom under the deckhead lining (builder's provisional spec sheet)
   hatchLen: 1.0, hatchHalf: 0.42,                  // companionway
   bench: { s0: 2.55, s1: 5.15, w: 0.52 },          // cockpit benches, outboard
   table: { s0: 2.85, s1: 4.85, t0: 0.5, t1: 1.15 },

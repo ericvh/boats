@@ -65,10 +65,21 @@ export function makeLines(D) {
     const u = clamp((s - TRF) / (TR1 - TRF), 0, 1);
     return mix(roofF(TRF, f), deckY(TR1, f * half(TR1)) + 0.01, u * u * (3 - 2 * u) * 0.35 + u * 0.65);
   };
-  const roofIn = (s, t) => roofY(s, t) - 0.07;
   const hI = (s) => half(s) - 0.045;           // inner face of the coachroof sides
+  /**
+   * Underside of the coachroof: the deckhead lining. Where the builder's spec gives the saloon headroom
+   * (D.head over the sole), the lining hangs flat at that height, curving up in a white soffit over the
+   * last `cove` metres to the coachroof's sides (the photographs: the side windows sit up in that cove).
+   */
+  const roofIn = (s, t) => {
+    const raw = roofY(s, t) - 0.07;
+    if (!D.head) return raw;
+    const flat = (s < D.BOWN ? D.SOLE : D.SOLE2) + D.head, cove = D.cove || 0.3, a = Math.abs(t), h = hI(s);
+    const u = clamp((a - (h - cove)) / cove, 0, 1);
+    return Math.min(raw, mix(flat, raw, u * u));
+  };
   /** Deckhead height inside the hull. */
-  const ceilY = (s, t) => (s < TR0 ? CP - 0.06 : s <= TRF && Math.abs(t) <= hI(s) ? roofIn(s, t) : deckU(s, t));
+  const ceilY = (s, t) => (s < TR0 ? CP - 0.06 : s <= TR1 && Math.abs(t) <= hI(s) ? Math.max(roofIn(s, t), deckU(s, t)) : deckU(s, t));
   /** Top of the hull liner at the side. */
   const linTop = (s) => (s < TR0 ? CP - 0.06 : deckU(s, Do(s)));
 
@@ -77,9 +88,9 @@ export function makeLines(D) {
     const yTop = linTop(s), R = [];
     for (let i = 0; i <= 12; i++) { const y = mix(yb, yTop, i / 12); R.push([lin(s, y), y]); }
     const te = R[R.length - 1][0];
-    if (s >= TR0 && s <= TRF && hI(s) < te) {
+    if (s >= TR0 && s <= TR1 && hI(s) < te) {
       R.push([hI(s), deckU(s, hI(s))]);
-      for (const f of [1, 0.8, 0.6, 0.4, 0.2]) R.push([hI(s) * f, roofIn(s, hI(s) * f)]);
+      for (const f of [1, 0.8, 0.6, 0.4, 0.2]) R.push([hI(s) * f, ceilY(s, hI(s) * f)]);
     } else if (s >= TR0) {
       for (const f of [0.8, 0.6, 0.4, 0.2]) R.push([te * f, deckU(s, te * f)]);
     }

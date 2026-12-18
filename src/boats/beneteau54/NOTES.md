@@ -156,3 +156,31 @@ marked as displays.
   real one is longer.
 - No hull chine (Cruising World says there is none, though photographs show a crease aft).
 - Mirrors are plain dark panels; nothing reflects.
+
+## Interior pass from the builder's photographs (both boats)
+
+Photos studied (beneteau.com, Oceanis Yacht 54 page, files under `https://www.beneteau.com/sites/default/files/`):
+`ocy54-interior1.jpg` (saloon looking aft: stairs, galley, deckhead), `ocy54-interior2.jpg` … `ocy54-interior7_.jpg`
+(saloon, galley, owner's cabin), `dsc06039-hdr.jpg-1900px.jpg`, `dsc06067…`, `dsc06074-hdr…`, `dsc06079…` (the darker
+wood option), and the 3-cabin/2-head plan `ocy54-3cab2t.jpg`.
+
+Published figures: saloon headroom **2.00 m** (54; 1.97–2.00 m) and **2.02 m** (60), companionway 2.00 / 2.05 m, from the
+builder's provisional North American spec sheets (via web search; not seen first-hand). SAIL: "well over 6 ft".
+
+What changed:
+- **Headroom**: the deckhead lining now hangs flat at sole + `head` (lines.js; 2.00 m on the 54, 2.02 m on the 60), curving up
+  in a 0.32 m white cove to the coachroof sides, where the side windows sit (`roofIn` in shape.js). Before: 2.16 m (54) and
+  2.26 m (60) — the bare underside of the coachroof. The exterior is unchanged.
+- Forward of TRF the owner's cabin deckhead follows the coachroof's sloping front down to the foredeck instead of a 0.4 m step
+  at eye height across the cabin (`ceilY`, `section`).
+- Deckhead: an oak spine down the middle between two black anodised grab rails (were stainless, hung lower), as photographed.
+- **Finishes** (mats.js): light oak joinery with visible straight grain and flame figure (was walnut; every builder photo shows
+  light oak); a greyer limed-oak plank sole with dark seams, so floor and furniture separate; white lacquer with a faint sheen;
+  a bright white matt headlining (the boat's own, `C.liner`, used for deck and interior in place of the shared liner); glossy
+  white solid-surface worktops (`C.counter`); mid-grey woven upholstery with a basket weave (was beige, close to the wood);
+  grey curtains. The hull sides inside are oak panelling round the ports, as photographed.
+- Companionway: thick oak treads over white lacquer risers with the step lights (were teak on walnut).
+
+Still estimated / not done: the coachroof windows are the exterior's single tall band, where the photos show a slimmer strip
+with a small opening port; galley and saloon layouts were left as they were (they match the plan in broad terms); bed,
+heads and aft cabins only took the new finishes.

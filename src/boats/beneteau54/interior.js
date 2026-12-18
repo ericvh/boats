@@ -157,7 +157,7 @@ function shell(K, M, C, L, T) {
     const n = Math.max(...ss.map((s) => rows(s).length));
     const Y = ss.map((s) => { const r = rows(s); while (r.length < n) r.push(r[r.length - 1]); return r; });
     const Pt = ss.map((s, i) => Y[i].map((y) => [sd * T.lin(s, y), y, s]));
-    gridRows(K, Pt, M.liner, -sd, (i, j) => !inWin((ss[i] + ss[i + 1]) / 2, (Y[i][j] + Y[i][j + 1]) / 2));
+    gridRows(K, Pt, C.wal2, -sd, (i, j) => !inWin((ss[i] + ss[i + 1]) / 2, (Y[i][j] + Y[i][j + 1]) / 2));
   }
   // window reveals between the skin and the liner, and a pleated blind rolled up under the top of each
   for (const [s0, s1, y0, y1] of L.hullWin) for (const sd of [-1, 1]) {
@@ -181,10 +181,8 @@ function shell(K, M, C, L, T) {
     K.band(sb.map((s) => [sd * L.hI(s), L.deckU(s, L.hI(s)), s]), sb.map((s) => [sd * T.lin(s, L.linTop(s)), L.linTop(s), s]), M.liner, { face: [0, -1, 0] });
   }
   const sf = range(TRF, BFORE, 0.2), fs = [-1, -0.7, -0.4, -0.15, 0, 0.15, 0.4, 0.7, 1];
-  gridRows(K, sf.map((s) => fs.map((f) => { const t = f * T.lin(s, L.linTop(s)); return [t, L.deckU(s, t), s]; })), M.liner, null, null, [0, -1, 0]);
-  // step up from the foredeck's underside to the coachroof's at TRF
-  const ft = range(-L.hI(TRF), L.hI(TRF), 0.2);
-  sheet(K, TRF, [...ft.map((t) => [t, L.deckU(TRF, t)]), ...ft.slice().reverse().map((t) => [t, L.roofIn(TRF, t)])], M.liner, -1);
+  // forward of TRF the lining follows the coachroof's sloping front down to the foredeck (no step across the owner's cabin)
+  gridRows(K, sf.map((s) => fs.map((f) => { const t = f * T.lin(s, L.linTop(s)); return [t, L.ceilY(s, t), s]; })), M.liner, null, null, [0, -1, 0]);
 
   // inside of the coachroof's aft face, above the cockpit sole, either side of the companionway (open outboard, where the aft cabins rise under the side decks)
   const sec = L.section(TR0 + 0.002, CP - 0.06);
@@ -200,10 +198,21 @@ function shell(K, M, C, L, T) {
   for (const sd of [-1, 1]) {
     const a = TR0 + 1.3, b = Math.min(TRF - 0.6, L.BOWN - 0.3), t = sd * 0.42;
     const feet = range(a, b, (b - a) / 3);
-    feet.forEach((s) => K.rod([t, L.roofIn(s, t), s], [t, L.roofIn(s, t) - 0.07, s], 0.012, M.steel, { seg: 6 }));
-    tube(K, feet.map((s) => [t, L.roofIn(s, t) - 0.07, s]), 0.014, M.steel, { seg: 6 });
+    feet.forEach((s) => K.rod([t, L.roofIn(s, t), s], [t, L.roofIn(s, t) - 0.05, s], 0.012, P.black, { seg: 6 }));
+    tube(K, feet.map((s) => [t, L.roofIn(s, t) - 0.05, s]), 0.016, P.black, { seg: 6 });   // black anodised rails (photos)
   }
-  for (let s = TRF + 0.5; s < BFORE - 0.3; s += 1.1) T.lamp(0, s, L.deckU(s, 0));
+  // the oak spine down the middle of the deckhead between the rails (photos), broken by the centre hatches
+  {
+    const a = TR0 + L.hatchLen + 0.1, b = Math.min(TRF, BOWN) - 0.15, cuts = [a];
+    for (const [h0, h1, t0, t1] of L.roofHatches) if (t0 < 0 && t1 > 0 && h1 > a && h0 < b) cuts.push(h0 - 0.06, h1 + 0.06);
+    cuts.push(b);
+    for (let i = 0; i + 1 < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > 0.2) {
+      const sl = range(cuts[i], cuts[i + 1], 0.25), y = (q) => L.roofIn(q, 0) - 0.012;
+      K.band(sl.map((q) => [-0.3, y(q), q]), sl.map((q) => [0.3, y(q), q]), C.wal, { face: [0, -1, 0] });
+      for (const sd of [-1, 1]) K.band(sl.map((q) => [sd * 0.3, y(q), q]), sl.map((q) => [sd * 0.3, y(q) + 0.012, q]), C.wal, { face: [sd, 0, 0] });
+    }
+  }
+  for (let s = TRF + 0.5; s < BFORE - 0.3; s += 1.1) T.lamp(0, s, L.ceilY(s, 0));
   // the hatches seen from below: tinted acrylic in a stainless frame, let into the deckhead
   const sky = (t0, t1, s0, s1, y) => {
     K.quad([[t0, y, s0], [t1, y, s0], [t1, y, s1], [t0, y, s1]], M.darkGlass, { face: [0, -1, 0] });
@@ -235,8 +244,8 @@ function companionway(K, M, C, L, T) {
   const { TR0, CP, SOLE, S1 } = L, n = L.steps, d = L.hatchLen / n, r = (CP - SOLE) / (n + 1), w = L.hatchHalf - 0.03, P = T.P;
   for (let k = 1; k <= n; k++) {
     const y = CP - r * k, s0 = TR0 + (k - 1) * d;
-    K.box(-w, w, s0, s0 + d + 0.02, SOLE, y - 0.03, C.wal);
-    K.box(-w, w, s0, s0 + d + 0.03, y - 0.03, y, M.teak, { walk: true });
+    K.box(-w, w, s0, s0 + d + 0.02, SOLE, y - 0.03, C.lacquer);
+    K.box(-w, w, s0, s0 + d + 0.03, y - 0.04, y, C.wal, { walk: true });   // thick oak treads (photos)
     K.box(-w + 0.02, w - 0.02, s0 + d + 0.025, s0 + d + 0.035, y - 0.025, y - 0.012, P.led);   // step light in each nosing
   }
   // handrails each side, and the walls of the lobby with the doors to the aft cabins
