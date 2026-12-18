@@ -133,6 +133,9 @@ export const lookup = (tab, u) => { const x = Math.abs(u) / tab.du, i = Math.min
 /** Skin friction coefficient (ITTC 1957 line). */
 export const friction = (u, L) => { const re = Math.max(1e5, (Math.abs(u) * L) / NU), l = Math.log10(re) - 2; return 0.075 / (l * l); };
 
+/** Skin friction coefficient of a keelboat's canoe body as the ORC VPP works it out (2023, 6.1.1): a Hughes-type line on 0.85 L. */
+export const frictionORC = (u, L) => { const re = Math.max(1e5, (Math.abs(u) * 0.85 * L) / NU), l = Math.log10(re) - 2.03; return 0.066 / (l * l); };
+
 /**
  * Lift and drag coefficients of a keel, daggerboard or rudder. ar = effective aspect ratio (hull as mirror).
  * Lift slope after Helmbold; past the stall angle the foil behaves as a plate across the flow.

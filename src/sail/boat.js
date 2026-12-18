@@ -6,7 +6,7 @@
 // boat falls off in a gust all come out of the sums rather than being scripted.
 
 import { G, KN } from './weather.js';
-import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, foil } from './hydro.js';
+import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, frictionORC, foil } from './hydro.js';
 import { shapeOf, KINDS, sailForce, bestTrim, spanFactor } from './aero.js';
 
 const DEG = Math.PI / 180;
@@ -22,7 +22,7 @@ export const TUNE = {
                         // booms over hardtops, open trampolines and wide-sheeted genoas. Set so the cruising cats match their reviews
                         // and the Balance 502 its builder's VPP upwind
   seal: 0.87,          // trampolines and a tall cabin leak air under a catamaran's sails (1 = ORC monohull)
-  form: 1.2,           // viscous form factor of a keelboat's canoe body (a catamaran's comes from catForm below)
+  form: 1.05,          // viscous form factor of a keelboat's canoe body, with ORC's friction line (ORC VPP 2023, 6.1.1); a catamaran's comes from catForm
   rough: 1.05,         // antifouled, not polished
   wave: 1.0,           // multiplies the computed wave drag
   chop: 0.07,          // added resistance in waves, beyond what pitching and heaving already cost
@@ -187,7 +187,7 @@ export class Boat {
     const wb = this.toBody(ua * 0.8, 0, wa * 0.8), U = -(v[2] - wb[2]), lat = v[0] - wb[0];
 
     // drag of each hull, with the weight it is carrying
-    const Cf = friction(U, S.lwl) * TUNE.rough * this.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
+    const Cf = (S.mono ? frictionORC : friction)(U, S.lwl) * TUNE.rough * this.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
     let chop = 0;                                                 // each sea that is running slows her; long swells hardly do
     (wx.seas || []).forEach((sea, i) => {
       const hs = Math.min(sea.hs, 0.09 * S.lwl), into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - sea.from) * DEG), 0.12, 1); // head seas stop a boat, following seas do not

@@ -224,7 +224,7 @@ export const SAILING = {
     ],
     windage: { front: 1.9, side: 5.4, y: 0.7 },                  // est
     engine: { n: 1, kw: 3, sep: 0 },                             // est: a small outboard on a transom bracket
-    residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0024, 0.0055, 0.0112, 0.023, 0.043, 0.06, 0.07, 0.076, 0.082, 0.086, 0.1] },   // est: a light sportboat that surfs and planes
+    residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0024, 0.0055, 0.0112, 0.023, 0.038, 0.048, 0.055, 0.061, 0.07, 0.078, 0.1] },   // est: a light sportboat that surfs and planes; the hump fitted to her ORC certificate in 16 to 20 kn
     fit: { traveller: [0, 0.4, 1.05], track: 0.45, lead: 0.62, leadAft: 3.3, shroud: [1.05, 2.0, 5.0], roll: 1.0, below: [0.3, 3.8], tiller: [0.92, 1.3], dials: [0, 1.02, 3.74] },   // model
   },
   melges15: {

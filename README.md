@@ -283,19 +283,25 @@ estimated. The other constants are shared by all boats, not tuned boat by boat.
 ### How close is it
 
 `tests/run.sh` sails the boats against seventeen speeds reported in published
-sailing tests: 11 of 17 fall inside the reported range, and all are within 14% of
-the middle of it. The misses: the Dufour 48 is fast upwind in a breeze (8.5
-against 7.2 to 7.8); the Aura 51 upwind in 12 knots, the Windelo 54 and the
-Xquisite X5 reaching are about 12% fast (the X5 was tested loaded with ten
-aboard, at an angle not stated); the Balance 502 is 7% fast at 80 degrees
-apparent; and the HH52-OCF is 8% slow close reaching (but that was the
-daggerboard version). Review speeds are themselves rough, and the sails carried
-are not always stated.
+sailing tests: 9 of 17 fall inside the reported range, and all are within 15% of
+the middle of it. The misses: the Dufour 48 is fast upwind in a breeze (8.6
+against 7.2 to 7.8) and the Beneteau 60 a tenth of a knot over both its upwind
+figures; the Aura 51 upwind in 12 knots, the Windelo 54 and the Xquisite X5
+reaching are about 12% fast (the X5 was tested loaded with ten aboard, at an
+angle not stated); the Balance 502 is 7% fast at 80 degrees apparent; and the
+HH52-OCF is 8% slow close reaching (but that was the daggerboard version).
+Review speeds are themselves rough, taken in whatever sea was running, and the
+sails carried are not always stated.
 
-Against the Balance builder's VPP the Balance 502 and 464 come out about 10%
-slow on average, and about 20% slow reaching in 16 to 20 knots. Catamaran hulls
-take their friction form factor from the Southampton catamaran tank series, and
-a catamaran's rig is given three quarters of the ORC lift close-hauled
+Against ORC certificates (flat water, racing trim), the J/80 comes out about 6%
+slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
+Dufour 54 about 3% slow against the Dufour 530's. Against the Balance builder's
+VPP the Balance 502 and 464 come out about 10% slow on average, and about 20%
+slow reaching in 16 to 20 knots.
+
+Keelboat hulls use the ORC VPP's friction line and form factor. Catamaran hulls
+take their form factor from the Southampton catamaran tank series, and a
+catamaran's rig is given three quarters of the ORC lift close-hauled
 (`TUNE.catUpwind` in `src/sail/boat.js`): ORC's tables are measured on monohull
 rigs, and without it the cruising cats beat to windward far faster than any
 review reports.

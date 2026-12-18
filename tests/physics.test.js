@@ -27,7 +27,7 @@ for (const id of Object.keys(SAILING)) {
   sail(b, calm(), 25); check(`${id} rolls upright again from 10 degrees`, Math.abs(b.out.heel) < 1, `${b.out.heel.toFixed(2)} deg left`);
 
   b = bare(id); b.v = [0, 0, -4]; let v0 = 4, up = false; sail(b, calm(), 60, () => { const v = Math.hypot(...b.v); if (v > v0 + 1e-3) up = true; v0 = v; });
-  check(`${id} coasts to a stop, gaining no energy`, !up && v0 < 1.6, `${v0.toFixed(2)} m/s after 60 s`);
+  check(`${id} coasts to a stop, gaining no energy`, !up && v0 < 2, `${v0.toFixed(2)} m/s after 60 s`);
 
   b = new Boat(id, SAILING[id]); const wx = new Weather({ tws: 13 * KN, from: 0, gust: 0, flat: true });
   b.reset({ heading: 310, speed: 2 }); b.c.helm = 'wind'; b.c.target = 50; sail(b, wx, 45); const v = b.out.bsp;
