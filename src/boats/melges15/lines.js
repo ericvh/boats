@@ -45,13 +45,13 @@ export function hb(s, y) {
 // ---------------------------------------------------------------- the layout
 
 export const Y = {
-  floor: 0.06,        // cockpit floor: self-draining through the open transom (est)
+  floor: 0.06,        // cockpit floor: self-draining through scuppers in the transom (est)
   tank: 0.36,         // top of the side tanks the crew sits and hikes from, flush with the deck edge
   neck: 1.38,         // gooseneck: the "high boom" (est, above a crouching crew)
 };
 
 export const S = {
-  cockpitAft: 0.0, cockpitFwd: 3.05,      // open cockpit, from the open transom to the foredeck
+  cockpitAft: 0.0, cockpitFwd: 3.05,      // open cockpit, from the transom to the foredeck
   board: 2.62,                            // daggerboard: middle of its case
   mast: 3.42,                             // deck-stepped mast
   traveller: 1.35, rudder: -0.04, sprit: 5.45,

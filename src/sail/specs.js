@@ -229,7 +229,7 @@ export const SAILING = {
     windage: { front: 0.55, side: 1.6, y: 0.5 },                 // est: hull and two crew
     engine: { n: 1, kw: 0.6, sep: 0 },                           // est: no engine; stands for a paddle
     residuary: { fn: [0, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8, 1, 1.5], rr: [0, 0.0003, 0.0009, 0.0022, 0.0048, 0.0095, 0.018, 0.03, 0.04, 0.045, 0.046, 0.044, 0.043, 0.05] },   // est: planing dinghy; the hump, then the hull rises on to the plane
-    fit: { traveller: [0, 0.2, 1.35], track: 0.08, lead: 0.42, leadAft: 2.35, shroud: [0.72, 1.3, 3.25], roll: 0.62, below: [-1, 0], tiller: [0.52, 0.95], dials: [0, 0.78, 3.3] },   // model
+    fit: { traveller: [0, 0.2, 1.35], track: 0.08, lead: 0.6, leadAft: 2.38, shroud: [0.72, 1.3, 3.25], roll: 0.62, below: [-1, 0], tiller: [0.52, 0.95], dials: [0, 0.78, 3.3] },   // model
   },
   dufour48: {
     displacement: 13900 + 300,                                   // pub: builder, light ship 13,900 kg; plus crew and stores (est)
