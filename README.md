@@ -310,6 +310,7 @@ A game for learning and comparing, not a tool for planning a real passage.
 | Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside* or *Model* |
 | Your height | *Settings* in the menu | Same | The gear button in the panel |
 | Sit, lie down | Stand over a seat or berth, then *Sit* or *Lie down* in the menu | Same | Look at a seat or berth and press X (sit) or Z (lie down), or the buttons in the panel |
+| Boat options | The toggles at the top of the menu's places page | Same | *Options* in the panel; in the simulator, *Options* on the *Boat* page |
 
 Whatever a pointer is on lights up: a menu button gets a yellow outline and the
 beam turns yellow with a dot at its tip. The beams can be made thicker (or
@@ -333,6 +334,10 @@ a figure as tall as you along it (head to the pillows) and says how long and wid
 the berth is through the spot you chose, and how much room that leaves you. Get up
 by walking, or with *Stand*; the figure stays on the berth so you can look at it
 from the door, until *Clear figure*.
+
+Some boats have optional extras, such as the Dufours' sprayhood, shown or hidden
+with their toggles (off unless you turn them on); the choice is kept per boat in
+the browser's settings and is the same in the walkthrough and the simulator.
 
 ### Your height
 
@@ -522,7 +527,8 @@ src/fleet.js            the row of boats: berths, loading, which ones are drawn
 src/env.js              sky, sea, sun and shadows
 src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
-src/settings.js         the visitor's settings (height), kept in the browser
+src/settings.js         the visitor's settings (height, boat options), kept in the browser
+src/options.js          a boat's optional extras (e.g. a sprayhood): shown or hidden per the settings
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue

@@ -14,9 +14,15 @@ Felci Yacht Design, built by Dufour Yachts (La Rochelle) since 2023.
   the cockpit. Dufour describes the 3-cabin version as an owner's suite with a bathroom and a
   separate shower, two double cabins, a second bathroom and a storage space; the storage /
   utility room it puts ahead of the port aft cabin is here part of the galley run.
-- Bathing platform shown folded down; no hardtop (it is optional), no sprayhood or bimini.
-- Mainsheet on a cockpit-floor traveller just ahead of the wheels (the "Ocean" pack; the base boat
-  leads it elsewhere).
+- **Hardtop with solar panels, built in** (an option on the real boat, standard here): a GRP roof
+  over the cockpit carried on two raked aft legs and two stainless posts on the coachroof, with
+  two skylights for watching the main and eight solar panels (about 7 m², roughly the 1,300 W
+  Dufour quotes). The mainsheet traveller is on its top under the boom end. Dimensions below.
+- **Sprayhood: an option, off by default** (Dufour lists one; YACHT prices it at €6,425). Grey
+  canvas on three stainless bows with clear windows, folding forward from the hardtop's front
+  edge over the companionway; it leaves the coachroof winches and clutches outside. Shown or
+  hidden with the *Sprayhood* toggle (panel, headset menu, the simulator's *Boat* page).
+- Bathing platform shown folded down, with a swim ladder; no bimini or davits.
 
 ## Published numbers used
 
@@ -45,8 +51,8 @@ No builder plans were traced: the dimensions above are published, the rest is **
 from them and from the general arrangement described in the reviews.
 
 - **Hull lines** (`lines.js`): deck-edge half-breadth, sheer, keel line and section exponents are
-  estimated: plumb bow, the beam carried well aft to a wide transom, firm bilges aft (standing in
-  for the chine). The section exponents were fitted so that the hull floats on its marks at the
+  estimated: plumb bow, the beam carried well aft to a wide transom, firm bilges aft, with
+  the chine added as a small step on the topsides (it does not change the hull's shape). The section exponents were fitted so that the hull floats on its marks at the
   published displacement (the physics reports a depth scale of 1.03).
 - **Vertical stack**: saloon sole 0.25 m under the waterline, about 2.0 m headroom under the
   cabin top (estimated; no headroom figure was found). Cockpit sole 0.85 m, benches 1.30 m.
@@ -59,13 +65,65 @@ from them and from the general arrangement described in the reviews.
   set so that the simulator's boat carries a little weather helm close-hauled; the real fin may sit
   a little further aft.
 - `kg` (centre of gravity at the waterline), windage and the gennaker (140 m²) are estimates.
-- Left out: deck hardware detail (clutches, tracks, cleats beyond the winches), the outdoor galley,
-  hardtop and solar panels, interior doors (doorways are open), cabinet doors and handles, the
-  saloon chaise-longue option, and the chine as a crease in the hull.
-- Materials are procedural (shared `M` plus six in `mats.js`); no images or 3D assets.
+- Left out: the outdoor galley, davits on the hardtop, the saloon chaise-longue option, and
+  separate meshes for opening doors (doors are modelled standing open).
+- Materials are procedural (shared `M` plus those in `mats.js`: oak, smoked oak and grey lacquer
+  veneers, woven cushion fabrics, nav-light lenses); no images or 3D assets.
+
+## Hardtop (estimated)
+
+Dufour shows the 48 "without its hardtop" at launch and then offers it with about 1,300 W of
+solar (some listings say up to 1,500 W), two openings to watch the sails and a frame that can
+carry davits; Yachting Monthly notes the low gooseneck. No drawing gives its dimensions, so
+they are estimated from photos against the published beam and cockpit length:
+
+| | value |
+|---|---|
+| Length | 4.2 m (s 0.85 to 5.05 m, from just ahead of the wheels to the companionway) |
+| Width | 4.0 m aft, 3.56 m forward, a squarish plan with rounded corners |
+| Underside | 1.97 m over the cockpit sole (2.82 m above the waterline), rising 3 cm forward, 6 cm camber |
+| Roof | 7 cm thick; solar panels on top, about 2.97 m above the waterline |
+| Solar | 2 x 4 panels, about 7.0 m² |
+| Supports | two aft legs from the coaming at |t| 1.95 m; two stainless posts on the coachroof |
+
+**Rig change for it**: the gooseneck is raised 0.3 m (2.98 to 3.28 m above the waterline, in
+`lines.js` and the simulator's `specs.js`), leaving about 0.25 m between the boom and the
+panels. P becomes about 16.5 m (from 16.8); the main keeps its published 64 m². The real boat's
+boom is low, so this is a compromise: without it the boom would hit the roof.
+
+**Windage** in the simulator rises from 9 / 26 m² (head-on / abeam) at 1.5 m to 10.2 / 27.3 m²
+at 1.6 m: the hardtop's edge, legs and posts add about 1.2 m² head-on and 1.3 m² abeam at
+about 2.6 m. The sprayhood would add about 1.5 m² head-on; it is not counted (it is an option
+and is off by default).
+
+Sources:
+- Dufour Yachts, "the Dufour 48 presented without its hardtop": https://www.dufour-yachts.com/en/breaking-news/le-dufour-48-la-nouveaute-2025-presentee-sans-son-hardtop
+- Yachting Monthly, "Dufour 48 review": https://www.yachtingmonthly.com/reviews/yacht-reviews/dufour-48-review-pushing-the-cruising-concept-to-the-extreme
+- YACHT, "Dufour 48 on test": https://www.yacht.de/en/yachts/cruising-yachts/dufour-48-cruising-boat-with-edges-and-plenty-of-space-on-test/
+- Sail Magazine, Dufour 48: https://sailmagazine.com/?p=87505
+
+## Detail (modelled, estimated)
+
+- **Hull**: rectangular raked hull windows in a dark surround, the chine aft (a small step
+  running from the transom to about two-thirds of the way forward), a swim ladder, transom
+  shower and grab handles, a stern light.
+- **Deck**: two primary, two secondary and two halyard winches (with rope turns), four clutches
+  a side with lines led from the mast through organisers, genoa tracks with cars, coachroof
+  handrails, mooring cleats, stanchions, a bow bicolour, masthead and steaming lights, a
+  mast collar; the cockpit table with folding leaves, fiddles, a fridge lid and a grab rail; a
+  teak cockpit sole.
+- **Interior**: oak veneer furniture with drawer and locker fronts and handles; the galley's
+  worktop with two sinks and a mixer, a three-burner hob with pan rails, an oven, a top-loading
+  fridge, fiddles and lockers above; settees with seat cushions, backrests and scatter cushions;
+  an octagonal saloon table on a pedestal; downlights and LED strips; blinds on the hull
+  windows and the deck hatches; doors (standing open) to each cabin and head; mattresses,
+  pillows and throws on every berth; WC, basin, mirror and shower (tray and glass screen in the
+  owner's suite) in both heads.
+- Detail is kept to about 69k triangles (the 48) and 71k (the 54), 38 materials.
 
 ## Shared with the Dufour 54
 
-`assemble.js`, `shape.js`, `hull.js`, `deck.js`, `interior.js`, `rig.js` and `mats.js` take a
-boat's `lines.js` as their argument. The Dufour 54 (`../dufour54/`) has its own `lines.js` and
+`assemble.js`, `shape.js`, `hull.js`, `deck.js`, `topside.js` (hardtop, sprayhood, deck
+hardware), `interior.js`, `furnish.js` (furniture and fittings), `parts.js`, `rig.js` and
+`mats.js` take a boat's `lines.js` as their argument. The Dufour 54 (`../dufour54/`) has its own `lines.js` and
 `index.js` and uses these builders. A change to a builder changes both boats.

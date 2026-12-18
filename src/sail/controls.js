@@ -7,6 +7,7 @@ import { goVR } from '../xrui.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
+import { optionOn, setOption } from '../options.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
@@ -140,6 +141,7 @@ export function rows(page, app) {
       { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
       { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      ...(app.model.options?.length ? [{ label: 'Options', items: app.model.options.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];

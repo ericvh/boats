@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { V, range, uniq } from './shape.js';
+import { tube } from '../aura51/fittings.js';
+import { rb } from './parts.js';
 
 /** A symmetrical foil hanging under the hull: chord c0 at y0 (leading edge s0) to chord c1 at y1 (leading edge s1). */
 export function foil(K, mat, { y0, y1, s0, c0, s1, c1, th = 0.1 }) {
@@ -36,12 +38,27 @@ export function buildHull(K, M, C, H) {
   const last = st[st.length - 1], ys = range(keelLine(last), sheer(last), 0.1);
   K.band(ys.map((y) => [-hb(last, y), y, last]), ys.map((y) => [hb(last, y), y, last]), M.gel, { face: [0, 0, -1] });
 
-  // hull windows: long dark panes in the saloon and the owner's cabin, inside and out
-  const pane = (s0, s1, y0, y1, sd, out) => {
-    const ss = range(s0, s1, 0.25), yy = [y0, (y0 + y1) / 2, y1];
-    K.grid(ss.map((s) => yy.map((y) => V(sd * (hb(s, y) + (out ? 0.004 : -0.043)), y, s))), M.darkGlass, { face: [sd * (out ? 1 : -1), 0, 0] });
+  // hull windows: long dark panes with raked ends, each in a dark recess (the real ones sit in a stepped surround)
+  const rake = 0.5;
+  const pane = (s0, s1, y0, y1, sd, off, mat, face) => {
+    const ss = range(0, 1, 0.1), yy = [y0, (y0 + y1) / 2, y1];
+    K.grid(ss.map((f) => yy.map((y) => { const s = s0 + (s1 - s0) * f + (y - y0) * rake * (f - 0.5) * 2; return V(sd * (hb(s, y) + off), y, s); })), mat, { face: [sd * face, 0, 0] });
   };
-  for (const sd of [-1, 1]) for (const [s0, s1, y0, y1] of L.HULL_WINDOWS) { pane(s0, s1, y0, y1, sd, true); pane(s0, s1, y0, y1, sd, false); }
+  for (const sd of [-1, 1]) for (const [s0, s1, y0, y1] of L.HULL_WINDOWS) {
+    pane(s0 - 0.05, s1 + 0.05, y0 - 0.035, y1 + 0.035, sd, 0.003, C.stripe, 1);
+    pane(s0, s1, y0, y1, sd, 0.006, M.darkGlass, 1);
+    pane(s0, s1, y0, y1, sd, -0.043, M.darkGlass, -1);
+  }
+
+  // the chine: a crease along the topsides aft, standing a few centimetres proud, fading out forward
+  const cEnd = end * 0.68, cs = range(0, cEnd, 0.2);
+  const ch = (s) => { const f = s / cEnd, w = 0.032 * (1 - Math.max(0, (f - 0.45) / 0.55) ** 1.5), yc = 0.3 + 0.2 * f; return { yc, w, a: hb(s, yc), c: hb(s, yc - 0.1) }; };
+  for (const sd of [-1, 1]) {
+    K.band(cs.map((s) => { const q = ch(s); return [sd * (q.a - 0.002), q.yc, s]; }), cs.map((s) => { const q = ch(s); return [sd * (q.a + q.w), q.yc - 0.012, s]; }), M.gel, { face: [sd, 1, 0] });
+    K.band(cs.map((s) => { const q = ch(s); return [sd * (q.a + q.w), q.yc - 0.012, s]; }), cs.map((s) => { const q = ch(s); return [sd * (q.c - 0.002), q.yc - 0.1, s]; }), M.gel, { face: [sd, -0.4, 0] });
+    const q = ch(0.001);
+    K.sheet(0.001, [[sd * (q.a - 0.01), q.yc], [sd * (q.a + q.w), q.yc - 0.012], [sd * (q.c - 0.01), q.yc - 0.1]], M.gel2);
+  }
 
   // toe rail (aluminium) along the deck edge
   const rs = range(0.05, end - 0.15, 0.25);
@@ -63,6 +80,16 @@ export function buildHull(K, M, C, H) {
   K.box(-g + 0.05, g - 0.05, -0.35, -0.03, Y.platform + 0.2, Y.platform + 0.23, M.teak, { walk: true });   // a step
   K.box(-g + 0.08, g - 0.08, -0.33, -0.05, Y.platform, Y.platform + 0.2, M.gel2);
   for (const sd of [-1, 1]) K.rod([sd * (pw - 0.1), Y.platform, S.platform + 0.05], [sd * 0.6, Y.cockpit + 0.15, 0.0], 0.008, M.steel);   // hinge stays
+
+  // swimming ladder let down from the platform's after edge, grab handles and a shower either side of the step, stern light
+  const lt = pw * 0.45, ls = S.platform + 0.06;
+  for (const d of [-0.17, 0.17]) tube(K, [[lt + d, Y.platform - 0.01, ls + 0.12], [lt + d, Y.platform + 0.02, ls], [lt + d, Y.platform - 0.12, ls - 0.04], [lt + d, -0.85, ls - 0.04]], 0.012, M.steel, { bend: 0.05, seg: 6 });
+  for (let i = 0; i < 4; i++) { const y = Y.platform - 0.32 - i * 0.28; rb(K, lt - 0.18, lt + 0.18, ls - 0.08, ls, y - 0.02, y + 0.01, M.steel, 0.008); }
+  for (const sd of [-1, 1]) {
+    tube(K, [[sd * (g + 0.02), Y.platform + 0.32, -0.002], [sd * (g + 0.02), Y.platform + 0.32, -0.06], [sd * (g + 0.02), Y.cockpit + 0.3, -0.06], [sd * (g + 0.02), Y.cockpit + 0.3, -0.002]], 0.012, M.steel, { bend: 0.04, seg: 6 });
+    rb(K, sd * (g + 0.12), sd * (g + 0.26), -0.025, -0.001, Y.platform + 0.28, Y.platform + 0.4, M.black, 0.008);   // shower box
+  }
+  rb(K, g + 0.36, g + 0.46, -0.03, -0.001, Y.cockpit + 0.2, Y.cockpit + 0.26, M.ceramic, 0.01);   // stern light, beside the walk-through
 
   // fin keel with an iron bulb, and the spade rudder
   const R = L.KEEL;

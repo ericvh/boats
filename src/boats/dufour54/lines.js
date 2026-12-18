@@ -45,7 +45,7 @@ export const Y = {
   roofEdge: 1.76,     // cabin top at its edge
   roofCrown: 1.85,    // cabin top on the centreline
   platform: 0.45,     // bathing platform, folded down
-  neck: 3.1,          // gooseneck: the boom clears a standing helmsman
+  neck: 3.4,          // gooseneck: raised 0.3 m (from 3.1) so that the boom clears the hardtop and its panels by about 0.3 m
 };
 
 // ---------------------------------------------------------------- stations (s, metres forward of the transom)
@@ -85,7 +85,7 @@ export const COCKPIT = { seatIn: 1.36, coaming: 1.95, helmGap: 0.65 };
 // ---------------------------------------------------------------- rig (heights y, stations s)
 
 export const RIG = {
-  main: { area: 77, neck: [Y.neck, 9.77], clew: [Y.neck + 0.1, 3.4], head: [22.4, 9.81] },     // area pub; P 19.3, E 6.4 est
+  main: { area: 77, neck: [Y.neck, 9.77], clew: [Y.neck + 0.1, 3.4], head: [22.4, 9.81] },     // area pub; P 19.0 (19.3 before the hardtop raised the boom), E 6.4 est
   hounds: 20.3,
   jib: { area: 56, tack: [1.75, 15.8], head: [20.1, 10.05], clew: [2.6, 10.25] },             // area pub: self-tacking jib
   gennaker: { area: 170, tack: [1.9, 16.7], head: [21.5, 9.8], clew: [3.4, 4.6] },           // est
@@ -101,5 +101,10 @@ export const TRUNK_WINDOW = [5.7, 12.5];
 export const ROOF_HATCHES = [8.0, 10.7, 12.0];
 export const DECK_HATCHES = [14.25];
 export const STANCHIONS = [2.7, 5.1, 7.5, 9.9, 12.3, 14.0];
+
+/** Composite hardtop over the cockpit with solar panels (est; see ../dufour48/lines.js for the fields). */
+export const HARDTOP = { s0: 0.9, s1: 5.55, under: Y.cockpit + 1.97, half0: 2.18, half1: 1.92, leg: [2.13, 0.66], front: [1.55, 5.48], panels: [2, 4] };
+/** Folding sprayhood (an option, off by default). */
+export const SPRAYHOOD = { s: 7.15, half: 1.64, top: 0.95 };
 
 export const MAT = { hullColour: 0xf2f2ee, stripe: 0x2f3438 };

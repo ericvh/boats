@@ -12,7 +12,7 @@ export const PLACES = [
   { id: 'saloon', label: 'Saloon', t: 0.2, s: 6.8, y: -0.3, heading: 15 },
   { id: 'galley', label: 'Galley', t: -0.4, s: 6.5, y: -0.3, heading: -55 },
   { id: 'table', label: 'Saloon table', t: 0.1, s: 10.5, y: -0.3, heading: 160 },
-  { id: 'head', label: 'Second head', t: 1.3, s: 7.0, y: -0.16, heading: 90 },
+  { id: 'head', label: 'Second head', t: 1.05, s: 6.65, y: -0.16, heading: 40 },
   { id: 'portaft', label: 'Port aft cabin', t: -1.35, s: 5.75, y: -0.16, heading: 180 },
   { id: 'stbdaft', label: 'Starboard aft cabin', t: 1.35, s: 5.75, y: -0.16, heading: 180 },
   { id: 'owner', label: 'Owner’s cabin', t: 0, s: 11.7, y: -0.08, heading: 0 },

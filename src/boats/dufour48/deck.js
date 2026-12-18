@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { V, range, uniq } from './shape.js';
+import { tube } from '../aura51/fittings.js';
+import { rb } from './parts.js';
 
 export function buildDeck(K, M, C, H) {
   const { L, S, Y, Do, sheer, deckY, trunkHalf, roofY, ROOF } = H, end = L.SPEC.hull;
@@ -48,23 +50,29 @@ export function buildDeck(K, M, C, H) {
     K.sheet(ta, [[sd * trunkHalf(ta), deckY(ta, trunkHalf(ta))], [sd * (coamOut + 0.01), deckY(ta, coamOut)], [sd * (coamOut + 0.01), Y.coaming + 0.035], [sd * trunkHalf(ta), Y.coaming + 0.035]], M.gel2);
   }
 
-  // cockpit table: a fridge pedestal and two leaves, folded down
-  const [t0, t1] = S.table, tw = S.tableW;
-  K.rbox(-0.2, 0.2, t0 + 0.15, t1 - 0.15, Y.cockpit, Y.cockpit + 0.66, M.gel, 0.03);
-  K.rbox(-0.22, 0.22, t0, t1, Y.cockpit + 0.66, Y.cockpit + 0.71, M.teak, 0.015);
-  for (const sd of [-1, 1]) K.box(sd * 0.225, sd * 0.25, t0 + 0.02, t1 - 0.02, Y.cockpit + 0.33, Y.cockpit + 0.7, M.teak);   // leaves hanging down
-  K.box(-0.12, 0.12, t0 + 0.2, t0 + 0.45, Y.cockpit + 0.711, Y.cockpit + 0.716, M.steel);                                     // fridge lid
+  // cockpit table: a moulded pedestal holding the cockpit fridge, a teak top with fiddles, two leaves folded down,
+  // and a stainless grab rail round its after end
+  const [t0, t1] = S.table, tw = S.tableW, yt = Y.cockpit + 0.71;
+  K.rbox(-0.2, 0.2, t0 + 0.15, t1 - 0.15, Y.cockpit, yt - 0.05, M.gel, 0.03);
+  rb(K, -0.17, 0.17, t0 + 0.18, t1 - 0.18, Y.cockpit, Y.cockpit + 0.06, M.black, 0.01);   // plinth
+  K.rbox(-0.22, 0.22, t0, t1, yt - 0.05, yt, M.teak, 0.015);
+  for (const sd of [-1, 1]) {
+    K.box(sd * 0.225, sd * 0.25, t0 + 0.02, t1 - 0.02, Y.cockpit + 0.33, yt - 0.01, M.teak);   // leaves hanging down
+    K.box(sd * 0.25, sd * 0.262, t0 + 0.02, t1 - 0.02, Y.cockpit + 0.33, Y.cockpit + 0.36, M.teak);   // their fiddles
+    for (const s of [t0 + 0.25, t1 - 0.25]) K.box(sd * 0.2, sd * 0.235, s - 0.04, s + 0.04, yt - 0.04, yt - 0.02, M.steel);   // hinges
+    K.box(sd * 0.2, sd * 0.22, t0 + 0.02, t1 - 0.02, yt, yt + 0.022, M.teak);   // fiddles along the top
+  }
+  K.box(-0.12, 0.12, t0 + 0.2, t0 + 0.45, yt + 0.001, yt + 0.006, M.steel);    // fridge lid
+  K.box(-0.04, 0.04, t0 + 0.41, t0 + 0.44, yt + 0.006, yt + 0.012, M.black);   // its pull
+  for (const t of [-0.1, 0.1]) K.rod([t, yt - 0.04, t1 - 0.3], [t, yt + 0.003, t1 - 0.3], 0.04, M.black, { seg: 12 });   // cup holders
+  tube(K, [[-0.19, yt - 0.02, t0 + 0.04], [-0.19, yt + 0.25, t0 + 0.04], [0.19, yt + 0.25, t0 + 0.04], [0.19, yt - 0.02, t0 + 0.04]], 0.014, M.steel, { bend: 0.06, seg: 6 });
   void tw;
-
-  // mainsheet traveller across the sole
-  K.box(-S.track - 0.04, S.track + 0.04, S.traveller - 0.04, S.traveller + 0.04, Y.cockpit, Y.cockpit + 0.05, M.alu);
-  K.box(-0.07, 0.07, S.traveller - 0.06, S.traveller + 0.06, Y.cockpit + 0.05, Y.cockpit + 0.1, M.black);
 
   // ---------------------------------------------------------------- twin wheels on pedestals, instruments
   for (const [i, sd] of [[0, -1], [1, 1]]) {
     const t = sd * S.wheelT, r = S.wheelR, at = [t, Y.cockpit + r + 0.13, S.wheel], tilt = 0.2;
     K.rod([t, Y.cockpit, S.wheel + 0.22], [t, at[1] + 0.12, S.wheel + 0.2], 0.075, M.gel, { seg: 14 });
-    K.rbox(t - 0.16, t + 0.16, S.wheel + 0.1, S.wheel + 0.34, at[1] + 0.1, at[1] + 0.3, M.gel, 0.04);
+    rb(K, t - 0.16, t + 0.16, S.wheel + 0.1, S.wheel + 0.34, at[1] + 0.1, at[1] + 0.3, M.gel, 0.04);
     K.quad([[t - 0.13, at[1] + 0.14, S.wheel + 0.096], [t + 0.13, at[1] + 0.14, S.wheel + 0.096], [t + 0.13, at[1] + 0.28, S.wheel + 0.096], [t - 0.13, at[1] + 0.28, S.wheel + 0.096]], M.black, { face: [0, 0, 1], screen: i ? 'chart' : 'data' });
     K.as(i ? 'wheel2' : 'wheel', () => {
       const rim = new THREE.TorusGeometry(r, 0.022, 8, 48).rotateX(tilt).translate(t, at[1], -at[2]);
@@ -77,10 +85,6 @@ export function buildDeck(K, M, C, H) {
       }
     }, { at, r, tilt });
   }
-
-  // winches: primaries on the coamings by the wheels, halyard winches either side of the companionway
-  const winch = (t, y, s, r) => { K.rod([t, y, s], [t, y + 0.16, s], r, M.steel, { r2: r * 0.8, seg: 16 }); K.rod([t, y + 0.16, s], [t, y + 0.2, s], r * 0.55, M.black, { seg: 12 }); };
-  for (const sd of [-1, 1]) { winch(sd * (coam + 0.05), Y.coaming + 0.035, S.seats[0] - 0.1, 0.085); winch(sd * 0.75, roofY(ta + 0.35, 0.75), ta + 0.35, 0.07); }
 
   // ---------------------------------------------------------------- cabin trunk
   const ts = range(ta, tf, 0.2);
@@ -113,7 +117,6 @@ export function buildDeck(K, M, C, H) {
   const stS = L.STANCHIONS;
   for (const sd of [-1, 1]) {
     const at = stS.map((s) => [sd * (edge(s) - 0.04), sheer(s) + 0.04, s]);
-    for (const [t, y, s] of at) K.rod([t, y, s], [t, y + 0.62, s], 0.013, M.steel);
     const pp = [sd * (edge(0.35) - 0.05), sheer(0.35) + 0.66, 0.35], bp = [sd * 0.3, sheer(end - 0.45) + 0.66, end - 0.45];
     for (const dy of [0.33, 0.62]) K.pipe([[pp[0], pp[1] - 0.66 + dy + 0.04, pp[2]], ...at.map(([t, y, s]) => [t, y + dy, s]), [bp[0], bp[1] - 0.66 + dy + 0.04, bp[2]]], 0.0035, M.steel);
     K.pipe([[sd * (edge(0.35) - 0.05), sheer(0.35) + 0.04, 0.35], pp, [sd * (edge(1.2) - 0.05), sheer(1.2) + 0.66, 1.2], [sd * (edge(1.2) - 0.05), sheer(1.2) + 0.04, 1.2]], 0.014, M.steel);   // pushpit

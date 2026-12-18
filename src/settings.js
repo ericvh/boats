@@ -14,6 +14,7 @@ const DEFAULTS = {
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
   ghToken: '',         // GitHub token for filing them; kept in this browser only
+  boatOptions: {},     // per boat, the options chosen (options.js): { dufour48: { sprayhood: true } }
 };
 /** The sets of telltales on offer. */
 export const TALES = [['headLuff', 'Headsail luff'], ['headLeech', 'Headsail leech'], ['mainLuff', 'Main luff'], ['mainLeech', 'Main leech'], ['shrouds', 'Shrouds']];
@@ -41,6 +42,15 @@ const clean = {
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
+  boatOptions: (v) => {   // { boat id: { option id: true | false } }, ids of letters, digits, - and _ only
+    const ok = (k) => /^[\w-]{1,40}$/.test(k), out = {};
+    if (v && typeof v === 'object') for (const [b, opts] of Object.entries(v)) {
+      if (!ok(b) || !opts || typeof opts !== 'object') continue;
+      const o = Object.fromEntries(Object.entries(opts).filter(([k, x]) => ok(k) && typeof x === 'boolean'));
+      if (Object.keys(o).length) out[b] = o;
+    }
+    return out;
+  },
 };
 
 function load() {
