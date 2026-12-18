@@ -24,8 +24,10 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `melges15` | Melges 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/melges15/NOTES.md` |
 | `dufour48` | Dufour 48 | Deep keel, genoa; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour48/NOTES.md` |
 | `dufour54` | Dufour 54 | Deep keel, self-tacking jib; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour54/NOTES.md` |
+| `beneteau54` | Beneteau Oceanis Yacht 54 | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/beneteau54/NOTES.md` |
+| `beneteau60` | Beneteau Oceanis Yacht 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/beneteau60/NOTES.md` |
 
-All ten lie side by side in one row, sterns level, with about 6 m of water
+All sixteen lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you
 can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the

@@ -19,6 +19,8 @@ export const BOATS = [
   { id: 'melges15', name: 'Melges 15', load: () => import('./melges15/index.js') },
   { id: 'dufour48', name: 'Dufour 48', load: () => import('./dufour48/index.js') },
   { id: 'dufour54', name: 'Dufour 54', load: () => import('./dufour54/index.js') },
+  { id: 'beneteau54', name: 'Beneteau Oceanis Yacht 54', load: () => import('./beneteau54/index.js') },
+  { id: 'beneteau60', name: 'Beneteau Oceanis Yacht 60', load: () => import('./beneteau60/index.js') },
 ];
 
 // Boats imported from git repositories into this browser (imported.js) come after the site's own.
