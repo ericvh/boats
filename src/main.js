@@ -7,6 +7,7 @@ import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
 import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
+import { XR_FEATURES, carryOn } from './xrui.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -198,10 +199,10 @@ async function setupVR() {
   if (!ok) return fail('No headset found. Open this page in Safari on Apple Vision Pro or in the Meta Quest Browser.');
   vrBtn.disabled = false;
   $('vr-note').textContent = 'In the headset: look at a floor and pinch (Vision Pro) or pull the trigger (Quest) to move there.';
-  vrBtn.onclick = async () => {
+  const enter = vrBtn.onclick = async () => {
     if (renderer.xr.isPresenting) return renderer.xr.getSession().end();
     try {
-      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      const session = await navigator.xr.requestSession('immersive-vr', XR_FEATURES);
       session.addEventListener('end', () => { vrBtn.textContent = 'Enter VR'; document.body.classList.remove('in-vr'); });
       await renderer.xr.setSession(session);
       vrBtn.textContent = 'Exit VR';
@@ -210,6 +211,7 @@ async function setupVR() {
       $('vr-note').textContent = `Could not start VR: ${err.message}`;
     }
   };
+  carryOn(enter, (t) => { $('vr-note').textContent = t; });
 }
 setupVR();
 

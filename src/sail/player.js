@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { WHEEL_TURNS } from './rig.js';
 import { settings, eyeLevel } from '../settings.js';
 import { HeadHeight } from '../headheight.js';
+import { Beam, PalmMenu } from '../xrui.js';
 
 const DEG = Math.PI / 180, REACH = 16, GRAB = 0.17;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -29,7 +30,7 @@ export class Player {
 
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.22, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38d6c4, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false, fog: false }));
     ring.renderOrder = 10; this.marker = ring; ring.visible = false; app.scene.add(ring);
-    this.beams = [0, 1].map(() => { const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3)), new THREE.LineBasicMaterial({ color: 0x8ff3e8, transparent: true, opacity: 0.6, toneMapped: false, fog: false })); l.frustumCulled = false; l.visible = false; app.scene.add(l); return l; });
+    this.beams = [0, 1].map(() => new Beam(app.scene)); this.palm = new PalmMenu(app.renderer);
     const skin = new THREE.MeshStandardMaterial({ color: 0x2b3a44, roughness: 0.7 }), cuff = new THREE.MeshStandardMaterial({ color: 0x38d6c4, roughness: 0.7 });
     this.hands = [0, 1].map(() => { const h = new THREE.Group(); const palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12).scale(0.72, 0.62, 1.15), skin), c = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.03, 16).rotateX(Math.PI / 2).translate(0, 0, 0.065), cuff); h.add(palm, c); h.visible = false; app.rig.add(h); return h; });
     this._desktop(); this._xr();
@@ -213,11 +214,11 @@ export class Player {
     const m = this._matrix(src.targetRaySpace, frame); if (!m) return a;
     this.app.rig.updateMatrixWorld(true); _m.fromArray(m).premultiply(this.app.rig.matrixWorld); a.origin.setFromMatrixPosition(_m); a.dir.set(0, 0, -1).transformDirection(_m);
     this.ray.set(a.origin, a.dir); this.ray.far = 50; a.kind = null; a.helm = null;
-    const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.point.copy(ui.point); return a; }
+    a.screen = false; const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.hit = ui; a.point.copy(ui.point); return a; }
     _m.copy(this.group.matrixWorld).invert(); const o = a.origin.clone().applyMatrix4(_m), d = a.dir.clone().transformDirection(_m), hit = this._floorHit(this.ray, REACH), helm = this._pointsAtBoard(o, d, hit ? hit.distanceTo(o) + 0.3 : 8) || this._pointsAt(o, d);
     // a screen seen through the spokes: the trigger works its buttons, the grip still takes the wheel
     a.helm = helm; const screen = helm && helm.kind !== 'wheel' ? null : this.app.screens.raycast(this.ray);
-    if (screen && (screen.act || !helm?.rim) && (!hit || screen.distance < hit.distanceTo(o) + 0.05)) { a.kind = 'ui'; a.act = screen.act; a.point.copy(screen.point); return a; }
+    if (screen && (screen.act || !helm?.rim) && (!hit || screen.distance < hit.distanceTo(o) + 0.05)) { a.kind = 'ui'; a.screen = true; a.act = screen.act; a.point.copy(screen.point); return a; }
     if (helm) { a.kind = 'helm'; a.point.copy(a.origin).addScaledVector(a.dir, helm.t); return a; }
     if (hit) { a.kind = 'floor'; a.local = hit; a.point.copy(hit).applyMatrix4(this.group.matrixWorld); }
     return a;
@@ -236,14 +237,15 @@ export class Player {
   _updateXR(dt, frame) {
     const s = this.session; if (!s || !frame) return; this.height.update();
     if (this.settle && this.app.camera.position.y > 0.2 && --this.settle.n <= 0) { this.goTo(this.settle.place); this.settle = null; }
-    let shown = null, n = 0, beam = 0; for (const o of [...this.beams, ...this.hands]) o.visible = false;
+    let shown = null, n = 0, beam = 0, hover = null; for (const o of [...this.beams, ...this.hands]) o.visible = false;
     for (const src of s.inputSources) {
       if (src.targetRayMode === 'screen') continue;
       const a = this._aim(src, frame), tracked = src.targetRayMode === 'tracked-pointer', mine = this.grab?.src === src;
       if (mine) { const p = this._grip(src, frame); if (p) this._steer(p); }
       if (src.gripSpace && tracked && n < 2) { const h = this.hands[n++], m = this._matrix(src.gripSpace, frame); if (m) { _m.fromArray(m).decompose(h.position, h.quaternion, _v); h.visible = true; } }
       if (!mine && a.kind && (a.down || tracked) && (!shown || a.down)) shown = a;
-      if (tracked && !mine && beam < 2) { const b = this.beams[beam++], P = b.geometry.attributes.position, e = a.kind ? a.point : _v.copy(a.origin).addScaledVector(a.dir, 1.2); P.setXYZ(0, a.origin.x, a.origin.y, a.origin.z); P.setXYZ(1, e.x, e.y, e.z); P.needsUpdate = true; b.visible = true; }
+      if (tracked && !mine && beam < 2) { const e = a.kind ? a.point : _v.copy(a.origin).addScaledVector(a.dir, 1.2); this.beams[beam++].set(a.origin, e, a.kind === 'ui' ? (a.act ? 'ui' : null) : a.kind === 'helm' ? 'grab' : a.kind); }
+      if (a.kind === 'ui' && !a.screen && (tracked || a.down)) hover = a.hit;
       const gp = src.gamepad; if (!gp || !gp.axes.length) continue;
       const four = gp.axes.length >= 4, x = four ? gp.axes[2] : gp.axes[0], y = four ? gp.axes[3] : gp.axes[1], left = src.handedness === 'left', L = (this.latch[src.handedness] ||= {});
       if (left) { if (Math.hypot(x, y) > 0.25) this._walk(-y * 1.5 * dt, x * 1.5 * dt); }
@@ -257,7 +259,9 @@ export class Player {
     this.marker.visible = !!shown && shown.kind === 'floor'; if (this.marker.visible) { this.marker.position.copy(shown.point); this.marker.position.y += 0.012; }
     for (const w of this.app.gear.wheels) w.mark.material.emissive.setHex(this.grab?.w === w || (shown?.kind === 'helm' && shown.helm.w === w) ? 0x1aa596 : 0);
     for (const B of this.app.gear.boards) B.strap.material.emissive.setHex(this.grab?.B === B || (shown?.kind === 'helm' && shown.helm.B === B) ? 0x1aa596 : 0);
-    this.app.hud.follow(this.app.camera, this.app.rig, dt);
+    const hud = this.app.hud; hud.hover(hover);
+    if (this.palm.update(dt, frame, this.app.camera, this.app.rig) && !hud.open) { hud.setOpen(true); this.app.changed(); }
+    hud.follow(this.app.camera, this.app.rig, dt);
   }
 
   update(dt, frame) { if (this.inXR) this._updateXR(dt, frame); else this._keys(dt); }

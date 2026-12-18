@@ -3,7 +3,8 @@
 // "Menu" pill sits low in front of you and opens a list of places.
 
 import * as THREE from 'three';
-import { settings, heightText } from './settings.js';
+import { settings, heightText, changeSettings } from './settings.js';
+import { goVR } from './xrui.js';
 
 const W = 1024, H = 1290, PANEL_W = 0.56;            // canvas px, panel width in metres
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -22,6 +23,7 @@ export class Panel {
     this.page = 'places';   // or 'boats', 'settings'
     this.note = '';
     this.buttons = [];
+    this.hovered = null;    // the action of the button a pointer is on, to light it up
     this.group = new THREE.Group();
     this.group.visible = false;
 
@@ -51,8 +53,9 @@ export class Panel {
       const { g, canvas, tex } = this.pill;
       g.clearRect(0, 0, canvas.width, canvas.height);
       rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74);
-      g.fillStyle = 'rgba(16,22,28,0.86)'; g.fill();
-      g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.stroke();
+      const lit = this.hovered === 'open';
+      g.fillStyle = lit ? 'rgba(56,214,196,0.5)' : 'rgba(16,22,28,0.86)'; g.fill();
+      g.lineWidth = lit ? 10 : 4; g.strokeStyle = lit ? '#ffd166' : 'rgba(255,255,255,0.35)'; g.stroke();
       g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('☰  Menu', canvas.width / 2, canvas.height / 2 + 4);
       tex.needsUpdate = true;
@@ -77,10 +80,12 @@ export class Panel {
       g.textAlign = 'center';
       let size = 36; do g.font = `600 ${size}px ${FONT}`; while (g.measureText(label).width > w - 20 && --size > 18);
       g.fillText(label, x + w / 2, y + h / 2 + 2);
+      if (action === this.hovered) { rr(g, x - 3, y - 3, w + 6, h + 6, 28); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
       this.buttons.push({ x, y, w, h, action });
     };
     const cols = 2, bw = (W - 56 * 2 - 24) / cols, bh = 92, top = 186;
     btn(W - 56 - 230, 40, 230, 76, this.page === 'places' ? 'Boats \u203a' : 'Places', this.page === 'places' ? 'page:boats' : 'page:places', false, true);
+    btn(W - 56 - 230 - 24 - 190, 40, 190, 76, 'Sail \u203a', 'sail', false, true);   // straight to the simulator with this boat
     if (this.page === 'boats') {
       const n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - top) / n); // shrink the rows to stay clear of the buttons below
       this.app.boats.forEach((b, i) => btn(56, top + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
@@ -94,6 +99,12 @@ export class Panel {
       btn(56 + bw + 24, top + 234, bw, bh, `Always ${settings.height.toFixed(2)} m`, 'fit', settings.fitHeadset);
       ['\u2212 and + make you shorter or taller than you are now.', '\u201cAlways\u201d gives you that height even sitting down. Choose it', 'again after you sit down or stand up.']
         .forEach((t, i) => text(t, top + 376 + i * 44, 30, 400, 'rgba(255,255,255,0.6)'));
+      const t3 = (W - 56 * 2 - 24 * 2) / 3;
+      text('Pointer beams', top + 560, 36, 600, '#fff');
+      [['Thin', 'thin'], ['Normal', 'normal'], ['Thick', 'thick']].forEach(([l, v], i) => btn(56 + i * (t3 + 24), top + 596, t3, bh, l, `beam:${v}`, settings.beamWidth === v));
+      text('Open the menu by turning a hand palm up and looking at it', top + 750, 30, 600, '#fff');
+      btn(56, top + 786, bw, bh, 'Palm up opens the menu', 'palm:on', settings.palmMenu);
+      btn(56 + bw + 24, top + 786, bw, bh, 'Only the Menu pill', 'palm:off', !settings.palmMenu);
     } else {
       const yp = H - 56 - bh * 2 - 18, rows = Math.ceil(places.length / cols), row = Math.min(bh + 18, (yp - 104 - top) / rows);
       places.forEach((p, i) => {
@@ -125,6 +136,9 @@ export class Panel {
 
   setOpen(open) { this.open = open; this.snap = true; this.redraw(); }
 
+  /** Light up the button a pointer is on (hit from raycast, or null). Redraws only when that changes. */
+  hover(hit) { const a = hit?.action ?? null; if (a === this.hovered) return; this.hovered = a; this.redraw(); }
+
   /** What does a world-space ray hit on the menu? */
   raycast(ray) {
     if (!this.group.visible) return null;
@@ -154,6 +168,9 @@ export class Panel {
     else if (a === 'lie') { nav.posture.lie(); this.redraw(); }
     else if (a === 'stand') { nav.posture.stand(); this.redraw(); }
     else if (a === 'clearFigure') { nav.posture.clear(); this.redraw(); }
+    else if (a.startsWith('beam:')) { changeSettings({ beamWidth: a.slice(5) }); this.redraw(); }
+    else if (a.startsWith('palm:')) { changeSettings({ palmMenu: a === 'palm:on' }); this.redraw(); }
+    else if (a === 'sail') { this.note = 'Going to the sailing simulator\u2026'; this.redraw(); goVR(`./sail.html?boat=${encodeURIComponent(this.app.boat.id)}`); }
     else if (a === 'turnL') nav.turn(-45);
     else if (a === 'turnR') nav.turn(45);
     else if (a === 'mini') { nav.setMini(!nav.mini); this.setOpen(false); }

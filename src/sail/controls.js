@@ -3,6 +3,7 @@
 
 import { REEFS, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
+import { goVR } from '../xrui.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
@@ -101,6 +102,7 @@ export function rows(page, app) {
       { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
       { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];
   }
@@ -112,6 +114,8 @@ export function rows(page, app) {
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
     { label: 'Telltales: red and green wool on the luffs, orange ribbons on the leeches', items: TALES.map(([k, text]) => ({ text, on: settings.tales.includes(k), act: go(() => changeSettings({ tales: settings.tales.includes(k) ? settings.tales.filter((x) => x !== k) : [...settings.tales, k] })) })) },
     { label: 'Telltale size', items: [['Normal', 'normal'], ['Large', 'large'], ['Huge', 'huge']].map(([text, v]) => ({ text, on: settings.taleSize === v, act: go(() => changeSettings({ taleSize: v })) })) },
+    { label: 'Pointer beams, in VR', items: [['Thin', 'thin'], ['Normal', 'normal'], ['Thick', 'thick']].map(([text, v]) => ({ text, on: settings.beamWidth === v, act: go(() => changeSettings({ beamWidth: v })) })) },
+    { label: 'Open the menu by turning a hand palm up and looking at it, in VR', items: [{ text: 'Palm up opens it', on: settings.palmMenu, act: go(() => changeSettings({ palmMenu: true })) }, { text: 'Only the Menu pill', on: !settings.palmMenu, act: go(() => changeSettings({ palmMenu: false })) }] },
     { label: 'Extra instrument panel at the helm, in VR', items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.hud.podOn === on, act: go(() => { app.hud.pod = on; }) })) },
     { label: 'When I let go of the helm', items: [{ text: 'Pilot takes over', on: crew.mate, act: go(() => { crew.mate = true; }) }, { text: 'Wheel stays put', on: !crew.mate, act: go(() => { crew.mate = false; }) }] },
     { label: 'View', items: [{ text: 'Turn left', act: go(() => P.turn(-30)) }, { text: 'Turn right', act: go(() => P.turn(30)) }, { text: 'Sound', on: app.sound.on, act: go(() => app.sound.toggle()) }, { text: 'Start again', act: go(() => app.restart()) }] },

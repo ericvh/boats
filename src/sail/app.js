@@ -9,6 +9,7 @@ import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { settings, changeSettings } from '../settings.js';
+import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -290,13 +291,14 @@ async function setupVR() {
   if (!navigator.xr) return no('No WebXR here. Open this page in a headset’s browser to sail in VR.');
   let ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* blocked by policy */ } if (!ok) return no('No headset found. Open this page in a headset’s browser to sail in VR.');
   vr.disabled = false; note.textContent = 'Take hold of the wheel with the grip button, or pinch it.';
-  vr.onclick = async () => {
+  const enter = vr.onclick = async () => {
     if (renderer.xr.isPresenting) return renderer.xr.getSession().end();
     try {
-      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }); sound.start();
+      const s = await navigator.xr.requestSession('immersive-vr', XR_FEATURES); sound.start();
       s.addEventListener('end', () => { vr.textContent = 'Enter VR'; document.body.classList.remove('in-vr'); dispatchEvent(new Event('resize')); });
       await renderer.xr.setSession(s); vr.textContent = 'Exit VR'; document.body.classList.add('in-vr');
     } catch (err) { note.textContent = `Could not start VR: ${err.message}`; }
   };
+  carryOn(enter, (t) => { note.textContent = t; });
 }
 setupVR();

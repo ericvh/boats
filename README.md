@@ -267,11 +267,20 @@ A game for learning and comparing, not a tool for planning a real passage.
 |---|---|---|---|
 | Move | Look at a floor or deck and pinch. Hold the pinch to see the landing ring, release to go. | Point a controller (or hand) and pull the trigger / pinch. Left stick glides. | Click a floor, or W A S D |
 | Turn | Turn your body; *Turn* buttons in the menu | Right stick snap-turns | Drag, or Q / E |
-| Places | Pinch the floating **Menu** pill low in front of you | Same | Buttons in the panel |
+| Places | Pinch the floating **Menu** pill low in front of you, or turn your left hand palm up and look at it | The **Menu** pill, X or Y on the left controller, or palm up with hand tracking | Buttons in the panel |
+| Go sailing | *Sail ›* at the top of the menu: the simulator opens with the same boat | Same | *Sail this boat* |
 | Boats | *Boats* in the menu | Same | The boat picker, or click another boat from *Outside* |
 | Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside* or *Model* |
 | Your height | *Settings* in the menu | Same | The gear button in the panel |
 | Sit, lie down | Stand over a seat or berth, then *Sit* or *Lie down* in the menu | Same | Look at a seat or berth and press X (sit) or Z (lie down), or the buttons in the panel |
+
+Whatever a pointer is on lights up: a menu button gets a yellow outline and the
+beam turns yellow with a dot at its tip. The beams can be made thicker (or
+thinner) under *Settings* in the headset menu, or *View* in the simulator, and
+the palm-up gesture turned off there. Going between the walkthrough and the
+simulator in a headset (*Sail ›* here, *Walk through* on the simulator's *Boat*
+page) keeps you in VR where the browser allows it (the Quest Browser hands the
+session over); otherwise the new page asks you to press *Enter VR* again.
 
 You are at real scale, so you can also just take a step or lean to look around
 a cabin. Teleport targets are any floor, deck, stair tread, the trampoline, the
@@ -462,6 +471,7 @@ src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height), kept in the browser
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
+src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken
 src/align.js            that page's two views, points and panos.json

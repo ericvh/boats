@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { settings, onSettings, eyeLevel } from './settings.js';
 import { HeadHeight } from './headheight.js';
 import { Posture } from './posture.js';
+import { Beam, PalmMenu } from './xrui.js';
 
 const REACH = 14;        // longest teleport, metres
 const MINI_LENGTH = 0.7; // length of the table-top model, metres
@@ -61,13 +62,9 @@ export class Navigator {
     this.marker.renderOrder = 10; ring.renderOrder = 10; dot.renderOrder = 11;
     this.marker.visible = false;
     app.scene.add(this.marker);
-    this.beams = [0, 1].map(() => {
-      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3));
-      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x8ff3e8, transparent: true, opacity: 0.7, toneMapped: false }));
-      l.frustumCulled = false; l.visible = false;
-      app.scene.add(l);
-      return l;
-    });
+    this.beams = [0, 1].map(() => new Beam(app.scene));
+    this.palm = new PalmMenu(app.renderer);
+    this.buttons = {};
 
     this._bindDesktop();
     this._bindXR();
@@ -440,7 +437,7 @@ export class Navigator {
     const session = this.session;
     if (!session || !frame) return;
     this.height.update();
-    let shown = null, beam = 0;
+    let shown = null, beam = 0, hover = null;
     for (const b of this.beams) b.visible = false;
     for (const src of session.inputSources) {
       if (src.targetRayMode === 'screen') continue;
@@ -448,12 +445,15 @@ export class Navigator {
       const tracked = src.targetRayMode === 'tracked-pointer';
       if (a.kind && (a.down || tracked) && (!shown || a.down)) shown = a;
       if (tracked && beam < 2) { // controllers and tracked hands get a visible beam
-        const b = this.beams[beam++], p = b.geometry.attributes.position;
         const end = a.kind ? a.point : _v.copy(a.origin).addScaledVector(a.dir, 2.5);
-        p.setXYZ(0, a.origin.x, a.origin.y, a.origin.z); p.setXYZ(1, end.x, end.y, end.z);
-        p.needsUpdate = true; b.visible = true;
+        this.beams[beam++].set(a.origin, end, a.kind === 'ui' ? (a.ui?.action ? 'ui' : null) : a.kind);
       }
+      if (a.kind === 'ui' && (tracked || a.down)) hover = a.ui;
       const gp = src.gamepad;
+      if (gp) { // X or Y on the left controller opens and closes the menu, as in the simulator
+        const L = (this.buttons[src.handedness] ||= {});
+        for (const i of [4, 5]) { const p = !!gp.buttons[i]?.pressed; if (p && !L[i] && src.handedness === 'left' && this.app.panel) this.app.panel.setOpen(!this.app.panel.open); L[i] = p; }
+      }
       if (gp && gp.axes.length >= 2 && !this.mini) {
         const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0], ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1];
         if (src.handedness === 'left') {
@@ -475,7 +475,11 @@ export class Navigator {
       this.marker.position.y += 0.01;
       this.marker.scale.setScalar(this.mini ? 0.12 : 1);
     } else this.marker.visible = false;
-    if (this.app.panel) this.app.panel.follow(this.camera, this.rig, dt);
+    if (this.app.panel) {
+      this.app.panel.hover(hover);
+      if (this.palm.update(dt, frame, this.camera, this.rig) && !this.app.panel.open) this.app.panel.setOpen(true);
+      this.app.panel.follow(this.camera, this.rig, dt);
+    }
   }
 
   update(dt, frame) {

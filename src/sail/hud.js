@@ -28,12 +28,17 @@ export class Hud {
     this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17);
     for (const s of [this.menu, this.pill]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
     this.group.add(this.menu.mesh, this.pill.mesh); app.rig.add(this.group);
-    const { g, canvas, tex } = this.pill; rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74); g.fillStyle = C.bg; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke();
-    g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('☰  Menu', canvas.width / 2, canvas.height / 2 + 4); tex.needsUpdate = true;
+    this._pill(false);
     this.dom = { dials: document.getElementById('dials'), tabs: document.getElementById('tabs'), rows: document.getElementById('rows') };
     this.dom.dials.replaceChildren(this.dials.canvas);
     this.dom.tabs.replaceChildren(...PAGES.map(([id, name]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.page = id; b.onclick = () => { this.page = id; this.refresh(); }; return b; }));
     this.setOpen(false);
+  }
+
+  /** The Menu pill, lit up while a pointer is on it. */
+  _pill(lit) {
+    const { g, canvas, tex } = this.pill; g.clearRect(0, 0, canvas.width, canvas.height); rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74); g.fillStyle = lit ? 'rgba(56,214,196,.55)' : C.bg; g.fill(); g.lineWidth = lit ? 10 : 4; g.strokeStyle = lit ? '#ffd166' : 'rgba(255,255,255,.35)'; g.stroke();
+    g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('☰  Menu', canvas.width / 2, canvas.height / 2 + 4); tex.needsUpdate = true;
   }
 
   // ------------------------------------------------------------ instruments
@@ -97,7 +102,9 @@ export class Hud {
     g.clearRect(0, 0, W, H); rr(g, 6, 6, W - 12, H - 12, 48); g.fillStyle = C.bg; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.22)'; g.stroke();
     const btn = (x, y, w, h, text, act, on, size = 30) => {
       rr(g, x, y, w, h, 20); g.fillStyle = on ? C.accent : 'rgba(255,255,255,.12)'; g.fill(); g.fillStyle = on ? '#06241f' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      let s = size; do { g.font = `600 ${s}px ${FONT}`; } while (g.measureText(text).width > w - 16 && --s > 15); g.fillText(text, x + w / 2, y + h / 2 + 2); this.buttons.push({ x, y, w, h, act });
+      let s = size; do { g.font = `600 ${s}px ${FONT}`; } while (g.measureText(text).width > w - 16 && --s > 15); g.fillText(text, x + w / 2, y + h / 2 + 2);
+      if (this.buttons.length === this.hoverAt) { rr(g, x - 3, y - 3, w + 6, h + 6, 22); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
+      this.buttons.push({ x, y, w, h, act });
     };
     const nt = PAGES.length, tw = (W - 80 - nt * 10) / (nt + 1); PAGES.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false));
     const room = H - 150 - 36, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = 146;
@@ -130,8 +137,15 @@ export class Hud {
   raycast(ray) {
     if (!this.group.visible) return null;
     const h = ray.intersectObject(this.open ? this.menu.mesh : this.pill.mesh, false)[0]; if (!h) return null;
-    if (!this.open) return { point: h.point, act: () => this.setOpen(true) };
-    const x = h.uv.x * W, y = (1 - h.uv.y) * H, b = this.buttons.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); return { point: h.point, act: b ? b.act : null };
+    if (!this.open) return { point: h.point, act: () => this.setOpen(true), at: -1 };
+    const x = h.uv.x * W, y = (1 - h.uv.y) * H, i = this.buttons.findIndex((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); return { point: h.point, act: i >= 0 ? this.buttons[i].act : null, at: i };
+  }
+
+  /** Light up what a pointer is on: hit from raycast, or null. Redraws only when that changes. */
+  hover(hit) {
+    const pill = !!hit && !this.open, at = hit && this.open ? hit.at : -1;
+    if (pill !== !!this.pillLit) { this.pillLit = pill; this._pill(pill); }
+    if (at !== (this.hoverAt ?? -1)) { this.hoverAt = at; if (this.open) this._menu(); }
   }
 
   /** Fix the instrument display to the boat where the helmsman can read it. */
