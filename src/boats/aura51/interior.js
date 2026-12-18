@@ -34,7 +34,8 @@ function saloon(K, M) {
   const cush = (t0, t1, s0, s1, y0, y1, mat = M.fabric) => K.rbox(t0, t1, s0, s1, y0, y1, mat, 0.05);
   const P = K.side(-1), S = K.side(1);
 
-  K.prism([[-1.5, 5.74], [1.5, 5.74], [1.5, 9.57], [1.0, 9.72], [0, 9.75], [-1.0, 9.7], [-1.5, 9.57]], y - 0.08, y, M.sole, { walk: true });
+  // (a hair narrower than the berth alcoves below the furniture either side, whose walls stand at 1.5)
+  K.prism([[-1.49, 5.74], [1.49, 5.74], [1.49, 9.57], [1.0, 9.72], [0, 9.75], [-1.0, 9.7], [-1.49, 9.57]], y - 0.08, y, M.sole, { walk: true });
 
   // forward: curved front below the windscreen, and the deep oak shelf behind the glass
   const ARC = [[-2.7, 8.9], [-2.4, 9.3], [-1.0, 9.7], [0, 9.75], [1.0, 9.72], [2.4, 9.25], [2.7, 8.9]];
@@ -257,8 +258,9 @@ function fwdCabin(K, M, sd) {
   const T = tools(K, M, sd), H = T.H, yP = 1.0;
   T.floor(2.3, 9.6, 11.8);
   T.ceil(0.85, 9.8, 11.8); T.ceil(2.3, 9.6, 9.8);
-  T.wall(2.3, 9.6, 9.8, SOLE, null, 1, M.oak);
-  H.wallS(9.8, 0.85, 2.3, yP, ceilY(9.8), 1, M.oak);
+  // (both faces: the landing at the foot of the saloon stairs looks onto their backs)
+  T.wall(2.3, 9.6, 9.8, SOLE, null, 1, M.oak2);
+  H.wallS(9.8, 0.85, 2.3, yP, ceilY(9.8), 1, M.oak2);
   T.wall(2.3, 9.8, 11.8, SOLE, yP, 1, M.oak);
   T.wall(0.85, 9.8, 11.8, yP, null, 1, M.liner);
   H.wallS(11.8, 0.85, 2.3, yP, ceilY(11.8), -1, M.oak);
@@ -418,7 +420,7 @@ function threeCabinHull(K, M, sd) {
   T.wall(2.7, 5.83, 7.95, LOW, null, 1, M.liner);
   const prof = (s) => [[2.3, SOLE], [2.3, BED], [1.5, BED], [1.5, yA], [2.15, yA], [2.15, LOW], [2.7, LOW], [2.7, ceilY(s)]];
   T.bulk(5.84, prof(5.84), M.oak2);
-  T.bulk(7.95, prof(7.95), M.oak2, [[2.36, 2.84, 1.88]]);
+  T.bulk(7.95, prof(7.95), M.oak2, [[2.36, 2.82, 1.88]]);   // (door stops inboard of the head partition at 2.835)
   T.berth(1.5, 3.42, 5.9, 7.4, BED, 2.3, M.zigzag);
   H.box(1.5, 2.3, 7.4, 7.93, BED, BED + 0.24, M.oak);
   H.box(3.42, T.out(5.9, 7.4, 0.8), 5.9, 7.4, 0.78, 0.82, M.oak);
