@@ -112,7 +112,7 @@ function rig(K, M) {
       for (const s of [7.4, 5.0, 2.9]) K.rod(j, [sd * 0.17, up(s) + 0.35, s], 0.004, M.navyRope, { seg: 4 });
     });
     // genoa track and car on the coachroof, sheet to the winches
-    K.box(sd * 1.72, sd * 1.755, 7.0, 8.5, Y.roof, Y.roof + 0.016, M.black); K.rbox(sd * 1.69, sd * 1.785, 7.5, 7.66, Y.roof + 0.016, Y.roof + 0.06, M.black, 0.01); block(K, M, sd * 1.74, Y.roof + 0.1, 7.58, 0.04);
+    K.box(sd * 1.72, sd * 1.755, 7.0, 8.5, Y.roof, Y.roof + 0.016, M.black); K.as(sd < 0 ? 'car_p' : 'car_s', () => { K.rbox(sd * 1.69, sd * 1.785, 7.5, 7.66, Y.roof + 0.016, Y.roof + 0.06, M.black, 0.01); block(K, M, sd * 1.74, Y.roof + 0.1, 7.58, 0.04); });
   }
   const tack = [0, sheer(14.07) + 0.42, 14.2], hound = at(20.5);
   const along = (f) => tack.map((v, i) => v + (hound[i] - v) * f);
@@ -127,12 +127,14 @@ function rig(K, M) {
   K.as('mainStow', () => {                         // mainsheet: four parts between the boom blocks and the car
     for (const [t, s] of [[-0.045, 2.05], [0.045, 2.05], [-0.045, 2.4], [0.045, 2.4]]) K.rod([t, up(s) - 0.2, s], [t * 1.2, Y.top + 0.18, 1.79], 0.0065, M.navyRope, { seg: 5 });
   });
-  for (const t of [-0.05, 0.05]) block(K, M, t, Y.top + 0.19, 1.79, 0.035);
+  K.as('car_main', () => { for (const t of [-0.05, 0.05]) block(K, M, t, Y.top + 0.19, 1.79, 0.035); });
   // anchor on its roller under the beam, with its chain and bridle (YACHT bow photo)
   const yB = sheer(14.07) - 0.07;
   K.rod([0, yB - 0.13, 14.12], [0, yB - 0.2, 13.2], 0.012, M.steel, { seg: 6 });
   const zinc = M.satin(0x8d9397);
-  plate(K, [-0.015, yB - 0.1, 14.3], [0, 0, -1], [0, 1, 0], [[-0.06, -0.14], [0.62, -0.1], [0.62, -0.05], [0.02, -0.02], [-0.08, -0.06]], -0.03, zinc);
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    plate(K, [-0.015, yB - 0.1, 14.3], [0, 0, -1], [0, 1, 0], [[-0.06, -0.14], [0.62, -0.1], [0.62, -0.05], [0.02, -0.02], [-0.08, -0.06]], -0.03, zinc);
   plate(K, [0, yB - 0.21, 14.3], [0.16, -0.1, -0.26], [0, -0.06, 0.1], [[0, -0.02], [0.3, 0], [0.02, 0.12]], 0.012, zinc); plate(K, [0, yB - 0.21, 14.3], [-0.16, -0.1, -0.26], [0, -0.06, 0.1], [[0, -0.02], [0.3, 0], [0.02, 0.12]], 0.012, zinc);
+  });
   K.rbox(-0.08, 0.08, 14.12, 14.24, yB - 0.12, yB - 0.02, M.black, 0.02);
 }

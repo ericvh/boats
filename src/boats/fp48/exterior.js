@@ -181,7 +181,7 @@ function hardtop(K, M) {
   // mainsheet traveller on its beam, with the car, end stops and control lines
   K.rbox(-1.62, 1.62, 1.62, 1.95, R - 0.02, R + 0.075, M.gel, 0.03);
   K.box(-1.5, 1.5, 1.765, 1.815, R + 0.075, R + 0.11, M.black); K.box(-1.5, 1.5, 1.775, 1.805, R + 0.11, R + 0.116, M.steel);
-  K.rbox(-0.12, 0.12, 1.73, 1.85, R + 0.116, R + 0.16, M.black, 0.015);
+  K.as('car_main', () => K.rbox(-0.12, 0.12, 1.73, 1.85, R + 0.116, R + 0.16, M.black, 0.015));
   for (const sd of [-1, 1]) {
     K.rbox(sd * 1.48, sd * 1.58, 1.72, 1.86, R + 0.07, R + 0.15, M.steel, 0.02); block(K, M, sd * 1.42, R + 0.15, 1.7, 0.032);
     for (const d of [0, 0.03, 0.06]) K.rod([sd * 0.1, R + 0.135, 1.72 - d], [sd * 1.5, R + 0.1, 1.7 - d], 0.006, M.navyRope, { seg: 4 });

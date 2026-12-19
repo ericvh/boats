@@ -36,6 +36,7 @@ jobs:
         run: |
           mkdir site
           cp -R index.html sail.html src vendor boat-template site/
+          python3 tools/stamp.py site "$GITHUB_RUN_NUMBER"      # the version the pages show
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

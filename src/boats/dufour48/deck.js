@@ -163,6 +163,8 @@ export function buildDeck(K, M, C, H) {
   const yb = sheer(end) - 0.02;
   K.box(-0.09, 0.09, end - 0.7, S.sprit - 0.05, yb - 0.08, yb + 0.03, M.steel);
   K.rod([0, yb - 0.02, S.sprit - 0.08], [0, yb - 0.02, S.sprit], 0.06, M.black, { seg: 12 });
-  K.box(-0.03, 0.03, S.sprit - 0.55, S.sprit - 0.08, yb - 0.25, yb - 0.08, M.steel);
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    K.box(-0.03, 0.03, S.sprit - 0.55, S.sprit - 0.08, yb - 0.25, yb - 0.08, M.steel);
+  });
   K.rod([-0.1, deckY(end - 0.95, 0) + 0.06, end - 0.95], [0.12, deckY(end - 0.95, 0) + 0.06, end - 0.95], 0.055, M.steel, { seg: 16 });   // windlass, low in the anchor locker's lid, clear of the deck hatch
 }

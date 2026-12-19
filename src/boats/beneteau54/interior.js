@@ -29,10 +29,10 @@ function tools(K, M, C, L) {
 
   /**
    * Furniture block standing against the hull: top and front faces, ends cut to the liner.
-   * sd = side, tIn = |t| of its front, y0..y1 its height.
+   * sd = side, tIn = |t| of its front, y0..y1 its height; o.out(s, y): where its back is, if not at the hull.
    */
   const hug = (sd, s0, s1, tIn, y0, y1, top, front, o = {}) => {
-    const ss = range(s0, s1, 0.15), out = (s, y) => lin(s, y) - 0.004, tf = (s) => Math.min(tIn, out(s, y1) - 0.02, out(s, y0) - 0.02);
+    const ss = range(s0, s1, 0.15), out = (s, y) => (o.out ? o.out(s, y) : lin(s, y)) - 0.004, tf = (s) => Math.min(tIn, out(s, y1) - 0.02, out(s, y0) - 0.02);
     K.band(ss.map((s) => [sd * tf(s), y1, s]), ss.map((s) => [sd * out(s, y1), y1, s]), top, { face: [0, 1, 0], walk: o.walk });
     K.band(ss.map((s) => [sd * tf(s), y0, s]), ss.map((s) => [sd * tf(s), y1, s]), front, { face: [-sd, 0, 0] });
     if (o.bottom) K.band(ss.map((s) => [sd * tf(s), y0, s]), ss.map((s) => [sd * out(s, y0), y0, s]), o.under || front, { face: [0, -1, 0] });
@@ -383,7 +383,7 @@ function head(K, M, C, L, T, sd, s0, s1, tIn, doorT, shower, leafAt, aftDoor) {
   K.rbox(Math.min(bt - sd * bw, bt + sd * bw) , Math.max(bt - sd * bw, bt + sd * bw), bm - bw - 0.03, bm + bw + 0.03, yv, yv + 0.03, P.ceramic, 0.01);
   K.quad([[bt - bw + 0.03, yv + 0.031, bm - bw + 0.01], [bt + bw - 0.03, yv + 0.031, bm - bw + 0.01], [bt + bw - 0.03, yv + 0.031, bm + bw - 0.01], [bt - bw + 0.03, yv + 0.031, bm + bw - 0.01]], P.hob, { face: [0, 1, 0] });
   mixer(K, P, [sd * (tv + 0.02), yv + 0.03, bm], [sd, 0], 0.2, Math.min(0.16, bw + 0.02));
-  const ym = y + 1.02, tmw = T.lin(s0 + 0.3, ym + 0.45) - 0.04, mA = sd * Math.max(tIn + 0.08, dEnd + 0.06), mB = sd * Math.max(Math.abs(mA) + 0.12, tmw);
+  const ym = y + 1.02, tmw = Math.min(T.lin(s0 + 0.3, ym + 0.45), ym + 0.62 > L.deckU(s0, L.hI(s0)) ? L.hI(s0) - 0.02 : 9) - 0.04, mA = sd * Math.max(tIn + 0.08, dEnd + 0.06), mB = sd * Math.max(Math.abs(mA) + 0.12, tmw);
   K.box(Math.min(mA, mB) - 0.03, Math.max(mA, mB) + 0.03, s0 + 0.002, s0 + 0.01, ym - 0.05, ym + 0.62, C.wal);
   K.quad([[mA, ym, s0 + 0.012], [mB, ym, s0 + 0.012], [mB, ym + 0.58, s0 + 0.012], [mA, ym + 0.58, s0 + 0.012]], C.mirror, { face: [0, 0, -1] });
   K.box(Math.min(mA, mB), Math.max(mA, mB), s0 + 0.006, s0 + 0.04, ym + 0.58, ym + 0.6, P.led);
@@ -392,9 +392,11 @@ function head(K, M, C, L, T, sd, s0, s1, tIn, doorT, shower, leafAt, aftDoor) {
   {
     const la = s0 + 0.03, lb = s1 - (shower ? shower : 0) - 0.03, lyb = y + 1.42;
     const lyt = Math.min(...range(la, lb, 0.1).map((q) => (q > L.TR0 && q < L.TRF && Math.abs(L.hI(q)) < L.lin(q, lyb) ? L.roofY(q, L.half(q)) - 0.09 - (L.roofWinH || 0.2) : L.ceilY(q, sd * (tIn + 0.35))))) - 0.03;
-    const lt = Math.max(tIn + 0.32, T.linMin(la, lb, lyb) - 0.42);
+    // above the side deck it must stay inside the coachroof
+    const high = range(la, lb, 0.1).some((q) => lyt > L.deckU(q, L.hI(q)) - 0.01), side = Math.min(...range(la, lb, 0.1).map((q) => L.hI(q)));
+    const lt = Math.min(Math.max(tIn + 0.32, T.linMin(la, lb, lyb) - 0.42), high ? side - 0.12 : 9), back = (q, yy) => (yy > L.deckU(q, L.hI(q)) - 0.01 ? Math.min(L.hI(q) - 0.01, L.lin(q, yy)) : L.lin(q, yy));
     if (lb - la > 0.3 && lyt - lyb > 0.15) {
-      T.hug(sd, la, lb, lt, lyb, lyt, C.wal, C.wal, { bottom: true, under: C.wal });
+      T.hug(sd, la, lb, lt, lyb, lyt, C.wal, C.wal, { bottom: true, under: C.wal, out: back });
       T.doors(sd, lt, T.row(la + 0.005, lb - 0.005, Math.max(1, Math.round((lb - la) / 0.5)), lyb + 0.005, lyt - 0.005, 'slotB'));
       K.box(sd * (lt + 0.03), sd * (lt + 0.05), la + 0.03, lb - 0.03, lyb - 0.005, lyb, P.led);
     }
@@ -428,7 +430,7 @@ function head(K, M, C, L, T, sd, s0, s1, tIn, doorT, shower, leafAt, aftDoor) {
   // shower stall with a glass screen, a tray with a drain, a rain head and a hand shower on a rail
   if (shower) {
     const a = s1 - shower, ta = sd * (tIn + 0.04);
-    K.quad([[ta, y + 0.05, a], [sd * (T.lin(a, y + 0.05) - 0.01), y + 0.05, a], [sd * (T.lin(a, y + 1.9) - 0.01), y + 1.9, a], [ta, y + 1.9, a]], M.showerGlass, { face: [0, 0, -1] });
+    sheet(K, a, clipRect(L.section(a, y + 0.05), Math.min(ta, sd * 9), Math.max(ta, sd * 9), y + 0.05, y + 1.9), M.showerGlass, -1);     // cut to the hull and the deckhead
     K.rod([ta, y + 1.9, a], [sd * (T.lin(a, y + 1.9) - 0.01), y + 1.9, a], 0.008, M.steel, { seg: 5 });
     const st = range(a + 0.02, s1 - 0.02, 0.2);
     K.band(st.map((s) => [sd * (tIn + 0.04), y + 0.05, s]), st.map((s) => [sd * (T.lin(s, y + 0.05) - 0.008), y + 0.05, s]), M.wet, { face: [0, 1, 0] });

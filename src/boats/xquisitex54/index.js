@@ -35,7 +35,7 @@ export function build(shared) {
   const K = new Kit(), { M, F } = paint(shared);
   buildHulls(K, M, F, HULL);
   buildExterior(K, M, F, EXTERIOR);
-  buildInterior(K, M, F, INTERIOR);
+  K.below(() => buildInterior(K, M, F, INTERIOR));
   televisionLift(K, F);
   const out = K.build();
   out.group.name = 'xquisitex54';

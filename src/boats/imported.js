@@ -101,7 +101,7 @@ export const importedEntries = () => saved().map((rec) => ({ id: rec.id, name: r
 
 const pt = (p, n = 2) => Array.isArray(p) && p.length === n && p.every(Number.isFinite);
 const knots = (k) => Array.isArray(k) && k.length >= 2 && k.every((q) => pt(q)) && k.every((q, i) => !i || q[0] > k[i - 1][0]);
-const KINDS = ['jib', 'genoa', 'code0', 'gennaker', 'spinnaker'];
+const KINDS = ['jib', 'genoa', 'code0', 'gennaker', 'spinnaker', 'symmetric'];
 
 /** What is wrong with a boat's sailing specification, or null. The fields are those of src/sail/specs.js. */
 export function checkSailing(S) {
@@ -121,6 +121,7 @@ export function checkSailing(S) {
   if (!num(M.area, 1, 1000) || !pt(M.neck) || !pt(M.clew) || !pt(M.head) || !num(M.boomMax, 30, 95)) return 'main needs area, neck, clew, head ([y, s] each) and boomMax';
   if (!Array.isArray(S.headsails) || !S.headsails.length) return 'headsails must list at least one sail';
   for (const h of S.headsails) if (!h.id || !h.name || !KINDS.includes(h.kind) || !num(h.area, 1, 2000) || !pt(h.tack) || !pt(h.head) || !pt(h.clew)) return `headsail "${h.id || '?'}" needs id, name, kind (${KINDS.join(', ')}), area, tack, head and clew`;
+  for (const h of S.headsails) if (h.kind === 'symmetric' && !(num(h.foot, 0.5, 60) && num(h.pole?.max, 10, 90) && (num(h.pole.beam, 0.5, 10) || (num(h.pole.len, 0.5, 30) && Number.isFinite(h.pole.s))))) return `headsail "${h.id}" needs foot and pole: { len, s, max } or { beam, max }`;
   const W = S.windage || {};
   if (!num(W.front, 0.1, 500) || !num(W.side, 0.1, 1000) || !Number.isFinite(W.y)) return 'windage needs front, side and y';
   const E = S.engine || {};

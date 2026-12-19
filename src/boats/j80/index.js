@@ -65,7 +65,7 @@ export function build(M) {
   const K = new Kit(), C = makeMats();
   buildHull(K, M, C);
   buildDeck(K, M, C);
-  buildCabin(K, M, C);
+  K.below(() => buildCabin(K, M, C));
   buildRig(K, M, C);
   buildGear(K, M, C);
   const out = K.build();

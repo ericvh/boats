@@ -51,7 +51,15 @@ export const KINDS = {
     cl: table(SB, [0.01738, 0.69825, 0.89933, 1.04, 1.072, 1.075, 0.985, 0.84, 0.647, 0.36, 0.11, 0]),
     cd: table(SB, [0.15405, 0.23925, 0.30877, 0.38852, 0.43624, 0.47713, 0.5453, 0.585, 0.62, 0.65, 0.65, 0.63954]),
     trim: table([0, 45, 60, 80, 110, 140, 180], [25, 25, 34, 48, 70, 85, 95]) },
+  symmetric: { strong: 20, kp: 0.02639, min: 25,                                         // on a pole: ORC table 5.6
+    cl: table(SB, [-0.0236, 0.65965, 0.86143, 0.9918, 1.026, 1.026, 0.92, 0.805, 0.635, 0.36, 0.11, 0]),
+    cd: table(SB, [0.18194, 0.26744, 0.33721, 0.41724, 0.46512, 0.50616, 0.58824, 0.615, 0.636, 0.65, 0.65, 0.63954]),
+    trim: table([0, 45, 60, 80, 110, 140, 180], [25, 25, 34, 48, 70, 85, 95]) },
 };
+/** Sails of light cloth, set flying. */
+export const isLight = (kind) => kind === 'gennaker' || kind === 'spinnaker' || kind === 'symmetric';
+/** Best angle of a spinnaker pole, degrees round from dead ahead: square to the apparent wind, as far as the rig lets it go. */
+export const bestPole = (awa, max = 75) => Math.min(max, Math.max(5, awa - 90));
 
 /** Sheet angle (degrees) that trims a sail best at an apparent wind angle. */
 export const bestTrim = (kind, awa, max = 90) => Math.min(max, Math.max(KINDS[kind].min, KINDS[kind].trim(awa)));

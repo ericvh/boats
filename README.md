@@ -68,6 +68,23 @@ To avoid the warning, or to use it away from your Mac, open the published copy:
 (`.github/workflows/publish.yml`). It is plain files (`index.html`, `src/`,
 `vendor/`), so any other static web host that serves https works too.
 
+### Which version is this
+
+Both pages show the version they are running at the foot of their panel, and in a
+headset on the walkthrough's *Settings* page and at the foot of the simulator's
+menu: a number that goes up with each publish, the commit, and the commit's date.
+When a newer one is out, a button beside it loads it. The pages look when they
+open, when you come back to them, and every ten minutes. Design feedback reports
+carry the version too.
+
+Browsers keep each file for a while (ten minutes, from GitHub Pages), so without
+care a page can run some scripts from one version and some from the next.
+`tools/stamp.py`, run as part of publishing, writes the version into the pages and
+gives every script an address ending in a hash of its contents, so the version
+shown is that of all of them. From `serve.py`, which lets the browser keep nothing,
+the line reads *Working copy*, with the commit, whether there are changes since,
+and when a file last changed.
+
 ## Sail them
 
 `sail.html` (or **Sail this boat** in the panel) puts the same boats under sail:
@@ -87,8 +104,8 @@ as much as you like.
 | Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
 | Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
 
-The menu also has the choice of sails, wind, gusts, waves, current, engines, boards, a
-race course and the horizon: *Steady* keeps you upright while the deck heels
+The menu also has the choice of sails, wind, gusts, waves, current, engines, boards,
+racing and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
 `&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
@@ -115,6 +132,31 @@ How much each one changes the sail's lift and drag is this project's own estimat
 laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
 Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
 and Shift does the opposite.
+
+### Symmetric spinnakers
+
+Every boat but the J/80 and the Melges 15, which are built round a bowsprit, can
+set a symmetric spinnaker: *Trim → Symmetric spinnaker*. It is the sail for running.
+It pulls well dead before the wind, where an asymmetric or gennaker hides behind
+the main, and loses to them on a reach. The crew never picks it for you, and the
+polars leave it out, so *Of polar* can read over 100% with it up.
+
+- **Pole (the guy).** On a monohull a pole holds the windward corner out. Keep it
+  square to the apparent wind: the *Trim* page shows where that is. Too far aft and
+  the luff curls; too far forward and the sail hides behind the main and stalls.
+  Keys: **I** aft, Shift+I forward.
+- **Pole height (the topping lift).** Keep its end level with the clew. Higher opens
+  the luff, lower closes it. Keys: **Y** up, Shift+Y down.
+- **Sheet.** Ease until the luff just starts to curl, then pull in a little (**Z**, **X**).
+- **Catamarans** need no pole. Tack lines to both bows hold the corner, and the same
+  controls move it out towards the windward bow.
+- **Gybing** takes the crew about five seconds to shift the pole across; the sail
+  pulls less until they have.
+
+With *Crew trims* on, the crew does all of this. Force coefficients are ORC's for a
+symmetric spinnaker on a pole. Each sail's size is the one ORC assumes when none
+has been measured, not the builder's, and the cost of a badly set pole is this
+project's own estimate.
 
 ### Her look
 
@@ -188,13 +230,23 @@ and pinch, or click) to use it:
 - Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
   range and *Head up* / *North up*. It shows the islands, the 2, 5 and 10 m
   depth contours, your track, the dashed line of where you will be in two
-  minutes, and on a race course the marks and the laylines (green on starboard
+  minutes, and in a race the course, the line and the laylines (green on starboard
   tack, red on port). It warns when the water gets shallow.
 - Small displays show one reading; each press steps to the next.
 
 What each screen shows is this simulator's own layout, not a copy of any maker's.
 In VR an extra instrument panel floats at helms with fewer than two screens of
 their own in reach; *View* in the menu shows or hides it.
+
+### What is drawn
+
+To keep a headset's frame rate up, the simulator draws less of what you would
+not miss. The small furnishings of a cabin (cushions, taps, handles) are left
+out while you look from outside, or stand on deck more than a couple of metres
+from the cabin (further in a catamaran's cockpit, which looks into the saloon);
+the bulkheads, soles and large furniture stay, so a window never shows an empty
+hull. The islands' trees are drawn only for islands in view, and with simpler
+shapes from afar.
 
 ### Real places and live weather
 
@@ -248,7 +300,7 @@ give them: red to port, green to starboard, white astern. A steaming light comes
 when the engines run, and under sail alone *Lights* can show a masthead tricolour
 instead. The lights come on by themselves at sunset and in poor visibility, and
 light up the bows and the water. Cabin lights glow through the windows, and there
-are a deck floodlight and red screens for night sailing. Race marks flash yellow,
+are a deck floodlight and red screens for night sailing. Race marks flash yellow and the signal boat shows an anchor light,
 the islands have lighthouses and a village, and real shores show lights round
 their towns (the towns are real; each light's position is invented). **H** sounds
 the fog signal, and **L** steps through the light settings. Thunder follows
@@ -264,6 +316,7 @@ lifting windward hull and a capsize all come out of the sums.
   wave drag of the catamarans from Michell's thin-ship integral on the model's
   own hull lines, including the interference between the hulls; ITTC-57 friction.
 - **Keels, daggerboards, rudders**: lifting foils that stall.
+- **Broaching**: see below.
 - **Sails**: the lift and drag tables of the Offshore Racing Congress velocity
   prediction program (2023), with a trim response of this project's own: ease too
   far and they luff, sheet too hard and they stall.
@@ -279,6 +332,141 @@ lifting windward hull and a capsize all come out of the sums.
 Each boat's displacement, waterline, draft, sail areas and engines are in
 `src/sail/specs.js`, every figure marked as published, read off the model or
 estimated. The other constants are shared by all boats, not tuned boat by boat.
+
+### Losing control
+
+Carry too much sail on a reach, or let a steep sea take her quarter, and a keelboat
+or dinghy can broach: she heels, rounds up towards the wind with the helm hard
+against it, and lies there until the sheets are let go. It comes out of these:
+
+- The rudder's depth is measured where the rudder is. Heel and a passing wave lift
+  it out of the water, and a hard-worked rudder near the surface sucks down air and
+  loses most of its lift. It grips again only once the helm is eased or the boat
+  stands up.
+- A well-heeled hull is lopsided and turns itself to windward, more and more
+  strongly as the rail goes under.
+- From the beam aft, waves push the hull down their faces, so she surges, and a
+  sea on the quarter slews her round.
+- The end of the boom drags if it goes in the water, and cannot swing out.
+
+When the crew trims, they let everything go as soon as she broaches. If she does
+it again within a minute, or cannot recover, they reef. If you trim,
+that is your job: the status line says when the rudder is losing its grip. Catamarans
+heel too little to broach this way; pressed too hard, they lift a hull and
+capsize. A keelboat knocked flat comes back up; a catamaran or a dinghy does not.
+
+How fast the rudder lets go, how much lift it loses and how hard a heeled hull turns
+are this project's own estimates, not measurements. Not modelled: rolling to
+windward and gybing by accident, spinnakers collapsing and refilling, and broken gear.
+
+### Spray and water aboard
+
+Where the sea stands higher than the edge of the deck, it comes aboard. It slows
+her and weighs her down, runs aft and to the low side, and leaves over the rail
+or through the cockpit drains. A bow or side driven hard into rising water throws
+up spray. You see both, and hear them; the decks stay dark and wet for a while.
+
+- **In the cockpit**: it fills, drains in a few seconds to half a minute, and holds
+  less the more she heels.
+- **Below**: a little seeps through hatches and vents. More runs down the
+  companionway if the cockpit fills past the sill, or if she is knocked so flat that
+  the sea reaches it. The bilge pump takes it out again. It lies on the cabin sole,
+  on the low side, where you can see it.
+- **On the Boat page**: how many litres are where, the pump on or off, and the
+  companionway open, shut, or left to the crew, who shut it once it gets rough.
+
+Flooding is limited on purpose: at most 12% of her weight gets below, so she sits
+lower and slower but never sinks. The Melges 15 has no cabin to flood. Flat water
+keeps everyone dry, so the polars are unaffected.
+
+The low-sided keelboats are the wettest. Beating into a steep sea, they dip the lee
+rail often; the catamarans mostly throw spray. How fast water comes aboard follows the
+usual formula for flow over a weir. Cockpit sizes, drains, pumps, the height of the
+bow wave and what makes spray are this project's own estimates. Not modelled: seas
+hitting the underside of a bridgedeck, a capsized boat filling up, and damage.
+
+### Anchors and moorings
+
+The **Anchor** page (in the panel and the headset menu) has the crew do it, or lets
+you work the windlass yourself.
+
+- **Anchor here**: sails down, head to wind, let go, fall back, then dig the anchor in
+  with the engines. Pick 3, 5 or 7 metres of chain for each metre down to the bottom;
+  the crew allow for the tide still to rise. **Weigh anchor** motors up to it and
+  brings it home.
+- **Mooring balls**: a few lie in the nearest water of 5 to 11 m. They are made up, not
+  the real ones. *Take me there* puts you just downwind with the engine ticking over,
+  or under sail if she has none; *Pick one up* takes you to it and makes fast.
+- **What you see**: chain or rope from the bow roller, a catamaran's bridle, a black ball
+  hoisted by day and one white light at the masthead by night. The plotter draws the
+  balls, the anchor and how far you can swing, and warns if you drag.
+
+The chain hangs in a curve and lies along the bottom until the pull lifts it. The anchor
+digs in as it is dragged; it holds less when the chain pulls upwards, when she swings
+round to a new side, and in weed or on rock. Past its limit it drags. So short chain
+in a blow lets go, and more chain is the cure.
+
+Curve and geometry are standard formulas; bow roller positions come from the models. The
+weight of anchor and chain, how well each bottom holds, and how fast the windlass runs are
+estimates. Small boats carry rope. Not modelled: boats sheering about at anchor as much as real ones
+do, fouled anchors, a second anchor, other boats in the anchorage, and picking up a ball by hand.
+The crew can miss a ball in 30 knots, or when wind and stream oppose; they go round
+again, and say so if they give up. The Melges 15 has no engine, so sail up to
+the ball and press *Pick one up* when you are on it.
+
+### Sea life and clear water
+
+The **Sea life** page sets how often animals turn up (*Now and then* to start with, or
+never) and brings some at once. The crew call out what they see.
+
+- **Fish** mill about in schools over the shallows and scatter from the boat.
+- **Dolphins** ride the bow when you make a few knots, breathing and leaping.
+- **Orcas** pass in a pod, coming up one after another.
+- **Whales**, humpbacks, keep their distance. They blow a few times, lift their tail and go
+  down; now and then one breaches.
+- **A giant squid**, very rarely, over deep water. Live ones stay hundreds of metres down, so
+  this one is for fun.
+
+The bottom shows through the water where it is shallow enough, with light playing on it, and
+coral heads grow in 2 to 19 m within 32° of the equator. *Crystal*, *Clear*, *Coastal* and *Murky*
+set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in the tropics and
+coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
+shallows* goes to the mooring balls, which is the place to look for fish and coral.
+
+Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
+read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
+they behave, are estimates. Nothing here touches the boat: no collisions, and coral heads do not count as
+shoals. You cannot go under water to look.
+
+### Racing
+
+The **Race** page lays a course to windward of you, anchors a signal boat at the starboard
+end of the line and runs the start. Sounds come from her horn, flags fly from her mast, and
+the crew tell you what each signal means, on the page and on the instruments in a headset.
+
+- **Race card**: *W1*, *W2* and *W3* go up and down the wind one, two or three times, *T1* is a
+  triangle and *O1* a triangle followed by one more up and down. The beat is 0.3, 0.5 or 1 nautical
+  mile, shortened where land or shoals are in the way. All marks are left to port and every race
+  finishes back at the starting line. The codes are this simulator's own.
+- **Start**: *5 minutes, flags* is rule 26 of the Racing Rules of Sailing 2025-2028 (signals at
+  5, 4, 1 and 0 minutes). *3 minutes, sounds* is US Sailing's Appendix U. *1 minute* is for
+  practice. You can skip on to the next signal, except in the last minute, or postpone (AP).
+- **Preparatory flag**: with *P* you go back if you are over at the start. With *I*, if you are over in the
+  last minute you go back round an end. With *U* or *Black* you are then out.
+- **Judging**: X flag if you are over early; no start or finish unless you cross between the ends
+  from the right side; each mark rounded the right way (a taut string along your track);
+  a one-turn penalty, one tack and one gybe, for touching a mark or the signal boat; and
+  disqualification for more than ten seconds of engine after the preparatory signal.
+- **Result**: your time from the starting signal, each leg, and how that compares with the best the
+  boat's polars allow. That figure counts no tacks, waves, current or wind shifts, so 100% is out of reach.
+
+A beam stands over the next mark and a band along the line; *Hide* takes both away, as at sea.
+The plotter shows the course, the line and the laylines. At night the marks flash.
+
+You race the clock: there are no other boats, so no right-of-way rules, general recall or
+scoring, and the Z flag is left out. The hull is judged by its waterline, not bowsprits.
+Nothing stops the boat when it hits a mark or the signal boat. The course does not move
+if the wind shifts. Ten seconds of engine is this simulator's own allowance; the rule has none.
 
 ### How close is it
 
@@ -403,7 +591,8 @@ The boat's `boat.json` lists its files. They are fetched once and kept in the
 browser, so the boat stays as it was until you press *Update*; *Remove* takes it
 away. A boat with a sailing specification can also be sailed; one without
 appears in the walkthrough only. If it brings no polars, the crew borrows those
-of the most similar boat here. **Importing runs that repository's code in the
+of the most similar boat here. Its specification can say where her sheets run
+(`sheeting`, in the form described in `src/sail/sheeting.js`). **Importing runs that repository's code in the
 page, so import only boats from people you trust.**
 
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
@@ -550,6 +739,7 @@ src/options.js          a boat's optional extras (e.g. a windscreen): shown or h
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
+src/build.js            the version running, and whether a newer one is out
 src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken
@@ -563,7 +753,13 @@ sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
   specs.js                each boat's sailing data, with where it came from
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
+  sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
+  wet.js, spray.js        water over the decks and below; how it and the spray look
+  moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
+  tackle.js               how that gear looks
+  race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
+  life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)
@@ -573,7 +769,9 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
+tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
+tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)
 src/boats/README.md     how a boat is built: contract, rules, method

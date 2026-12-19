@@ -108,8 +108,10 @@ export function bowGear(K, M) {
   }
   for (const t of [-0.018, 0.016]) ring(K, M, [t, 1.93, 14.72], [t, 1.965, 14.7], [0, 0.2, 1], 0.02);
   // anchor stowed under the sprit: steel shank, two flukes and a roll bar
-  strut(K, [0, 1.71, 15.02], [0, 1.52, 15.5], [0.011, 0.034], [0.011, 0.045], M.steel, { p: 6 });
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    strut(K, [0, 1.71, 15.02], [0, 1.52, 15.5], [0.011, 0.034], [0.011, 0.045], M.steel, { p: 6 });
   for (const sd of [-1, 1]) for (const k of [1, -1]) K.quad([[0, 1.47, 15.1], [sd * 0.19, 1.6, 15.16], [0, 1.45, 15.58], [0, 1.45, 15.58]], M.steel, { face: [sd * -0.4 * k, k, 0] });
   tube(K, [[-0.185, 1.6, 15.17], [-0.15, 1.74, 15.13], [0, 1.79, 15.12], [0.15, 1.74, 15.13], [0.185, 1.6, 15.17]], 0.01, M.steel, { n: 10, seg: 6 });
+  });
   for (const t of [-0.04, 0.04]) K.prism([[t - 0.005, 14.98], [t + 0.005, 14.98], [t + 0.005, 15.12], [t - 0.005, 15.12]], 1.6, 1.76, M.steel);
 }

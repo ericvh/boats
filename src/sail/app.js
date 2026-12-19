@@ -13,11 +13,19 @@ import { applyOptions } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
 import { Feedback, mountDeveloper } from '../feedback.js';
+import { mountBuild } from '../build.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
 import { Lighting, NavLights } from './lights.js';
 import { Rain } from './rain.js';
+import { Spray } from './spray.js';
+import { TackleView } from './tackle.js';
+import { SeaLife, KINDS, whereabouts } from './life.js';
+import { Creatures } from './creatures.js';
+import { Race } from './race.js';
+import { Committee } from './committee.js';
+import { Moorings, findField } from './moor.js';
 import { Sky, SKIES, CALM } from './sky.js';
 import { when } from './heavens.js';
 import { Rig } from './rig.js';
@@ -43,11 +51,12 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = quest ? THREE.PCFSh
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); if (quest) renderer.xr.setFoveation(1);
 document.body.prepend(renderer.domElement);
 
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.06, 3600), rig = new THREE.Group();
+const FAR = 5200;                                        // metres: beyond where the made-up islands are lost in the haze (sky.reach), or they would be seen cut through
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.06, FAR), rig = new THREE.Group();
 rig.add(camera); scene.add(rig);
 const env = makeEnvironment(renderer, scene, { shadowSize: quest ? [2048, 2048] : [4096, 4096] });
 scene.remove(env.ocean); scene.fog = new THREE.Fog(0xbcd3e2, 500, 4600);
-const sky = new Sky(renderer, scene, env, quest), sea = new Sea(sky.u, env.ocean.material.uniforms.uDeep, quest), chart = new Chart(), rain = new Rain(scene, quest), sound = new Sound(), materials = makeMaterials();
+const sky = new Sky(renderer, scene, env, quest), sea = new Sea(sky.u, env.ocean.material.uniforms.uDeep, quest), chart = new Chart(), rain = new Rain(scene, quest), spray = new Spray(scene, sea, quest), sound = new Sound(), materials = makeMaterials();
 scene.add(sea.mesh, chart.group);
 
 // Where a person stands to steer each boat
@@ -55,15 +64,15 @@ const HELM = { windelo54: 'wheel', windelo54l: 'wheel', catalina25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
 
-const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
+const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
-  skies: SKIES, load, restart, race, setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+  skies: SKIES, load, restart, startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : depthAt(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
   boat: { id: app.boat.id, name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -81,7 +90,7 @@ async function load(id) {
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -(k.model.spec.loa ?? 12) / 2];   // an open boat: over the middle of her
-  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew();
+  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
@@ -117,13 +126,41 @@ function mountDials(steer) {
 }
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
-function restart() {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 };
-  wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: Math.min(3, wx.tws * 0.35) }); surroundings(true); wx._waves(1);
-  b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); app.crew.holdWind(70);
-  for (let i = 0; i < 60 * 12; i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
+function restart(spot) {
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
+  wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
+  b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
+  if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
+  for (let i = 0; i < 60 * (quiet ? 2 : 12); i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
 }
-function race() { chart.lay(app.boat, wx); say('Course laid. Sail to the mark under the orange beam.', 8); }
+/** Mooring balls: one field near where you start, a made-up one, where the water is deep enough at every tide and shallow enough to lie in. */
+function layMoorings(near) {
+  const rise = app.tide.high - app.tide.level, low = ebb(), p = app.place, dep = (x, z) => (p && !p.inside(x, z, 300) ? 0 : depthAt(x, z) - low);
+  app.mooring = new Moorings(findField(dep, near, { least: 5, deepest: 11, far: p ? 9000 : 3500, step: p ? 120 : 90 }), depthAt, rise); app.tackle.lay(app.mooring);
+}
+/** Put the boat a little way downwind of the mooring balls, sails down and the engine ticking over, or the sails up if she has none. */
+function toMoorings() {
+  const M = app.mooring; if (!M?.list.length) { say('There is nowhere shallow enough to moor near here.', 6); return; }
+  const b = app.boat, f = (wx.from * Math.PI) / 180, mid = M.list[0]; let at = null;
+  for (const r of [130, 100, 70, 50]) { for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) { const x = mid.x - Math.sin(f + off) * r, z = mid.z + Math.cos(f + off) * r; if (depthAt(x, z) > b.spec.keel.draft + 1.5 && M.list.every((q) => Math.hypot(q.x - x, q.z - z) > 30)) { at = [x, z]; break; } } if (at) break; }
+  if (!at) at = [mid.x - Math.sin(f) * 45, mid.z + Math.cos(f) * 45];
+  restart({ x: at[0], z: at[1], heading: wx.from, quiet: b.spec.engine.kw >= 2 });
+}
+/** How clear the water is, what the bottom is made of, and whether coral grows on it: by the settings, the Anchor page's choice and the latitude. */
+app.clearWater = (again) => {
+  const lat = Math.abs(here()[0]), bottom = app.boat?.tackle.bottom || 'sand'; app.clarity = settings.clarity === 'auto' ? (lat < 32 ? 'clear' : 'coast') : settings.clarity;
+  sea.look(app.clarity, bottom, lat < 32 && bottom !== 'mud' ? 1 : 0); if (again) sea.bed && (sea.bed.x = 1e9);
+};
+/** How much lower the water will get than it is now, metres. */
+function ebb() { const T = app.tide; return T.range ? T.level + T.range / 2 : T.curve ? T.level - Math.min(...T.curve.level) : 0; }
+/** Lay a course by the race card and begin the starting sequence. */
+function startRace() {
+  const s = settings, no = app.race.begin(app.boat, wx.from, Math.max(2, wx.tws / KN), { card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep }); if (no) tell(no, 8, 1); else referee();
+}
+/** Pass on what the committee signals and says. */
+function referee() {
+  const R = app.race, at = R.course?.boat; for (const e of R.events.splice(0)) { if (e.sounds) sound.signal?.(e.sounds, at ? Math.hypot(at[0] - app.boat.p[0], at[1] - app.boat.p[2]) : 0); else tell(e.text, e.secs, e.level); }
+}
 function setWind(knots, from) {
   if (knots != null) wx.tws = knots * KN;
   if (from != null) { wx.from = from; wx.waveFrom = from; }
@@ -153,7 +190,7 @@ async function goTo(lat, lon, name) {
 function leave() { app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); }
 /** Back to the made-up islands. */
 function goToIslands() {
-  going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = 3600; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
+  going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = FAR; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
   const url = new URL(location.href); url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
 }
 function takeLive(L) {
@@ -190,10 +227,10 @@ function surroundings(now) {
 
 const STEP = 1 / 60;
 function tick(dt) {
-  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
-  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
+  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.boat.step(dt, wx);
+  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow; app.life.often = settings.life; app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
   app.track.add(app.boat.p[0], app.boat.p[2]);
-  const ev = chart.update(dt, app.boat, wx); if (ev) say(ev === 'finish' ? 'Finished!' : `Round the ${chart.course.names[chart.course.next].toLowerCase()} next.`, 7);
+  if (app.race.on) { app.race.step(dt, app.boat); if (app.race.events.length) referee(); }
 }
 
 // ------------------------------------------------------------------- frame
@@ -205,7 +242,7 @@ const aim = new THREE.Vector3(); let shadowAge = 99;
 function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1], o[2] - oz); g.quaternion.set(...b.q); app.gear.update(dt, b); g.updateMatrixWorld(true);
-  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
+  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between
@@ -219,7 +256,7 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  wakeStamps(b, dt);
+  wakeStamps(b, dt); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 
@@ -231,6 +268,7 @@ function wakeStamps(b, dt) {
     at(x, -0.5, half * 2.2, k * 0.075 * wet); at(x, 0.1, half * 1.5, k * 0.06 * wet);                                       // stern wash
     for (const e of [-1, 1]) { at(x + e * half * 0.75, S.lwl * 0.83, half * 0.9, k * k * 0.13 * wet); at(x + e * (half + 0.12), S.lwl * 0.62, half * 0.7, k * k * 0.07 * wet); }   // bow waves
   }
+  for (const e of b.wet.edge) { const a = Math.max(e.spray, Math.min(1, e.green * 2)); if (a > 0.08) at(e.x + e.sd * 0.4, e.s, half * (0.8 + a), a * 0.07); }      // where the spray falls
   const th = Math.max(...b.c.throttle.map(Math.abs)); if (th > 0.02) for (const sd of b.hull.sides) at(sd * S.hull.c, -0.9, half * 1.8, th * 0.12);
 }
 
@@ -238,8 +276,14 @@ const wind = [0, 0, 0];
 /** Lamps, rain and wet decks. */
 function outdoors(dt) {
   const XR = renderer.xr, layer = XR.isPresenting && XR.getBaseLayer?.(), tall = layer ? layer.textureHeight || layer.framebufferHeight || 1800 : renderer.domElement.height, b = app.boat; app.lights.update(dt, tall);
-  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9);
-  const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
+  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9); spray.update(dt, wind, toBoat, tall);
+  const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : b.wet.slam > 0.1 ? 0.25 * b.wet.slam : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
+}
+/** Draw the furnishings below only when the person is below, or on deck close enough to see in: a catamaran's cockpit, level with her saloon, looks right into it. */
+function furnish() {
+  const F = app.model.furnishings, P = app.player; if (!F?.at.length) return false;
+  const me = P.inXR ? P._head(_eye).add(P.pos) : P.pos, far = Math.abs(P.pos.y + 1.9 - app.saloonAt[1]) < 0.45 ? 5 : 2.3;
+  return F.show(!!P.inside || ((P.mode === 'deck' || P.inXR) && F.near(me.x, P.pos.y, me.z, F.shown ? far + 0.15 : far)));
 }
 const damp = [materials.nonskid, materials.teak].map((m) => [m, m.roughness, m.color.clone()]);
 const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -249,6 +293,7 @@ renderer.setAnimationLoop((time, frame) => {
   app.player.update(dt, frame);
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
   place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
+  if (furnish()) renderer.shadowMap.needsUpdate = true;
   sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
   renderer.render(scene, camera);
   fps = fps * 0.95 + 0.05 * (1 / Math.max(dt, 1e-3));
@@ -261,6 +306,8 @@ app.advance = (seconds, each) => { for (let t = 0; t < seconds; t += 1 / 30) { t
 
 let quiet = 0;
 function say(text, seconds = 0) { $('note').textContent = text; $('note').hidden = !text; clearTimeout(quiet); if (seconds) quiet = setTimeout(() => say(''), seconds * 1000); }
+/** Say something on the page and, for a headset, on the instruments. level: 0 to 2, how much it matters. */
+function tell(text, seconds = 6, level = 0) { say(text, seconds); if (app.crew) { app.crew.said = [text, level]; app.crew.saidT = seconds; } }
 function refresh() { if (!app.player) return; for (const b of $('views').children) b.classList.toggle('on', b.dataset.mode === app.player.mode); }
 /** An imported boat sails on its own SAILING spec, and its own polars if it brought them; if not, those of the most like it of the site's boats. */
 for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
@@ -271,6 +318,7 @@ for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 mountDeveloper($('imports'));
+mountBuild($('build'), () => app.boat?.id || $('boat').value);
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
 $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);

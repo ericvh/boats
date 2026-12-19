@@ -117,7 +117,8 @@ export function buildExterior(K, M, W, V) {
     // ---- mainsheet track on its beam, grab rails, rounded rim of the roof
     soft(K, -1.42, 1.42, TRAVELLER - 0.085, TRAVELLER + 0.085, skin(2.96, 1.4) - 0.02, roofY(2.96) + 0.045, M.gel, 0.03);
     K.box(-1.34, 1.34, TRAVELLER - 0.02, TRAVELLER + 0.02, roofY(2.96) + 0.044, roofY(2.96) + 0.066, M.black);
-    for (const t of [-1.36, -0.5, 0.5, 1.36]) soft(K, t - 0.05, t + 0.05, TRAVELLER - 0.045, TRAVELLER + 0.045, roofY(2.96) + 0.05, roofY(2.96) + 0.1, M.black, 0.012);
+    for (const t of [-1.36, 1.36]) soft(K, t - 0.05, t + 0.05, TRAVELLER - 0.045, TRAVELLER + 0.045, roofY(2.96) + 0.05, roofY(2.96) + 0.1, M.black, 0.012);
+    K.as('car_main', () => { for (const t of [-0.5, 0.5]) soft(K, t - 0.05, t + 0.05, TRAVELLER - 0.045, TRAVELLER + 0.045, roofY(2.96) + 0.05, roofY(2.96) + 0.1, M.black, 0.012); });
     for (const sd of [-1, 1]) {
       const g = range(3.5, 7.1, 0.9), y = (s) => skin(s, roofW(s) - 0.28) + 0.085;
       K.pipe(g.map((s) => [sd * (roofW(s) - 0.28), y(s), s]), 0.015, M.black, { seg: 8 });

@@ -6,6 +6,7 @@ import { mountFeedback } from '../feedback.js';
 import { mountLook } from './look.js';
 import { polarSpeed } from './crew.js';
 import { wrap } from './boat.js';
+import { buildText, newerText, loadNewer } from '../build.js';
 
 export const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif', DEG = Math.PI / 180;
 const W = 1024, H = 1240, WIDE = 0.62;
@@ -66,7 +67,7 @@ export class Hud {
     if (b.hoisted > 0.1) { const a = b.boom * DEG; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + Math.sin(a) * 92, cy - 30 + Math.cos(a) * 92); g.stroke(); }
     const hand = (a, col, label, len) => { g.save(); g.translate(cx, cy); g.rotate(a * DEG); g.fillStyle = col; g.beginPath(); g.moveTo(0, -len + 62); g.lineTo(-21, -len); g.lineTo(21, -len); g.closePath(); g.fill(); g.fillStyle = '#0b1218'; g.font = `800 20px ${FONT}`; g.fillText(label, 0, -len + 17); g.restore(); };
     hand(v.twa, C.tw, 'T', R + 16); hand(v.awa, C.aw, 'A', R + 16);
-    const K = app.chart.course;
+    const K = app.race.view;
     if (K && !K.done && K.bearing != null) { g.save(); g.translate(cx, cy); g.rotate(wrap(K.bearing - v.heading) * DEG); g.strokeStyle = '#ff6a1f'; g.lineWidth = 6; g.beginPath(); g.arc(0, -R + 70, 13, 0, 7); g.stroke(); g.restore(); }
     // rudder bar
     g.fillStyle = 'rgba(255,255,255,.16)'; rr(g, cx - 130, 480, 260, 12, 6); g.fill(); const rd = (b.out.rudder / 35) * 124; g.fillStyle = rd < 0 ? C.port : C.star; g.fillRect(cx + Math.min(0, rd), 480, Math.abs(rd), 12); g.fillStyle = '#fff'; g.fillRect(cx - 2, 474, 4, 24);
@@ -88,8 +89,9 @@ export class Hud {
     // status line
     const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = `${b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}` : ''}`;
     const helm = c.helm === 'hand' ? 'You have the helm' : c.helm === 'heading' ? `Pilot: ${String(Math.round(c.target)).padStart(3, '0')}°` : `Pilot: ${Math.round(Math.abs(c.target))}° to the wind`;
-    g.fillStyle = tip ? [C.accent, C.warn, C.bad][tip[1]] : C.ink; g.font = `600 27px ${FONT}`; g.textAlign = 'left'; g.fillText(tip ? tip[0] : helm, 484, 446, 520);
-    g.fillStyle = C.dim; g.font = `500 24px ${FONT}`; g.fillText(K ? (K.done ? `Finished in ${clock(K.time)}` : `${K.names[K.next]} ${K.dist ? Math.round(K.dist) : '–'} m, ${clock(K.time)}`) : sails, 484, 484, 520);
+    g.fillStyle = tip ? [C.accent, C.warn, C.bad][tip[1]] : C.ink; g.font = `600 27px ${FONT}`; g.textAlign = 'left'; const note = tip ? tip[0] : helm; if (g.measureText(note).width < 560) g.fillText(note, 484, 446, 520);
+    else { let size = 25, out; do { g.font = `600 ${--size}px ${FONT}`; out = ['']; for (const w of note.split(' ')) { const t = `${out.at(-1)} ${w}`.trim(); if (g.measureText(t).width <= 524) out[out.length - 1] = t; else out.push(w); } } while (out.length > 2 && size > 17); out.slice(0, 3).forEach((l, i) => g.fillText(l, 484, (out.length > 2 ? 420 : 428) + i * (size + 3), 526)); }      // a long one goes on two lines
+    g.fillStyle = C.dim; g.font = `500 24px ${FONT}`; g.fillText(K ? K.text : sails, 484, 484, 520);
     tex.needsUpdate = true;
   }
 
@@ -108,12 +110,15 @@ export class Hud {
       if (this.buttons.length === this.hoverAt) { rr(g, x - 3, y - 3, w + 6, h + 6, 22); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
       this.buttons.push({ x, y, w, h, act });
     };
-    const P = pagesNow(), nt = P.length, tw = (W - 80 - nt * 10) / (nt + 1); P.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
-    const room = H - 150 - 36, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = 146;
+    const P = pagesNow(), two = P.length > 8, per = two ? Math.ceil((P.length + 1) / 2) : P.length + 1, tw = (W - 70) / per - 10, th = two ? 62 : 78, tab = (i, ...r) => btn(40 + (i % per) * (tw + 10), 30 + Math.floor(i / per) * (th + 10), tw, th, ...r);      // a second row when they would get too small
+    P.forEach(([id, name], i) => tab(i, name, () => { this.page = id; this._menu(); }, id === this.page)); tab(P.length, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
+    const top = two ? 182 : 146, room = H - top - 40, lines = list.map((r) => { g.font = `500 25px ${FONT}`; const out = []; for (const w of (r.label || '').split(' ')) { const t = out.length ? `${out.at(-1)} ${w}` : w; if (out.length && g.measureText(t).width <= W - 88) out[out.length - 1] = t; else out.push(w); } return r.label ? out : []; }), labelled = lines.map((l) => (l.length ? 4 + 30 * l.length : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / Math.max(1, list.filter((r) => r.items.length).length)); let y = top;
     list.forEach((r, i) => {
-      if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.label, 44, y + 22); } y += labelled[i];
-      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on)); y += bh + gap;
+      if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; lines[i].forEach((l, k) => g.fillText(l, 44, y + 22 + 30 * k)); } y += labelled[i];
+      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on)); y += (n ? bh : 0) + gap;
     });
+    if (newerText()) btn(W / 2 - 230, H - 50, 460, 36, `${newerText()}: load it`, () => loadNewer(this.app.boat.id, true), true, 24);
+    else { g.fillStyle = C.dim; g.font = `500 21px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(buildText(), W / 2, H - 30); }
     tex.needsUpdate = true;
   }
 

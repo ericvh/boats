@@ -136,8 +136,10 @@ export function buildRig(K, M, C) {
   const half = 0.47, ty = Y.cockpit;
   K.box(-half, half, S.traveller - 0.025, S.traveller + 0.025, ty, ty + 0.03, M.alu);
   for (const sd of [-1, 1]) K.box(sd * half, sd * (half + 0.03), S.traveller - 0.035, S.traveller + 0.035, ty, ty + 0.06, M.black);
-  K.box(-0.055, 0.055, S.traveller - 0.035, S.traveller + 0.035, ty + 0.03, ty + 0.055, M.alu);
-  K.rbox(-0.025, 0.025, S.traveller - 0.035, S.traveller + 0.035, ty + 0.055, ty + 0.13, M.black, 0.012);
+  K.as('car_main', () => {
+    K.box(-0.055, 0.055, S.traveller - 0.035, S.traveller + 0.035, ty + 0.03, ty + 0.055, M.alu);
+    K.rbox(-0.025, 0.025, S.traveller - 0.035, S.traveller + 0.035, ty + 0.055, ty + 0.13, M.black, 0.012);
+  });
 }
 
 /** Outboard motor (a 4 hp) on its clamp bracket in the port transom recess, tilted up. */

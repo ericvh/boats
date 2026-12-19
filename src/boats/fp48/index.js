@@ -34,7 +34,7 @@ export function build(M) {
   buildHulls(K, F);
   buildExterior(K, F);
   buildDeck(K, F);
-  buildInterior(K, F);
+  K.below(() => buildInterior(K, F));
   const out = K.build();
   out.group.name = 'fp48';
   return { ...out, places: PLACES, spec: SPEC, dry: dryOutlines(), topsides: F.gel.base };   // topsides: the material of her own gelcoat (tinted gloss), for the paint in the simulator's Look page

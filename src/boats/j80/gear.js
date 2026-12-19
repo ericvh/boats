@@ -94,9 +94,11 @@ export function buildGear(K, M, C) {
     const tt = sd * 0.93, ty = (s) => dy(s, tt);
     K.box(tt - 0.0125, tt + 0.0125, 3.75, 4.75, ty(4.25), ty(4.25) + 0.012, M.black);
     for (const s of [3.75, 4.75]) K.box(tt - 0.016, tt + 0.016, s - 0.015, s + 0.015, ty(4.25), ty(4.25) + 0.022, M.black);
-    K.box(tt - 0.022, tt + 0.022, 4.2, 4.33, ty(4.25) + 0.012, ty(4.25) + 0.03, M.alu);
-    block(K, M, [tt, ty(4.25) + 0.055, 4.28], 0.024, 't');
-    K.rod([tt, ty(4.25) + 0.03, 4.22], [tt, ty(4.25) + 0.05, 4.22], 0.006, M.steel);   // pull pin
+    K.as(sd < 0 ? 'car_p' : 'car_s', () => {
+      K.box(tt - 0.022, tt + 0.022, 4.2, 4.33, ty(4.25) + 0.012, ty(4.25) + 0.03, M.alu);
+      block(K, M, [tt, ty(4.25) + 0.055, 4.28], 0.024, 't');
+      K.rod([tt, ty(4.25) + 0.03, 4.22], [tt, ty(4.25) + 0.05, 4.22], 0.006, M.steel);   // pull pin
+    });
   }
 
   // ---- cabin top: halyards and controls from the mast foot (rig.js) aft through organisers to clutches,

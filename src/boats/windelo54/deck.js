@@ -61,7 +61,7 @@ function bow(K, M, W, sd) {
 function foredeck(K, M, W) {
   for (const sd of [-1, 1]) lid(K, M, Math.min(sd * 0.13, sd * 1.34), Math.max(sd * 0.13, sd * 1.34), 9.79, 10.41, sheer(10) + 0.018, { flip: true });
   // self-tacking track: car with its block, stops at the ends
-  const yP = sheer(9.3) + 0.07; soft(K, 0.42, 0.56, 9.49, 9.6, yP + 0.02, yP + 0.065, M.black, 0.012); block(K, M, 0.49, yP + 0.1, 9.545, 0.038); K.rod([0.49, yP + 0.06, 9.545], [0.49, yP + 0.09, 9.545], 0.008, M.steel, { seg: 6 });
+  const yP = sheer(9.3) + 0.07; K.as('car_self', () => { soft(K, 0.42, 0.56, 9.49, 9.6, yP + 0.02, yP + 0.065, M.black, 0.012); block(K, M, 0.49, yP + 0.1, 9.545, 0.038); K.rod([0.49, yP + 0.06, 9.545], [0.49, yP + 0.09, 9.545], 0.008, M.steel, { seg: 6 }); }, { at: [0.49, yP + 0.1, 9.545] });
   rope(K, W, 'ropeRed', [[0.49, yP + 0.12, 9.53], [0.4, yP + 0.03, 9.42], [0.28, yP + 0.018, 9.25], [0.2, yP + 0.016, 9.04]], 0.0065, { n: 8 });
   // life-raft in its canister, strapped to its cradle
   const [a, b, c, d] = RAFT, y = sheer(11.1), m = (a + b) / 2;

@@ -114,7 +114,7 @@ export function buildExterior(K, M, V = {}) {
     K.prism([[1.82, 0.98], [2.5, 1.0], [2.78, 1.4], [2.85, 2.0], [2.9, 3.0], [2.93, 4.1], [1.82, 4.1]], W, R, M.gel, { walk: true });
     K.prism([[-2.85, 2.2], [-2.07, 2.2], [-2.07, 5.6], [-2.88, 5.6]], R, R + 0.012, M.solar);
     K.box(-1.6, 1.5, 1.5, 1.62, R, R + 0.05, M.black);                    // mainsheet traveller
-    K.box(-0.12, 0.12, 1.48, 1.64, R + 0.05, R + 0.1, M.steel);
+    K.as('car_main', () => K.box(-0.12, 0.12, 1.48, 1.64, R + 0.05, R + 0.1, M.steel));
     for (const sd of [-1, 1]) K.rod([sd * 2.0, Y.sole + BEAM, 1.46], [sd * 2.0, Y.hardUnder, 1.46], 0.032, M.steel, { seg: 12 }); // stainless posts, standing on the aft beam
     // underside: a lowered frame round the edge and down the middle leaves two shallow recessed panels (stern photographs), round downlights
     const yS = Y.hardUnder - 0.06, soffit = (t0, t1, s0, s1) => K.faces(t0, t1, s0, s1, yS, Y.hardUnder, M.gel, ['bottom', '+t', '-t', 'aft', 'fwd']);
@@ -376,7 +376,7 @@ export function buildExterior(K, M, V = {}) {
       K.rod([0.04, by(2.02) - 0.3, 2.02], [0.04, Y.top + 0.14, 1.56], 0.008, M.rope);    // mainsheet
       K.rod([-0.04, by(2.02) - 0.3, 2.02], [-0.04, Y.top + 0.14, 1.56], 0.008, M.rope);
     });
-    lathe(K, [0, Y.top + 0.1, 1.56], [[0, 0], [0.045, 0.01], [0.05, 0.05], [0.04, 0.09], [0, 0.1]], M.black, 10);   // lower block on the traveller car
+    K.as('car_main', () => lathe(K, [0, Y.top + 0.1, 1.56], [[0, 0], [0.045, 0.01], [0.05, 0.05], [0.04, 0.09], [0, 0.1]], M.black, 10));   // lower block on the traveller car
   }
 
   // ------------------------------------------------------------------ anchor at the nose of the longeron
@@ -384,9 +384,11 @@ export function buildExterior(K, M, V = {}) {
     const s = 16.0, y = sheer(15.1) + 0.11;
     K.box(-0.07, 0.07, 15.75, 16.08, y - 0.05, y + 0.02, M.steel);        // bow roller fitting
     K.rod([-0.06, y - 0.03, 16.05], [0.06, y - 0.03, 16.05], 0.035, M.black, { seg: 10 });
-    bar(K, [0, y + 0.03, 15.55], [0, y - 0.05, s + 0.12], 0.04, 0.025, M.steel, 0.008);   // shank
+    K.as('anchor', () => {                        // apart, so the simulator can let it go
+      bar(K, [0, y + 0.03, 15.55], [0, y - 0.05, s + 0.12], 0.04, 0.025, M.steel, 0.008);   // shank
     const tip = [0, y - 0.48, s + 0.16], c = [0, y - 0.08, s + 0.14];
     for (const sd of [-1, 1]) K.quad([c, [sd * 0.2, y - 0.2, s + 0.24], tip, [0, y - 0.16, s + 0.06]], M.steel, { face: [sd, 0, -0.3] });   // plough fluke
     for (const sd of [-1, 1]) K.quad([c, [0, y - 0.16, s + 0.06], tip, [sd * 0.2, y - 0.2, s + 0.24]], M.steel, { face: [sd, 0, 0.3] });
+    });
   }
 }

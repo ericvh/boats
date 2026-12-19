@@ -41,7 +41,7 @@ export function build(M) {
   const { add, sheet } = K;
   K.add = (g, mat, o) => add.call(K, keepInside(g), mat, o);
   K.sheet = (s, pts, mat, o) => sheet.call(K, s, cornered(s, pts), mat, o);
-  buildInterior(K, L, X);
+  K.below(() => buildInterior(K, L, X));
   Object.assign(K, { add, sheet });
   const out = K.build();
   out.group.name = 'balance464';

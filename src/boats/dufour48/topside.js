@@ -94,7 +94,7 @@ export function buildHardtop(K, M, C, H) {
   // mainsheet traveller across the top, under the end of the boom
   const tw = S.track;
   for (const [p, q] of range(-tw, tw, tw / 3).slice(0, -1).map((t, i, a) => [t, a[i + 1] ?? tw])) bar(K, [p, y1 + 0.015, tr], [q, y1 + 0.015, tr], 0.045, 0.03, M.alu);
-  rb(K, -0.08, 0.08, tr - 0.06, tr + 0.06, y1 + 0.03, y1 + 0.07, M.black, 0.015);
+  K.as('car_main', () => rb(K, -0.08, 0.08, tr - 0.06, tr + 0.06, y1 + 0.03, y1 + 0.07, M.black, 0.015));
   if (!Kit.split) {   // the sheet, with the boom amidships (the simulator draws its own as the boom swings)
     const by = L.RIG.main.clew[0] - 0.12;
     for (const d of [-0.03, 0.03]) K.rod([d, y1 + 0.07, tr], [d, by, tr + 0.02], 0.005, M.rope);
@@ -267,13 +267,15 @@ export function buildHardware(K, M, C, H) {
     const a = R.genoa.clew[1] - 1.7, b = R.genoa.clew[1] + 0.1, u = (s) => trunkHalf(s) + 0.24, rs = range(a, b, 0.25);
     for (let i = 0; i < rs.length - 1; i++) bar(K, [sd * u(rs[i]), deckY(rs[i], u(rs[i])) + 0.012, rs[i]], [sd * u(rs[i + 1]), deckY(rs[i + 1], u(rs[i + 1])) + 0.012, rs[i + 1]], 0.032, 0.024, M.alu);
     const c = a + 0.9;
-    rb(K, sd * (u(c) - 0.035), sd * (u(c) + 0.035), c - 0.09, c + 0.09, deckY(c, u(c)) + 0.02, deckY(c, u(c)) + 0.06, M.black, 0.012);
-    lathe(K, [sd * u(c), deckY(c, u(c)) + 0.06, c], [[0.045, 0], [0.045, 0.03], [0.03, 0.045], [0, 0.045]], M.steel, 10);
+    K.as(sd < 0 ? 'car_p' : 'car_s', () => {
+      rb(K, sd * (u(c) - 0.035), sd * (u(c) + 0.035), c - 0.09, c + 0.09, deckY(c, u(c)) + 0.02, deckY(c, u(c)) + 0.06, M.black, 0.012);
+      lathe(K, [sd * u(c), deckY(c, u(c)) + 0.06, c], [[0.045, 0], [0.045, 0.03], [0.03, 0.045], [0, 0.045]], M.steel, 10);
+    });
   }
   if (R.jib) {
     const s0 = R.jib.clew[1] + 0.25, half = Math.min(1.05, trunkHalf(s0) - 0.3), arc = range(-half, half, half / 5).map((t) => { const s = s0 + 0.22 * (1 - (t / half) ** 2); return [t, roofY(s, Math.abs(t)) + 0.015, s]; });
     for (let i = 0; i < arc.length - 1; i++) bar(K, arc[i], arc[i + 1], 0.04, 0.03, M.alu);
-    rb(K, -0.06, 0.06, s0 + 0.14, s0 + 0.3, roofY(s0, 0) + 0.03, roofY(s0, 0) + 0.075, M.black, 0.015);
+    K.as('car_self', () => rb(K, -0.06, 0.06, s0 + 0.14, s0 + 0.3, roofY(s0, 0) + 0.03, roofY(s0, 0) + 0.075, M.black, 0.015), { at: [0, roofY(s0, 0) + 0.06, s0 + 0.22] });
   }
 
   // mooring cleats aft, amidships and forward, lying along the toe rail

@@ -336,7 +336,7 @@ function foredeck(K, M, F, X) {
   // curved track of the self-tacking jib, with its car, across the lounge ahead of the windscreen (Aurelia, photo 16)
   const tr = range(-1.3, 1.3, 0.2).map((t) => [t, y + 0.05, 10.4 - 0.05 * t * t]); for (let i = 0; i < tr.length - 1; i++) { X.beam(tr[i], tr[i + 1], 0.034, 0.022, M.black); X.beam(tr[i].map((v, k) => (k === 1 ? v + 0.014 : v)), tr[i + 1].map((v, k) => (k === 1 ? v + 0.014 : v)), 0.05, 0.008, M.black); }
   for (const i of [0, 3, 6, 10, 13]) { const p = tr[i]; K.box(p[0] - 0.03, p[0] + 0.03, p[2] - 0.035, p[2] + 0.035, y, y + 0.045, M.black); }
-  { const L = X.frame([0.5, y + 0.06, 10.387], UP, FWD); L.box(-0.07, 0.07, -0.038, 0.038, 0, 0.032, 'dark', 0.008); X.block([0.5, y + 0.09, 10.387], [0, 1, 0], 0.036); }
+  K.as('car_self', () => { const L = X.frame([0.5, y + 0.06, 10.387], UP, FWD); L.box(-0.07, 0.07, -0.038, 0.038, 0, 0.032, 'dark', 0.008); X.block([0.5, y + 0.09, 10.387], [0, 1, 0], 0.036); }, { at: [0.5, y + 0.09, 10.387] });
   // windlass: drum over a chain wheel, its chain running forward to the bow roller
   const w = sheer(14);
   K.prism(roundPoly([[-0.2, 13.74], [0.2, 13.74], [0.2, 14.16], [-0.2, 14.16]], 0.08), w, w + 0.012, M.steel);

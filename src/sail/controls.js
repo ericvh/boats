@@ -3,15 +3,19 @@
 
 import { REEFS, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
+import { bestPole } from './aero.js';
 import { goVR } from '../xrui.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
+import { BOTTOMS as GROUND } from './moor.js';
+import { CLARITY } from './sea.js';
+import { CARD, BEATS, STARTS, PREPS, PREP_MEANS } from './race.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -34,11 +38,57 @@ export function rows(page, app) {
       { label: 'Engines', items: [['Astern', -0.5], ['Stop', 0], ['Half', 0.5], ['Full', 1]].map(([text, t]) => ({ text, on: near(c.throttle[0], t, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = t; }) })) },
     ];
   }
+  if (page === 'race') {
+    const R = app.race, pick = (label, key, list) => ({ label, items: list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => changeSettings({ [key]: v })) })) }), card = Object.entries(CARD), time = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–');
+    const again = { text: 'Race', big: true, act: go(() => app.startRace()) }, aids = { label: 'Aids: a beam over the next mark, a band along the line', items: [['Show', true], ['Hide', false]].map(([text, v]) => ({ text, on: settings.raceAids === v, act: go(() => changeSettings({ raceAids: v })) })) };
+    if (R.on && !R.over) return [
+      { label: R.view.text, items: R.postponed ? [{ text: 'Take AP down', big: true, act: go(() => R.resume()) }] : R.t < 0 ? [{ text: 'On to the next signal', on: false, act: go(() => R.skip()) }, { text: 'Postpone', act: go(() => R.postpone()) }] : [{ text: 'Abandon', act: go(() => R.abandon()) }] },
+      { label: `Course ${R.how.card}, ${R.board}. Round ${R.course.legs.join(', ')}, all left to port, and finish where you started`, items: [{ text: 'Take it away', act: go(() => R.stop()) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
+      { label: R.t < 0 || !R.started ? `${R.bias(app.hud?.v?.twd ?? o.twd)}. Flags up: ${[...R.flags].map((f) => ({ class: 'class', black: 'black', orange: 'orange' })[f] || f).join(', ') || 'none'}` : `Flags up: ${[...R.flags].join(', ') || 'none'}`, items: aids.items.map((i) => ({ ...i, text: `${i.text} the aids` })) },
+      ...(R.log.length ? [{ label: `So far: ${R.log.slice(-4).join('. ')}`, items: [] }] : []),
+    ];
+    const last = R.over ? [{ label: `${R.result}. ${R.code && R.why ? `${R.why}. ` : ''}${R.splits.length ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}` : ''}`, items: [] }] : [];
+    return [
+      ...last, { label: 'Lays a course to windward of you and begins the start', items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => R.stop()) }] : [])] },
+      pick(`Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k])),
+      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), aids,
+      ...(R.past.length ? [{ label: `Earlier: ${R.past.map((p) => `${p.card} ${time(p.time)}${p.code ? ` ${p.code}` : ''}`).join(', ')}`, items: [] }] : []),
+    ];
+  }
+  if (page === 'life') {
+    const bring = (kind) => go(() => { if (settings.life === 'off') changeSettings({ life: 'some' }); app.life.often = settings.life; const no = app.life.call(kind, b); if (no) app.say(no, 7); }), about = [...new Set(app.life.groups.filter((g) => g.kind === 'fish' || g.seen).map((g) => ({ fish: 'fish', dolphins: 'dolphins', orcas: 'orcas', whales: 'a whale', squid: 'a giant squid' })[g.kind]))], pick = (key, list) => list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => { changeSettings({ [key]: v }); app.clearWater(); }) }));
+    return [
+      { label: about.length ? `About now: ${about.join(', ')}` : 'Nothing about just now', items: pick('life', [['None', 'off'], ['Now and then', 'some'], ['Often', 'lots']]) },
+      { label: 'Bring some now', items: [['Fish', 'fish'], ['Dolphins', 'dolphins'], ['Orcas', 'orcas']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: '', items: [['Whale', 'whales'], ['Giant squid', 'squid']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: `Water: you can see about ${CLARITY[app.clarity]?.see} m down. Fish and coral are where it is shallow`, items: pick('clarity', [['Auto', 'auto'], ...Object.entries(CLARITY).map(([id, C]) => [C.name, id])]) },
+      { label: '', items: [{ text: 'Take me to the shallows', act: go(() => app.toMoorings()) }] },
+    ];
+  }
+  if (page === 'anchor') {
+    const k = b.tackle, g = k.gear, line = g.rope ? 'line' : 'chain', ask = (f) => go(() => { const no = f(); if (no) app.say(no, 7); }), near = k.held ? null : app.mooring?.nearest(b.p[0], b.p[2]), kN = (x) => (x < 995 ? `${Math.round(x / 10) * 10} N` : `${(x / 1000).toFixed(1)} kN`);
+    const where = k.state === 'ball' ? `On a mooring in ${k.depth.toFixed(1)} m, pulling ${kN(k.load)}` : k.anchored ? `${k.dragging ? 'Dragging! ' : ''}${Math.round(k.out)} m of ${line} in ${k.depth.toFixed(1)} m: ${k.scope.toFixed(1)} to 1. Pulling ${kN(k.load)}, set to hold ${kN(k.most)}` : k.state === 'falling' ? `The anchor is ${k.out.toFixed(0)} m below the roller` : `${k.depth > 39.5 && !app.place ? 'More than 40' : k.depth.toFixed(1)} m of water at the bow. She carries ${g.length} m of ${line}, anchor ${g.kg < 10 ? g.kg.toFixed(1) : Math.round(g.kg)} kg`;
+    const scope = app.scope || 5, dist = near && (near.far < 1000 ? `${Math.round(near.far / 5) * 5} m` : `${(near.far / 1852).toFixed(1)} miles`), brg = near && Math.round((Math.atan2(near.ball.at[0] - b.p[0], b.p[2] - near.ball.at[1]) * 180) / Math.PI + 360) % 360;
+    return [
+      { label: where, items: crew.job ? [{ text: 'Crew is at it', on: true, act: () => {} }, { text: 'Break off', act: go(() => crew.stop()) }]
+        : k.state === 'ball' ? [{ text: 'Let go of the mooring', big: true, act: go(() => crew.letGo()) }]
+        : k.stowed ? [{ text: 'Anchor here', big: true, act: ask(() => crew.anchor(wx, scope)) }] : [{ text: 'Weigh anchor', big: true, act: ask(() => crew.weigh(wx)) }] },
+      ...(k.state === 'ball' ? [] : [{ label: `${g.rope ? 'Line' : 'Chain'} for each metre from the bow down to the bottom`, items: [3, 5, 7].map((n) => ({ text: `${n} to 1`, on: scope === n, act: go(() => { app.scope = n; if (k.anchored && !crew.job) { k.free = false; k.want = k.forScope(n); } }) })) }]),
+      ...(k.state === 'ball' ? [] : [{ label: 'Windlass, by hand', items: [{ text: 'Let go', on: !k.stowed && k.want > k.out, act: go(() => { crew.job = null; k.drop(k.forScope(scope)); }) }, { text: `Haul 5 m`, act: go(() => k.veer(-5)) }, { text: `Veer 5 m`, act: go(() => k.veer(5)) }, { text: 'Hold', act: go(() => { if (!k.stowed) { k.free = false; k.want = k.out; } }) }, { text: 'Haul up', on: !k.stowed && k.want < k.out, act: go(() => k.haul()) }] },
+        { label: 'The bottom', items: Object.entries(GROUND).map(([id, B]) => ({ text: B.name, on: k.bottom === id, act: go(() => { app.bottom = k.bottom = id; app.clearWater(); }) })) }]),
+      ...(near ? [{ label: `Mooring balls: the nearest is ${dist} away, bearing ${String(brg).padStart(3, '0')}°. Made up, not real ones`, items: [{ text: 'Pick one up', act: ask(() => crew.pickUp(wx, near.ball, app.depthAt)) }, { text: 'Take me there', act: go(() => app.toMoorings()) }] }] : k.held ? [] : [{ label: 'No mooring balls: nowhere near here is shallow enough', items: [] }]),
+      { label: 'Sails and engines', items: [{ text: 'Make sail', on: c.mainUp > 0, act: go(() => crew.makeSail()) }, { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, ...[['Astern', -0.5], ['Stop', 0], ['Half', 0.5]].map(([text, t]) => ({ text, on: Math.abs(c.throttle[0] - t) < 0.01, act: go(() => { crew.job = null; c.throttle[0] = c.throttle[1] = t; }) }))] },
+    ];
+  }
   if (page === 'trim') {
     const sheet = (k, d) => go(() => crew.sheet(k, d)), list = [
       { label: 'Crew', items: [{ text: 'Crew trims', on: c.autoTrim, act: go(() => { c.autoTrim = true; }) }, { text: 'I trim', on: !c.autoTrim, act: go(() => { c.autoTrim = false; crew.autoSail = false; }) }] },
       { label: `Main ${Math.round(Math.abs(b.boom))}°`, items: [{ text: 'Sheet in', act: sheet('mainSheet', -3) }, { text: 'Ease', act: sheet('mainSheet', 3) }, { text: 'Flatter', act: go(() => crew.flat(-0.08)) }, { text: 'Fuller', act: go(() => crew.flat(0.08)) }] },
       { label: `Headsail ${Math.round(Math.abs(b.jib))}°`, items: [{ text: 'Sheet in', act: sheet('jibSheet', -2) }, { text: 'Ease', act: sheet('jibSheet', 2) }] },
+      ...(crew.kite ? [
+        { label: `${S.mono ? 'Pole' : 'Tack, out to the windward bow'}: ${Math.round(b.pole)}°. Square to the wind: ${Math.round(bestPole(Math.abs(o.awa), crew.kite.pole.max))}°`, items: [['Forward', -10], ['Forward a little', -2], ['Aft a little', 2], ['Aft', 10]].map(([text, d]) => ({ text, act: go(() => crew.tune('pole', d)) })) },
+        { label: `${S.mono ? 'Pole end' : 'Tack'} ${near(c.poleUp, 0.5, 0.04) ? 'level with the clew' : c.poleUp > 0.5 ? 'high: the luff opens' : 'low: the luff closes'}`, items: [['Lower', -0.1], ['Level', null], ['Raise', 0.1]].map(([text, d]) => ({ text, on: d == null && near(c.poleUp, 0.5, 0.04), act: go(() => crew.tune('poleUp', d ?? 0.5 - c.poleUp)) })) },
+      ] : []),
       { label: 'Mainsail', items: [{ text: c.mainUp ? 'Lower' : 'Hoist', act: go(() => { c.mainUp = c.mainUp ? 0 : 1; }) }, ...REEFS.map((_, i) => ({ text: i ? `Reef ${i}` : 'Full', on: c.reef === i, act: go(() => crew.reef(i)) }))] },
       { label: 'Headsail', items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => { crew.autoSail = true; }) }, { text: 'None', on: crew.want < 0, act: go(() => crew.set(-1)) }] },
       { items: S.headsails.map((h, i) => ({ text: `${h.name} ${Math.round(h.area)} m²`, on: crew.want === i, act: go(() => crew.set(i)) })) },
@@ -94,7 +144,7 @@ export function rows(page, app) {
   if (page === 'lights') {
     const L = app.lights, pick = (label, list, is, set) => ({ label, items: list.map(([text, v]) => ({ text, on: is(v), act: go(() => set(v)) })) }), shown = L.navOn;
     return [
-      pick(`Navigation lights${L.nav === 'auto' ? `: ${shown ? 'on, as it is dark or hard to see' : 'off in daylight'}` : ''}${shown && Math.max(...b.c.throttle.map(Math.abs)) > 0.02 ? '. Motoring: steaming light on' : ''}`, [['Automatic', 'auto'], ['Side and stern', 'deck'], ['Tricolour', 'tricolour'], ['Off', 'off']], (v) => L.nav === v, (v) => { L.nav = v; }),
+      pick(`Navigation lights${L.nav === 'auto' ? `: ${shown === 'anchor' ? 'anchor light at the masthead' : shown ? 'on, as it is dark or hard to see' : 'off in daylight'}` : ''}${shown && shown !== 'anchor' && Math.max(...b.c.throttle.map(Math.abs)) > 0.02 ? '. Motoring: steaming light on' : ''}`, [['Automatic', 'auto'], ['Side and stern', 'deck'], ['Tricolour', 'tricolour'], ['Off', 'off']], (v) => L.nav === v, (v) => { L.nav = v; }),
       pick('Cabin lights', [['Automatic', 'auto'], ['On', 'on'], ['Off', 'off']], (v) => L.cabin === v, (v) => { L.cabin = v; }),
       pick('Deck floodlight', [['Off', false], ['On', true]], (v) => L.flood === v, (v) => { L.flood = v; }),
       pick('Screens at night', [['Normal', false], ['Red', true]], (v) => L.red === v, (v) => { L.red = v; }),
@@ -136,21 +186,23 @@ export function rows(page, app) {
   }
   if (page === 'boat') {
     const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
+    const W = b.wet, L = W.litres, lit = (x) => `${x < 20 ? Math.round(x) : Math.round(x / 10) * 10} L`;
     const where = { windward: 'on the windward rail', hike: 'hiking out to windward', middle: 'in the middle', leeward: 'to leeward', below: 'below' }[C.at];
     return [
       { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
       { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      { label: `Water aboard: ${lit(L.deck)} on deck, ${lit(L.well)} in the cockpit${W.cabin ? `, ${lit(L.below)} below` : ''}`, items: W.cabin ? [{ text: W.pump ? 'Bilge pump on' : 'Bilge pump off', on: W.pump, act: go(() => { W.pump = !W.pump; }) }] : [{ text: 'She drains over the stern', act: () => {} }] },
+      ...(W.cabin ? [{ label: `${S.mono ? 'Companionway' : 'Saloon door'} ${W.shut ? 'shut' : 'open'}`, items: [['Crew decides', 'crew'], ['Open', 'open'], ['Shut', 'shut']].map(([text, v]) => ({ text, on: W.hatch === v, act: go(() => { W.hatch = v; }) })) }] : []),
       ...(app.model.options?.length ? [{ label: 'Options', items: app.model.options.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];
   }
-  const P = app.player, T = P.height, C = app.chart.course, places = app.model.places, out = [
+  const P = app.player, T = P.height, places = app.model.places, out = [
     { label: `Your height ${heightText(T.now)}`, items: [{ text: '− 2 cm', act: go(() => T.step(-0.02)) }, { text: '+ 2 cm', act: go(() => T.step(0.02)) }, ...(P.inXR
       ? [{ text: 'As measured', on: !settings.fitHeadset, act: go(() => T.unfit()) }, { text: `Always ${settings.height.toFixed(2)} m`, on: settings.fitHeadset, act: go(() => T.fit()) }]
       : [{ text: 'In a headset too', on: settings.fitHeadset, act: go(() => changeSettings({ fitHeadset: !settings.fitHeadset })) }])] },
-    { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
     { label: 'Telltales: red and green wool on the luffs, orange ribbons on the leeches', items: TALES.map(([k, text]) => ({ text, on: settings.tales.includes(k), act: go(() => changeSettings({ tales: settings.tales.includes(k) ? settings.tales.filter((x) => x !== k) : [...settings.tales, k] })) })) },
     { label: 'Telltale size', items: [['Normal', 'normal'], ['Large', 'large'], ['Huge', 'huge']].map(([text, v]) => ({ text, on: settings.taleSize === v, act: go(() => changeSettings({ taleSize: v })) })) },

@@ -42,7 +42,7 @@ export function flybridge(K, M, cush) {
   K.prism([[0, 0.95], [-2.5, 1.0], [-2.78, 1.4], [-2.85, 2.0], [-2.87, 2.3], [2.87, 2.3], [2.85, 2.0], [2.78, 1.4], [2.5, 1.0]], Y.well, Y.top, M.gel, { walk: true });
   for (const sd of [-1, 1]) K.prism([[sd * WELL, 2.3], [sd * 2.87, 2.3], [sd * 2.9, 3.0], [sd * 2.95, 4.0], [sd * 2.95, 5.74], [sd * WELL, 5.74]], Y.well, Y.top, M.gel);
   K.box(-1.6, 1.5, 1.5, 1.62, Y.top, Y.top + 0.05, M.black);                // mainsheet traveller, as on the Aura 51
-  K.box(-0.12, 0.12, 1.48, 1.64, Y.top + 0.05, Y.top + 0.1, M.steel);
+  K.as('car_main', () => K.box(-0.12, 0.12, 1.48, 1.64, Y.top + 0.05, Y.top + 0.1, M.steel));
   for (const sd of [-1, 1]) K.rod([sd * 2.0, Y.sole + 0.46, 1.46], [sd * 2.0, Y.hardUnder, 1.46], 0.032, M.steel, { seg: 12 });
   // solar panels across the after overhang (renders)
   K.prism([[-2.6, 1.68], [2.6, 1.68], [2.6, 2.2], [-2.6, 2.2]], Y.top, Y.top + 0.012, M.solar);

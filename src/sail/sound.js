@@ -13,7 +13,7 @@ export class Sound {
     for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[n - 4000 + i] * (1 - i / 4000);          // no click where it repeats
     this.out = A.createGain(); this.out.gain.value = this.on ? 0.8 : 0; this.out.connect(A.destination);
     const layer = (type, f, q) => { const s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * 3); F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F).connect(g).connect(this.out); return { F, g }; };
-    this.wind = layer('bandpass', 380, 0.7); this.howl = layer('bandpass', 720, 9); this.wash = layer('lowpass', 900, 0.3); this.hiss = layer('highpass', 2400, 0.3); this.flog = layer('bandpass', 170, 1.1); this.rain = layer('highpass', 1800, 0.2); this.drum = layer('bandpass', 420, 0.5); this.buf = buf;
+    this.wind = layer('bandpass', 380, 0.7); this.howl = layer('bandpass', 720, 9); this.wash = layer('lowpass', 900, 0.3); this.hiss = layer('highpass', 2400, 0.3); this.flog = layer('bandpass', 170, 1.1); this.rain = layer('highpass', 1800, 0.2); this.drum = layer('bandpass', 420, 0.5); this.buf = buf; this.crash = layer('lowpass', 1100, 0.4); this.patter = layer('highpass', 3000, 0.3); this.chain = layer('bandpass', 1500, 2.2);
     this.motor = A.createOscillator(); this.motor.type = 'sawtooth'; this.motor.frequency.value = 30; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; this.hum = A.createGain(); this.hum.gain.value = 0; this.motor.connect(f).connect(this.hum).connect(this.out); this.motor.start();
     this.t = 0;
   }
@@ -23,11 +23,22 @@ export class Sound {
     if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime + far / 340, near = clamp(2500 / far, 0.2, 1), s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; s.playbackRate.value = 0.5; F.type = 'lowpass'; F.frequency.setValueAtTime(120 + 700 * near * near, at); F.frequency.exponentialRampToValueAtTime(70, at + 4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1.5 * near, at + 0.1); for (let k = 1; k < 7; k++) g.gain.linearRampToValueAtTime(1.5 * near * (0.25 + 0.75 * Math.random()) * Math.exp(-k * 0.35), at + k * 0.7); g.gain.linearRampToValueAtTime(0, at + 6); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2, 4); s.stop(at + 6.2);
   }
+  /** A whale's breath or an animal falling back in: 'blow' or 'splash', metres off, size 0 to 1.5. */
+  burst(is, far, size) {
+    if (!this.ctx || !this.on || far > 500) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp((0.25 + size) * (12 / (12 + far)), 0, 0.9), blow = is === 'blow', T = blow ? 0.4 + size * 1.1 : 0.5 + size, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = blow ? 'bandpass' : 'lowpass'; F.Q.value = 0.8; F.frequency.setValueAtTime(blow ? 1500 - size * 700 : 1500, at); F.frequency.linearRampToValueAtTime(blow ? 500 : 300, at + T);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.06); g.gain.exponentialRampToValueAtTime(0.001, at + T); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + T + 0.05);
+  }
   /** The fog signal: one long blast under power, one long and two short under sail. */
   horn(sailing) {
     this.start(); if (!this.ctx) return; const A = this.ctx, g = A.createGain(), F = A.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 900; g.gain.value = 0; F.connect(g).connect(this.out); let t = A.currentTime + 0.05; const t0 = t;
     for (const len of sailing ? [4.2, 1, 1] : [4.2]) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.06); g.gain.setValueAtTime(0.4, t + len - 0.08); g.gain.linearRampToValueAtTime(0, t + len); t += len + 1; }
     for (const f of [311, 370]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t); }
+  }
+  /** The committee's horn: sounds as [when, how long] in seconds, metres off. */
+  signal(sounds, far) {
+    if (!this.ctx || !this.on) return; const A = this.ctx, t0 = A.currentTime + 0.03 + far / 340, loud = clamp(60 / (60 + far), 0.08, 1) * 0.4, g = A.createGain(), F = A.createBiquadFilter(), end = Math.max(...sounds.map(([a, l]) => a + l)); F.type = 'lowpass'; F.frequency.value = clamp(2600 - far * 3, 700, 2600); g.gain.setValueAtTime(0, t0); F.connect(g).connect(this.out);
+    for (const [a, l] of sounds) { g.gain.setValueAtTime(0, t0 + a); g.gain.linearRampToValueAtTime(loud, t0 + a + 0.03); g.gain.setValueAtTime(loud, t0 + a + l - 0.05); g.gain.linearRampToValueAtTime(0, t0 + a + l); }
+    for (const f of [466, 554]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t0 + end + 0.1); }
   }
   /** inside: 0 on deck, 1 down below. rain: mm an hour. */
   update(dt, boat, inside, rain = 0) {
@@ -37,6 +48,8 @@ export class Sound {
     set(this.howl.g.gain, clamp((V - 16) / 30, 0, 0.7) * 0.5 * air); set(this.howl.F.frequency, 480 + V * 17 + 40 * Math.sin(this.t * 0.7));
     const slap = 1 + 0.35 * Math.sin(this.t * 1.1) + clamp(Math.abs(o.rate || 0) / 20, 0, 0.4);
     set(this.wash.g.gain, clamp(U / 9, 0, 1.2) * 0.42 * slap * (1 - 0.35 * inside)); set(this.wash.F.frequency, 380 + U * 90); set(this.hiss.g.gain, clamp((U - 4) / 14, 0, 0.5) * 0.3 * air);
+    const W = boat.wet, sea = W ? clamp(W.slam + W.edge.reduce((t, e) => t + e.green, 0) * 0.4, 0, 1.2) : 0; set(this.crash.g.gain, sea * 0.85 * (1 - 0.3 * inside), 0.05); set(this.crash.F.frequency, 500 + 900 * sea, 0.05); set(this.patter.g.gain, sea * 0.3 * air, 0.25);      // a sea meeting the bow, then the drops coming down
+    const K = boat.tackle, run = K && !K.gear.rope ? Math.abs(K.running || 0) : 0; set(this.chain.g.gain, run > 0.03 ? (0.25 + 0.5 * run) * (0.35 + 0.65 * Math.max(0, Math.sin(this.t * 60 * run) * Math.sin(this.t * 23))) * (1 - 0.4 * inside) : 0, 0.015);      // links over the gypsy
     const wet = Math.sqrt(clamp(rain / 14, 0, 1)); set(this.rain.g.gain, wet * 0.3 * (1 - 0.8 * inside), 0.5); set(this.drum.g.gain, wet * 0.35 * inside, 0.5);
     const luff = Math.max(boat.hoisted > 0.1 ? boat.sails.main.luff : 0, boat.unfurled > 0.1 ? boat.sails.jib.luff : 0);
     set(this.flog.g.gain, luff * clamp(V / 18, 0, 1.3) * 1.3 * air * (0.35 + 0.65 * Math.max(0, Math.sin(this.t * 21) * Math.sin(this.t * 6.3 + 1))), 0.02);

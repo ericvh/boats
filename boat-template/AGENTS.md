@@ -106,6 +106,9 @@ Build these inside `K.as(name, () => { ... }, data)`. The walkthrough ignores th
 | `keel` | Swing keel | `{ root }` |
 | `board0`, `board1` | Port and starboard daggerboards | `{ at: [t, deck y, s], top, tip }` |
 
+Build the interior inside `K.below(() => { ... })`: the simulator leaves out its small
+pieces (under 1.5 m corner to corner) while nobody is near enough to see them.
+
 Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 `K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.
 
@@ -128,8 +131,20 @@ compare with the boat there most like yours (`catalina25` is the monohull;
 - `main`: `area`, and `neck` (gooseneck), `clew`, `head` as `[y, s]`;
   `boomMax` in degrees.
 - `headsails`: each `{ id, name, kind, area, tack, head, clew }`. Kinds are
-  `jib`, `genoa`, `code0`, `gennaker`, `spinnaker`; the first is the working
-  sail.
+  `jib`, `genoa`, `code0`, `gennaker`, `spinnaker` (asymmetric), `symmetric`; the
+  first is the working sail. A `symmetric` one goes last and also needs `foot`
+  (metres between its clews when flying) and `pole`: `{ len, s, max }` on a
+  monohull (length, position of the mast's front, degrees it can be squared) or
+  `{ beam, max }` on a catamaran (bow off the centreline). `symmetric(spec)` in
+  `src/sail/specs.js` works one out from the rig.
+- `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
+  with nothing to flood, seconds for the cockpit to drain, the sill's height as a
+  share of the cockpit's depth, and the pump in litres a second. Estimated if left out.
+- `tackle` (optional): `{ roller: [y, s], kg, chain, length, rope }`: where the chain leaves
+  the bow, the anchor's weight, the chain's weight in water in newtons a metre, metres
+  carried, and `rope: true` for a small boat with a line instead. Estimated if left out.
+  Wrap the stowed anchor's drawing in `K.as('anchor', () => { ... })` so it leaves the
+  roller when it is let go.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
   values fall back to the Catalina 25's. With a tiller,

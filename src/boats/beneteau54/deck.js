@@ -225,8 +225,10 @@ function windlass(K, M, P, L, s) {
   K.pipe([[0, y + 0.05, s + 0.08], [0, mix(y, tip[1], 0.5) + 0.05, mix(s, tip[2], 0.5)], [tip[0], tip[1] + 0.05, tip[2]]], 0.012, P.black, { seg: 4 });
   // anchor: shank along the bowsprit, fluke curled up under the roller
   const a0 = [0, tip[1] - 0.02, tip[2] - 0.35], a1 = [0, tip[1] - 0.08, tip[2] + 0.22];
-  bar(K, a0, a1, 0.03, 0.05, M.steel);
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    bar(K, a0, a1, 0.03, 0.05, M.steel);
   block(K, [0, a1[1] - 0.2, a1[2] + 0.02], 0.32, 0.22, 0.05, M.steel, { lean: 0.35 });
+  });
 }
 
 /** Destroyer wheel: rim, five spokes, hub. */
@@ -269,7 +271,7 @@ function rails(K, M, P, L) {
     K.band(gs.map((s) => [gt(s) - 0.012, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), gs.map((s) => [gt(s) + 0.012, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), M.alu, { face: [0, 1, 0] });
     for (const d of [-0.012, 0.012]) K.band(gs.map((s) => [gt(s) + d, L.deckY(s, Math.abs(gt(s))), s]), gs.map((s) => [gt(s) + d, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), M.alu, { face: [Math.sign(d), 0, 0] });
     const cs = mix(g0, g1, 0.55);
-    block(K, [gt(cs), L.deckY(cs, Math.abs(gt(cs))) + 0.018, cs], 0.06, 0.04, 0.16, P.black, { heading: 0, r: 0.01 });
+    K.as(sd < 0 ? 'car_p' : 'car_s', () => block(K, [gt(cs), L.deckY(cs, Math.abs(gt(cs))) + 0.018, cs], 0.06, 0.04, 0.16, P.black, { heading: 0, r: 0.01 }));
   }
 }
 
