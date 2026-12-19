@@ -68,6 +68,23 @@ To avoid the warning, or to use it away from your Mac, open the published copy:
 (`.github/workflows/publish.yml`). It is plain files (`index.html`, `src/`,
 `vendor/`), so any other static web host that serves https works too.
 
+### Which version is this
+
+Both pages show the version they are running at the foot of their panel, and in a
+headset on the walkthrough's *Settings* page and at the foot of the simulator's
+menu: a number that goes up with each publish, the commit, and the commit's date.
+When a newer one is out, a button beside it loads it. The pages look when they
+open, when you come back to them, and every ten minutes. Design feedback reports
+carry the version too.
+
+Browsers keep each file for a while (ten minutes, from GitHub Pages), so without
+care a page can run some scripts from one version and some from the next.
+`tools/stamp.py`, run as part of publishing, writes the version into the pages and
+gives every script an address ending in a hash of its contents, so the version
+shown is that of all of them. From `serve.py`, which lets the browser keep nothing,
+the line reads *Working copy*, with the commit, whether there are changes since,
+and when a file last changed.
+
 ## Sail them
 
 `sail.html` (or **Sail this boat** in the panel) puts the same boats under sail:
@@ -220,6 +237,16 @@ and pinch, or click) to use it:
 What each screen shows is this simulator's own layout, not a copy of any maker's.
 In VR an extra instrument panel floats at helms with fewer than two screens of
 their own in reach; *View* in the menu shows or hides it.
+
+### What is drawn
+
+To keep a headset's frame rate up, the simulator draws less of what you would
+not miss. The small furnishings of a cabin (cushions, taps, handles) are left
+out while you look from outside, or stand on deck more than a couple of metres
+from the cabin (further in a catamaran's cockpit, which looks into the saloon);
+the bulkheads, soles and large furniture stay, so a window never shows an empty
+hull. The islands' trees are drawn only for islands in view, and with simpler
+shapes from afar.
 
 ### Real places and live weather
 
@@ -712,6 +739,7 @@ src/options.js          a boat's optional extras (e.g. a windscreen): shown or h
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
+src/build.js            the version running, and whether a newer one is out
 src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken
@@ -741,6 +769,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
+tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums

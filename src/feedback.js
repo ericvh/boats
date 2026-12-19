@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { settings, changeSettings } from './settings.js';
+import { buildText } from './build.js';
 
 export const HOME = 'ericvh/boats';
 const KEY = 'boats.feedback';
@@ -69,7 +70,8 @@ export class Feedback {
       `| Spot | t ${S.at[0]}, y ${S.at[1]}, s ${S.at[2]} m (boat coordinates: t to starboard, y up from the waterline, s forward of the stern) |`,
       `| Surface | material \`${S.material || '?'}\`${S.part ? `, mesh \`${S.part}\`` : ''}, facing ${S.facing.join(', ')} |`,
       `| Seen from | t ${S.from[0]}, y ${S.from[1]}, s ${S.from[2]}, looking ${S.look.join(', ')}, ${S.distance} m away |`,
-      `| Page | ${location.pathname.split('/').pop() || 'index.html'}?boat=${b.id} |`, '',
+      `| Page | ${location.pathname.split('/').pop() || 'index.html'}?boat=${b.id} |`,
+      `| Version | ${buildText() || 'unknown'} |`, '',
       this.page === 'walkthrough' ? `To look: open the walkthrough and run \`app.nav.standAt(${S.from[0]}, ${(S.from[1] - 1.6).toFixed(2)}, ${-S.from[2]}, ${Math.round(Math.atan2(S.look[0], S.look[2]) * 57.3)})\` in the console; the spot is ${S.distance} m ahead, ${S.look[1] < -0.2 ? 'below' : S.look[1] > 0.2 ? 'above' : 'at'} eye level.` : `To look: \`sim.player._stand(${S.from[0]}, ${(S.from[1] - 1.6).toFixed(2)}, ${-S.from[2]}, null)\` in the simulator's console.`,
       '', '_Filed from the in-model feedback tool._',
     ].join('\n');

@@ -56,7 +56,7 @@ export function build(shared) {
   const K = new Kit(), { M, F } = paint(shared);
   buildHulls(K, M, F);
   buildExterior(K, M, F);
-  buildInterior(K, M, F);
+  K.below(() => buildInterior(K, M, F));
   const out = K.build();
   keepSeaOut(out);
   out.group.name = 'xquisitex5';

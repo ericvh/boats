@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="build" content="">
 <title>Sailing Simulator</title>
 <style>
   :root { color-scheme: dark; --ink: #f4f6f7; --dim: rgba(244,246,247,.66); --glass: rgba(14,20,26,.74); --line: rgba(255,255,255,.14); --accent: #38d6c4; }
@@ -52,6 +53,7 @@
   #dials { position: fixed; right: 16px; bottom: 16px; width: min(480px, calc(100vw - 32px)); pointer-events: none; }
   #dials canvas { display: block; width: 100%; height: auto; }
   #note { top: 18px; right: 16px; padding: 9px 16px; max-width: min(420px, calc(100vw - 32px)); }
+  #build { margin: 2px 2px 0; color: rgba(244,246,247,.5); font-size: 11px; } #build button { margin-left: 6px; padding: 2px 8px; font-size: 11px; border-radius: 8px; background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; } #build button[hidden] { display: none; }
   body.compact #hud > :not(header) { display: none; }
   body.compact #hud { width: auto; } body.compact header { margin: 0; }
   body.in-vr #hud > :not(header):not(#vr):not(#vr-note), body.in-vr #dials { display: none; }
@@ -76,6 +78,7 @@
   <section id="report" hidden></section>
   <div id="foot"><button id="keys-toggle" aria-expanded="false" aria-controls="keys">Keys</button><button id="settings-toggle" aria-expanded="false" aria-controls="imports">Settings</button><a id="walk" href="./index.html">Boat walkthrough</a></div>
   <div id="imports" hidden></div>
+  <p id="build"></p>
   <dl id="keys" hidden>
     <dt>A D or &larr; &rarr;</dt><dd>Steer (the pilot takes over when you let go)</dd>
     <dt>&uarr; &darr;</dt><dd>Mainsheet in, out</dd>

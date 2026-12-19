@@ -59,6 +59,21 @@ function finish(geom) {
   return g;
 }
 
+const SMALL = 1.5;   // metres corner to corner: pieces below that are smaller are furnishings
+
+/** The furnishings of a boat, kept at the end of each merged mesh so that they can be left out at no cost. */
+export class Furnishings {
+  constructor() { this.meshes = []; this.at = []; this.tris = 0; this.shown = true; }
+  /** Are ten of them within `far` metres of someone standing at x, y, z, and on their level? Fewer is a lamp or a hatch under the deck. */
+  near(x, y, z, far) { let n = 0; return this.at.some(([a, b, c]) => b > y + 0.1 && b < y + 1.7 && (a - x) ** 2 + (c - z) ** 2 < far * far && ++n === 10); }
+  /** Returns true if that changed anything. */
+  show(on) {
+    if (on === this.shown) return false; this.shown = on;
+    for (const { mesh, rest } of this.meshes) { mesh.geometry.setDrawRange(0, on ? Infinity : rest); if (!rest) mesh.visible = on; }
+    return true;
+  }
+}
+
 export class Kit {
   constructor() {
     this.bins = new Map(); // material -> geometry[]
@@ -79,9 +94,16 @@ export class Kit {
     try { return fn(); } finally { this.bins = whole; }
   }
 
+  /**
+   * Builds what is below: K.below(() => buildInterior(K)). With Kit.split on, its small pieces (furnishings, not the
+   * bulkheads, soles and settees one sees through a window) can be left out while nobody is near: see Furnishings.
+   */
+  below(fn) { const was = this.isBelow; this.isBelow = true; try { return fn(); } finally { this.isBelow = was; } }
+
   add(geom, mat, o = {}) {
     if (!mat) throw new Error('Kit.add: missing material');
     const g = finish(geom);
+    if (Kit.split && this.isBelow && !mat.transparent) { g.computeBoundingBox(); if (g.boundingBox.min.distanceTo(g.boundingBox.max) < SMALL) g.userData.small = g.boundingBox.getCenter(new THREE.Vector3()).toArray(); }
     let bin = this.bins.get(mat);
     if (!bin) this.bins.set(mat, (bin = []));
     bin.push(g);
@@ -244,7 +266,9 @@ export class Kit {
   build() {
     const group = new THREE.Group();
     let tris = 0;
-    const meshes = (bins, into) => { for (const [mat, geoms] of bins) {
+    const small = new Furnishings();
+    const meshes = (bins, into) => { for (const [mat, list] of bins) {
+      const bits = list.filter((g) => g.userData.small), geoms = bits.length ? [...list.filter((g) => !g.userData.small), ...bits] : list;
       const merged = mergeGeometries(geoms, false);
       if (!merged) continue;
       tris += merged.attributes.position.count / 3;
@@ -255,6 +279,7 @@ export class Kit {
       if (mat.transparent) mesh.renderOrder = 2;
       mesh.name = mat.name || 'part';
       into.add(mesh);
+      if (bits.length) { const n = bits.reduce((a, g) => a + g.attributes.position.count, 0); small.meshes.push({ mesh, rest: merged.attributes.position.count - n }); small.tris += n / 3; small.at.push(...bits.map((g) => g.userData.small)); }
     } };
     meshes(this.bins, group);
     const parts = {};
@@ -285,7 +310,7 @@ export class Kit {
     const navMesh = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
     navMesh.name = 'nav';
     group.add(navMesh);
-    return { group, navMesh, tris, draws: this.bins.size, parts, screens: this.screens };
+    return { group, navMesh, tris, draws: this.bins.size, parts, screens: this.screens, furnishings: small };
   }
 }
 

@@ -14,6 +14,8 @@ If the usual port is busy, the next free one is used; open the address it prints
 import argparse
 import errno
 import http.server
+import io
+import json
 import socket
 import ssl
 import subprocess
@@ -21,6 +23,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CERT_DIR = ROOT / ".cert"
+
+
+PUBLISHED = ("index.html", "sail.html", "src", "vendor", "boat-template")
+
+
+def working_copy():
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):      # no git, or a copy without its history
+            return ""
+    files = [f for p in PUBLISHED for f in [ROOT / p, *(ROOT / p).rglob("*")] if f.is_file()]
+    return {
+        "commit": git("rev-parse", "--short=7", "HEAD") or "no commit",
+        "changed": bool(git("status", "--porcelain", "--", *PUBLISHED)),
+        "time": int(max(f.stat().st_mtime for f in files)),
+    }
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -32,7 +51,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if any(part.startswith(".") for part in self.path.split("?")[0].split("/") if part):
             self.send_error(404)
             return None
+        if self.path.split("?")[0] == "/build.json":
+            return self.send_build()
         return super().send_head()
+
+    def send_build(self):
+        """What is being served, for the version the pages show: the commit, and when a file last changed."""
+        body = json.dumps(working_copy()).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        return io.BytesIO(body)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")

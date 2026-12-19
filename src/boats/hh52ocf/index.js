@@ -41,8 +41,8 @@ export function build(shared) {
   buildHulls(K, M);
   buildDeckhouse(K, M);
   buildRig(K, M);
-  buildSaloon(K, M);
-  buildCabins(K, M);
+  K.below(() => buildSaloon(K, M));
+  K.below(() => buildCabins(K, M));
   const out = K.build();
   out.group.name = 'hh52ocf';
   return { ...out, places: PLACES, spec: SPEC, dry };

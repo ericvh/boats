@@ -9,6 +9,7 @@ import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 import { XR_FEATURES, carryOn } from './xrui.js';
 import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
+import { mountBuild } from './build.js';
 import { optionOn, setOption } from './options.js';
 
 const $ = (id) => document.getElementById(id);
@@ -179,6 +180,7 @@ $('export').onclick = async () => {
   $('export').disabled = false;
 };
 
+mountBuild($('build'), () => app.boat.id);
 const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
 app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
 onSettings(() => { showDeveloper(); drawFeedback(); });

@@ -60,8 +60,8 @@ export const S = {
   trunkAft: 4.3,                   // companionway, off D54-Classic-Master-scaled.png; it lies well under the hardtop and windscreen
   hatch: 5.4,
   stairs: [4.35, 5.45],
-  aftCabin: [1.75, 5.5], aftBerth: [1.8, 3.9], cabinWall: 0.9,
-  head2: [5.5, 6.85],
+  aftCabin: [1.75, 4.92], aftBerth: [1.8, 3.75], cabinWall: 0.48,   // inboard wall beside the engine box and stairs
+  head2: [4.34, 5.6],              // beside the stairs, outboard of the lobby (LOBBY)
   galley: [9.2, 11.0],             // these three only for the 48's layout: the 54's are in SALOON
   table2: [7.5, 8.6],
   settee: [6.87, 9.2],
@@ -75,7 +75,13 @@ export const S = {
   sprit: 16.84,
 };
 
-export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.68, aftLocker: 1.8, ensuiteWall: 0.5, tableT: [0.35, 1.32] };
+export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.78, aftLocker: 1.5, ensuiteWall: 0.5, tableT: [0.35, 1.32] };
+
+/**
+ * Lobbies either side of the stairs (Dufour's plan and photo 01): s from the aft cabin's door to the open portal from
+ * the saloon; wall: |t| of the inboard wall of the second head (S.head2) and of the port room (port: s).
+ */
+export const LOBBY = { s: [4.92, 5.5], wall: 1.16, port: [4.34, 6.25] };
 
 /** Cabin trunk half-width. */
 export const TRUNK_HALF = [[4.3, 1.82], [5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
@@ -120,17 +126,17 @@ export const LADDER = { edge: 0.3 };
  * forward to starboard (galley: s of its run along the hull, galleyIn: |t| of its front; peninsula: |t| of the inboard
  * end of the peninsula across its after end, which carries the sink), a U settee aft of it (settee: s, setteeIn: |t|
  * of the seat fronts, returnIn: |t| of the inboard ends of the returns), a square table (table: s, tableT: |t|), a long
- * sofa along the port side (sofa: s, sofaIn: |t|), a sideboard forward of it, a chart counter aft (chart: s of its
- * after face) against a port room (storage or office, photo 04) opposite the second head; lockerIn: |t| of the white
+ * sofa along the port side (sofa: s, sofaIn: |t|), a sideboard forward of it, a chart cabinet aft (chart: s) against the port room's inboard wall (storage or office, photo 04); the galley's return: galleyReturn deep across the
+ * main bulkhead, in to |t| returnGalleyIn; returnAftIn: the settee's after return stops short of the lobby; lockerIn: |t| of the white
  * overhead lockers' fronts. All est off the plan against the 15.9 m hull, ±15 cm.
  */
 export const SALOON = {
-  galley: [9.2, 11.03], galleyIn: 1.2, peninsula: 0.5,
-  settee: [6.87, 9.185], setteeIn: 1.28, returnIn: 0.55, table: [7.5, 8.55], tableT: [0.5, 1.42], pouf: 0.2,
-  sofa: [7.4, 9.3], sofaIn: 1.25, sideboard: [9.32, 10.0], sideboardIn: 0.8, cabinet: [10.0, 11.03], cabinetIn: 1.3, chart: 6.87, chartIn: 1.35,
+  galley: [8.05, 11.03], galleyIn: 1.2, peninsula: 0.5, galleyReturn: 0.6, returnGalleyIn: 0.75,
+  settee: [5.62, 8.035], setteeIn: 1.28, returnIn: 0.55, returnAftIn: 0.85, table: [6.25, 7.4], tableT: [0.5, 1.42], pouf: 0.2,
+  sofa: [6.27, 8.17], sofaIn: 1.25, sideboard: [8.19, 8.87], sideboardIn: 0.8, cabinet: [8.87, 11.03], cabinetIn: 1.3, chart: [5.62, 6.22], chartIn: 0.86,
   // the upright linings: |t| of the lining and of the locker fronts over it, the lockers' underside, and the window
   // openings (s on each side, and y) in front of the long hull window
-  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[7.35, 8.0], [8.3, 8.95]], windowsPort: [[7.65, 8.3], [8.6, 9.25]], windowY: [0.78, 0.95],
+  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[7.25, 7.9]], windowsPort: [[7.3, 8.0], [8.35, 9.05]], windowY: [0.78, 0.95],
   portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
 };
 

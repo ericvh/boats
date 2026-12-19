@@ -7,6 +7,7 @@ import { settings, heightText, changeSettings } from './settings.js';
 import { goVR } from './xrui.js';
 import { KINDS } from './feedback.js';
 import { optionOn, setOption } from './options.js';
+import { buildText, newerText, loadNewer, onBuild } from './build.js';
 
 const W = 1024, H = 1290, PANEL_W = 0.56;            // canvas px, panel width in metres
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -46,6 +47,7 @@ export class Panel {
     this.group.add(this.sheet.mesh, this.pill.mesh);
     app.rig.add(this.group);
     this.redraw();
+    onBuild(() => this.redraw());
   }
 
   redraw() {
@@ -118,6 +120,8 @@ export class Panel {
       text('Open the menu by turning a hand palm up and looking at it', top + 750, 30, 600, '#fff');
       btn(56, top + 786, bw, bh, 'Palm up opens the menu', 'palm:on', settings.palmMenu);
       btn(56 + bw + 24, top + 786, bw, bh, 'Only the Menu pill', 'palm:off', !settings.palmMenu);
+      text(buildText(), top + 918, 24, 400, 'rgba(255,255,255,0.6)');
+      if (newerText()) btn(W - 56 - 330, top + 892, 330, 52, `${newerText()}: load it`, 'newer', true);
     } else {
       // the boat's options (a sprayhood, say) in a row of their own above the places
       const opts = this.app.boat.options || [], ot = opts.length ? 76 + 18 : 0, ow = opts.length && (W - 112 - 24 * (opts.length - 1)) / opts.length;
@@ -190,6 +194,7 @@ export class Panel {
     else if (a.startsWith('beam:')) { changeSettings({ beamWidth: a.slice(5) }); this.redraw(); }
     else if (a.startsWith('palm:')) { changeSettings({ palmMenu: a === 'palm:on' }); this.redraw(); }
     else if (a === 'sail') { this.note = 'Going to the sailing simulator\u2026'; this.redraw(); goVR(`./sail.html?boat=${encodeURIComponent(this.app.boat.id)}`); }
+    else if (a === 'newer') { this.note = 'Loading the newer version\u2026'; this.redraw(); loadNewer(this.app.boat.id, true); }
     else if (a === 'turnL') nav.turn(-45);
     else if (a === 'turnR') nav.turn(45);
     else if (a === 'mini') { nav.setMini(!nav.mini); this.setOpen(false); }

@@ -30,7 +30,7 @@ export function build(M) {          // M: the shared materials (src/materials.js
   const K = new Kit();
   buildHull(K, M);
   buildDeck(K, M);
-  buildCabin(K, M);
+  K.below(() => buildCabin(K, M));      // the simulator leaves out its small pieces while nobody is near
   buildRig(K, M);
   const out = K.build();
   out.group.name = 'example30';

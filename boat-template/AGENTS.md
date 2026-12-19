@@ -106,6 +106,9 @@ Build these inside `K.as(name, () => { ... }, data)`. The walkthrough ignores th
 | `keel` | Swing keel | `{ root }` |
 | `board0`, `board1` | Port and starboard daggerboards | `{ at: [t, deck y, s], top, tip }` |
 
+Build the interior inside `K.below(() => { ... })`: the simulator leaves out its small
+pieces (under 1.5 m corner to corner) while nobody is near enough to see them.
+
 Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 `K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.
 

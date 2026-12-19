@@ -6,6 +6,7 @@ import { mountFeedback } from '../feedback.js';
 import { mountLook } from './look.js';
 import { polarSpeed } from './crew.js';
 import { wrap } from './boat.js';
+import { buildText, newerText, loadNewer } from '../build.js';
 
 export const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif', DEG = Math.PI / 180;
 const W = 1024, H = 1240, WIDE = 0.62;
@@ -116,6 +117,8 @@ export class Hud {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; lines[i].forEach((l, k) => g.fillText(l, 44, y + 22 + 30 * k)); } y += labelled[i];
       const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on)); y += (n ? bh : 0) + gap;
     });
+    if (newerText()) btn(W / 2 - 230, H - 50, 460, 36, `${newerText()}: load it`, () => loadNewer(this.app.boat.id, true), true, 24);
+    else { g.fillStyle = C.dim; g.font = `500 21px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(buildText(), W / 2, H - 30); }
     tex.needsUpdate = true;
   }
 

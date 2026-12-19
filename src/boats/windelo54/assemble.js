@@ -25,8 +25,8 @@ export function assemble(M, V) {
   buildExterior(K, M, W, V);
   buildRig(K, M, W);
   buildDeck(K, M, W);
-  buildNacelle(K, M, W, V);
-  buildCabins(K, M, W, V);
+  K.below(() => buildNacelle(K, M, W, V));
+  K.below(() => buildCabins(K, M, W, V));
   const out = K.build();
   out.group.name = V.id;
   // The cabin soles are level with the sea, so tell the viewer which water not to draw (see src/seamask.js).

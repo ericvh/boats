@@ -21,7 +21,7 @@ export function assemble(K, M, L) {
   buildHull(K, M, C, L);
   const Mi = { ...M, liner: C.liner, counter: C.counter };   // the boat's own headlining and worktops
   buildDeck(K, Mi, C, L);
-  buildInterior(K, Mi, C, L);
+  K.below(() => buildInterior(K, Mi, C, L));
   buildRig(K, M, C, L);
   const out = K.build();
   // options: parts built apart, shown or hidden by the visitor (src/options.js). Every photograph on the
