@@ -21,6 +21,22 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 |---|---|
 | At the helm of the Aura 51 | Beneteau Oceanis Yacht 60 towards sunset |
 
+**Meet the dolphins** ([sea life](#sea-life-and-clear-water))
+
+| ![Dolphins leaping by the bows of a catamaran](docs/screenshots/dolphins-leaping.jpg) | ![Dolphins under the water ahead of a catamaran](docs/screenshots/dolphins-bow.jpg) |
+|---|---|
+| Leaping beside the Aura 51 | Riding the bow |
+
+**Pick your weather** ([night, sky and weather](#night-sky-and-weather))
+
+![Yacht burying her bow in a big sea, spray bursting over the foredeck](docs/screenshots/weather-spray.jpg)
+
+*Spray over the bow of the Beneteau Oceanis Yacht 54, in 32 knots and an open sea ([how it works](#spray-and-water-aboard))*
+
+| ![Catamaran reefed in driving rain and whitecaps](docs/screenshots/weather-storm.jpg) | ![Catamaran in fog with her green light lit](docs/screenshots/weather-fog.jpg) | ![Catamaran under a grey sky in light snow](docs/screenshots/weather-snow.jpg) |
+|---|---|---|
+| Thunderstorm, 30 knots, reefed | Fog, with the navigation lights on | Light snow |
+
 Boats (pick one in the panel, in the headset menu under *Boats*, or with
 `?boat=<id>`):
 
