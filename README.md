@@ -264,6 +264,7 @@ lifting windward hull and a capsize all come out of the sums.
   wave drag of the catamarans from Michell's thin-ship integral on the model's
   own hull lines, including the interference between the hulls; ITTC-57 friction.
 - **Keels, daggerboards, rudders**: lifting foils that stall.
+- **Broaching**: see below.
 - **Sails**: the lift and drag tables of the Offshore Racing Congress velocity
   prediction program (2023), with a trim response of this project's own: ease too
   far and they luff, sheet too hard and they stall.
@@ -279,6 +280,31 @@ lifting windward hull and a capsize all come out of the sums.
 Each boat's displacement, waterline, draft, sail areas and engines are in
 `src/sail/specs.js`, every figure marked as published, read off the model or
 estimated. The other constants are shared by all boats, not tuned boat by boat.
+
+### Losing control
+
+Carry too much sail on a reach, or let a steep sea take her quarter, and a keelboat
+or dinghy can broach: she heels, rounds up towards the wind with the helm hard
+against it, and lies there until the sheets are let go. It comes out of these:
+
+- The rudder's depth is measured where the rudder is. Heel and a passing wave lift
+  it out of the water, and a hard-worked rudder near the surface sucks down air and
+  loses most of its lift. It grips again only once the helm is eased or the boat
+  stands up.
+- A well-heeled hull is lopsided and turns itself to windward, more and more
+  strongly as the rail goes under.
+- From the beam aft, waves push the hull down their faces, so she surges, and a
+  sea on the quarter slews her round.
+- The end of the boom drags if it goes in the water, and cannot swing out.
+
+When the crew trims, they let everything go as soon as she broaches. If you trim,
+that is your job: the status line says when the rudder is losing its grip. Catamarans
+heel too little to broach this way; pressed too hard, they lift a hull and
+capsize. A keelboat knocked flat comes back up; a catamaran or a dinghy does not.
+
+How fast the rudder lets go, how much lift it loses and how hard a heeled hull turns
+are this project's own estimates, not measurements. Not modelled: rolling to
+windward and gybing by accident, spinnakers collapsing and refilling, and broken gear.
 
 ### How close is it
 

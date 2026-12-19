@@ -241,7 +241,7 @@ export const SAILING = {
       deck: 0.41,                                                // model
       ends: [0.02, 4.4],                                         // model
     },
-    kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
+    unballasted: true, kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
     keel: { kind: 'board', draft: 0.79, draftUp: 0.3, chord: 0.3, s: 3.1 },   // draft pub; daggerboard
     rudder: { draft: 0.72, chord: 0.24, s: -0.12, tiller: true },             // est: kick-up blade
     main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 85 },     // area pub; spars est

@@ -56,6 +56,21 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const [keel, wx] = go('catalina25'); check('the Catalina is knocked down but not over', !keel.capsized && Math.abs(keel.out.heel) > 35, `${keel.out.heel.toFixed(0)} deg`);
   keel.c.mainUp = 0; keel.c.furl = 0; wx.tws = 5; sail(keel, wx, 40); check('and rights herself with the sails down', Math.abs(keel.out.heel) < 8, `${keel.out.heel.toFixed(0)} deg`); }
 
+// broaching: too much sail on a reach, in a gust
+{ const gust = (id, set, twa, tws, top, crew, sea) => { const S = SAILING[id], b = new Boat(id, S), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: !sea, sea: sea || 'bay' }), r = { heel: 0, up: 180, grip: 1, before: 0 };
+    b.reset({ heading: 360 - twa, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: twa, headsail: S.headsails.findIndex((h) => h.id === set) }); sail(b, wx, 40, () => { b.auto.reefT = 0; }); r.before = b.broaches; b.c.autoTrim = crew;
+    for (let i = 0; i < 60 * 60; i++) { const t = i / 60; wx.tws = (t < 2 ? tws + ((top - tws) * t) / 2 : t < 14 ? top : t < 20 ? top - ((top - tws) * (t - 14)) / 6 : tws) * KN; wx.step(1 / 60); b.step(1 / 60, wx); r.heel = Math.max(r.heel, Math.abs(b.out.heel)); r.up = Math.min(r.up, Math.abs(b.out.twa)); r.grip = Math.min(r.grip, b.out.grip); }
+    return Object.assign(r, { n: b.broaches, b }); }, say = (r) => `rounds up to ${r.up.toFixed(0)} deg, heel ${r.heel.toFixed(0)} deg, rudder grip down to ${(r.grip * 100).toFixed(0)}%`;
+  for (const [id, set] of [['catalina25', 'genoa'], ['j80', 'spinnaker'], ['melges15', 'spinnaker'], ['dufour54', 'gennaker']]) {
+    const r = gust(id, set, 100, 14, 26, false); check(`${id} broaches in a 26 kn gust with the sheets held`, r.before === 0 && r.n === 1 && r.up < 85 && r.grip < 0.5, say(r));
+    check(`   and sails on once it has passed`, !r.b.wild && !r.b.capsized && Math.abs(r.b.out.twa - 100) < 5 && Math.abs(r.b.out.heel) < 25, `${r.b.out.twa.toFixed(0)} deg to the wind, heel ${Math.abs(r.b.out.heel).toFixed(0)} deg`); }
+  for (const [id, set] of [['j80', 'spinnaker'], ['dufour54', 'gennaker']]) { const r = gust(id, set, 100, 14, 26, true); check(`${id} does not when the crew eases`, r.n === 0 && r.up > 90, say(r)); }
+  { const r = gust('j80', 'spinnaker', 100, 10, 14, false); check('j80 keeps her rudder in a moderate gust', r.n === 0 && r.grip > 0.6, say(r)); }
+  { const r = gust('fp48', 'gennaker', 100, 14, 26, false); check('fp48 stays on course in the same gust', r.n === 0 && r.up > 95, say(r)); }
+  { const r = gust('j80', 'spinnaker', 135, 18, 30, false, 'open'); check('j80 broaches off a quartering sea', r.n >= 1 && r.up < 100, say(r)); }
+  for (const id of Object.keys(SAILING).filter((k) => SAILING[k].mono)) { const b = bare(id), a = (90 * Math.PI) / 360; b.q = [0, 0, Math.sin(a), Math.cos(a)]; b._rot(); sail(b, calm(), 30); check(SAILING[id].unballasted ? `${id} knocked flat stays capsized` : `${id} knocked flat comes back up`, SAILING[id].unballasted ? b.capsized : !b.capsized && Math.abs(b.out.heel) < 5); }
+}
+
 // seas that cross, seas as reported, and currents
 { const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });
   const tall = (wx) => { let s = 0, n = 0; for (let t = 0; t < 400; t++) for (const x of [0, 170, 390]) { wx.t = t * 1.7; s += wx.water(x, 80, {}).h ** 2; n++; } return 4 * Math.sqrt(s / n); };

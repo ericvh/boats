@@ -112,7 +112,7 @@ export class Weather {
   _aim(c, k, th) {
     const kx = k * Math.sin(th), kz = -k * Math.cos(th), w = Math.sqrt(G * k);
     if (c.kx || c.kz) c.phase = (c.phase + (c.kx - kx) * this.at[0] + (c.kz - kz) * this.at[1] - (c.w - w) * this.t) % (2 * Math.PI);
-    c.k = k; c.kx = kx; c.kz = kz; c.w = w;
+    c.k = k; c.kx = kx; c.kz = kz; c.w = w; c.felt = Math.exp(-0.4 * k);
   }
 
   /** Set how the seas run: 'regular', 'crossing' or 'confused'. */
@@ -141,15 +141,15 @@ export class Weather {
     return out;
   }
 
-  /** Surface height, its rate of change, and the velocity of the water near the surface in the waves (the current not included). */
+  /** Surface height, its rate of change and slope (sx, sz: felt by a hull, so eased for the short waves that die out above its keel), and the velocity of the water near the surface in the waves (the current not included). */
   water(x, z, out) {
-    x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0;
+    x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0;
     for (const c of this.waves) {
       if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
-      h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co;
+      h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co; const e = s * c.felt; sx -= c.kx * e; sz -= c.kz * e;
     }
-    out.h = h; out.hd = hd; out.u = u; out.w = w;
+    out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz;
     return out;
   }
 }

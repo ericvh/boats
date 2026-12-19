@@ -79,6 +79,9 @@ export class Crew {
   advice() {
     const b = this.boat, c = b.c, o = b.out, m = b.sails.main, j = b.sails.jib, a = Math.abs(o.twa), motoring = Math.abs(c.throttle[0]) > 0.05, set = b.unfurled > 0.3 && c.headsail >= 0;
     if (b.capsized) return ['Capsized. Choose Start again.', 2];
+    if (b.wild === 'flat') return ['Knocked flat. Let the sheets go.', 2];
+    if (b.wild) return [c.autoTrim ? 'Broaching! The crew is dumping the sheets.' : 'Broaching! Ease the main and headsail.', 2];
+    if (a > 70 && o.grip < 0.6 && Math.abs(o.heel) > 20 && Math.abs(o.rudder) > 10) return ['Rudder losing its grip. Ease now, or bear away.', 2];
     if (b.aground && this.hasBoards && b.depth > b.spec.keel.draftUp + 0.1) return [b.spec.mono ? 'The keel is touching. Raise it.' : 'A daggerboard is touching. Raise the boards.', 2];
     if (b.aground && b.tideRising) return ['Aground. The tide is rising: wait, or back off with the engines.', 2];
     if (b.aground) return ['Aground. Back off with the engines, or start again.', 2];
