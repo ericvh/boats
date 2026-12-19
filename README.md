@@ -87,16 +87,16 @@ and when a file last changed.
 
 ### Counting visits
 
-`src/visits.js` can count visits to the published site with Google Analytics: each
+`src/visits.js` counts visits to the published site with Google Analytics: each
 boat opened, as a page view named *Aura 51: simulator* or *walkthrough*, and each
 time someone enters VR (the event `enter_vr`). Analytics adds the country, the kind
 of device and the site they came from. It is not told where someone sails, or the
 names and addresses of boats they import. Advertising features are off.
 
-It does nothing until `ID` in that file holds a measurement ID (`G-...`), and only
-ever counts at the address in `HOST`, so not from `serve.py` or from a fork. Turn
-*Enhanced measurement* off for the web stream in Analytics: it reports page
-addresses by itself, and the simulator's can hold a place.
+`ID` in that file is the measurement ID (empty: no counting). It only counts at the
+address in `HOST`, so not from `serve.py` or from a fork. Google's script runs in a
+hidden frame of its own, `visits.html`, not in the pages: left to itself it reports
+page addresses and the use of forms, and the simulator's address can hold a place.
 
 Visitors whose device is set to European time are asked first, as the law there
 wants, and nothing is loaded until they say yes. Anyone can turn it off in
@@ -760,6 +760,7 @@ src/posture.js          sitting and lying down; measures berths and lays a figur
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
 src/build.js            the version running, and whether a newer one is out
 src/visits.js           counts visits to the published site, with the visitor's leave
+visits.html             the hidden frame Google Analytics runs in
 src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken

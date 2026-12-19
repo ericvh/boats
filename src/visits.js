@@ -3,18 +3,19 @@
 // What is counted: each boat opened, in the walkthrough or the simulator (as a page view, so that the boats are in
 // Analytics' list of pages with nothing to set up), and each time someone enters VR. Analytics works out the country
 // and the kind of device. What stays out: where someone sails, and the names and addresses of boats they import, which
-// are in the page's address; so Analytics is only ever given an address made here.
+// are in the page's address. Google's script reports addresses and forms by itself, so it runs in a hidden frame of its
+// own (visits.html), where it finds neither, and is told only what page() says.
 //
 // Nothing is loaded or sent from a copy run elsewhere, nor for a visitor who said no or whose browser asks sites not to
 // track them (Global Privacy Control). In Europe, where the law wants a yes before cookies, the visitor is asked first.
 
-const ID = '';                          // the measurement ID, "G-..." (not a secret). Empty: no counting
+const ID = 'G-90G07TQH61';              // the measurement ID, "G-..." (not a secret). Empty: no counting
 const HOST = 'ericvh.github.io';        // the only site that counts
 const KEY = 'boats.visits';             // the visitor's own choice: 'yes' or 'no'
 
 const live = !!ID && location.hostname === HOST && !navigator.globalPrivacyControl;
 const answer = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-let given = answer(), started = false, on = false, now = null, sent = '';
+let given = answer(), frame = null, ready = false, now = null, sent = '';
 
 /** Whether the visitor seems to be somewhere that wants a yes first, by the clock of their device. If in doubt, ask. */
 function mustAsk() {
@@ -23,39 +24,34 @@ function mustAsk() {
 }
 const counting = () => live && (given ? given === 'yes' : !mustAsk());
 
-function gtag() { window.dataLayer.push(arguments); }      // Analytics wants the arguments object itself
 function start() {
-  if (on) return; on = true; window[`ga-disable-${ID}`] = false;
-  if (!started) {
-    started = true; window.dataLayer ||= [];
-    gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-    gtag('js', new Date()); gtag('set', page());
-    gtag('config', ID, { ...page(), send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_path: here() });
-    document.head.append(Object.assign(document.createElement('script'), { async: true, src: `https://www.googletagmanager.com/gtag/js?id=${ID}` }));
-  }
-  view();
+  if (frame) return;
+  frame = Object.assign(document.createElement('iframe'), { src: `./visits.html?id=${ID}`, title: 'Counting visits', tabIndex: -1 });
+  frame.setAttribute('aria-hidden', 'true'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden'; document.body.append(frame);
 }
+addEventListener('message', (e) => { if (frame && e.source === frame.contentWindow && e.data?.visits === 'ready') { ready = true; view(); } });
 function stop() {
-  on = false; window[`ga-disable-${ID}`] = true;
-  for (const c of document.cookie.split('; ')) if (c.startsWith('_ga')) document.cookie = `${c.split('=')[0]}=; path=${here()}; max-age=0`;
+  frame?.remove(); frame = null; ready = false; sent = '';
+  const path = location.pathname.replace(/[^/]*$/, '');
+  for (const c of document.cookie.split('; ')) if (c.startsWith('_ga')) for (const p of [path, '/']) document.cookie = `${c.split('=')[0]}=; path=${p}; max-age=0`;
 }
 
-const here = () => location.pathname.replace(/[^/]*$/, '');
-/** The page as Analytics is told of it: no place, no name, no link. */
+/** What Analytics is told of this page: no place, no name, no link. */
 function page() {
-  const plain = `${location.origin}${location.pathname}`, from = document.referrer;
+  const from = document.referrer;
   return {
-    page_title: now ? `${now.name}: ${now.what}` : 'Boats', page_location: now?.id ? `${plain}?boat=${now.id}` : plain,
-    page_referrer: from.startsWith(`${location.origin}/`) ? from.split(/[?#]/)[0] : from,
+    title: `${now.name}: ${now.what}`, page: `${location.pathname.split('/').pop() || 'index.html'}${now.id ? `?boat=${now.id}` : ''}`,
+    from: from.startsWith(`${location.origin}/`) ? from.split(/[?#]/)[0] : from,
   };
 }
-function view() { const p = page(); if (!on || !now || p.page_title === sent) return; sent = p.page_title; gtag('set', p); gtag('event', 'page_view', p); }
+function send(event) { if (ready && now) frame.contentWindow.postMessage({ event, ...page() }, location.origin); }
+function view() { if (!ready || !now || page().title === sent) return; sent = page().title; send('page_view'); }
 
 /** A boat is on the screen: entry is hers in the list of boats, what is 'walkthrough' or 'simulator'. */
 export function boatOpened(entry, what) { now = entry.imported ? { name: 'An imported boat', what } : { id: entry.id, name: entry.name, what }; view(); }
 
 /** Count each time this page goes into VR. */
-export function countVR(xr) { xr.addEventListener('sessionstart', () => { if (on) gtag('event', 'enter_vr', page()); }); }
+export function countVR(xr) { xr.addEventListener('sessionstart', () => send('enter_vr')); }
 
 function choose(yes) {
   given = yes ? 'yes' : 'no'; try { localStorage.setItem(KEY, given); } catch { /* asked again next time */ }

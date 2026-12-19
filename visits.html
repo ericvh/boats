@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Visits</title>
+<!-- Google Analytics runs in here, in a hidden frame the pages open (src/visits.js), and not in the pages themselves:
+     it reports addresses and forms by itself, and here it finds none. What it is told is in this page's address. -->
+<script>
+  const q = new URLSearchParams(location.search), id = q.get('id') || '', plain = new URL('./', location.href).href;
+  const told = (m) => ({ page_title: m.title, page_location: plain + m.page, page_referrer: m.from || '' });
+  window.dataLayer = [];
+  function gtag() { dataLayer.push(arguments); }
+  if (/^G-[A-Z0-9]+$/.test(id) && parent !== window) {
+    const ads = 'denied';
+    gtag('consent', 'default', { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: 'granted' });
+    // Google's script counts a view of this page itself as it starts: held back until it has
+    const off = `ga-disable-${id}`; window[off] = true;
+    gtag('js', new Date());
+    gtag('config', id, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_path: new URL(plain).pathname });
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.source !== parent || !e.data?.event) return;
+      const p = told(e.data); document.title = p.page_title; gtag('set', p); gtag('event', e.data.event, p);
+    });
+    const script = Object.assign(document.createElement('script'), { async: true, src: `https://www.googletagmanager.com/gtag/js?id=${id}` });
+    script.onload = () => setTimeout(() => { window[off] = false; parent.postMessage({ visits: 'ready' }, location.origin); }, 1000);
+    document.head.append(script);
+  }
+</script>
+</head>
+<body></body>
+</html>
