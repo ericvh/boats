@@ -137,6 +137,11 @@ compare with the boat there most like yours (`catalina25` is the monohull;
 - `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
   with nothing to flood, seconds for the cockpit to drain, the sill's height as a
   share of the cockpit's depth, and the pump in litres a second. Estimated if left out.
+- `tackle` (optional): `{ roller: [y, s], kg, chain, length, rope }`: where the chain leaves
+  the bow, the anchor's weight, the chain's weight in water in newtons a metre, metres
+  carried, and `rope: true` for a small boat with a line instead. Estimated if left out.
+  Wrap the stowed anchor's drawing in `K.as('anchor', () => { ... })` so it leaves the
+  roller when it is let go.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
   values fall back to the Catalina 25's. With a tiller,

@@ -5,6 +5,8 @@ import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
+import { Crew } from '../src/sail/crew.js';
+import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
 import { shapeOf, sailForce } from '../src/sail/aero.js';
 import { rawBase, checkSailing } from '../src/boats/imported.js';
 import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
@@ -158,6 +160,22 @@ for (const id of Object.keys(SAILING)) {
   check('a boat sailed at a beach stops on it', Math.hypot(...b.v) < 0.25 && far < 100 && !b.capsized, `${far.toFixed(0)} m, ${Math.hypot(...b.v).toFixed(2)} m/s`);
   const g = bare('fp48'); g.reset({ heading: 270, speed: 0.6 }); Object.assign(g.c, { headsail: -1, mainUp: 0, autoTrim: false }); g.hoisted = g.unfurled = 0; const cw = calm(), touch = () => { g.aground = -cw.bed(g.p[0]) < g.draftNow; }; cw.bed = (x) => -1.6 + (-x - 6) / 30; g.c.throttle = [0.25, 0.25]; sail(g, cw, 40, touch); const on = -g.p[0], slow = Math.hypot(...g.v);
   g.c.throttle = [-1, -1]; sail(g, cw, 60, touch); check('touching gently, she backs off under engine', slow < 0.2 && -g.p[0] < on - 8, `${on.toFixed(0)} m, then ${(-g.p[0]).toFixed(0)} m`); }
+
+// anchors and moorings
+{ const L = 40, H = 8, w = 19, T = 3000, x = reach(T, H, L, w), r = pull(x, H, L, w, 1e9); check('a chain pulled sideways reaches as far as the catenary says', Math.abs(r.T / T - 1) < 0.02, `${x.toFixed(2)} m, ${r.T.toFixed(0)} N`);
+  check('more of the chain lies on the bottom the softer the pull', pull(reach(500, H, L, w), H, L, w, 1e9).lying > pull(reach(1500, H, L, w), H, L, w, 1e9).lying);
+  const moor = (id, { tws = 18, depth = 6, scope = 5, bottom = 'sand', sea = 'sheltered', secs = 150 } = {}) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0.4, sea }), crew = new Crew(b); wx.bed = () => -depth; b.reset({ heading: 290, speed: 2 }); b.tackle.bottom = bottom; crew.prepare(tws); crew.holdWind(70);
+    const run = (s, each) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); crew.update(1 / 60); b.step(1 / 60, wx); if (each) each(); } }; run(5); const no = crew.anchor(wx, scope); for (let t = 0; crew.job && t < 400; t++) run(1); const k = b.tackle, was = k.dragged; let yaw = 0; if (k.anchored) run(secs, () => { yaw = Math.max(yaw, Math.abs(((b.heading + 180) % 360) - 180)); }); return { b, wx, crew, run, no, k, yaw, moved: k.dragged - was }; };
+  for (const id of ['aura51', 'beneteau54', 'catalina25']) { const a = moor(id); check(`${id} anchors, holds and lies head to wind in 18 kn`, a.k.state === 'down' && a.moved < 0.3 && a.yaw < 25, `moved ${a.moved.toFixed(1)} m, yaws ${a.yaw.toFixed(0)} deg`);
+    a.crew.weigh(a.wx); for (let t = 0; a.crew.job && t < 400; t++) a.run(1); check(`   and gets her anchor back`, a.k.stowed); }
+  { const a = moor('beneteau54', { sea: 'open' }); check('at anchor in an open sea she still falls back from the wind', a.yaw < 30 && a.k.load > 0, `yaws ${a.yaw.toFixed(0)} deg`); }
+  { const s = moor('aura51', { scope: 5 }), w = moor('aura51', { scope: 5, bottom: 'weed' }); check('an anchor holds less in weed than in sand', w.k.most < s.k.most, `${w.k.most.toFixed(0)} against ${s.k.most.toFixed(0)} N`); }
+  { const a = moor('aura51', { tws: 15, scope: 2.2 }), blow = new Weather({ tws: 50 * KN, from: 0, gust: 0.3, sea: 'sheltered' }); blow.bed = a.wx.bed; const was = a.k.dragged; for (let i = 0; i < 60 * 150; i++) { blow.step(1 / 60); a.b.step(1 / 60, blow); } check('on short chain in 50 kn the anchor drags', a.k.dragged - was > 3, `${(a.k.dragged - was).toFixed(0)} m`); }
+  check('too deep for her chain, she is told so', typeof moor('melges15', { depth: 12 }).no === 'string');
+  for (const id of ['balance464', 'dufour48']) { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0.4, sea: 'sheltered' }), crew = new Crew(b), M = new Moorings([[0, -250]], () => 8, 0); wx.bed = () => -8; b.reset({ heading: 290, speed: 2 }); crew.prepare(12); crew.holdWind(70); let load = 0; const run = (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); M.step(1 / 60, wx); crew.update(1 / 60); b.step(1 / 60, wx); load = Math.max(load, b.tackle.load); } };
+    run(3); const no = crew.pickUp(wx, M.list[0], () => 8); for (let t = 0; crew.job && t < 600; t++) run(1); run(60); check(`${id} motors to a mooring ball, picks it up and lies to it`, !no && b.tackle.state === 'ball' && load < 0.15 * b.spec.displacement * 9.81, no || `${(load / 1000).toFixed(1)} kN at most`); crew.letGo(); run(5); check('   and lets it go', b.tackle.stowed); }
+  { const f = findField((x, z) => 4 + Math.hypot(x, z) / 100, [0, 0], { least: 5, deepest: 11, far: 3500, step: 90 }); check('mooring balls go where the water is deep enough and not too deep', f.length > 2 && f.every(([x, z]) => { const d = 4 + Math.hypot(x, z) / 100; return d >= 5 && d <= 11; }), `${f.length} balls`); }
+}
 
 // sun, moon and stars, against known events
 { const DEG = Math.PI / 180, at = (s) => Date.parse(s) / 1000, off = (v, u) => Math.acos(Math.min(1, v[0] * u[0] + v[1] * u[1] + v[2] * u[2])) / DEG, f = (x) => x.toFixed(2);

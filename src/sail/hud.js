@@ -108,8 +108,9 @@ export class Hud {
       if (this.buttons.length === this.hoverAt) { rr(g, x - 3, y - 3, w + 6, h + 6, 22); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
       this.buttons.push({ x, y, w, h, act });
     };
-    const P = pagesNow(), nt = P.length, tw = (W - 80 - nt * 10) / (nt + 1); P.forEach(([id, name], i) => btn(40 + i * (tw + 10), 34, tw, 78, name, () => { this.page = id; this._menu(); }, id === this.page)); btn(40 + nt * (tw + 10), 34, tw, 78, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
-    const room = H - 150 - 36, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = 146;
+    const P = pagesNow(), two = P.length > 8, per = two ? Math.ceil((P.length + 1) / 2) : P.length + 1, tw = (W - 70) / per - 10, th = two ? 62 : 78, tab = (i, ...r) => btn(40 + (i % per) * (tw + 10), 30 + Math.floor(i / per) * (th + 10), tw, th, ...r);      // a second row when they would get too small
+    P.forEach(([id, name], i) => tab(i, name, () => { this.page = id; this._menu(); }, id === this.page)); tab(P.length, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
+    const top = two ? 182 : 146, room = H - top - 40, labelled = list.map((r) => (r.label ? 34 : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / list.length); let y = top;
     list.forEach((r, i) => {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.label, 44, y + 22); } y += labelled[i];
       const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on)); y += bh + gap;

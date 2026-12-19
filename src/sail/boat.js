@@ -9,6 +9,7 @@ import { G, KN } from './weather.js';
 import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, frictionORC, foil } from './hydro.js';
 import { shapeOf, KINDS, sailForce, bestTrim, bestPole, spanFactor } from './aero.js';
 import { Wet } from './wet.js';
+import { Tackle } from './moor.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -70,7 +71,7 @@ export class Boat {
     this.luff = spec.main.head[0] - spec.main.neck[0];
     this.foot = spec.main.neck[1] - spec.main.clew[1];
     this._w = { h: 0, hd: 0, u: 0, w: 0 }; this._s = { cl: 0, cd: 0, luff: 0, stall: 0, alpha: 0 }; this._f = { cl: 0, cd: 0, stall: 0 };
-    this.wet = new Wet(this);
+    this.wet = new Wet(this); this.tackle = new Tackle(this);
     this.reset();
   }
 
@@ -122,7 +123,7 @@ export class Boat {
     this.capsized = false; this.aground = false; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
     this.vent = [0, 0]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each; out of control: see _control
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0 }, jib: { side: -1, luff: 0, stall: 0, cl: 0 } };
-    this._rot(); this.out = {}; this.wet.reset();
+    this._rot(); this.out = {}; this.wet.reset(); this.tackle.reset();
     this._instruments([0, 0, 0], { u: 0, w: 0 }, 0);
   }
 
@@ -196,7 +197,7 @@ export class Boat {
       // waves made by heaving, pitching and rolling
       const vy = v[1] + w[2] * q.x - w[0] * z, rel = vy - wt.hd, wet = Math.min(1, -lo / q.T);
       const D = -(this.heaveDamp * rel + 0.5 * RHO * 0.8 * Math.abs(rel) * rel) * 2 * q.b * q.ds * wet;
-      this._apply(F, T, 0, D, 0, q.x, -q.T * 0.5 - kg, z);
+      this._apply(F, T, 0, D, D * uz, q.x, -q.T * 0.5 - kg, z);      // upright fore and aft: square to the deck, a pitching boat would row herself to windward
       // cross flow
       const wb = this.toBody(wt.u, 0, wt.w), vx = v[0] + w[1] * z - w[2] * (-q.T * 0.5 - kg) - wb[0] * 0.8, depth = Math.min(-lo, q.T * 2.5);
       this._apply(F, T, -0.5 * RHO * 0.65 * depth * q.ds * Math.abs(vx) * vx, 0, 0, q.x, -depth * 0.45 - kg, z);
@@ -267,6 +268,9 @@ export class Boat {
 
     // ---------------------------------------------------------------- water aboard
     this.wet.step(dt, wx); for (let i = 0; i < 3; i++) { F[i] += this.wet.F[i]; T[i] += this.wet.F[i + 3]; }
+
+    // ---------------------------------------------------------------- anchor or mooring
+    this.tackle.step(dt, wx, F, T);
 
     // all the speeds here are through the water; the current carries boat and water along together
     const flow = wx.flow || [0, 0];

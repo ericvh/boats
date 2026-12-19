@@ -243,10 +243,12 @@ export function buildHulls(K, M, X) {
   lathe(K, [0, 1.69, 16.1], [[0.052, 0], [0.05, 0.01], [0, 0.02]], M.steel, 12, [0, 0, 1]);
   for (const sd of [-1, 1]) { cbox(K, sd * 2.62, sd * 2.8, 14.33, 14.53, 1.5, 1.79, M.black, 0.03); lathe(K, [sd * 2.74, 1.0, 14.95], [[0.04, 0], [0.036, 0.012], [0, 0.016]], M.steel, 10, [-sd, 0, 0]); }
   K.rod([-0.06, 1.5, 14.74], [0.06, 1.5, 14.74], 0.045, M.black, { seg: 10 }); for (const t of [-0.06, 0.06]) beam(K, [t, 1.66, 14.6], [t, 1.49, 14.76], 0.012, 0.07, [1, 0, 0], M.steel);
-  beam(K, [0, 1.55, 13.95], [0, 1.53, 14.86], 0.022, 0.06, [0, 1, 0], M.steel, 0.004);                                     // shank
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    beam(K, [0, 1.55, 13.95], [0, 1.53, 14.86], 0.022, 0.06, [0, 1, 0], M.steel, 0.004);                                     // shank
   for (const sd of [-1, 1]) K.quad([[0, 1.5, 15.02], [0, 1.33, 14.62], [sd * 0.17, 1.42, 14.56], [0, 1.5, 15.02]], M.steel, { face: [0, -1, 0] });
   for (const sd of [-1, 1]) K.quad([[0, 1.5, 15.02], [0, 1.33, 14.62], [sd * 0.17, 1.42, 14.56], [0, 1.5, 15.02]], M.steel, { face: [0, 1, 0] });
   tube(K, [[-0.2, 1.43, 14.56], [-0.14, 1.64, 14.5], [0, 1.72, 14.47], [0.14, 1.64, 14.5], [0.2, 1.43, 14.56]], 0.011, M.steel, { n: 10 });
+  });
 }
 
 /** Inflatable tender slung across the davits, bow to port, outboard to starboard (gallery nos. 10 and 11; aerial of Twin Fin). */

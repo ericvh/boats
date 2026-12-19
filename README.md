@@ -358,6 +358,35 @@ usual formula for flow over a weir. Cockpit sizes, drains, pumps, the height of 
 bow wave and what makes spray are this project's own estimates. Not modelled: seas
 hitting the underside of a bridgedeck, a capsized boat filling up, and damage.
 
+### Anchors and moorings
+
+The **Anchor** page (in the panel and the headset menu) has the crew do it, or lets
+you work the windlass yourself.
+
+- **Anchor here**: sails down, head to wind, let go, fall back, then dig the anchor in
+  with the engines. Pick 3, 5 or 7 metres of chain for each metre down to the bottom;
+  the crew allow for the tide still to rise. **Weigh anchor** motors up to it and
+  brings it home.
+- **Mooring balls**: a few lie in the nearest water of 5 to 11 m. They are made up, not
+  the real ones. *Take me there* puts you just downwind with the engine ticking over,
+  or under sail if she has none; *Pick one up* takes you to it and makes fast.
+- **What you see**: chain or rope from the bow roller, a catamaran's bridle, a black ball
+  hoisted by day and one white light at the masthead by night. The plotter draws the
+  balls, the anchor and how far you can swing, and warns if you drag.
+
+The chain hangs in a curve and lies along the bottom until the pull lifts it. The anchor
+digs in as it is dragged; it holds less when the chain pulls upwards, when she swings
+round to a new side, and in weed or on rock. Past its limit it drags. So short chain
+in a blow lets go, and more chain is the cure.
+
+Curve and geometry are standard formulas; bow roller positions come from the models. The
+weight of anchor and chain, how well each bottom holds, and how fast the windlass runs are
+estimates. Small boats carry rope. Not modelled: boats sheering about at anchor as much as real ones
+do, fouled anchors, a second anchor, other boats in the anchorage, and picking up a ball by hand.
+The crew can miss a ball in 30 knots, or when wind and stream oppose; they go round
+again, and say so if they give up. The Melges 15 has no engine, so sail up to
+the ball and press *Pick one up* when you are on it.
+
 ### How close is it
 
 `tests/run.sh` sails the boats against seventeen speeds reported in published
@@ -645,6 +674,8 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
   wet.js, spray.js        water over the decks and below; how it and the spray look
+  moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
+  tackle.js               how that gear looks
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)

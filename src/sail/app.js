@@ -19,6 +19,8 @@ import { Sea, hullMap, roofMap } from './sea.js';
 import { Lighting, NavLights } from './lights.js';
 import { Rain } from './rain.js';
 import { Spray } from './spray.js';
+import { TackleView } from './tackle.js';
+import { Moorings, findField } from './moor.js';
 import { Sky, SKIES, CALM } from './sky.js';
 import { when } from './heavens.js';
 import { Rig } from './rig.js';
@@ -58,13 +60,13 @@ const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 
 
 const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
-  skies: SKIES, load, restart, race, setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+  skies: SKIES, load, restart, race, setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
   boat: { id: app.boat.id, name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -118,11 +120,25 @@ function mountDials(steer) {
 }
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
-function restart() {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 };
-  wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: Math.min(3, wx.tws * 0.35) }); surroundings(true); wx._waves(1);
-  b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); app.crew.holdWind(70);
-  for (let i = 0; i < 60 * 12; i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
+function restart(spot) {
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
+  wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
+  b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
+  if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
+  for (let i = 0; i < 60 * (quiet ? 2 : 12); i++) tick(1 / 60); if (app.hud) { app.hud.v = null; app.hud._read(0); app.hud._dials(); app.screens.fresh(); }
+}
+/** Mooring balls: one field near where you start, a made-up one, where the water is deep enough at every tide and shallow enough to lie in. */
+function layMoorings(near) {
+  const rise = app.tide.high - app.tide.level, ebb = app.tide.range ? app.tide.level + app.tide.range / 2 : app.tide.curve ? app.tide.level - Math.min(...app.tide.curve.level) : 0, p = app.place, dep = (x, z) => (p && !p.inside(x, z, 300) ? 0 : depthAt(x, z) - ebb);
+  app.mooring = new Moorings(findField(dep, near, { least: 5, deepest: 11, far: p ? 9000 : 3500, step: p ? 120 : 90 }), depthAt, rise); app.tackle.lay(app.mooring);
+}
+/** Put the boat a little way downwind of the mooring balls, sails down and the engine ticking over, or the sails up if she has none. */
+function toMoorings() {
+  const M = app.mooring; if (!M?.list.length) { say('There is nowhere shallow enough to moor near here.', 6); return; }
+  const b = app.boat, f = (wx.from * Math.PI) / 180, mid = M.list[0]; let at = null;
+  for (const r of [130, 100, 70, 50]) { for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) { const x = mid.x - Math.sin(f + off) * r, z = mid.z + Math.cos(f + off) * r; if (depthAt(x, z) > b.spec.keel.draft + 1.5 && M.list.every((q) => Math.hypot(q.x - x, q.z - z) > 30)) { at = [x, z]; break; } } if (at) break; }
+  if (!at) at = [mid.x - Math.sin(f) * 45, mid.z + Math.cos(f) * 45];
+  restart({ x: at[0], z: at[1], heading: wx.from, quiet: b.spec.engine.kw >= 2 });
 }
 function race() { chart.lay(app.boat, wx); say('Course laid. Sail to the mark under the orange beam.', 8); }
 function setWind(knots, from) {
@@ -191,7 +207,7 @@ function surroundings(now) {
 
 const STEP = 1 / 60;
 function tick(dt) {
-  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); app.crew.update(dt); app.boat.step(dt, wx);
+  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.boat.step(dt, wx);
   const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
   app.track.add(app.boat.p[0], app.boat.p[2]);
   const ev = chart.update(dt, app.boat, wx); if (ev) say(ev === 'finish' ? 'Finished!' : `Round the ${chart.course.names[chart.course.next].toLowerCase()} next.`, 7);
@@ -206,7 +222,7 @@ const aim = new THREE.Vector3(); let shadowAge = 99;
 function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1], o[2] - oz); g.quaternion.set(...b.q); app.gear.update(dt, b); g.updateMatrixWorld(true);
-  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
+  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between

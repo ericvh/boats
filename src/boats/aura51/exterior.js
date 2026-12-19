@@ -384,9 +384,11 @@ export function buildExterior(K, M, V = {}) {
     const s = 16.0, y = sheer(15.1) + 0.11;
     K.box(-0.07, 0.07, 15.75, 16.08, y - 0.05, y + 0.02, M.steel);        // bow roller fitting
     K.rod([-0.06, y - 0.03, 16.05], [0.06, y - 0.03, 16.05], 0.035, M.black, { seg: 10 });
-    bar(K, [0, y + 0.03, 15.55], [0, y - 0.05, s + 0.12], 0.04, 0.025, M.steel, 0.008);   // shank
+    K.as('anchor', () => {                        // apart, so the simulator can let it go
+      bar(K, [0, y + 0.03, 15.55], [0, y - 0.05, s + 0.12], 0.04, 0.025, M.steel, 0.008);   // shank
     const tip = [0, y - 0.48, s + 0.16], c = [0, y - 0.08, s + 0.14];
     for (const sd of [-1, 1]) K.quad([c, [sd * 0.2, y - 0.2, s + 0.24], tip, [0, y - 0.16, s + 0.06]], M.steel, { face: [sd, 0, -0.3] });   // plough fluke
     for (const sd of [-1, 1]) K.quad([c, [0, y - 0.16, s + 0.06], tip, [sd * 0.2, y - 0.2, s + 0.24]], M.steel, { face: [sd, 0, 0.3] });
+    });
   }
 }

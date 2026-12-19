@@ -55,17 +55,17 @@ export class NavLights {
     let aft = null; for (const x of spec.mono ? [0.12] : [H.c, H.c - 0.3]) for (const y of [deck + 0.3, deck - 0.05, deck - 0.3, deck - 0.6]) { const p = hit([x, y, 3], [0, 0, -1], spec.mono ? 4 : 6); if (p && (!aft || p.z > aft[2] + 0.3)) aft = [x, p.y, p.z + 0.05]; } aft ||= [H.c, deck, 0];
     const [p, s] = [side(-1), side(1)]; this.at = { port: p, star: s, stern: aft, steam, mast };
     const deckLight = (at, col, a, size) => ({ at, col, arc: a, size, px: 2.8, on: 0 });
-    this.lamps = new Lamps([deckLight(p, RED, PORT, 1.1), deckLight(s, GREEN, STAR, 1.1), deckLight(aft, WHITE, STERN, 1), deckLight(steam, WHITE, AHEAD, 1), deckLight(mast, RED, PORT, 1), deckLight(mast, GREEN, STAR, 1), deckLight(mast, WHITE, STERN, 1)]);
+    this.lamps = new Lamps([deckLight(p, RED, PORT, 1.1), deckLight(s, GREEN, STAR, 1.1), deckLight(aft, WHITE, STERN, 1), deckLight(steam, WHITE, AHEAD, 1), deckLight(mast, RED, PORT, 1), deckLight(mast, GREEN, STAR, 1), deckLight(mast, WHITE, STERN, 1), deckLight(mast, WHITE, ALL, 1)]);
     this.group = new THREE.Group(); this.group.name = 'nav-lights'; this.group.add(this.lamps.mesh);
     this.lens = [[p, 0xff2a1a], [s, 0x19ff6a], [aft, 0xfff0d0], [steam, 0xfff0d0], [mast, 0xfff0d0]].map(([at, c], i) => { // small housings with coloured lenses
       const r = spec.mono ? 0.03 : 0.045, box = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 1.25, r * 0.7, 12), plastic), lens = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.5, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.5), emissive: c, emissiveIntensity: 0, roughness: 0.2 }));
       box.position.set(at[0], at[1] - r * 1.1, at[2]); lens.position.set(...at); this.group.add(box, lens); return lens; });
     this.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   }
-  /** show: 'deck', 'tricolour' or null; motoring adds the steaming light (and rules out the tricolour). */
+  /** show: 'deck', 'tricolour', 'anchor' (one white light all round) or null; motoring adds the steaming light (and rules out the tricolour). */
   show(show, motoring) {
-    const tri = show === 'tricolour' && !motoring ? 1 : 0, low = show && !tri ? 1 : 0, on = [low, low, low, show && motoring ? 1 : 0, tri, tri, tri]; on.forEach((k, i) => this.lamps.set(i, k)); this.on = on;
-    [on[0], on[1], on[2], on[3], tri].forEach((k, i) => { this.lens[i].material.emissiveIntensity = k * 2.5; });
+    const tri = show === 'tricolour' && !motoring ? 1 : 0, moored = show === 'anchor' ? 1 : 0, low = show && !tri && !moored ? 1 : 0, on = [low, low, low, show && !moored && motoring ? 1 : 0, tri, tri, tri, moored]; on.forEach((k, i) => this.lamps.set(i, k)); this.on = on;
+    [on[0], on[1], on[2], on[3], tri || moored].forEach((k, i) => { this.lens[i].material.emissiveIntensity = k * 2.5; });
   }
 }
 
@@ -96,7 +96,7 @@ export class Lighting {
     if (list.length) { this.town = new Lamps(list); p.group.add(this.town.mesh); }
   }
 
-  get navOn() { return this.nav === 'auto' ? (this.app.sky.lampsDue ? 'deck' : null) : this.nav === 'off' ? null : this.nav; }
+  get navOn() { const held = this.app.boat?.tackle.held; return this.nav === 'auto' ? (this.app.sky.lampsDue ? (held ? 'anchor' : 'deck') : null) : this.nav === 'off' ? null : this.nav; }
   get cabinOn() { return this.cabin === 'auto' ? this.app.sky.sunHeight < 1 : this.cabin === 'on'; }
 
   update(dt, tall) {

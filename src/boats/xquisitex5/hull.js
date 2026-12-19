@@ -286,8 +286,10 @@ function bow(K, M, spar, X) {
   for (const sd of [-1, 1]) { const o = [[14.95, 1.5], [15.2, 1.5], [15.97, 1.68], [15.97, 1.77], [14.95, 1.77]]; for (const [t, f] of [[0.075, -1], [0.087, 1]]) panel(K, o, [], (s, y) => [sd * t, y, s], spar, [sd * f, 0, 0]); K.band([...o, o[0]].map(([s, y]) => [sd * 0.075, y, s]), [...o, o[0]].map(([s, y]) => [sd * 0.087, y, s]), spar); X.tube([[sd * w(15.1), 1.764, 15.1], [sd * w(15.95), 1.764, 15.95]], 0.014, spar, { seg: 7 }); }
   X.lathe([-0.07, 1.7, 15.9], [1, 0, 0], [[0.045, 0], [0.028, 0.07], [0.045, 0.14]], 'black', 14); K.rod([-0.1, 1.7, 15.9], [0.1, 1.7, 15.9], 0.01, M.steel, { seg: 6 });
   // anchor drawn up to the roller, its fluke tucked under the platform
-  X.beam([0, 1.735, 15.1], [0, 1.72, 15.98], 0.02, 0.05, M.steel); X.beam([0, 1.73, 15.96], [0, 1.45, 15.84], 0.02, 0.055, M.steel);
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    X.beam([0, 1.735, 15.1], [0, 1.72, 15.98], 0.02, 0.05, M.steel); X.beam([0, 1.73, 15.96], [0, 1.45, 15.84], 0.02, 0.055, M.steel);
   const tip = [0, 1.28, 15.36], back = [0, 1.5, 15.92]; for (const sd of [-1, 1]) for (const d of [0, -0.012]) { const p = [tip, [sd * 0.17, 1.46, 15.7], [sd * 0.13, 1.5, 15.96], back].map(([t, y, s]) => [t, y + d, s]); K.quad(p, M.steel, { face: [0, d ? -1 : 1, 0] }); }
+  });
 }
 
 const fin = (c, s0, s1, w) => [[c, s0], [c + w / 2, lerp(s0, s1, 0.35)], [c + w / 2, lerp(s0, s1, 0.7)], [c, s1], [c - w / 2, lerp(s0, s1, 0.7)], [c - w / 2, lerp(s0, s1, 0.35)]];

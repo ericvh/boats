@@ -43,6 +43,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },     // draft pub; stub keels pub (SAIL); chord est
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },                // est
     main: { area: 95, neck: [4.4, 9.38], clew: [5.3, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    tackle: { roller: [1.91, 16.05] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
       sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [4.0, 4.0], 'est'),
@@ -65,6 +66,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },
     main: { area: 95, neck: [5.65, 9.38], clew: [5.8, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    tackle: { roller: [1.91, 16.05] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
       sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [4.0, 4.0], 'est'),
@@ -84,6 +86,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 1.64, chord: 2.9, s: 7.4 },    // draft pub
     rudder: { draft: 1.1, chord: 0.55, s: 1.0 },
     main: { area: 85, neck: [4.37, 9.08], clew: [5.05, 1.8], head: [22.0, 8.76], boomMax: 72 },    // area pub: YACHT
+    tackle: { roller: [1.65, 14.35] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 49, [2.0, 14.12], [20.5, 8.8], [3.9, 7.2], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 140, [1.9, 14.8], [21.9, 8.8], [3.2, 3.6], 'pub'),
@@ -122,6 +125,7 @@ export const SAILING = {
     keel: { kind: 'board', draft: 2.27, draftUp: 0.7, chord: 0.85, s: 7.6 },    // draft pub
     rudder: { draft: 1.16, chord: 0.5, s: 0.9 },
     main: { area: 99, neck: [3.76, 9.05], clew: [4.46, 1.45], head: [21.8, 7.91], boomMax: 70 },   // pub: builder
+    tackle: { roller: [1.53, 14.86] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 44, [1.9, 14.43], [19.9, 8.05], [3.0, 9.3], 'pub'),
       sail('screecher', 'Upwind screecher', 'code0', 80, [1.7, 15.3], [21.2, 7.95], [3.0, 5.6], 'pub'),
@@ -143,6 +147,7 @@ export const SAILING = {
     keel: { kind: 'board', draft: 2.27, draftUp: 0.65, chord: 0.8, s: 7.33 },   // draft pub; case position model
     rudder: { draft: 1.14, chord: 0.48, s: 0.85 },
     main: { area: 79.76, neck: [3.58, 8.7], clew: [4.23, 1.67], head: [20.9, 7.59], boomMax: 70 }, // pub: builder
+    tackle: { roller: [1.45, 13.95] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 40, [1.85, 13.4], [18.3, 7.75], [2.9, 8.7], 'pub'),
       sail('screecher', 'Upwind screecher', 'code0', 72, [1.7, 14.2], [20.2, 7.65], [2.9, 5.0], 'pub'),
@@ -165,6 +170,7 @@ export const SAILING = {
     rudder: { draft: 1.35, chord: 0.5, s: 1.1 },
     // Two sail plans are listed for the HH52: 98.4 + 63.5 and 86.0 + 54.6 m2. The smaller is taken as the OC's.
     main: { area: 86, neck: [3.92, 9.12], clew: [4.02, 2.2], head: [21.8, 7.87], boomMax: 70 },
+    tackle: { roller: [1.52, 15.5] },                        // model: bow roller
     headsails: [
       sail('solent', 'Solent', 'genoa', 54.6, [3.0, 14.82], [19.98, 8.0], [3.15, 7.6], 'pub'),
       sail('reacher', 'Reacher', 'code0', 130, [2.0, 16.95], [21.6, 7.88], [3.2, 4.4], 'est'),
@@ -184,6 +190,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 1.35, chord: 3.3, s: 8.0 },    // draft pub
     rudder: { draft: 1.15, chord: 0.55, s: 0.95 },
     main: { area: 105, neck: [4.72, 9.62], clew: [5.27, 2.0], head: [23.7, 8.63], boomMax: 68 },   // pub: builder
+    tackle: { roller: [1.7, 15.9] },                         // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 65, [2.17, 14.98], [20.9, 8.86], [4.2, 6.4], 'pub'),
       sail('jib', 'Self-tacking jib', 'jib', 39, [2.12, 14.35], [19.6, 8.96], [3.3, 10.2], 'pub'),
@@ -283,6 +290,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 2.35, chord: 1.2, s: 7.7 },   // draft pub (standard keel); outline model
     rudder: { draft: 2.0, chord: 0.52, s: 1.5 },                 // model
     main: { area: 64, neck: [3.28, 8.72], clew: [3.38, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est (model: boom raised 0.3 m to clear the hardtop)
+    tackle: { roller: [1.55, 15.15] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.25, 7.7], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 140, [1.75, 15.1], [19.3, 8.9], [3.2, 4.0], 'est'),
@@ -306,6 +314,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 2.4, chord: 1.28, s: 8.8 },   // draft pub (deep keel); outline model
     rudder: { draft: 2.1, chord: 0.56, s: 1.62 },                // model
     main: { area: 77, neck: [3.4, 9.77], clew: [3.5, 3.4], head: [22.4, 9.81], boomMax: 75 },   // area pub (YACHT); P and E est (model: boom raised 0.3 m to clear the hardtop)
+    tackle: { roller: [1.67, 16.79] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 56, [1.75, 15.8], [20.1, 10.05], [2.6, 10.25], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 170, [1.9, 16.7], [21.5, 9.8], [3.4, 4.6], 'est'),
@@ -329,6 +338,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 2.5, chord: 1.3, s: 8.6 },     // draft pub (deep keel); outline model
     rudder: { draft: 1.9, chord: 0.63, s: 1.6 },                 // model (est)
     main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75 },    // area pub: in-mast furling main (YACHT); rig model
+    tackle: { roller: [1.64, 16.9] },                        // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 51, [1.86, 15.88], [23.0, 10.16], [2.7, 10.75], 'pub'),
       sail('genoa', 'Genoa', 'genoa', 65, [1.86, 15.88], [23.0, 10.16], [2.6, 9.6], 'pub'),
@@ -353,6 +363,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 2.65, chord: 1.4, s: 9.6 },    // draft pub (standard keel); outline model
     rudder: { draft: 2.05, chord: 0.68, s: 1.75 },               // model (est)
     main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75 },   // area pub: in-mast furling main (SAIL-WORLD); rig model
+    tackle: { roller: [1.75, 18.67] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 62, [1.97, 17.55], [23.5, 11.16], [2.9, 11.8], 'pub'),
       sail('genoa', '109% genoa', 'genoa', 82, [1.97, 17.55], [23.5, 11.16], [2.6, 9.9], 'pub'),      // pub for the classic-mast boat; carried here as an option

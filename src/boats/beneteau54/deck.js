@@ -225,8 +225,10 @@ function windlass(K, M, P, L, s) {
   K.pipe([[0, y + 0.05, s + 0.08], [0, mix(y, tip[1], 0.5) + 0.05, mix(s, tip[2], 0.5)], [tip[0], tip[1] + 0.05, tip[2]]], 0.012, P.black, { seg: 4 });
   // anchor: shank along the bowsprit, fluke curled up under the roller
   const a0 = [0, tip[1] - 0.02, tip[2] - 0.35], a1 = [0, tip[1] - 0.08, tip[2] + 0.22];
-  bar(K, a0, a1, 0.03, 0.05, M.steel);
+  K.as('anchor', () => {                        // apart, so the simulator can let it go
+    bar(K, a0, a1, 0.03, 0.05, M.steel);
   block(K, [0, a1[1] - 0.2, a1[2] + 0.02], 0.32, 0.22, 0.05, M.steel, { lean: 0.35 });
+  });
 }
 
 /** Destroyer wheel: rim, five spokes, hub. */
