@@ -47,7 +47,7 @@ export const SHEETING = {
     reacher: quarter([3.47, 1.74, 1.9], [2.2, 2.1, 3.42]),
   },
   xquisitex5: xq(2.75, { t: -2.1, y: 4.13 }), xquisitex54: xq(2.95, undefined, [[-0.58, 4.18, 5.69]]),
-  catalina25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25 },
+  catalina25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25, symmetric: quarter([0.92, 1.17, 0.75], [0.95, 1.22, 1.5]) },
   j80: {
     main: { block: 1, drop: 0.1, ends: [[0, 0.5, 1.05]], track: 0.38, over: { t: 0.5, y: 0.64 } },
     jib: { car: [0.93, 0.89, 4.28], stbd: [[1.08, 0.85, 3.27]], fitted: true, over: { t: 0.8, y: 1.18 } },

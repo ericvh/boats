@@ -71,6 +71,19 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   for (const id of Object.keys(SAILING).filter((k) => SAILING[k].mono)) { const b = bare(id), a = (90 * Math.PI) / 360; b.q = [0, 0, Math.sin(a), Math.cos(a)]; b._rot(); sail(b, calm(), 30); check(SAILING[id].unballasted ? `${id} knocked flat stays capsized` : `${id} knocked flat comes back up`, SAILING[id].unballasted ? b.capsized : !b.capsized && Math.abs(b.out.heel) < 5); }
 }
 
+// symmetric spinnakers
+{ const at = (id, angle, set) => settle(id, SAILING[id], { tws: 12, angle, set, seconds: 70 });
+  for (const id of ['catalina25', 'dufour48', 'beneteau60', 'fp48']) { const S = SAILING[id], others = (a) => Math.max(...S.headsails.filter((h) => !h.pole).map((h) => at(id, a, h.id).bsp)), k = at(id, 170, 'symmetric').bsp, o = others(170);
+    check(`${id} runs faster under a symmetric spinnaker`, k > o + 0.1, `${k.toFixed(2)} against ${o.toFixed(2)} kn at 170 deg`); }
+  { const k = at('dufour48', 90, 'symmetric').bsp, g = at('dufour48', 90, 'gennaker').bsp; check('but the gennaker is the faster sail on a reach', g > k + 0.1, `${g.toFixed(2)} against ${k.toFixed(2)} kn`); }
+  const ride = (id, set) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 210, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: 150, headsail: SAILING[id].headsails.findIndex((h) => h.pole) }); sail(b, wx, 50); if (set) { b.c.autoTrim = false; set(b.c); sail(b, wx, 40); } return [b, wx]; };
+  const [good] = ride('catalina25', () => {}), [fore] = ride('catalina25', (c) => { c.pole = 5; }), [aft] = ride('catalina25', (c) => { c.pole = 75; });
+  check('a pole square to the wind is faster than one too far forward or aft', good.out.bsp > fore.out.bsp + 0.05 && good.out.bsp > aft.out.bsp + 0.05, `${good.out.bsp.toFixed(2)} kn, forward ${fore.out.bsp.toFixed(2)}, aft ${aft.out.bsp.toFixed(2)}`);
+  check('and pulled too far aft the luff curls', aft.sails.jib.luff > good.sails.jib.luff + 0.1, `luff ${good.sails.jib.luff.toFixed(2)} to ${aft.sails.jib.luff.toFixed(2)}`);
+  for (const id of ['catalina25', 'fp48']) { const [b, wx] = ride(id), from = b.poleSide; b.c.target = -150; let passed = false; sail(b, wx, 60, () => { if (Math.abs(b.poleSide) < 0.1) passed = true; }); check(`${id} gybes her spinnaker on to the other side`, from === 1 && b.poleSide === -1 && passed && Math.abs(b.out.twa + 150) < 6 && !b.wild, `${b.out.twa.toFixed(0)} deg`); }
+  check('only the two sprit boats go without', Object.keys(SAILING).filter((k) => !SAILING[k].headsails.some((h) => h.pole)).join() === 'j80,melges15');
+  const K = SAILING.catalina25.headsails.at(-1), T = (h) => checkSailing({ ...TEMPLATE, headsails: [TEMPLATE.headsails[0], h] }); check('an imported boat may bring one, if its pole is described', T(K) === null && T({ ...K, pole: undefined }) !== null); }
+
 // seas that cross, seas as reported, and currents
 { const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });
   const tall = (wx) => { let s = 0, n = 0; for (let t = 0; t < 400; t++) for (const x of [0, 170, 390]) { wx.t = t * 1.7; s += wx.water(x, 80, {}).h ** 2; n++; } return 4 * Math.sqrt(s / n); };

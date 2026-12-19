@@ -128,8 +128,12 @@ compare with the boat there most like yours (`catalina25` is the monohull;
 - `main`: `area`, and `neck` (gooseneck), `clew`, `head` as `[y, s]`;
   `boomMax` in degrees.
 - `headsails`: each `{ id, name, kind, area, tack, head, clew }`. Kinds are
-  `jib`, `genoa`, `code0`, `gennaker`, `spinnaker`; the first is the working
-  sail.
+  `jib`, `genoa`, `code0`, `gennaker`, `spinnaker` (asymmetric), `symmetric`; the
+  first is the working sail. A `symmetric` one goes last and also needs `foot`
+  (metres between its clews when flying) and `pole`: `{ len, s, max }` on a
+  monohull (length, position of the mast's front, degrees it can be squared) or
+  `{ beam, max }` on a catamaran (bow off the centreline). `symmetric(spec)` in
+  `src/sail/specs.js` works one out from the rig.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
   values fall back to the Catalina 25's. With a tiller,

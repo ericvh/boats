@@ -8,9 +8,9 @@
 // `loose` counts the lines whose lower end is further than 12 cm from anything on the boat.
 
 import * as THREE from 'three';
-import { bestTrim } from '../src/sail/aero.js';
+import { bestTrim, bestPole } from '../src/sail/aero.js';
 
-const CELL = 0.3, ANGLES = { light: [60, 80, 100, 130, 160], code0: [40, 60, 80, 110], white: [25, 35, 50, 75, 100, 140, 170] };
+const CELL = 0.3, ANGLES = { light: [60, 80, 100, 130, 160], code0: [40, 60, 80, 110], symmetric: [85, 110, 135, 160, 178], white: [25, 35, 50, 75, 100, 140, 170] };
 const key = (x, y, z) => (x + 200) * 1e6 + (y + 200) * 1e3 + (z + 200);
 
 /** The boat's own triangles, above the water, in boat space: all but the rig that this page draws and the pieces that move. */
@@ -58,14 +58,14 @@ export function boat(app, { wind = 14 } = {}) {
   const A = new THREE.Vector3(), B = new THREE.Vector3();
   S.headsails.forEach((h, i) => { for (const awa of ANGLES[h.kind] || (['gennaker', 'spinnaker'].includes(h.kind) ? ANGLES.light : ANGLES.white)) for (const side of [-1, 1]) {
     b.hoisted = b.unfurled = b.reefNow = 1; b.c.headsail = i; b.c.mainSheet = bestTrim('main', awa, S.main.boomMax); b.c.jibSheet = bestTrim(h.kind, awa); b.c.car = Math.min(b.c.mainSheet, b.carMax);
-    b.boom = side * b.c.mainSheet; b.jib = side * b.c.jibSheet; for (const k of ['main', 'jib']) Object.assign(b.sails[k], { side, luff: 0, stall: 0, aws: wind * 0.51 });
+    b.boom = side * b.c.mainSheet; b.jib = side * b.c.jibSheet; b.poleSide = -side; b.pole = bestPole(awa, h.pole?.max); b.c.poleUp = 0.5; for (const k of ['main', 'jib']) Object.assign(b.sails[k], { side, luff: 0, stall: 0, aws: wind * 0.51 });
     g.update(0, b); const pose = `${h.id} ${side * awa}`;
     for (const [name, sail] of [...(i ? [] : [['main', g.main]]), [h.id, g.heads[i]]]) { const P = sail.geometry.attributes.position, nu = sail.nu, nv = sail.nv, at = (j, k) => j * (nu + 1) + k;
       for (let j = 0; j <= nv; j++) for (let k = 0; k <= nu; k++) for (const [dj, dk] of [[0, 1], [1, 0]]) { if (j + dj > nv || k + dk > nu || (k === 0 && dj)) continue;
         const r = cut(M, A.fromBufferAttribute(P, at(j, k)), B.fromBufferAttribute(P, at(j + dj, k + dk))); if (r && r.at.distanceTo(A.fromBufferAttribute(P, at(j, 0))) > 0.3 && !(r.at.distanceTo(A.fromBufferAttribute(P, nv * (nu + 1))) < 1 && Math.abs(r.at.x) < 0.2)) note(name, r, pose); } }
     for (const [name, list] of Object.entries(g.ropes())) for (const rope of list) rope.points.forEach((p, n, all) => {
-      const q = all[n + 1]; if (n && !(name === 'mainSheet' && n === 0)) { const d = gap(M, p); if (d > 0.12) loose.set(`${name === 'mainSheet' ? 'main' : h.id} sheet ${n}`, +d.toFixed(2)); } if (!q) return;
-      const L = p.distanceTo(q); if (L < 0.14) return; const r = cut(M, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); if (r) note(name === 'mainSheet' ? 'main sheet' : `${h.id} ${n ? 'tail' : 'sheet'}`, r, pose);
+      const q = all[n + 1]; if (n && !(name === 'mainSheet' && n === 0)) { const d = gap(M, p); if (d > 0.12) loose.set(`${name === 'mainSheet' ? 'main' : name === 'guy' ? 'guy of' : h.id} sheet ${n}`, +d.toFixed(2)); } if (!q) return;
+      const L = p.distanceTo(q); if (L < 0.14) return; const r = cut(M, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); if (r) note(name === 'mainSheet' ? 'main sheet' : name === 'guy' ? 'guy' : `${h.id} ${n ? 'tail' : 'sheet'}`, r, pose);
     });
   } });
   Object.assign(b.c, { mainSheet: keep.sheet, jibSheet: keep.jib, car: keep.car, headsail: keep.head }); Object.assign(b, { boom: keep.boomNow, jib: keep.jibNow, hoisted: keep.up, unfurled: keep.un, reefNow: keep.reef }); app.ready = true;
@@ -83,7 +83,7 @@ export async function all(app, ids = null) {
 function top(S, t, s, from) { const r = cut(S, new THREE.Vector3(t, from, -s), new THREE.Vector3(t, 0.2, -s)); return r && r.at.y; }
 /** Height of the boat at (t, s), looking down from `from`; see solids. */
 export const deck = (app, t, s, from) => top(solids(app), t, s, from);
-const tip = (app, i, deg) => { const h = app.boat.spec.headsails[i], g = app.gear, sail = g.heads[i], side = Math.sign(deg), p = new THREE.Vector3(); sail.update(0, { angle: deg, side, luff: 0, stall: 0, draw: 1 }); return [h, sail.clew3(p)]; };
+const tip = (app, i, deg) => { const b = app.boat; b.poleSide = -Math.sign(deg); b.pole = 60; const h = app.boat.spec.headsails[i], g = app.gear, sail = g.heads[i], side = Math.sign(deg), p = new THREE.Vector3(); sail.update(0, { angle: deg, side, luff: 0, stall: 0, draw: 1, hold: h.pole && b.poleEnd(h) }); return [h, sail.clew3(p)]; };
 const angles = (h) => (ANGLES[h.kind] || (['gennaker', 'spinnaker'].includes(h.kind) ? ANGLES.light : ANGLES.white)).map((a) => bestTrim(h.kind, a));
 /** Spots for the car of headsail `id` (starboard): those whose line to the clew is clear at the most angles come first. box: [t0, t1, s0, s1]; from: look for the deck below this height. */
 export function leads(app, id, [t0, t1, s0, s1], { from = 4, up = 0.1, step = 0.15 } = {}) {

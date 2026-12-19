@@ -116,6 +116,31 @@ laid over the ORC tables. Keys: **O K U V** pull on the outhaul, backstay,
 Cunningham and vang, **G** lets the traveller down, **J** moves the cars forward,
 and Shift does the opposite.
 
+### Symmetric spinnakers
+
+Every boat but the J/80 and the Melges 15, which are built round a bowsprit, can
+set a symmetric spinnaker: *Trim → Symmetric spinnaker*. It is the sail for running.
+It pulls well dead before the wind, where an asymmetric or gennaker hides behind
+the main, and loses to them on a reach. The crew never picks it for you, and the
+polars leave it out, so *Of polar* can read over 100% with it up.
+
+- **Pole (the guy).** On a monohull a pole holds the windward corner out. Keep it
+  square to the apparent wind: the *Trim* page shows where that is. Too far aft and
+  the luff curls; too far forward and the sail hides behind the main and stalls.
+  Keys: **I** aft, Shift+I forward.
+- **Pole height (the topping lift).** Keep its end level with the clew. Higher opens
+  the luff, lower closes it. Keys: **Y** up, Shift+Y down.
+- **Sheet.** Ease until the luff just starts to curl, then pull in a little (**Z**, **X**).
+- **Catamarans** need no pole. Tack lines to both bows hold the corner, and the same
+  controls move it out towards the windward bow.
+- **Gybing** takes the crew about five seconds to shift the pole across; the sail
+  pulls less until they have.
+
+With *Crew trims* on, the crew does all of this. Force coefficients are ORC's for a
+symmetric spinnaker on a pole. Each sail's size is the one ORC assumes when none
+has been measured, not the builder's, and the cost of a badly set pole is this
+project's own estimate.
+
 ### Her look
 
 The menu's *Look* page paints her: the topsides, a boot-top and cove stripe and

@@ -8,13 +8,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings } from '../settings.js';
 import { sheetingOf } from './sheeting.js';
 import { LIKE } from './specs.js';
+import { isLight } from './aero.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mix = (a, b, f) => a + (b - a) * f;
 export const WHEEL_TURNS = 1.25;           // turns of the wheel from amidships to hard over
-const CAMBER = { main: 0.1, jib: 0.11, genoa: 0.14, code0: 0.15, gennaker: 0.23, spinnaker: 0.3 };
-const TWIST = { main: 9, jib: 10, genoa: 12, code0: 12, gennaker: 14, spinnaker: 10 };
+const CAMBER = { main: 0.1, jib: 0.11, genoa: 0.14, code0: 0.15, gennaker: 0.23, spinnaker: 0.3, symmetric: 0.24 };
+const TWIST = { main: 9, jib: 10, genoa: 12, code0: 12, gennaker: 14, spinnaker: 10, symmetric: 0 };
 const belly = (u) => Math.pow(u, 0.75) * Math.pow(1 - u, 1.05) * 3.4;      // fullest about 40% back from the luff
 
 /** The cloths on offer: colour of the panels, the colour and pattern of the fibres, and how much lift they keep (TUNE.sailCloth = 0.95 is Dacron). */
@@ -32,11 +33,15 @@ export const WEIGHTS = { light: 1.45, medium: 1, heavy: 0.65 };
  * A headsail may have a window: a clear panel low down, to see under it.
  */
 function drawCloth(c, kind, battens, look = {}) {
-  const W = c.width, H = c.height, g = c.getContext('2d'), light = kind === 'spinnaker' || kind === 'gennaker', C = CLOTHS[look.cloth] || CLOTHS.dacron;
+  const W = c.width, H = c.height, g = c.getContext('2d'), light = isLight(kind), C = CLOTHS[look.cloth] || CLOTHS.dacron;
   g.clearRect(0, 0, W, H);
   g.fillStyle = light ? '#f6f7f7' : C.base; g.fillRect(0, 0, W, H);
   if (light) { // a broad band of colour, so the big sails read from a distance
     g.fillStyle = '#1f7f93'; g.fillRect(0, H * 0.0, W, H * 0.2); g.fillStyle = '#f0b23c'; g.fillRect(0, H * 0.2, W, H * 0.06);
+    if (kind === 'symmetric') for (const [x, y] of [[0, H], [W, H]]) { // the same either way round: radial panels from both clews
+      g.fillStyle = '#1f7f93'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, H * 0.62); g.lineTo(Math.abs(x - W * 0.3), H * 0.7); g.closePath(); g.fill();
+      g.fillStyle = '#f0b23c'; g.beginPath(); g.moveTo(x, y); g.lineTo(Math.abs(x - W * 0.3), H * 0.7); g.lineTo(Math.abs(x - W * 0.42), H * 0.82); g.closePath(); g.fill();
+    }
   }
   if (!light && C.scrim) { // the load paths of a laminate: fibres fanning out from the corners
     g.strokeStyle = C.scrim; g.lineWidth = 2;
@@ -134,7 +139,7 @@ class Sail {
   /** Redraw the cloth for a new look (see drawCloth). */
   restyle(look) {
     const map = this.mesh.material.map; drawCloth(map.image, this.kind, this.battens, look); map.needsUpdate = true;
-    const clear = !!look.window && this.kind !== 'main' && this.kind !== 'spinnaker' && this.kind !== 'gennaker';
+    const clear = !!look.window && this.kind !== 'main' && !isLight(this.kind);
     Object.assign(this.mesh.material, { transparent: clear, alphaTest: 0, emissiveIntensity: look.cloth === 'carbon' ? 0.03 : 0.1 }); this.mesh.material.needsUpdate = true;
     this.flutter = WEIGHTS[look.weight] ?? 1;
   }
@@ -150,7 +155,7 @@ class Sail {
   update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8, twist = 0 }) {
     const main = this.kind === 'main', [f, h] = this.luff, { nu, nv } = this, P = this.geometry.attributes.position.array;
     this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
-    const roll = main ? 0 : (1 - Math.sqrt(clamp(draw, 0, 1))) * this.foot, light = this.kind === 'gennaker' || this.kind === 'spinnaker';
+    const roll = main ? 0 : (1 - Math.sqrt(clamp(draw, 0, 1))) * this.foot, light = isLight(this.kind);
     const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60) + twist, shake = (luff * 0.085 + 0.004 + stall * 0.006) * this.flutter;
     let o = 0;
     for (let j = 0; j <= nv; j++) {
@@ -176,6 +181,35 @@ class Sail {
   dispose() { this.geometry.dispose(); this.mesh.material.map.dispose(); this.mesh.material.dispose(); }
 }
 
+/**
+ * A symmetric spinnaker: held by three corners only. Its two clews are alike, port and starboard; in a gybe the one that was held
+ * by the pole becomes the sheet's and the sail stays ahead of the boat. Columns run from the windward edge to the leeward one.
+ */
+class Kite extends Sail {
+  constructor(h) { super(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 18, nv: 24 }); this.h = h; this.ends = null; }
+  update(dt, { angle, side, luff, stall, draw, wind = 8, hold = [0, ...this.h.tack] }) {
+    const { nu, nv, h } = this, P = this.geometry.attributes.position.array, a = angle * DEG, k = dt && this.ends ? 1 - Math.exp(-dt * 1.6) : 1; this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
+    // where the corners want to be: one at the pole's end, the other out along the sail's angle, lifting as the sail fills
+    const T = new THREE.Vector3(hold[0], hold[1], -hold[2]), C = new THREE.Vector3(hold[0] + Math.sin(a) * h.foot, h.clew[0] - luff * 0.1 * h.foot, -hold[2] + Math.cos(a) * h.foot), [port, stbd] = side > 0 ? [T, C] : [C, T];
+    this.side = side; this.hold = T;
+    if (!this.ends) this.ends = [port.clone(), stbd.clone()]; else { this.ends[0].lerp(port, k); this.ends[1].lerp(stbd, k); }
+    const [A, B] = side > 0 ? this.ends : [this.ends[1], this.ends[0]], H = new THREE.Vector3(0, h.head[0], -h.head[1]), chord = _a.subVectors(B, A).setY(0), W = chord.length(); chord.normalize();
+    const n = new THREE.Vector3(side * chord.z, 0, -side * chord.x), rise = h.head[0] - h.tack[0], set = 0.12 + 0.88 * clamp(draw, 0, 1), full = CAMBER.symmetric * (1 - 0.45 * luff), shake = (luff * 0.06 + 0.004 + stall * 0.006) * this.flutter;
+    let o = 0;
+    for (let j = 0; j <= nv; j++) {
+      const v = j / nv, w = Math.pow(Math.max(0, 1 - Math.pow(v, 1.8)), 0.8) * set, fly = 0.15 * rise * Math.sin(Math.PI * Math.pow(v, 0.85)) * set * (1 - 0.4 * luff);
+      for (let i = 0; i <= nu; i++) {
+        const u = i / nu, f = 0.5 + (u - 0.5) * w, curl = luff * 0.16 * Math.max(0, 1 - u / 0.35) * Math.sin(Math.PI * Math.min(1, v + 0.15));      // the windward edge falls in first
+        const out = (full * 4 * u * (1 - u) * (w / set) - curl + shake * Math.sin(this.t * 9 - u * 8 + v * 5) * Math.sin(Math.PI * u)) * W * set + fly;
+        P[o++] = mix(A.x + (B.x - A.x) * f, H.x, v) + n.x * out;
+        P[o++] = mix(A.y + (B.y - A.y) * f, H.y, v) + 0.1 * W * 4 * u * (1 - u) * Math.pow(1 - v, 3);
+        P[o++] = mix(A.z + (B.z - A.z) * f, H.z, v) + n.z * out;
+      }
+    }
+    this.geometry.attributes.position.needsUpdate = true; this.geometry.computeVertexNormals();
+  }
+}
+
 export class Rig {
   constructor(model, spec, materials) {
     this.model = model; this.spec = spec;
@@ -184,13 +218,15 @@ export class Rig {
     const M = spec.main;
     this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: spec.mono ? 4 : 6 });
     this.group.add(this.main.mesh);
-    this.heads = spec.headsails.map((h) => { const s = new Sail(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 14, nv: 24 }); s.mesh.visible = false; this.group.add(s.mesh); return s; });
+    this.heads = spec.headsails.map((h) => { const s = h.pole ? new Kite(h) : new Sail(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 14, nv: 24 }); s.mesh.visible = false; this.group.add(s.mesh); return s; });
 
     // the stack of mainsail lying on the boom when reefed or lowered
     this.stack = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 4, 12).rotateX(Math.PI / 2), materials.canvas);
     this.stack.castShadow = true; this.stack.frustumCulled = false; this.group.add(this.stack);
     const rope = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0xb5483a, roughness: 0.9 });
     this.r = spec.mono ? 0.005 : 0.008; this.sheeting = sheetingOf(model.id, spec, LIKE);
+    // a symmetric spinnaker is sheeted to the quarter like the boat's other light sail, unless it has an entry of its own; the guy or tack lines are blue
+    const lead = spec.headsails.filter((h) => !h.pole && (isLight(h.kind) || h.kind === 'code0')).map((h) => this.sheeting[h.id]).filter(Boolean).at(-1); if (lead && !this.sheeting.symmetric) this.sheeting = { ...this.sheeting, symmetric: lead };
     this.mainSheet = [new Rope(rope, this.r, 2, this.group), new Rope(rope, this.r, 2, this.group)]; this.jibSheets = [new Rope(red, this.r, 14, this.group), new Rope(red, this.r, 14, this.group)];
     // the block the headsail's sheet turns in: it stands on the track and follows the car
     this.car = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.4, 8, 16).scale(1, 1, 0.8).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.5 })); this.car.scale.setScalar(spec.mono && spec.lwl < 9 ? 0.026 : 0.042); this.car.castShadow = true; this.group.add(this.car);
@@ -211,6 +247,18 @@ export class Rig {
       const t = h.kind === 'jib' && !spec.mono ? 0.9 : h.kind === 'genoa' && !spec.mono ? 1.75 : spec.mono ? (F.lead ?? 0.95) : beam * 1.12, s = h.kind === 'jib' && !spec.mono ? h.clew[1] - 0.25 : Math.max(spec.mono ? (F.leadAft ?? 1.9) : 2.2, h.clew[1] - (spec.mono ? 1 : 1.6));
       return deckAt(sd * t, s, h.clew[0] + (spec.mono ? 0.4 : 2.2), spec.hull.deck - 0.1);
     }));
+
+    const K = spec.headsails.find((h) => h.pole); this.kite = null;
+    if (K) {
+      const blue = new THREE.MeshStandardMaterial({ color: 0x2f5fa8, roughness: 0.9 }), P = K.pole, k = this.kite = { i: spec.headsails.indexOf(K), P, guys: [8, 3, 3].map((n) => new Rope(blue, this.r, n, this.group)) };
+      if (P.beam) k.bows = [-1, 1].map((sd) => deckAt(sd * P.beam, K.tack[1] - 0.45, K.tack[0] + 0.5, spec.hull.deck - 0.4));
+      else {
+        k.pole = new THREE.Mesh(new THREE.CapsuleGeometry(clamp(P.len * 0.009, 0.028, 0.055), 1, 4, 14), new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.35, metalness: 0.7 })); k.pole.castShadow = true; k.pole.frustumCulled = false; this.group.add(k.pole);
+        k.down = deckAt(0, P.s + P.len * 0.55, K.tack[0] - 0.2, spec.hull.deck - 0.2); k.lift = new THREE.Vector3(0, mix(K.tack[0], K.head[0], 0.4), -P.s - 0.3);
+        const s = F.shroud ? F.shroud[2] - 0.5 : M.neck[1] - 0.5, hd = spec.hull.deckHalf, half = hd.reduce((m, [x, t], i) => (i && x >= s && hd[i - 1][0] < s ? mix(hd[i - 1][1], t, (s - hd[i - 1][0]) / (x - hd[i - 1][0])) : m), hd[0][1]);
+        k.rail = [-1, 1].map((sd) => deckAt(sd * (half - 0.08), s, spec.hull.deck + 1.2, spec.hull.deck - 0.1).add(new THREE.Vector3(0, 0.12, 0)));       // the guy is hauled down to the rail at her widest, then runs aft
+      }
+    }
 
     this.tails = spec.headsails.map((h) => [-1, 1].map((sd) => { const W = this.sheeting[h.id]; return W?.car ? (sd < 0 && W.port ? W.port : (W.stbd || []).map(([t, y, s]) => [sd * t, y, s])).map(bv) : []; }));
 
@@ -297,8 +345,10 @@ export class Rig {
     const set = boat.unfurled > 0.03 ? c.headsail : -1;
     this.heads.forEach((s, i) => {
       s.mesh.visible = i === set;
-      if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: boat.shape?.jib.depth ?? 1, twist: boat.shape?.jib.twist ?? 0, wind: js.aws ?? aws });
+      if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: boat.shape?.jib.depth ?? 1, twist: boat.shape?.jib.twist ?? 0, wind: js.aws ?? aws, hold: s.h && boat.poleEnd(s.h) });
+      else if (s.ends) s.ends = null;
     });
+    this._pole(set, Math.abs(boat.poleSide) > 0.9);
     for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !(set >= 0 && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
     this.car.visible = this.drum.visible = false; this.fittings.set([], 0);
     const aft = (c.lead || 0) * (S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45), moved = { p: 0, s: 0 };
@@ -366,8 +416,18 @@ export class Rig {
     if (this.tiller) { const g = this.tiller.group, p = this.tiller.at; g.rotation.y = boat.rudder; g.position.set(-Math.sin(boat.rudder) * p.z, 0, p.z - Math.cos(boat.rudder) * p.z); }
   }
 
+  /** The spinnaker pole and the lines that hold it, or a catamaran's tack lines to her bows. */
+  _pole(set, held) {
+    const k = this.kite; if (!k) return; const on = set === k.i; if (k.pole) k.pole.visible = on; if (!on) { for (const g of k.guys) g.hide(); return; }
+    const s = this.heads[set], side = s.side, T = s.hold, win = side > 0 ? 0 : 1;                     // win: index of the windward side, 0 port
+    if (k.bows) { k.guys[0].set([T, k.bows[0]]); k.guys[1].set([T, k.bows[1]]); return; }
+    const foot = new THREE.Vector3(0, s.h.tack[0], -k.P.s), L = foot.distanceTo(T); k.pole.position.lerpVectors(foot, T, 0.5); k.pole.scale.set(1, L, 1); k.pole.quaternion.setFromUnitVectors(UP, _d.subVectors(T, foot).normalize());
+    if (held) k.guys[0].set([T, k.rail[win], this.leads[set][win], ...this.tails[set][win]]); else k.guys[0].hide();       // let go while it is gybed
+    k.guys[1].set([T, k.lift]); k.guys[2].set([T, k.down]);
+  }
+
   /** For tests/clearance.js: the ropes by name. */
-  ropes() { return { mainSheet: this.mainSheet, jibSheet: this.jibSheets }; }
+  ropes() { return { mainSheet: this.mainSheet, jibSheet: this.jibSheets, ...(this.kite && { guy: this.kite.guys }) }; }
 
   /** Cloth, window, number and logo on the sails (look: see drawCloth). */
   restyle(look) { this.main.restyle(look); for (const s of this.heads) s.restyle(look); }

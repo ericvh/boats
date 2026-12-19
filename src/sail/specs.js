@@ -16,6 +16,19 @@ const ft2 = 0.09290304;
 /** Offwind sails share this shape: kind picks the aerodynamic table in aero.js. */
 const sail = (id, name, kind, area, tack, head, clew, src) => ({ id, name, kind, area, tack, head, clew, src });
 
+/**
+ * A symmetric spinnaker for a boat, of the size ORC assumes when none is measured (VPP 2023, 5.2.3): luff 0.95 of the hypotenuse of
+ * hoist and pole, foot 1.8 poles, half width three quarters of that. All est. On a monohull the pole is as long as the foretriangle's
+ * base and hangs on the mast; a catamaran needs none, her two bows hold the corner out, so the mast-to-bow distance stands for it.
+ * pole: { len, s: the mast's front, max: how far round it goes, degrees } or { beam: each bow off the centreline, max }.
+ */
+export function symmetric(S) {
+  const jib = S.headsails[0], light = S.headsails.findLast((h) => ['code0', 'gennaker', 'spinnaker'].includes(h.kind)), head = light ? light.head : [jib.head[0] + 0.1, jib.head[1]], mast = S.main.neck[1] + 0.15;
+  const bow = S.mono ? mast + (jib.tack[1] - mast) : S.hull.wl.at(-1)[0], len = S.mono ? bow - mast : Math.hypot(bow - mast, S.hull.c), y = S.mono ? S.main.neck[0] + 0.1 : S.hull.deck + 1.1;
+  const area = 1.2 * len * 0.95 * Math.hypot(head[0] - S.hull.deck, len), foot = 1.55 * len;
+  return { ...sail('symmetric', 'Symmetric spinnaker', 'symmetric', +area.toFixed(area < 50 ? 1 : 0), [y, bow], head, [y + (S.mono ? 0 : 0.4), bow - foot], 'est'), foot, pole: S.mono ? { len, s: mast, max: 75 } : { beam: S.hull.c, max: 60 } };
+}
+
 export const SAILING = {
   aura51: {
     displacement: 18100,                                         // pub: builder; SAIL 39,904 lb
@@ -349,6 +362,10 @@ export const SAILING = {
     fit: { traveller: [0, 3.08, 6.35], track: 0.3, lead: 1.7, leadAft: 7.6, shroud: [1.9, 3.3, 10.5], roll: 2.1, below: [0.5, 1.6] },   // model
   },
 };
+
+// Every boat can fly one but the two built round a bowsprit and an asymmetric: the J/80 and the Melges 15 have no pole, nor anywhere to put it.
+// It comes last in the list, and the crew sets it only when asked (the polars leave it out).
+for (const [id, S] of Object.entries(SAILING)) if (id !== 'j80' && id !== 'melges15') S.headsails.push(symmetric(S));
 
 // The X54 shares the X5 Plus hull and mast. No sail areas were found for it, so it carries the X5 Plus sails.
 SAILING.xquisitex54 = {

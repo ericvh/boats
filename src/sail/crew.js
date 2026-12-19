@@ -1,7 +1,7 @@
 // What the person (or the crew, when asked) does with the boat's controls: pilot, tacks, sail changes.
 
 import { wrap, REEFS } from './boat.js';
-import { KINDS } from './aero.js';
+import { KINDS, bestPole } from './aero.js';
 import { TWS, TWA, POLARS } from './polars.js';
 import { LIKE } from './specs.js';
 
@@ -52,8 +52,10 @@ export class Crew {
   }
   sheet(which, d) { const b = this.boat, c = b.c, J = b.spec.headsails[c.headsail]; c.autoTrim = false; c[which] = which === 'mainSheet' ? clamp(c.mainSheet + d, 0, b.spec.main.boomMax) : clamp(c.jibSheet + d, J ? KINDS[J.kind].min : 8, 95); }
   flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); for (const k of ['outhaul', 'backstay', 'cunningham']) c[k] = clamp(c[k] - d / 0.38, 0, 1); }
-  /** Pull on or ease one sail control: outhaul, backstay, cunningham, vang (0..1), car (degrees), lead (-1 aft .. 1 forward). */
-  tune(k, d) { const b = this.boat, c = b.c; c.autoTrim = false; c[k] = k === 'car' ? clamp(c.car + d, 0, b.carMax) : clamp(c[k] + d, k === 'lead' ? -1 : 0, 1); }
+  /** The symmetric spinnaker, when it is the sail that is set. */
+  get kite() { const h = this.boat.spec.headsails[this.boat.c.headsail]; return h?.pole ? h : null; }
+  /** Pull on or ease one sail control: outhaul, backstay, cunningham, vang, poleUp (0..1), car, pole (degrees), lead (-1 aft .. 1 forward). */
+  tune(k, d) { const b = this.boat, c = b.c; c.autoTrim = false; c[k] = k === 'pole' ? clamp(c.pole + d, 5, this.kite?.pole.max ?? 75) : k === 'car' ? clamp(c.car + d, 0, b.carMax) : clamp(c[k] + d, k === 'lead' ? -1 : 0, 1); }
   reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
   set(i) { this.autoSail = false; this.want = i; }
   get hasBoards() { return !!this.boat.spec.keel.draftUp; }
@@ -89,8 +91,13 @@ export class Crew {
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
     if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
     if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [b.spec.mono ? 'Heeling hard. Ease the main or reef.' : 'Windward hull is light. Ease the main and reef.', 2];
+    const K = this.kite;
+    if (K && set && Math.abs(o.awa) < 65) return ['Too close to the wind for the spinnaker. Bear away.', 1];
+    if (K && set && this.aws > KINDS[K.kind].strong) return ['Too much wind for the spinnaker. Take it down.', 2];
     if (this.hasBoards && a < 80 && Math.max(...b.boards) < 0.35 && Math.abs(o.leeway) > 6 && !motoring) return [b.spec.mono ? 'Slipping sideways. Lower the keel.' : 'Slipping sideways. Lower a daggerboard.', 1];
     if (!c.autoTrim) {
+      const off = K && set ? b.pole - bestPole(Math.abs(o.awa), K.pole.max) : 0, it = b.spec.mono ? 'pole' : 'tack';
+      if (Math.abs(off) > 15) return [off > 0 ? `The ${it} is too far aft. Ease the guy.` : `The ${it} is too far forward. Pull the guy.`, 1];
       if (m.luff > 0.35 && b.hoisted > 0.5) return ['Mainsail is luffing. Sheet in or bear away.', 1];
       if (set && j.luff > 0.35) return ['Headsail is luffing. Sheet in or bear away.', 1];
       if (m.stall > 0.35 && a < 120 && b.hoisted > 0.5) return ['Mainsail is stalled. Ease the sheet.', 1];

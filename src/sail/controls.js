@@ -3,6 +3,7 @@
 
 import { REEFS, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
+import { bestPole } from './aero.js';
 import { goVR } from '../xrui.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
@@ -39,6 +40,10 @@ export function rows(page, app) {
       { label: 'Crew', items: [{ text: 'Crew trims', on: c.autoTrim, act: go(() => { c.autoTrim = true; }) }, { text: 'I trim', on: !c.autoTrim, act: go(() => { c.autoTrim = false; crew.autoSail = false; }) }] },
       { label: `Main ${Math.round(Math.abs(b.boom))}°`, items: [{ text: 'Sheet in', act: sheet('mainSheet', -3) }, { text: 'Ease', act: sheet('mainSheet', 3) }, { text: 'Flatter', act: go(() => crew.flat(-0.08)) }, { text: 'Fuller', act: go(() => crew.flat(0.08)) }] },
       { label: `Headsail ${Math.round(Math.abs(b.jib))}°`, items: [{ text: 'Sheet in', act: sheet('jibSheet', -2) }, { text: 'Ease', act: sheet('jibSheet', 2) }] },
+      ...(crew.kite ? [
+        { label: `${S.mono ? 'Pole' : 'Tack, out to the windward bow'}: ${Math.round(b.pole)}°. Square to the wind: ${Math.round(bestPole(Math.abs(o.awa), crew.kite.pole.max))}°`, items: [['Forward', -10], ['Forward a little', -2], ['Aft a little', 2], ['Aft', 10]].map(([text, d]) => ({ text, act: go(() => crew.tune('pole', d)) })) },
+        { label: `${S.mono ? 'Pole end' : 'Tack'} ${near(c.poleUp, 0.5, 0.04) ? 'level with the clew' : c.poleUp > 0.5 ? 'high: the luff opens' : 'low: the luff closes'}`, items: [['Lower', -0.1], ['Level', null], ['Raise', 0.1]].map(([text, d]) => ({ text, on: d == null && near(c.poleUp, 0.5, 0.04), act: go(() => crew.tune('poleUp', d ?? 0.5 - c.poleUp)) })) },
+      ] : []),
       { label: 'Mainsail', items: [{ text: c.mainUp ? 'Lower' : 'Hoist', act: go(() => { c.mainUp = c.mainUp ? 0 : 1; }) }, ...REEFS.map((_, i) => ({ text: i ? `Reef ${i}` : 'Full', on: c.reef === i, act: go(() => crew.reef(i)) }))] },
       { label: 'Headsail', items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => { crew.autoSail = true; }) }, { text: 'None', on: crew.want < 0, act: go(() => crew.set(-1)) }] },
       { items: S.headsails.map((h, i) => ({ text: `${h.name} ${Math.round(h.area)} m²`, on: crew.want === i, act: go(() => crew.set(i)) })) },
