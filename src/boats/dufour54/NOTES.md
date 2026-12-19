@@ -167,5 +167,16 @@ differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its lon
 - The saloon is 1 m longer: settee 2.3 m (2.4 on the plan), galley 1.8 m (2.1), second head 1.35 m (1.4), sofa 1.9 m.
 - The aft cabins reach s 1.75 (1.56 on the plan). There the hull is shallower than the aft sole, so the cabins' walls and
   sole stop at the hull under the berths.
-- Doubts: on the plan the heads stand beside the stairs, outboard of a passage to the aft cabins; here they are forward of
-  the cabin doors, so the second head, settee and galley still sit 0.9 to 1.2 m further forward than drawn.
+
+## Head and port room beside the stairs (Dec 2026)
+- Off D54-Classic-Master-scaled.png (137 px/m; s 0 at y 2356) and photo 01: an open portal from the saloon either side of the
+  stairs into a small lobby, the aft cabin's door at its after end, and outboard of it the second head (starboard, s 4.34-5.6)
+  and the port room (s 4.34-6.25), inboard wall at |t| 1.16. `LOBBY` in lines.js; interior.js and furnish.js build it.
+  The aft cabins now reach in to |t| 0.48, so their berths are wider. The chart cabinet stands against the port room.
+- Settee s 5.62-8.03 and peninsula s 8.05-8.65, both as drawn (within 10 cm).
+- Doubts:
+  - The aft cabins' doors are at s 4.92, about 0.4 m forward of the plan: the cockpit sole is overhead aft of s 4.3. In
+    Exterior-04 the real cockpit's benches turn inboard beside the companionway, which gives the headroom there; not modelled.
+  - The main bulkhead is at s 11.05 against about 9.5 on the plan, so the galley and the port cabinet are longer than drawn.
+  - The settee's after return stops at t 0.85 (0.55 on the plan) to leave the way into the lobby clear.
+  - Only one window opens through the settee's lining: the hull window starts at s 7.2.
