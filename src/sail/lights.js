@@ -5,6 +5,7 @@
 // the sternlight over the 135 degrees astern, the steaming light over the 225 degrees ahead.
 
 import * as THREE from 'three';
+import { Kit } from '../kit.js';
 import { ISLANDS, groundAt } from './chart.js';
 import { LAMPS } from './sea.js';
 
@@ -114,6 +115,7 @@ export class Lighting {
     const on = this.navOn ? dusk * (1 - 0.6 * day) : 0, low = N.on[0]; this.glow.forEach((l, i) => { const a = [N.at.port, N.at.star, N.at.stern][i]; set(l, [a[0] + (i < 2 ? Math.sign(a[0]) * 0.16 : 0), a[1] + 0.12, a[2] + (i < 2 ? -0.1 : 0.2)], on * low * 1.1); });
     this.spot.visible = this.flood; if (this.flood) { const M = N.at.steam; this.spot.intensity = 60; this.spot.position.set(0, M[1] * 0.92, M[2] - 0.25).applyMatrix4(g.matrixWorld); this.spot.target.position.set(0, 0, M[2] - 4.4).applyMatrix4(g.matrixWorld); this.spot.target.updateMatrixWorld(); }
     const lamp = app.materials.lamp; lamp.emissiveIntensity = cabin ? 1.2 + day : day > 0.5 ? 2.2 * day : 0.02;
+    const B = Kit.blind; B.emissive.setHex(0xffb066); B.emissiveIntensity = cabin ? 0.3 * dusk : 0;   // the windows of a boat that is shut up, lit from within
     const dl = app.model.daylight; if (dl) dl.emissiveIntensity = 0.75 * Math.min(1, day);   // windows seen from below, where a boat draws the daylight in them
 
     // things drawn without light of their own have to be dimmed by hand

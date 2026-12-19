@@ -43,7 +43,7 @@ export function buildExterior(K, M, V = {}) {
     const rail = (pts, y) => pts.map(([t, s]) => [t, typeof y === 'function' ? y(s) : y, s]);
     const out = { face: [0, 0, -1] }; // mid-point of these ribbons is the windscreen, facing forward
     K.band(rail(foot, (s) => sheer(s) - 0.03), rail(foot, Y.sill), M.gel2, out);
-    K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out);
+    K.window(() => K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out));
     K.band(rail(head, Y.winTop), rail(head, Y.ceil), M.gel2, out);
     foot.forEach(([t, s], i) => {
       const [ht, hs] = head[i];
@@ -59,7 +59,7 @@ export function buildExterior(K, M, V = {}) {
     K.prism(mirror(ROOF), Y.ceil, Y.roof, M.gel, { walk: true, holes: SKYLIGHTS });
     for (const sk of SKYLIGHTS) {
       const [a, b] = [sk[0][0], sk[1][0]];
-      K.quad([[a, Y.roof - 0.02, 7.62], [b, Y.roof - 0.02, 7.62], [b, Y.roof - 0.02, 9.35], [a, Y.roof - 0.02, 9.35]], M.glass);
+      K.window(() => K.quad([[a, Y.roof - 0.02, 7.62], [b, Y.roof - 0.02, 7.62], [b, Y.roof - 0.02, 9.35], [a, Y.roof - 0.02, 9.35]], M.glass));
       for (const s of [8.2, 8.78]) K.box(a, b, s - 0.008, s + 0.008, Y.roof - 0.035, Y.roof - 0.015, M.alu);
     }
 
@@ -76,7 +76,7 @@ export function buildExterior(K, M, V = {}) {
         [[pane[0], bar], [pane[1], bar], [pane[1], lintel], [pane[0], lintel]],
       ],
     });
-    K.quad([[pane[0], bar, 5.78], [pane[1], bar, 5.78], [pane[1], lintel, 5.78], [pane[0], lintel, 5.78]], M.glass);
+    K.window(() => K.quad([[pane[0], bar, 5.78], [pane[1], bar, 5.78], [pane[1], lintel, 5.78], [pane[0], lintel, 5.78]], M.glass));
     K.box(pane[0] - 0.04, pane[0], 5.74, 5.82, bar, lintel, M.black);       // black frame: pane, mullion, jambs, head and sill
     K.box(pane[1], HATCH[0], 5.74, 5.82, bar, lintel, M.black);
     K.box(d0, d0 + 0.03, 5.74, 5.82, Y.sole, bar, M.black);
@@ -84,12 +84,12 @@ export function buildExterior(K, M, V = {}) {
     K.box(pane[0] - 0.04, d1 + 0.39, 5.56, 5.82, lintel, lintel + 0.05, M.black);
     K.box(d0, d1 + 0.39, 5.56, 5.79, Y.sole, Y.sole + 0.012, M.black);
     // the three sliding panels, pushed right back into their pocket behind the helm stairs
-    for (const s of [5.6, 5.65, 5.7]) {
+    K.ajar(() => { for (const s of [5.6, 5.65, 5.7]) {
       const a = d1 + 0.03, b = d1 + 0.39, y0 = Y.sole + 0.012;
       K.quad([[a, y0, s], [b, y0, s], [b, lintel, s], [a, lintel, s]], M.hullGlass);
       K.box(a - 0.02, a + 0.02, s - 0.015, s + 0.015, y0, lintel, M.black);
-    }
-    K.rod([d1 + 0.02, Y.sole + 0.85, 5.57], [d1 + 0.02, Y.sole + 1.25, 5.57], 0.012, M.steel);
+    } K.rod([d1 + 0.02, Y.sole + 0.85, 5.57], [d1 + 0.02, Y.sole + 1.25, 5.57], 0.012, M.steel); });
+    K.shut(() => { K.leaves(5.78, d0, d1, Y.sole + 0.012, lintel, 3, M.black); K.leaves(5.78, HATCH[0], d0, bar, lintel, 2, M.black); }, [(d0 + d1) / 2, Y.sole, 5.78]);
 
     // solar panels (flush) on the coachroof
     const sp = V.fly ? 7.0 : 6.3;                                          // (a flybridge covers the after end of the roof)
@@ -263,7 +263,7 @@ export function buildExterior(K, M, V = {}) {
       const path = [[y + sill, f], [sheer(s0) - 0.17, f], [sheer(s0 + 0.16) + 0.022, s0 + 0.16], [sheer(s1) + 0.022, s1 + 0.03]];   // [y, s] up and over
       for (let i = 0; i < 3; i++) {
         const [ya, sa] = path[i], [yb, sb] = path[i + 1];
-        K.quad([[a, ya, sa], [b, ya, sa], [b, yb, sb], [a, yb, sb]], M.hullGlass);
+        K.window(() => K.quad([[a, ya, sa], [b, ya, sa], [b, yb, sb], [a, yb, sb]], M.hullGlass));
         K.rod([a, yb, sb], [b, yb, sb], 0.009, M.black);
         for (const t of [a, b]) K.rod([t, ya, sa], [t, yb, sb], 0.011, M.black);
       }

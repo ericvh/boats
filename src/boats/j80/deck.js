@@ -57,16 +57,20 @@ export function buildDeck(K, M, C) {
   K.sheet(S.trunkFwd, [[-h, deckY(S.trunkFwd, h) - 0.01], [h, deckY(S.trunkFwd, h) - 0.01], ...arch(S.trunkFwd).reverse()], M.gel2);
   // aft end of the trunk, cockpit sole up, with the companionway opening
   const hf = trunkHalf(f);
-  K.sheet(f, [[-cockHalf(f), Y.cockpit], [-hw, Y.cockpit + 0.32], [-hw, roofY(f, hw)], [-hf, roofY(f, hf)], [-hf, deckY(f, hf)], [-cockHalf(f), deckY(f, cockHalf(f))]], M.gel2);
-  K.sheet(f, [[cockHalf(f), Y.cockpit], [cockHalf(f), deckY(f, cockHalf(f))], [hf, deckY(f, hf)], [hf, roofY(f, hf)], [hw, roofY(f, hw)], [hw, Y.cockpit + 0.32]], M.gel2);
+  K.sheet(f, [[-cockHalf(f), Y.cockpit], [-hw, Y.cockpit], [-hw, roofY(f, hw)], [-hf, roofY(f, hf)], [-hf, deckY(f, hf)], [-cockHalf(f), deckY(f, cockHalf(f))]], M.gel2);
+  K.sheet(f, [[cockHalf(f), Y.cockpit], [cockHalf(f), deckY(f, cockHalf(f))], [hf, deckY(f, hf)], [hf, roofY(f, hf)], [hw, roofY(f, hw)], [hw, Y.cockpit]], M.gel2);
   K.sheet(f, [[-hw, Y.cockpit], [hw, Y.cockpit], [hw, Y.cockpit + 0.32], [-hw, Y.cockpit + 0.32]], M.gel2);   // the sill
   K.box(-hw, hw, f - 0.01, f + 0.02, Y.cockpit + 0.32, Y.cockpit + 0.34, C.trim, walk);
   // companionway slides, and the moulded GRP sea hood slid forward, captive under two stainless cover plates
   const hy = roofY(S.hatch, hw), hz = roofY(S.hatch, 0);
   for (const sd of [-1, 1]) K.box(sd * hw, sd * (hw + 0.04), f, S.hatch + 0.55, hy - 0.005, hz + 0.035, M.gel);
-  K.box(-hw - 0.01, hw + 0.01, S.hatch - 0.05, S.hatch + 0.55, hz + 0.035, hz + 0.06, M.gel);
-  K.box(-hw + 0.04, hw - 0.04, S.hatch - 0.06, S.hatch - 0.05, hz + 0.01, hz + 0.058, M.gel);      // its handhold lip
-  for (const sd of [-1, 1]) K.box(sd * (hw - 0.025), sd * (hw + 0.045), S.hatch - 0.08, S.hatch + 0.58, hz + 0.06, hz + 0.064, M.steel);
+  const hood = (d) => {
+  K.box(-hw - 0.01, hw + 0.01, S.hatch - 0.05 + d, S.hatch + 0.55 + d, hz + 0.035, hz + 0.06, M.gel);
+  K.box(-hw + 0.04, hw - 0.04, S.hatch - 0.06 + d, S.hatch - 0.05 + d, hz + 0.01, hz + 0.058, M.gel);      // its handhold lip
+  for (const sd of [-1, 1]) K.box(sd * (hw - 0.025), sd * (hw + 0.045), S.hatch - 0.08 + d, S.hatch + 0.58 + d, hz + 0.06, hz + 0.064, M.steel);
+  };
+  K.ajar(() => hood(0));
+  K.shut(() => { hood(f - S.hatch); K.box(-hw, hw, f - 0.006, f + 0.008, Y.cockpit + 0.34, hz + 0.04, M.gel); }, [0, Y.cockpit, f]);   // drawn aft, and the drop board in
   // channels for the one-piece drop board either side of the opening
   for (const sd of [-1, 1]) K.box(sd * (hw - 0.012), sd * (hw + 0.012), f - 0.012, f + 0.012, Y.cockpit + 0.32, roofY(f, hw), C.trim);
   // the inside faces of the opening

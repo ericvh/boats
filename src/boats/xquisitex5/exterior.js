@@ -80,7 +80,7 @@ function coachroof(K, M, F, X, V) {
     stripWall(K, s0, 12, (s) => sheer(s) - 0.03, yEdge, [{ a: GLASS[0], b: GLASS[1], lo: winLo, hi: winHi }], side(0), M.gel, [sd, 0, 0]);
     const k = (s) => smooth(6.5, 7.4, s) * (1 - smooth(10.6, 11.3, s)), on = (s, f) => { const s2 = s + LEAN * k(s) * (0.5 - f); return [s2, lerp(winLo(s2), winHi(s2), f)]; };
     const pane = (a, b, mat) => skin(K, range(a, b, 0.22), [-0.04, 0.5, 1.04], (s, f) => side(-0.015)(...on(s, f)), mat, [sd, 0, 0]);
-    pane(GLASS[0], SPLIT, M.glass); pane(SPLIT, GLASS[1], M.darkGlass);
+    K.window(() => pane(GLASS[0], SPLIT, M.glass)); pane(SPLIT, GLASS[1], M.darkGlass);
     for (const s of [...POSTS, SPLIT]) X.tube([0, 0.5, 1].map((f) => side(-0.004)(...on(s, f))), s === SPLIT ? 0.02 : 0.016, s === SPLIT ? M.black : M.steel, { seg: 6 });
     const rim = range(GLASS[0] + 0.06, GLASS[1] - 0.1, 0.25); for (const h of [winLo, winHi]) X.tube(rim.map((s) => side(-0.006)(s, h(s))), 0.009, 'black', { seg: 5 });     // seal round the glass
     // arms carrying the roof edge forward beside the lounge
@@ -107,7 +107,7 @@ function coachroof(K, M, F, X, V) {
   skin(K, ss, FS, onRoof(0), M.gel, [0, 1, 0], { ...roofCells(ss, { helm: true }), walk: true });
   for (const [f0, f1, a, b] of HATCHES) {
     const g = (f, s, d) => { const [t, y] = onRoof(d)(s, f); return [t, y, s]; };
-    K.quad([g(f0, a, 0.012), g(f1, a, 0.012), g(f1, b, 0.012), g(f0, b, 0.012)], M.glass);
+    K.window(() => K.quad([g(f0, a, 0.012), g(f1, a, 0.012), g(f1, b, 0.012), g(f0, b, 0.012)], M.glass));
     const loop = [[f0, a], [f1, a], [f1, b], [f0, b], [f0, a]];
     K.band(loop.map(([f, s]) => onRoof(0.012)(s, f)), loop.map(([f, s]) => onCeil(s, f)), M.gel2);
     X.tube(loop.slice(0, 4).map(([f, s]) => onRoof(0.012)(s, f)), 0.02, F.hatchRim, { seg: 6, closed: true });
@@ -119,7 +119,7 @@ function coachroof(K, M, F, X, V) {
   const front = (d) => (t, y) => [t, y, sFront(t) + d], ts = range(-1.74, 1.74, 0.174);
   const top = (t) => roofY(t, 10.15) - 0.01;
   panel(K, rectOutline(ts, 2.05, top), PANES, front(0), M.gel, [0, 0, -1]);
-  for (const p of PANES) panel(K, p, [], front(-0.01), M.glass, [0, 0, -1]);
+  for (const p of PANES) K.window(() => panel(K, p, [], front(-0.01), M.glass, [0, 0, -1]));
   const rs = FS.filter((f) => Math.abs(f) < 0.8);
   K.band(rs.map((f) => onRoof(0)(10.2, f)), rs.map((f) => onRoof(-0.09)(10.2, f)), M.gel, { face: [0, 0, -1] });
   X.soft([[-0.2, 10.12], [0.2, 10.12], [0.15, 10.32], [-0.15, 10.32]], Y.lounge, 3.0, M.gel, 0.03);
@@ -135,14 +135,15 @@ function coachroof(K, M, F, X, V) {
   const bar = (t0, t1, y0, y1) => K.box(t0, t1, 5.84, 5.9, y0, y1, M.black);
   for (const t of [-0.88, DOOR[0], DOOR[1]]) bar(t - 0.03, t + 0.03, t < DOOR[0] ? 2.13 : Y.sole, DOORTOP);
   bar(-0.88, DOOR[1], DOORTOP - 0.03, DOORTOP + 0.03); bar(-0.88, DOOR[0], 2.1, 2.15); bar(-0.42, -0.36, 2.13, DOORTOP);
-  K.quad([[-0.88, 2.13, 5.865], [DOOR[0], 2.13, 5.865], [DOOR[0], DOORTOP, 5.865], [-0.88, DOORTOP, 5.865]], M.glass);
+  K.window(() => K.quad([[-0.88, 2.13, 5.865], [DOOR[0], 2.13, 5.865], [DOOR[0], DOORTOP, 5.865], [-0.88, DOORTOP, 5.865]], M.glass));
   // the door's two leaves slid back to starboard, dark glass in black frames, with their track and sill
-  for (const [s, t0] of [[5.825, 1.39], [5.79, 1.365]]) {
+  K.shut(() => K.leaves(5.85, DOOR[0], DOOR[1], Y.sole + 0.014, DOORTOP, 2, M.black), [(DOOR[0] + DOOR[1]) / 2, Y.sole, 5.87]);
+  K.ajar(() => { for (const [s, t0] of [[5.825, 1.39], [5.79, 1.365]]) {
     const L = X.frame([t0, Y.sole + 0.02, s], [0, 0, 1]), w = 0.62, h = DOORTOP - Y.sole - 0.05;
     for (const [x0, x1, y0, y1] of [[0, 0.045, 0, h], [w - 0.045, w, 0, h], [0.045, w - 0.045, 0, 0.07], [0.045, w - 0.045, h - 0.05, h]]) L.box(x0, x1, y0, y1, -0.014, 0.014, 'black');
     L.quad(0.045, w - 0.045, 0.07, h - 0.05, 0, M.darkGlass);
     if (t0 < 1.38) { L.disc(0.023, 0.95, 0.014, 0.02, 0.016, M.steel, { sy: 2.6, seg: 14 }); L.box(0.014, 0.032, 0.92, 0.98, 0.018, 0.026, 'mid', 0.003); }
-  }
+  } });
   for (const s of [5.79, 5.825]) K.box(DOOR[0], 2.0, s - 0.018, s + 0.018, DOORTOP - 0.02, DOORTOP + 0.02, M.black);
   K.box(DOOR[0] + 0.03, DOOR[1] - 0.03, 5.83, 5.91, Y.sole, Y.sole + 0.014, M.alu, { walk: true });
 }

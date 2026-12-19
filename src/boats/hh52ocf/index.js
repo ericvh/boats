@@ -1,7 +1,7 @@
 // HH Catamarans HH52-OCF - assembles the model and lists the places to visit.
 
 import { Kit } from '../../kit.js';
-import { SPEC, C, wl } from './lines.js';
+import { SPEC, Y, C, wl } from './lines.js';
 import { finishes } from './finishes.js';
 import { buildHulls } from './hull.js';
 import { buildDeckhouse } from './deckhouse.js';
@@ -36,13 +36,15 @@ const dry = [-1, 1].map((sd) => {
   return [...ss.map((s) => [sd * (C(s) - wl(s) + 0.02), s]), ...ss.slice().reverse().map((s) => [sd * (C(s) + wl(s) - 0.02), s])];
 });
 
+const HELM = [0, 6.82, 2.9];   // steered from inside: what is this near is seen from there
+
 export function build(shared) {
   const K = outfit(new Kit()), M = finishes(shared);
-  buildHulls(K, M);
+  K.window(() => buildHulls(K, M));
   buildDeckhouse(K, M);
   buildRig(K, M);
-  K.below(() => buildSaloon(K, M));
-  K.below(() => buildCabins(K, M));
+  K.below(() => buildSaloon(K, M), Y.sole, HELM);
+  K.below(() => buildCabins(K, M), Y.sole, HELM);
   const out = K.build();
   out.group.name = 'hh52ocf';
   return { ...out, places: PLACES, spec: SPEC, dry };

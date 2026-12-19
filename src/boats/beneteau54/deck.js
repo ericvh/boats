@@ -114,7 +114,7 @@ export function buildDeck(K, M, C, L) {
     for (const [a, b] of wins) {
       const win = sideS(a, b);
       out(win, deck, winLo); out(win, winHi, edgeY); inn(win, under, winLo); inn(win, winHi, inTop);
-      K.band(win.map((s) => [sd * (L.half(s) - 0.02), winLo(s), s]), win.map((s) => [sd * (L.half(s) - 0.02), winHi(s), s]), M.glass, { face: [sd, 0, 0] });
+      K.window(() => K.band(win.map((s) => [sd * (L.half(s) - 0.02), winLo(s), s]), win.map((s) => [sd * (L.half(s) - 0.02), winHi(s), s]), M.glass, { face: [sd, 0, 0] }));
       K.band(win.map((s) => [sd * L.hI(s), winLo(s), s]), win.map((s) => [sd * L.half(s), winLo(s), s]), M.liner, { face: [0, 1, 0] });
       K.band(win.map((s) => [sd * L.hI(s), winHi(s), s]), win.map((s) => [sd * L.half(s), winHi(s), s]), M.liner, { face: [0, -1, 0] });
       for (const [q, d] of [[a, 1], [b, -1]]) K.quad([[sd * L.hI(q), winLo(q), q], [sd * L.half(q), winLo(q), q], [sd * L.half(q), winHi(q), q], [sd * L.hI(q), winHi(q), q]], M.liner, { face: [0, 0, -d] });
@@ -139,7 +139,9 @@ export function buildDeck(K, M, C, L) {
   }
   // sliding hatch, pushed forward; dark acrylic
   for (const sd of [-1, 1]) K.box(sd * (hh + 0.02), sd * (hh + 0.06), h0 - 0.05, h0 + L.hatchLen, L.roofY(h0, hh), L.roofY(h0, hh) + 0.06, M.gel);
-  K.box(-hh - 0.02, hh + 0.02, h0 + 0.02, h0 + L.hatchLen, L.roofY(h0, 0) + 0.04, L.roofY(h0, 0) + 0.065, M.darkGlass);
+  const slide = (s0, s1) => K.box(-hh - 0.02, hh + 0.02, s0, s1, L.roofY(h0, 0) + 0.04, L.roofY(h0, 0) + 0.065, M.darkGlass);
+  K.ajar(() => slide(h0 + 0.02, h0 + L.hatchLen));
+  K.shut(() => { slide(TR0 - 0.03, h0 + 0.04); K.leaves(TR0 + 0.012, -hh, hh, CP, L.roofY(h0, 0) + 0.04, 1, P.black, 0.03); }, [0, CP, TR0]);   // drawn aft, and the drop boards in
   // framed hatches over the saloon
   for (const [s0, s1, t0, t1] of L.roofHatches) { const tm = (t0 + t1) / 2, sm = (s0 + s1) / 2; hatch(K, P, [tm, L.roofY(sm, Math.max(Math.abs(t0), Math.abs(t1))), sm], t1 - t0, s1 - s0); }
   // sun pads on the roof between the hatches (CRUISING WORLD: four)

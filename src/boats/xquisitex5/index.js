@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { Kit } from '../../kit.js';
-import { SPEC, C, wl } from './lines.js';
+import { SPEC, Y, C, wl } from './lines.js';
 import { paint } from './finishes.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
@@ -54,9 +54,9 @@ function keepSeaOut(out) {
 
 export function build(shared) {
   const K = new Kit(), { M, F } = paint(shared);
-  buildHulls(K, M, F);
+  K.window(() => buildHulls(K, M, F));
   buildExterior(K, M, F);
-  K.below(() => buildInterior(K, M, F));
+  K.below(() => buildInterior(K, M, F), Y.sole);
   const out = K.build();
   keepSeaOut(out);
   out.group.name = 'xquisitex5';

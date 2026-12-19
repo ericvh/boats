@@ -1,7 +1,7 @@
 // Balance 464 - assembles the model and lists the places to visit.
 
 import { Kit } from '../../kit.js';
-import { SPEC, C, S, wl, keepInside, cornered } from './lines.js';
+import { SPEC, Y, C, S, wl, keepInside, cornered } from './lines.js';
 import { finishes } from './finishes.js';
 import { buildHulls, range } from './hull.js';
 import { buildExterior } from './exterior.js';
@@ -35,13 +35,13 @@ const dry = [-1, 1].map((sd) => {
 
 export function build(M) {
   const K = new Kit(), X = finishes(M), L = X.shared; // L: the common materials, a few swapped for this boat's
-  buildHulls(K, L, X);
+  K.window(() => buildHulls(K, L, X));
   buildExterior(K, L, X);
   // Nothing inside may show through the hull sides: stray corners are pulled in behind the lining.
   const { add, sheet } = K;
   K.add = (g, mat, o) => add.call(K, keepInside(g), mat, o);
   K.sheet = (s, pts, mat, o) => sheet.call(K, s, cornered(s, pts), mat, o);
-  K.below(() => buildInterior(K, L, X));
+  K.below(() => buildInterior(K, L, X), Y.sole);
   Object.assign(K, { add, sheet });
   const out = K.build();
   out.group.name = 'balance464';

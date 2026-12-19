@@ -1,7 +1,7 @@
 // Fountaine Pajot Aura 51 - assembles the model and lists the places to visit.
 
 import { Kit } from '../../kit.js';
-import { SPEC } from './lines.js';
+import { SPEC, Y } from './lines.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
 import { buildInterior } from './interior.js';
@@ -31,9 +31,9 @@ export function buildAura51(M, V = {}) {
   const K = new Kit();
   const F = auraFinishes(M);   // colours measured from photographs of the real boat
   paints(K, F.atlas);
-  buildHulls(K, F);
+  K.window(() => buildHulls(K, F));
   buildExterior(K, F, V);
-  K.below(() => buildInterior(K, F));
+  K.below(() => buildInterior(K, F), Y.sole);
   const out = K.build();
   out.group.name = V.id || 'aura51';
   return { ...out, places: V.places || PLACES, spec: { ...SPEC, short: 'Aura 51', ...V.spec } };

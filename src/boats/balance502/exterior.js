@@ -74,7 +74,7 @@ function roof(K, M, X) {
   const rim = (d, r) => round(rect(R.t0 - d, R.t1 + d, R.s0 - d, R.s1 + d), r);
   tilt(slab(K, 'ts', rim(0.06, 0.08), ym - 0.02, ym + 0.02, M.gel, { holes: [rim(0.01, 0.05)], bevel: 0.008, steps: 1 }));
   tilt(slab(K, 'ts', rim(0.035, 0.07), ym + 0.018, ym + 0.046, M.black, { holes: [rim(-0.01, 0.04)], bevel: 0.006, steps: 1 }));
-  tilt(slab(K, 'ts', rim(-0.005, 0.045), ym + 0.03, ym + 0.04, M.glass));
+  K.window(() => tilt(slab(K, 'ts', rim(-0.005, 0.045), ym + 0.03, ym + 0.04, M.glass)));
   for (const t of [-0.38, 0.38]) tilt(K.rod([t, ym - 0.004, R.s1 - 0.09], [t, ym + 0.05, R.s1 - 0.09], 0.026, M.black, { seg: 10 }));
 
   // solar: four recessed panels to port, one abaft the helm, each in a narrow white surround (aerial photos)
@@ -116,7 +116,7 @@ function cabin(K, M, X) {
   const foot = mirror(GLASS_FOOT), head = mirror(GLASS_HEAD), out = { face: [0, 0, -1] };
   const rail = (pts, y) => pts.map(([t, s]) => [t, typeof y === 'function' ? y(t, s) : y, s]);
   K.band(rail(foot, Y.fore - 0.03), rail(foot, Y.sill), M.gel2, out);
-  K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out);
+  K.window(() => K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out));
   K.band(rail(head, Y.winTop), rail(head, (t, s) => roofLow(t, s) + 0.02), M.gel2, out);
   // white pillars, inside only: from outside the windows read as one dark band with fine joints (launch photo)
   const nrm = foot.map((p, i) => { const a = foot[Math.max(0, i - 1)], b = foot[Math.min(foot.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }); // outward, in plan
@@ -163,13 +163,14 @@ function cabin(K, M, X) {
   fr.slice(0, -1).forEach((p, i) => { const q = fr[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), e = 0.02 / l, x = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; bar(x(-e), x(1 + e), 0.052, 0.075, BH); });
   K.box(-0.62, 0.42, BH - 0.06, BH + 0.1, Y.sole, Y.sole + 0.012, M.black);       // sill, with the steel tracks of the three panels
   for (const s of [BH - 0.03, BH + 0.015, BH + 0.06]) K.box(-0.6, 0.4, s - 0.005, s + 0.005, Y.sole + 0.012, Y.sole + 0.017, M.steel);
-  for (const [k, s] of [BH + 0.055, BH + 0.1].entries()) {                        // sliding panels, parked to port
+  K.shut(() => { K.leaves(BH, -0.62, 0.42, Y.sole + 0.012, yT, 1, M.black); K.leaves(BH, -1.22, -0.62, 1.93, yT, 1, M.black); K.leaves(BH, 0.42, 1.47, 1.93, yT, 2, M.black); }, [-0.1, Y.sole, BH]);
+  K.ajar(() => { for (const [k, s] of [BH + 0.055, BH + 0.1].entries()) {                        // sliding panels, parked to port
     const a = -1.19 + 0.02 * k, b = -0.655 + 0.02 * k, c = [[a, 1.965], [b, 1.965], [b, yT - 0.035], [a, yT - 0.035]];
     K.quad(c.map(([t, y]) => [t, y, s]), M.glass); c.forEach((p, i) => { const q = c[(i + 1) % 4]; bar(p, q, 0.042, 0.03, s, M.black, 0.006); });
   }
   cbox(K, -0.665, -0.645, BH + 0.02, BH + 0.04, 2.25, 2.47, M.steel, 0.007); lathe(K, [-0.655, 2.14, BH + 0.037], [[0.016, 0], [0.014, 0.012], [0, 0.013]], M.steel, 10, [0, 0, -1]);
   for (const [k, s] of [BH + 0.055, BH + 0.1].entries()) bar([1.43 - 0.03 * k, 1.965], [1.43 - 0.03 * k, yT - 0.03], 0.045, 0.034, s);   // the window's own panels, parked to starboard: only their leading frames show
-  cbox(K, 1.415, 1.435, BH + 0.02, BH + 0.04, 2.1, 2.26, M.steel, 0.007);
+  cbox(K, 1.415, 1.435, BH + 0.02, BH + 0.04, 2.1, 2.26, M.steel, 0.007); });
 }
 
 // ----------------------------------------------------------------- cockpit
@@ -286,7 +287,7 @@ function foredeck(K, M, X) {
   tube(K, [[-2.08, y - 0.026, 11.63], [0, y - 0.026, 11.63], [2.08, y - 0.026, 11.63]], 0.0285, M.gel, { n: 2, seg: 8 });
 
   for (const sd of [-1, 1]) {
-    hatch(K, M, Math.min(sd * h0, sd * h1), Math.max(sd * h0, sd * h1), h2, h3, y, { walk: true, open: true });    // over the berths: you look up through these
+    K.window(() => hatch(K, M, Math.min(sd * h0, sd * h1), Math.max(sd * h0, sd * h1), h2, h3, y, { walk: true, open: true }));    // over the berths: you look up through these
     hatch(K, M, Math.min(sd * 2.5, sd * 3.04), Math.max(sd * 2.5, sd * 3.04), 12.0, 12.56, sheer(12.3));            // bow lockers
     const flush = (u0, u1, s0, s1, h) => { slab(K, 'ts', round(rect(Math.min(sd * u0, sd * u1), Math.max(sd * u0, sd * u1), s0, s1), 0.05), h - 0.005, h + 0.016, M.black, { bevel: 0.005, steps: 1 }); slab(K, 'ts', round(rect(Math.min(sd * u0, sd * u1) + 0.025, Math.max(sd * u0, sd * u1) - 0.025, s0 + 0.025, s1 - 0.025), 0.035), h, h + 0.019, M.darkGlass); };
     flush(2.24, 2.54, 8.75, 9.05, y); flush(3.27, 3.57, 6.4, 6.7, sheer(6.5)); flush(3.2, 3.5, 4.1, 4.4, sheer(4.2));

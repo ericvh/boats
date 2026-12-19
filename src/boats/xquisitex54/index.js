@@ -6,6 +6,7 @@ import { buildHulls } from '../xquisitex5/hull.js';
 import { buildExterior } from '../xquisitex5/exterior.js';
 import { buildInterior } from '../xquisitex5/interior.js';
 import { SPEC, DRY, STEPS } from './lines.js';
+import { Y } from '../xquisitex5/lines.js';
 import { paint } from './finishes.js';
 import { HULL } from './hull.js';
 import { EXTERIOR } from './exterior.js';
@@ -33,9 +34,9 @@ export const PLACES = [
 
 export function build(shared) {
   const K = new Kit(), { M, F } = paint(shared);
-  buildHulls(K, M, F, HULL);
+  K.window(() => buildHulls(K, M, F, HULL));
   buildExterior(K, M, F, EXTERIOR);
-  K.below(() => buildInterior(K, M, F, INTERIOR));
+  K.below(() => buildInterior(K, M, F, INTERIOR), Y.sole);
   televisionLift(K, F);
   const out = K.build();
   out.group.name = 'xquisitex54';

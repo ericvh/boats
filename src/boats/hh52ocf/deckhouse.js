@@ -1,6 +1,6 @@
 // Hardtop, saloon glazing and the bulkhead between saloon and cockpit; the cockpits and the deck gear have their own files.
 
-import { lerp } from '../../kit.js';
+import { Kit, lerp } from '../../kit.js';
 import { range, uniq, roundPoly, shell, trace, tube, turned, strut, ball } from './util.js';
 import { Y, FOOT, HEAD, ROOF, roofU, roofY, ceilY } from './lines.js';
 import { forwardCockpit } from './pit.js';
@@ -41,7 +41,7 @@ function hardtop(K, M) {
   const { s0, s1, t } = SKY, y1 = roofY(0, 6.7) + 0.05, loop = [[-t, s0], [t, s0], [t, s1], [-t, s1], [-t, s0]];
   K.band(loop.map(([a, s]) => [a, ceilY(a, s) - 0.004, s]), loop.map(([a, s]) => [a, y1, s]), M.liner2);
   for (const [a0, a1, b0, b1] of [[-t - 0.06, -t + 0.03, s0 - 0.06, s1 + 0.06], [t - 0.03, t + 0.06, s0 - 0.06, s1 + 0.06], [-t, t, s0 - 0.06, s0 + 0.03], [-t, t, s1 - 0.03, s1 + 0.06]]) K.box(a0, a1, b0, b1, y1 - 0.06, y1, M.gel);
-  K.box(-t, t, s0, s1, y1 - 0.025, y1 - 0.015, M.glass);
+  K.window(() => K.box(-t, t, s0, s1, y1 - 0.025, y1 - 0.015, M.glass));
   // seen from below: black slides along both sides, blind cassettes fore and aft, a steel catch
   for (const sd of [-1, 1]) { K.box(sd * (t - 0.035), sd * (t - 0.002), s0, s1, y1 - 0.075, y1 - 0.05, M.black); K.box(sd * (t - 0.02), sd * (t - 0.002), s0, s1, y1 - 0.1, y1 - 0.085, M.ink.grey); }
   for (const [a, b] of [[s0 + 0.003, s0 + 0.05], [s1 - 0.05, s1 - 0.003]]) K.rbox(-t + 0.04, t - 0.04, a, b, y1 - 0.1, y1 - 0.045, M.gel, 0.01);
@@ -87,7 +87,7 @@ function glazing(K, M) {
   const yF = Y.foot, yH = (u, s) => ceilY(u, s) + 0.01;
   for (const sd of [-1, 1]) {
     const foot = FOOT.map(([u, s]) => [sd * u, yF, s]), head = HEAD.map(([u, s]) => [sd * u, yH(u, s), s]);
-    for (const m of [M.hullGlass, M.hullGlassIn]) K.band(foot, head, m, { face: [sd, 0.2, 0] });
+    K.window(() => K.band(foot, head, M.hullGlass, { face: [sd, 0.2, 0] })); K.band(foot, head, M.hullGlassIn, { face: [sd, 0.2, 0] });
     const mid = (i, f, lift = 0) => foot[i].map((v, k) => lerp(v, head[i][k], f) + (k === 0 ? sd * lift : 0));
     // frames: raked corner pillar, aft post, sill bead, forward edge beside the pit
     const bar = (a, b, w, d = 0.05) => K.band([[a[0], a[1], a[2] - w / 2], [b[0], b[1], b[2] - w / 2]], [[a[0], a[1], a[2] + w / 2], [b[0], b[1], b[2] + w / 2]], M.black2, { d });
@@ -105,7 +105,7 @@ function glazing(K, M) {
 
     // triangular window between the saloon wing and the forward cockpit
     const a = [sd * 1.35, yF, 9.5], b = [sd * 1.08, yF, 7.98], c = [sd * 1.08, yH(1.08, 7.98), 7.98], d = [sd * 1.15, yH(1.15, 8.35), 8.35];
-    K.quad([a, b, c, d], M.glass);
+    K.window(() => K.quad([a, b, c, d], M.glass));
     K.rod(a, b, 0.022, M.black, { seg: 6 });
     // door posts and header of the helm bulkhead
     K.box(sd * 1.04, sd * 1.13, 7.93, 8.02, Y.sole, 2.9, M.black);
@@ -115,12 +115,13 @@ function glazing(K, M) {
     // the glazed doors, shown folded back against the sides of the forward cockpit
     const dr = [[sd * 1.09, 8.03], [sd * 1.2, 8.63]];
     const at = (f, y) => [lerp(dr[0][0], dr[1][0], f) - sd * 0.035, y, lerp(dr[0][1], dr[1][1], f)];
-    K.quad([at(0, 1.02), at(1, 1.02), at(1, 2.78), at(0, 2.78)], M.glass);
+    K.shut(() => { const q = [[sd * 1.06, 7.965], [sd * 0.45, 7.865]], c = [[0, 1.0], [1, 1.0], [1, 2.86], [0, 2.86]].map(([i, y]) => [q[i][0], y, q[i][1]]); K.quad(c, Kit.blind); K.pipe([...c, c[0]], 0.024, M.black, { seg: 6 }); });
+    K.ajar(() => { K.quad([at(0, 1.02), at(1, 1.02), at(1, 2.78), at(0, 2.78)], M.glass);
     K.pipe([at(0, 1.0), at(1, 1.0), at(1, 2.8), at(0, 2.8), at(0, 1.0)], 0.024, M.black, { seg: 6 });
-    K.rod(at(0.9, 1.85), at(0.9, 2.02), 0.013, M.steel);
+    K.rod(at(0.9, 1.85), at(0.9, 2.02), 0.013, M.steel); });
   }
   // pane ahead of the helm
-  K.quad([[-0.42, 1.7, 7.87], [0.42, 1.7, 7.87], [0.42, 2.9, 7.87], [-0.42, 2.9, 7.87]], M.glass);
+  K.window(() => K.quad([[-0.42, 1.7, 7.87], [0.42, 1.7, 7.87], [0.42, 2.9, 7.87], [-0.42, 2.9, 7.87]], M.glass));
   K.box(-0.42, 0.42, 7.85, 7.9, Y.sole, 1.7, M.black);
   K.box(-0.42, 0.42, 7.84, 7.9, 2.86, 2.93, M.black);
 }
@@ -138,7 +139,7 @@ function aftBulkhead(K, M) {
     K.side(sd).sheet(s + 0.03, [[2.0, 1.28], [2.07, 1.28], [2.07, 1.84], [2.8, 1.84], [2.8, 2.04], [2.0, 2.04]], M.wal2);
     K.quad([[sd * 2.0, 1.84, s - 0.03], [sd * 2.82, 1.84, s - 0.03], [sd * 2.8, 2.06, s - 0.03], [sd * 2.0, 2.06, s - 0.03]], M.gel2);
     // raked outer pane
-    K.quad([[sd * 1.93, lo + 0.06, s], [sd * 2.78, 2.04, s], [sd * 2.49, top(2.49), s], [sd * 1.93, top(1.93), s]], M.glass);
+    K.window(() => K.quad([[sd * 1.93, lo + 0.06, s], [sd * 2.78, 2.04, s], [sd * 2.49, top(2.49), s], [sd * 1.93, top(1.93), s]], M.glass));
     K.rod([sd * 2.79, 2.03, s], [sd * 2.5, top(2.5), s], 0.045, M.black, { seg: 6 });
     K.rod([sd * 1.9, lo + 0.03, s], [sd * 2.8, 2.04, s], 0.03, M.black, { seg: 6 });
   }
@@ -147,19 +148,20 @@ function aftBulkhead(K, M) {
   frame(-1.95, DOOR.t0, lo, lo + 0.06); frame(DOOR.t1, 1.95, lo, lo + 0.06);
   const hd = [[-2.5, top(2.5)], [-1.9, top(1.9)], [-1, top(1)], [0, top(0)], [1, top(1)], [1.9, top(1.9)], [2.5, top(2.5)]];
   for (let i = 0; i < hd.length - 1; i++) K.quad([[hd[i][0], hd[i][1] - 0.07, s - 0.035], [hd[i + 1][0], hd[i + 1][1] - 0.07, s - 0.035], [hd[i + 1][0], hd[i + 1][1] + 0.01, s - 0.035], [hd[i][0], hd[i][1] + 0.01, s - 0.035]], M.black2);
-  K.box(-1.88, DOOR.t0 - 0.07, s - 0.006, s + 0.006, lo + 0.06, top(1.5) - 0.05, M.glass);       // fixed pane, port
+  K.window(() => K.box(-1.88, DOOR.t0 - 0.07, s - 0.006, s + 0.006, lo + 0.06, top(1.5) - 0.05, M.glass));       // fixed pane, port
   // the door leaf slides to port outside the fixed pane
   const L = [-1.86, -0.98], sl = s - 0.075;
-  K.box(L[0], L[1], sl - 0.006, sl + 0.006, 1.9, 2.84, M.glass);
-  for (const [a, b, y0, y1] of [[L[0], L[0] + 0.05, 1.88, 2.88], [L[1] - 0.05, L[1], Y.sole, 2.88], [L[0], L[1], 2.82, 2.88]]) K.box(a, b, sl - 0.02, sl + 0.02, y0, y1, M.black);
+  K.ajar(() => { K.box(L[0], L[1], sl - 0.006, sl + 0.006, 1.9, 2.84, M.glass);
+  for (const [a, b, y0, y1] of [[L[0], L[0] + 0.05, 1.88, 2.88], [L[1] - 0.05, L[1], Y.sole, 2.88], [L[0], L[1], 2.82, 2.88]]) K.box(a, b, sl - 0.02, sl + 0.02, y0, y1, M.black); });
+  K.shut(() => { K.leaves(sl, DOOR.t0, DOOR.t1, Y.sole + 0.012, top(0.2) - 0.05, 1, M.black); K.leaves(s, DOOR.t1 + 0.07, 1.88, lo + 0.05, top(1.2) - 0.05, 2, M.black); }, [(DOOR.t0 + DOOR.t1) / 2, Y.sole, s]);
   K.box(DOOR.t0, DOOR.t1, s - 0.06, s + 0.06, Y.sole, Y.sole + 0.012, M.steel, { walk: true });
   // galley windows, swung up under the hardtop on gas struts
-  for (const [a, b] of [[0.0, 0.9], [0.97, 1.87]]) {
+  K.ajar(() => { for (const [a, b] of [[0.0, 0.9], [0.97, 1.87]]) {
     const h = 2.8, len = 0.86, up = 0.1, P = (t, f) => [t, h + up * f, s - 0.02 - len * f];
     K.quad([P(a + 0.03, 0.03), P(b - 0.03, 0.03), P(b - 0.03, 0.97), P(a + 0.03, 0.97)].map(([t, y, q]) => [t, y - 0.1, q]), M.glass);
     const r = (p, q) => K.rod([p[0], p[1] - 0.1, p[2]], [q[0], q[1] - 0.1, q[2]], 0.022, M.black, { seg: 6 });
     r(P(a + 0.02, 0), P(b - 0.02, 0)); r(P(a + 0.02, 1), P(b - 0.02, 1)); r(P(a + 0.02, 0), P(a + 0.02, 1)); r(P(b - 0.02, 0), P(b - 0.02, 1));
     for (const t of [a + 0.03, b - 0.03]) K.rod([t, 2.15, s - 0.02], [t, 2.75, s - 0.55], 0.009, M.steel);
     handle(K, M, [(a + b) / 2 - 0.1, 2.765, s - 0.87], [(a + b) / 2 + 0.1, 2.765, s - 0.87], [0, -0.035, 0.1], 0.012, M.black, { k: 0.16 });
-  }
+  } });
 }

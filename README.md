@@ -241,12 +241,14 @@ their own in reach; *View* in the menu shows or hides it.
 ### What is drawn
 
 To keep a headset's frame rate up, the simulator draws less of what you would
-not miss. The small furnishings of a cabin (cushions, taps, handles) are left
-out while you look from outside, or stand on deck more than a couple of metres
-from the cabin (further in a catamaran's cockpit, which looks into the saloon);
-the bulkheads, soles and large furniture stay, so a window never shows an empty
-hull. The islands' trees are drawn only for islands in view, and with simpler
-shapes from afar.
+not miss. From outside, on the side decks and at a helm out on deck, the boat is
+shut up: doors and hatches closed, windows dark (and lit from within at night),
+and nothing below drawn. She opens as you step down into a catamaran's cockpit or
+come to a monohull's companionway, and when you go below. On boats steered from
+inside (the HH52 and the Windelos) the saloon stays open and furnished at the
+wheel. From the cockpit and from an inside wheel, the small things in the hull
+cabins, which you cannot see from there, are left out. The islands' trees are
+drawn only for islands in view, and with simpler shapes from afar.
 
 ### Real places and live weather
 

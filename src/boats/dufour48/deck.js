@@ -135,7 +135,9 @@ export function buildDeck(K, M, C, H) {
   }
   K.sheet(S.hatch, [[-HW, roofY(S.hatch, HW) - ROOF], [HW, roofY(S.hatch, HW) - ROOF], [HW, roofY(S.hatch, HW)], [-HW, roofY(S.hatch, HW)]], M.gel2);
   // sliding hatch, pushed forward, in its garage
-  K.rbox(-HW - 0.06, HW + 0.06, S.hatch - 0.1, S.hatch + 0.85, Y.roofCrown + 0.005, Y.roofCrown + 0.07, M.darkGlass, 0.02);
+  const slide = (s0, s1) => K.rbox(-HW - 0.06, HW + 0.06, s0, s1, Y.roofCrown + 0.005, Y.roofCrown + 0.07, M.darkGlass, 0.02);
+  K.ajar(() => slide(S.hatch - 0.1, S.hatch + 0.85));
+  K.shut(() => { slide(ta - 0.04, S.hatch + 0.04); K.leaves(ta + 0.012, -HW, HW, Y.cockpit - 0.09, Y.roofCrown + 0.01, 1, M.black, 0.03); }, [0, Y.cockpit, ta]);   // drawn aft, and the drop boards in
   // opening deck hatches over the saloon and the owner's cabin
   // each lies on the deck's own slope: a slim aluminium frame, dark acrylic, hinges forward
   const hatch = (s, w, d, yAt) => {

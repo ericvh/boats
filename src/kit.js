@@ -61,15 +61,23 @@ function finish(geom) {
 
 const SMALL = 1.5;   // metres corner to corner: pieces below that are smaller are furnishings
 
-/** The furnishings of a boat, kept at the end of each merged mesh so that they can be left out at no cost. */
+/** How much of what is below is drawn: nothing; the large pieces; the furnishings on the saloon's floor as well; everything. */
+export const SHUT = 0, LARGE = 1, SALOON = 2, ALL = 3;
+
+/**
+ * What is below, kept at the end of each merged mesh in that order so that it can be left out at no cost, and the doors
+ * and dark windows that hide its absence (Kit.shut, Kit.ajar, Kit.window).
+ */
 export class Furnishings {
-  constructor() { this.meshes = []; this.at = []; this.tris = 0; this.shown = true; }
+  constructor() { this.meshes = []; this.at = []; this.tris = [0, 0, 0, 0]; this.stage = ALL; this.shut = this.ajar = this.door = null; this.groups = []; }
   /** Are ten of them within `far` metres of someone standing at x, y, z, and on their level? Fewer is a lamp or a hatch under the deck. */
   near(x, y, z, far) { let n = 0; return this.at.some(([a, b, c]) => b > y + 0.1 && b < y + 1.7 && (a - x) ** 2 + (c - z) ** 2 < far * far && ++n === 10); }
   /** Returns true if that changed anything. */
-  show(on) {
-    if (on === this.shown) return false; this.shown = on;
-    for (const { mesh, rest } of this.meshes) { mesh.geometry.setDrawRange(0, on ? Infinity : rest); if (!rest) mesh.visible = on; }
+  show(stage) {
+    if (stage === this.stage) return false; this.stage = stage;
+    for (const { mesh, ends } of this.meshes) { mesh.geometry.setDrawRange(0, stage === ALL ? Infinity : ends[stage]); mesh.visible = ends[stage] > 0; }
+    for (const g of this.groups) g.visible = stage !== SHUT;
+    if (this.shut) this.shut.visible = stage === SHUT; if (this.ajar) this.ajar.visible = stage !== SHUT;
     return true;
   }
 }
@@ -89,25 +97,52 @@ export class Kit {
    */
   as(name, fn, data = {}) {
     if (!Kit.split) return fn();
-    const part = (this.parts[name] ||= { bins: new Map(), data }), whole = this.bins;
+    const part = (this.parts[name] ||= { bins: new Map(), data, below: this.isBelow }), whole = this.bins;
     this.bins = part.bins;
     try { return fn(); } finally { this.bins = whole; }
   }
 
   /**
-   * Builds what is below: K.below(() => buildInterior(K)). With Kit.split on, its small pieces (furnishings, not the
-   * bulkheads, soles and settees one sees through a window) can be left out while nobody is near: see Furnishings.
+   * Builds what is below: K.below(() => buildInterior(K), floor). With Kit.split on it can be left out while nobody can
+   * see it: all of it when the boat is shut up, otherwise its small pieces (furnishings, not the bulkheads, soles and
+   * settees one sees through a window). `floor`, on a catamaran, is the height of the saloon's: smaller things below it
+   * are down in the hulls, out of sight from the cockpit. `helm`, [t, s, r], is for a boat steered from inside: of those,
+   * the ones within r of it can be seen from there. See Furnishings.
    */
-  below(fn) { const was = this.isBelow; this.isBelow = true; try { return fn(); } finally { this.isBelow = was; } }
+  below(fn, floor = -Infinity, helm = null) { const was = [this.isBelow, this.floor, this.helm]; Object.assign(this, { isBelow: true, floor, helm }); try { return fn(); } finally { [this.isBelow, this.floor, this.helm] = was; } }
+  /** Within K.below: pieces that also show from outside, such as a hull's after bulkhead, and so are always there. */
+  outside(fn) { const was = this.isBelow; this.isBelow = false; try { return fn(); } finally { this.isBelow = was; } }
+
+  /**
+   * Shutting up the boat, for the simulator when one looks at her from outside. K.shut(fn, at): pieces that are only
+   * there when she is shut, such as the closed door (`at` is the middle of the doorway's sill, [t, y, s]). K.ajar(fn): those
+   * only there when she is not, such as its leaves slid back. K.window(fn): the see-through pieces are windows into
+   * the cabin, and go dark. The walkthrough always has her open.
+   */
+  shut(fn, at) { if (at) this.door = at; if (Kit.split) this.as('shut', fn); }
+  ajar(fn) { return this.as('ajar', fn); }
+  window(fn) { const was = this.isWindow; this.isWindow = true; try { return fn(); } finally { this.isWindow = was; } }
+
+  /** For K.shut: n framed leaves of dark glass across an opening in the plane s, from t0 to t1 and y0 to y1. */
+  leaves(s, t0, t1, y0, y1, n, frame, w = 0.05) {
+    const d = 0.016, bar = (a, b, c, e, k = 0) => this.box(a, b, s - d - k, s + d + k, c, e, frame);
+    this.quad([[t0, y0, s], [t1, y0, s], [t1, y1, s], [t0, y1, s]], Kit.blind);
+    bar(t0, t1, y0, y0 + w); bar(t0, t1, y1 - w, y1);
+    for (let i = 0; i <= n; i++) { const t = t0 + w / 2 + ((t1 - t0 - w) * i) / n; bar(t - w / 2, t + w / 2, y0, y1, 0.002); }
+  }
 
   add(geom, mat, o = {}) {
     if (!mat) throw new Error('Kit.add: missing material');
     const g = finish(geom);
-    if (Kit.split && this.isBelow && !mat.transparent) { g.computeBoundingBox(); if (g.boundingBox.min.distanceTo(g.boundingBox.max) < SMALL) g.userData.small = g.boundingBox.getCenter(new THREE.Vector3()).toArray(); }
+    if (Kit.split && this.isBelow) {
+      g.computeBoundingBox(); const at = g.boundingBox.getCenter(_c).toArray(), small = !mat.transparent && g.boundingBox.min.distanceTo(g.boundingBox.max) < SMALL;
+      g.userData.below = small ? (at[1] < this.floor && !(this.helm && Math.hypot(at[0] - this.helm[0], at[2] + this.helm[1]) < this.helm[2]) ? ALL : SALOON) : LARGE; if (small) g.userData.small = at;
+    }
+    if (Kit.split && this.isWindow && mat.transparent) { const dark = g.clone(); this.as('shut', () => { const l = this.bins.get(Kit.blind); if (l) l.push(dark); else this.bins.set(Kit.blind, [dark]); }); }
     let bin = this.bins.get(mat);
     if (!bin) this.bins.set(mat, (bin = []));
     bin.push(g);
-    if (o.walk) this.nav.push(g);
+    if (o.walk && this.bins !== this.parts.shut?.bins) this.nav.push(g);
     return g;
   }
 
@@ -268,7 +303,7 @@ export class Kit {
     let tris = 0;
     const small = new Furnishings();
     const meshes = (bins, into) => { for (const [mat, list] of bins) {
-      const bits = list.filter((g) => g.userData.small), geoms = bits.length ? [...list.filter((g) => !g.userData.small), ...bits] : list;
+      const kinds = [0, 1, 2, 3].map((k) => list.filter((g) => (g.userData.below || 0) === k)), geoms = kinds.flat();
       const merged = mergeGeometries(geoms, false);
       if (!merged) continue;
       tris += merged.attributes.position.count / 3;
@@ -279,7 +314,8 @@ export class Kit {
       if (mat.transparent) mesh.renderOrder = 2;
       mesh.name = mat.name || 'part';
       into.add(mesh);
-      if (bits.length) { const n = bits.reduce((a, g) => a + g.attributes.position.count, 0); small.meshes.push({ mesh, rest: merged.attributes.position.count - n }); small.tris += n / 3; small.at.push(...bits.map((g) => g.userData.small)); }
+      let n = 0; const ends = kinds.map((l, k) => { const c = l.reduce((a, g) => a + g.attributes.position.count, 0); small.tris[k] += c / 3; return (n += c); });
+      if (ends[SHUT] < n) { small.meshes.push({ mesh, ends }); for (const g of geoms) if (g.userData.small) small.at.push(g.userData.small); }
     } };
     meshes(this.bins, group);
     const parts = {};
@@ -288,8 +324,10 @@ export class Kit {
       g.name = name;
       meshes(part.bins, g);
       group.add(g);
-      parts[name] = { ...part.data, group: g };
+      parts[name] = { ...part.data, group: g }; if (part.below) small.groups.push(g);
     }
+
+    small.shut = parts.shut?.group || null; small.ajar = parts.ajar?.group || null; small.door = this.door || null; if (small.shut) small.shut.visible = false;
 
     // Walk mesh: only the upward-facing triangles of walkable parts.
     const pos = [];
@@ -316,4 +354,7 @@ export class Kit {
 
 /** On: pieces named with Kit.as stay separate. Only the sailing simulator turns this on. */
 Kit.split = false;
+
+/** What windows look like when the boat is shut up; the simulator lights them from within at night. */
+Kit.blind = Object.assign(new THREE.MeshStandardMaterial({ color: 0x0a0e11, roughness: 0.06, envMapIntensity: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), { name: 'blind' });
 

@@ -41,6 +41,12 @@ export function buildDeck(K, M) {
   K.sheet(S.trunkFwd, [[-h, deckY(S.trunkFwd, h)], [h, deckY(S.trunkFwd, h)], ...arch(S.trunkFwd).reverse()], M.gel2);
   K.sheet(f, [[-COCKPIT, Y.cockpit], [-0.32, Y.cockpit], [-0.32, roofY(f, 0.32)], [0.32, roofY(f, 0.32)], [0.32, Y.cockpit], [COCKPIT, Y.cockpit], ...arch(f).reverse().filter(([t]) => Math.abs(t) > 0.33)], M.gel2);
 
+  // shut up, as the simulator draws her from outside: the drop board in and the hatch drawn aft
+  K.shut(() => {
+    K.leaves(f + 0.01, -0.32, 0.32, Y.cockpit, roofY(f, 0.32), 1, M.black, 0.03);
+    K.box(-0.36, 0.36, f - 0.04, S.hatch + 0.04, roofY(S.hatch, 0.32) - 0.01, roofY(S.hatch, 0) + 0.03, M.gel);
+  }, [0, Y.cockpit, f]);
+
   // windows: dark panes just proud of the trunk sides
   for (const sd of [-1, 1]) for (const [s0, s1] of [[3.4, 4.3], [4.5, 5.1]]) K.quad([[sd * 1.004, 1.3, s0], [sd * 1.004, 1.3, s1], [sd * 1.004, 1.5, s1], [sd * 1.004, 1.5, s0]], M.darkGlass, { face: [sd, 0, 0] });
 

@@ -71,7 +71,7 @@ function roof(K, M, X) {
   const rim = (t, s) => [t, (roofTop(t, s) + roofLow(t, s)) / 2, s], fw = [4.34, 4.9, 5.6, 6.15, 6.5, 6.85, 7.2, 7.55, 7.89, 8.03, 8.17, 8.3, 8.42, 8.47], af = [2.08, 2.11, 2.2, 2.32, 2.48, 2.68, 2.95, 3.5];
   tube(K, [...fw.map((s) => rim(hb(s), s)), ...fw.slice(1).reverse().map((s) => rim(-hb(s), s)), rim(-hb(4), 4), ...af.slice().reverse().map((s) => rim(-hb(s), s)), ...af.map((s) => rim(hb(s), s))], 0.034, M.gel, { seg: 8 });
 
-  hatch(K, M, R.t0 + 0.03, -0.035, R.s0 + 0.03, R.s1 - 0.03, roofTop(0.2, 7.05) - 0.004, M.glass); hatch(K, M, 0.035, R.t1 - 0.03, R.s0 + 0.03, R.s1 - 0.03, roofTop(0.2, 7.05) - 0.004, M.glass); // the pair over the saloon
+  K.window(() => { hatch(K, M, R.t0 + 0.03, -0.035, R.s0 + 0.03, R.s1 - 0.03, roofTop(0.2, 7.05) - 0.004, M.glass); hatch(K, M, 0.035, R.t1 - 0.03, R.s0 + 0.03, R.s1 - 0.03, roofTop(0.2, 7.05) - 0.004, M.glass); }); // the pair over the saloon
   hatch(K, M, -0.3, 0.3, 3.5, 3.95, roofTop(0.1, 3.7) - 0.004, M.darkGlass);                                    // cockpit vent hatch
   K.prism(rr(-0.3, 0.3, 3.5, 3.95, 0.06, 3), 3.034, 3.05, M.gel, { holes: [rr(-0.26, 0.26, 3.54, 3.91, 0.04, 3)] });
   K.quad([[-0.27, roofTop(0, 3.7) - 0.006, 3.53], [0.27, roofTop(0, 3.7) - 0.006, 3.53], [0.27, roofTop(0, 3.7) - 0.006, 3.92], [-0.27, roofTop(0, 3.7) - 0.006, 3.92]], M.glass, { face: [0, -1, 0] }); // tinted lens: sky shows through
@@ -111,7 +111,7 @@ function cabin(K, M, X) {
   const foot = mirror(GLASS_FOOT), head = mirror(GLASS_HEAD), out = { face: [0, 0, -1] };
   const rail = (pts, y) => pts.map(([t, s]) => [t, typeof y === 'function' ? y(t, s) : y, s]);
   K.band(rail(foot, Y.fore - 0.03), rail(foot, Y.sill), M.gel2, out);
-  K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out);
+  K.window(() => K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out));
   foot.slice(0, -1).forEach(([t, s], i) => K.quad([[t, Y.sill, s], [foot[i + 1][0], Y.sill, foot[i + 1][1]], [head[i + 1][0], Y.winTop, head[i + 1][1]], [head[i][0], Y.winTop, head[i][1]]], X.film, { face: [t + foot[i + 1][0], 0.3, -2 * (s + foot[i + 1][1] - 14)] }));
   for (const [pts, y] of [[foot, Y.sill], [head, Y.winTop]]) tube(K, pts.filter(([t]) => Math.abs(t) > 1e-6).map(([t, s]) => [t, y, s]), 0.014, M.black, { seg: 5 });      // black seal round the panes
   K.band(rail(head, Y.winTop), rail(head, (t, s) => roofLow(t, s) + 0.02), M.gel2, out);
@@ -147,11 +147,12 @@ function cabin(K, M, X) {
   const fr = [...hole.slice(1), hole[0]];
   fr.slice(0, -1).forEach((p, i) => { const q = fr[i + 1]; K.rod([p[0], p[1], BH], [q[0], q[1], BH], 0.028, M.black, { seg: 6 }); });
   K.box(-0.72, 0.3, BH - 0.04, BH + 0.06, Y.sole, Y.sole + 0.012, M.black);       // track
-  for (const s of [BH + 0.05, BH + 0.09, BH + 0.13]) {                            // folding glass doors, parked to starboard
+  K.ajar(() => { for (const s of [BH + 0.05, BH + 0.09, BH + 0.13]) {                            // folding glass doors, parked to starboard
     const c = [[1.02, yC + 0.02, s], [1.45, yC + 0.02, s], [1.45, yT - 0.02, s], [1.02, yT - 0.02, s]];
     K.quad(c, M.glass); tube(K, c, 0.015, M.black, { closed: true, seg: 4 });
     for (const t of [1.04, 1.43]) for (const y of [yC + 0.12, yT - 0.12]) K.box(t - 0.014, t + 0.014, s - 0.012, s + 0.018, y - 0.04, y + 0.04, M.black); // hinges
-  }
+  } });
+  K.shut(() => { K.leaves(BH, -0.72, 0.3, Y.sole + 0.012, yT, 2, M.black); K.leaves(BH, -1.85, -0.72, yC, yT, 2, M.black); K.leaves(BH, 0.3, 1.47, yC, yT, 2, M.black); }, [-0.2, Y.sole, BH]);
   K.box(0.985, 1.0, BH + 0.03, BH + 0.15, 2.2, 2.36, M.steel);                    // lock plate on the leading edge
   // dome light over the door, speakers and the switch beside it
   turned(K, [-0.2, 2.85, BH], [[0.05, 0], [0.048, 0.014], [0.03, 0.026], [0, 0.03]], M.gel, 12, [0, 0, -1]);

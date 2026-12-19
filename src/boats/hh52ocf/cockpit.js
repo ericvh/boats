@@ -112,7 +112,7 @@ function quarter(K, M, sd) {
   K.band([[sd * 1.85, y, 3.2], [sd * 1.85, y, 4.97]], [[sd * 1.85, sheer(3.2), 3.2], [sd * 1.85, sheer(4.97), 4.97]], M.gel, { face: [-sd, 0, 0] });
   H.sheet(3.2, [[1.85, y], [ue, y], [ue, yt], [1.85, yt]], M.gel2, { holes: [roundPoly([[2.32, 1.03], [3.16, 1.03], [3.16, 1.62], [2.32, 1.62]], 0.06)] });
   const pane0 = roundPoly([[2.28, 0.99], [3.2, 0.99], [3.2, 1.66], [2.28, 1.66]], 0.08);
-  H.sheet(3.185, pane0, M.glass);
+  K.window(() => H.sheet(3.185, pane0, M.glass));
   tube(K, pane0.map(([u, h]) => [sd * u, h, 3.186]), 0.013, M.black, { closed: true, n: 32, seg: 5 });
   turned(K, [sd * 2.08, 1.62, 3.2], [0, 0, -1], [[0.03, 0], [0.03, 0.004], [0.022, 0.006], [0, 0.006]], M.steel, 14);
   // softened edge along the top of the console

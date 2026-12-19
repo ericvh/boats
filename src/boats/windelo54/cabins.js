@@ -29,7 +29,7 @@ export function buildCabins(K, M, W, V) {
 function tools(K, M, W, sd, stair) {
   const H = K.side(sd), [S1, S2] = stair.s, sa = S1 + 0.11, sb = S2 - 0.09;
   const t = {
-    H, sd,
+    K, H, sd,
     /** Visible floor from u out to the hull lining. */
     floor(u, s0, s1, mat = W.floor, y = F) {
       const ss = range(s0, s1, 0.4);
@@ -322,13 +322,15 @@ export function aftWall(T, M, W, inner) {
   const { H } = T, top = LOW, win = [[2.95, 1.28], [3.5, 1.28], [3.5, 1.66], [2.95, 1.66]];
   const pts = [...inner];
   for (let i = 8; i >= 0; i--) { const y = inner[0][1] + ((top - inner[0][1]) * i) / 8; pts.push([tLin(A0, y) + 0.03, y]); }
-  H.sheet(A0, pts, W.cabin, { holes: [win] });
+  T.K.outside(() => {
+  H.sheet(A0, pts, W.cabin, { holes: [win] });   // shows above the outside face
   // outside face, seen from the cockpit under the side-deck step
   H.sheet(2.81, [[2.7, Y.sole], [3.64, Y.sole], [3.64, 1.8], [2.7, 1.8]], M.gel2, { holes: [win] });
   const w = win.map(([u, y]) => [u, y, 2.84]);
-  H.quad(w, W.paneOut, { face: [0, 0, 1] }); H.quad(w.map(([u, y, s]) => [u, y, s + 0.004]), W.paneIn, { face: [0, 0, -1] });
+  T.K.window(() => H.quad(w, W.paneOut, { face: [0, 0, 1] })); H.quad(w.map(([u, y, s]) => [u, y, s + 0.004]), W.paneIn, { face: [0, 0, -1] });
   H.box(2.92, 3.53, A0 - 0.07, A0 + 0.012, 1.24, 1.28, W.trim); H.box(2.92, 3.53, A0 - 0.07, A0 + 0.012, 1.66, 1.7, W.trim);
   for (const u of [2.92, 3.5]) H.box(u, u + 0.03, A0 - 0.07, A0 + 0.012, 1.28, 1.66, W.trim);
+  });
 }
 
 /** Bulkhead across a free-standing hull, between its two linings. */

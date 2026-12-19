@@ -1,6 +1,7 @@
 // Superstructure: glazing, coachroof with its solar film and openings, and the doors between cockpit and saloon.
 
 import * as THREE from 'three';
+import { Kit } from '../../kit.js';
 import {
   Y, SIDE, FRONT, sheer, roofY, roofW, roofEdge, ceilS, SKYLIGHTS,
 } from './lines.js';
@@ -26,11 +27,11 @@ export function buildExterior(K, M, W, V) {
     const foot = mirror(FOOT.slice().reverse()), head = mirror(HEAD.slice().reverse()); // round the front
     K.band(rail(foot, (s) => sheer(s) - 0.04), rail(foot, Y.sill), M.gel2, out);
     // glass in separate panes: the pane to starboard of the mast is open (way out to the foredeck)
-    const pane = (a, b, mat) => K.quad([[...put(a, 0)], [...put(b, 0)], [...put(b, 1)], [...put(a, 1)]], mat);
+    const pane = (a, b, mat) => K.window(() => K.quad([[...put(a, 0)], [...put(b, 0)], [...put(b, 1)], [...put(a, 1)]], mat));
     const put = ([i, sd], top) => { const [t, s] = (top ? HEAD : FOOT)[i]; return [sd * t, top ? Y.head : Y.sill, s]; };
     for (const sd of [-1, 1]) {
       for (let i = 0; i < 4; i++) pane([i, sd], [i + 1, sd], M.glass);
-      if (sd < 0) pane([4, sd], [5, sd], M.glass);
+      if (sd < 0) pane([4, sd], [5, sd], M.glass); else K.shut(() => pane([4, sd], [5, sd], Kit.blind));
       [0.07, 0.035, 0.05, 0.075, 0.06].forEach((r, i) => K.rod(put([i, sd], 0), put([i, sd], 1), r, W.trim, { seg: 8 }));
       for (const top of [0, 1]) K.pipe(range(0, 5, 1).map((i) => put([i, sd], top)), 0.022, W.trim);
     }
@@ -80,7 +81,7 @@ export function buildExterior(K, M, W, V) {
     // skylights: glass, frames and the reveals down to the ceiling
     SKYLIGHTS.forEach(([a, b, c, d], k) => {
       const yt = (s) => roofY(s) - 0.012, isOpen = k === SKYLIGHTS.length - 1;
-      if (!isOpen) K.quad([[a, yt(c), c], [b, yt(c), c], [b, yt(d), d], [a, yt(d), d]], M.glass);
+      const lid = (mat) => K.quad([[a, yt(c), c], [b, yt(c), c], [b, yt(d), d], [a, yt(d), d]], mat); if (!isOpen) K.window(() => lid(M.glass)); else K.shut(() => lid(Kit.blind));
       const q = (p, r, face) => K.quad([[p[0], ceilS(p[1]), p[1]], [r[0], ceilS(r[1]), r[1]], [r[0], roofY(r[1]), r[1]], [p[0], roofY(p[1]), p[1]]], W.lining, { face });
       q([a, c], [a, d], [1, 0, 0]); q([b, c], [b, d], [-1, 0, 0]); q([a, c], [b, c], [0, 0, -1]); q([a, d], [b, d], [0, 0, 1]);
       K.pipe([[a, yt(c), c], [b, yt(c), c], [b, yt(d), d], [a, yt(d), d], [a, yt(c), c]], 0.018, W.trim);
@@ -92,7 +93,7 @@ export function buildExterior(K, M, W, V) {
       if (!k) for (const t of [a + 0.012, b - 0.012]) K.box(t - 0.005, t + 0.005, c + 0.03, d - 0.03, ceilS(c) + 0.012, ceilS(c) + 0.022, M.lamp);
     });
     // the open panel, slid aft on its two rails
-    K.box(0.08, 0.95, 7.38, 8.18, roofY(7.4) + 0.012, roofY(7.4) + 0.042, M.darkGlass); K.pipe([[0.08, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 7.38]], 0.018, W.trim, { seg: 6 });
+    K.ajar(() => { K.box(0.08, 0.95, 7.38, 8.18, roofY(7.4) + 0.012, roofY(7.4) + 0.042, M.darkGlass); K.pipe([[0.08, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 7.38], [0.95, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 8.18], [0.08, roofY(7.4) + 0.028, 7.38]], 0.018, W.trim, { seg: 6 }); });
     for (const t of [0.05, 0.98]) K.rod([t, roofY(7.35) + 0.008, 7.35], [t, roofY(9.0) + 0.008, 9.02], 0.013, W.trim, { seg: 6 });
 
     // ---- solar film over nearly the whole roof, with white margins between the panels
@@ -139,8 +140,8 @@ export function buildExterior(K, M, W, V) {
     const s = DOORS_S, y0 = Y.sole, y1 = 3.02, e = V.doors.frames;
     e.forEach((t) => K.box(t - 0.03, t + 0.03, s - 0.03, s + 0.03, y0, y1, W.trim));
     for (let i = 0; i < 6; i++) {
-      if (i === V.doors.open) continue;                                              // open leaf
-      K.quad([[e[i], y0, s], [e[i + 1], y0, s], [e[i + 1], y1, s], [e[i], y1, s]], M.glass);
+      if (i === V.doors.open) { K.shut(() => K.leaves(s, e[i], e[i + 1], y0 + 0.006, y1, 1, W.trim), [(e[i] + e[i + 1]) / 2, y0, s]); continue; }                                              // open leaf
+      K.window(() => K.quad([[e[i], y0, s], [e[i + 1], y0, s], [e[i + 1], y1, s], [e[i], y1, s]], M.glass));
       K.box(e[i], e[i + 1], s - 0.02, s + 0.02, y0 + 0.72, y0 + 0.77, W.trim);
     }
     K.box(-2.56, 2.56, s - 0.05, s + 0.05, y1, 3.2, W.trim);

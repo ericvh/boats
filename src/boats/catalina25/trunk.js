@@ -151,7 +151,7 @@ function windowUnit(K, M, C, sd, w) {
   const out = ([s, y], off = 0) => [sd * (sideOut(s, y) + off), y, s], inn = ([s, y], off = 0) => [sd * (sideIn(s, y) - off), y, s];
   corners.forEach((c, i) => { fan(K, out(c), arcs[i].map((p) => out(p)), M.gel, [sd, 0.3, 0]); fan(K, inn(c), arcs[i].map((p) => inn(p)), C.liner, [-sd, -0.3, 0]); });
   const ss = TS.filter((s) => s >= w.a - 1e-6 && s <= w.b + 1e-6), q = (s, up) => [s + (up && s === w.a ? w.sl : 0), up ? wt(s) : wb(s)];
-  K.band(ss.map((s) => out(q(s, 0), -0.014)), ss.map((s) => out(q(s, 1), -0.014)), M.glass, { face: [sd, 0, 0] });
+  K.window(() => K.band(ss.map((s) => out(q(s, 0), -0.014)), ss.map((s) => out(q(s, 1), -0.014)), M.glass, { face: [sd, 0, 0] }));
   K.band(ss.map((s) => out(q(s, 0), -0.011)), ss.map((s) => out(q(s, 1), -0.011)), C.tint, { face: [sd, 0, 0] });
   // outward offset of the path, for the frame
   const off = (d) => path.map((p, i) => { const a = path[i ? i - 1 : n - 2], b = path[i < n - 1 ? i + 1 : 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + ((b[1] - a[1]) / l) * d, p[1] - ((b[0] - a[0]) / l) * d]; });
@@ -240,13 +240,21 @@ function buildPopTop(K, M, C) {
   K.quad([[-SL, 1.474, s1], [SL, 1.474, s1], [SL, 1.566, s1], [-SL, 1.566, s1]], C.weathered, { face: [0, 0, 1] });
   // sliding hatch: cambered, with two raised ribs across it and a curved teak beam and grab handle at its aft end (93667)
   const hs = [2.95, 3.1, 3.235, 3.245, 3.325, 3.335, 3.545, 3.555, 3.635, 3.645, 3.75, 3.83, SLIDE.s1], ht = range(-1, 1, 0.25), e = SLIDE.w;
-  K.grid(hs.map((s) => ht.map((f) => V(f * e, slideY(s, f * e), s))), M.gel, { face: [0, 1, 0], walk: true });
-  for (const sd of [-1, 1]) K.band(hs.map((s) => [sd * e, slideY(s, e), s]), hs.map((s) => [sd * e, 1.535, s]), M.gel, { face: [sd, 0, 0] });
-  K.band(ht.map((f) => [f * e, slideY(SLIDE.s1, f * e), SLIDE.s1]), ht.map((f) => [f * e, 1.49, SLIDE.s1]), M.gel, { face: [0, 0, -1] });
-  K.quad([[-e, 1.545, 2.95], [e, 1.545, 2.95], [e, 1.545, 3.0], [-e, 1.545, 3.0]], C.liner, { face: [0, -1, 0] });
-  panel(K, [...ht.map((f) => [f * 0.398, slideY(2.95, f * e) + 0.007]), [0.39, 1.545], [0.2, 1.551], [0, 1.553], [-0.2, 1.551], [-0.39, 1.545]], 2.922, 2.95, C.weathered);
-  sweep(K, [[-0.15, 1.583, 2.906], [-0.1, 1.586, 2.897], [0, 1.587, 2.892], [0.1, 1.586, 2.897], [0.15, 1.583, 2.906]], (f) => 0.0135 + 0.005 * Math.sin(f * Math.PI), C.trim, { caps: true });
-  for (const t of [-0.1, 0.1]) K.rod([t, 1.585, 2.9], [t, 1.585, 2.93], 0.01, C.weathered);
+  const slide = (d) => {
+    K.grid(hs.map((s) => ht.map((f) => V(f * e, slideY(s, f * e), s + d))), M.gel, { face: [0, 1, 0], walk: true });
+    for (const sd of [-1, 1]) K.band(hs.map((s) => [sd * e, slideY(s, e), s + d]), hs.map((s) => [sd * e, 1.535, s + d]), M.gel, { face: [sd, 0, 0] });
+    K.band(ht.map((f) => [f * e, slideY(SLIDE.s1, f * e), SLIDE.s1 + d]), ht.map((f) => [f * e, 1.49, SLIDE.s1 + d]), M.gel, { face: [0, 0, -1] });
+    K.quad([[-e, 1.545, 2.95 + d], [e, 1.545, 2.95 + d], [e, 1.545, 3.0 + d], [-e, 1.545, 3.0 + d]], C.liner, { face: [0, -1, 0] });
+    panel(K, [...ht.map((f) => [f * 0.398, slideY(2.95, f * e) + 0.007]), [0.39, 1.545], [0.2, 1.551], [0, 1.553], [-0.2, 1.551], [-0.39, 1.545]], 2.922 + d, 2.95 + d, C.weathered);
+    sweep(K, [[-0.15, 1.583, 2.906], [-0.1, 1.586, 2.897], [0, 1.587, 2.892], [0.1, 1.586, 2.897], [0.15, 1.583, 2.906]].map(([t, y, s]) => [t, y, s + d]), (f) => 0.0135 + 0.005 * Math.sin(f * Math.PI), C.trim, { caps: true });
+    for (const t of [-0.1, 0.1]) K.rod([t, 1.585, 2.9 + d], [t, 1.585, 2.93 + d], 0.01, C.weathered);
+  };
+  K.ajar(() => slide(0));
+  K.shut(() => { // drawn aft, with the three teak hatchboards in
+    slide(-0.53); const hw = (y) => mix(HATCH.wBot, HATCH.wTop, (y - Y.sill) / (HATCH.top - Y.sill)), row = (y, o) => [-1, 1].map((sd) => V(sd * hw(y), y, aftFace(y) + o));
+    K.grid([0.8, 1.15, 1.56].map((y) => row(y, 0)), C.teak, { face: [0, 0, 1] });
+    for (const y of [1.04, 1.29]) K.grid([y, y + 0.008].map((h) => row(h, -0.002)), M.black, { face: [0, 0, 1] });
+  }, [0, Y.sill, 2.4]);
 }
 
 /** Foredeck hatch in the sloping front of the trunk (closed): rounded lid with non-skid, hinged aft (106895, 113948). */

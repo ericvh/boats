@@ -106,9 +106,9 @@ function foredeck(K, M, X) {
   const y = Y.fore, o = { walk: true };
   for (const sd of [-1, 1]) {
     const [a, b, c, d] = CABIN_HATCH, [e, f, g, h] = BOW_HATCH;
-    hatch(K, M, sd * a, sd * b, c, d, y, M.glass, o); hatch(K, M, sd * e, sd * f, g, h, sheer(11.35) - 0.002, M.darkGlass, o);
+    K.window(() => hatch(K, M, sd * a, sd * b, c, d, y, M.glass, o)); hatch(K, M, sd * e, sd * f, g, h, sheer(11.35) - 0.002, M.darkGlass, o);
   }
-  const [a, b, c, d] = HEAD_HATCH; hatch(K, M, -a, -b, c, d, y, M.glass, o);
+  const [a, b, c, d] = HEAD_HATCH; K.window(() => hatch(K, M, -a, -b, c, d, y, M.glass, o));
   hatch(K, M, 3.1, 3.4, 3.62, 3.9, sheer(3.76) - 0.002, M.darkGlass, o);
   for (const s of [9.6, 10.37]) hatch(K, M, -0.28, 0.28, s - 0.24, s + 0.24, y, M.darkGlass, o);           // deck lockers between the cabins
   // curved self-tacking track, its car and stops

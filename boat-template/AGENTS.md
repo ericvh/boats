@@ -106,8 +106,25 @@ Build these inside `K.as(name, () => { ... }, data)`. The walkthrough ignores th
 | `keel` | Swing keel | `{ root }` |
 | `board0`, `board1` | Port and starboard daggerboards | `{ at: [t, deck y, s], top, tip }` |
 
-Build the interior inside `K.below(() => { ... })`: the simulator leaves out its small
-pieces (under 1.5 m corner to corner) while nobody is near enough to see them.
+### Shutting her up
+
+From outside, and from a helm on deck, the simulator draws the boat shut up: doors closed,
+windows dark and nothing below. For that:
+
+- Build the interior inside `K.below(() => { ... }, floor)`. `floor` is for a catamaran: the
+  height of the saloon sole, so that the cabins in the hulls can be left out when one is
+  in the cockpit.
+- `K.shut(() => { ... }, [t, y, s])` builds what is only there when she is shut: the closed
+  door or drop boards, the hatch drawn aft. The second argument is the middle of the
+  doorway's sill. `K.leaves(s, t0, t1, y0, y1, n, frame)` makes n framed leaves of dark glass.
+- `K.ajar(() => { ... })` builds what is only there when she is open: the leaves slid back.
+- `K.window(() => { ... })` round see-through glass makes it go dark. Use it for cabin windows
+  only, not for a windscreen the helmsman looks through.
+- `K.outside(() => { ... })`, within `K.below`, keeps a piece that also shows from outside.
+
+The walkthrough always has her open. Without `K.shut`, only the small pieces (under 1.5 m
+corner to corner) are left out, while nobody is near. Look at her from outside, all round,
+to see that there is no hole where the interior was.
 
 Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 `K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.

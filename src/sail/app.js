@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
-import { Kit } from '../kit.js';
+import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
 import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
@@ -279,12 +279,21 @@ function outdoors(dt) {
   wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9); spray.update(dt, wind, toBoat, tall);
   const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : b.wet.slam > 0.1 ? 0.25 * b.wet.slam : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
 }
-/** Draw the furnishings below only when the person is below, or on deck close enough to see in: a catamaran's cockpit, level with her saloon, looks right into it. */
+/**
+ * How much to draw of what is below. From outside, or at a helm out on deck, she is shut up: doors closed, windows dark, nothing
+ * behind them. Coming down into a catamaran's cockpit, or to a monohull's companionway, opens her, and going below shows the rest.
+ * A boat whose model has no doors to shut (an imported one) only loses her small pieces while nobody is near them.
+ */
 function furnish() {
-  const F = app.model.furnishings, P = app.player; if (!F?.at.length) return false;
-  const me = P.inXR ? P._head(_eye).add(P.pos) : P.pos, far = Math.abs(P.pos.y + 1.9 - app.saloonAt[1]) < 0.45 ? 5 : 2.3;
-  return F.show(!!P.inside || ((P.mode === 'deck' || P.inXR) && F.near(me.x, P.pos.y, me.z, F.shown ? far + 0.15 : far)));
+  const F = app.model.furnishings, P = app.player; if (!F?.meshes.length) return false; if (P.mode !== 'deck' && !P.inXR) return F.show(F.shut ? SHUT : LARGE);
+  const me = P.inXR ? P._head(_eye).add(P.pos) : P.pos, y = P.pos.y, D = F.door, mono = app.boat.spec.mono;
+  if (!D) return F.show(P.inside || F.near(me.x, y, me.z, F.stage === ALL ? 2.45 : 2.3) ? ALL : LARGE);
+  const s = -me.z, open = F.stage === SHUT ? 0 : 0.2;
+  if (mono) return F.show(P.inside || (s > D[2] - 0.1 && y < D[1] - 0.1) || (s < D[2] + 0.3 && y < D[1] + 0.6 && Math.hypot(me.x - D[0], s - D[2]) < 2.3 + open) ? ALL : SHUT);
+  const H = P.steer, steering = H.s > D[2] && Math.hypot(me.x - H.t, s - H.s) < 0.9;   // at a wheel inside
+  return F.show(Math.abs(y - D[1]) < 0.25 ? (s < D[2] - 0.1 || steering ? SALOON : ALL) : y < D[1] && s > 2 ? ALL : SHUT);
 }
+app.furnish = furnish;
 const damp = [materials.nonskid, materials.teak].map((m) => [m, m.roughness, m.color.clone()]);
 const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 let timer = performance.now(), fps = 60;

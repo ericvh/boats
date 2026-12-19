@@ -1,7 +1,7 @@
 // Fountaine Pajot FP48 - assembles the model and lists the places to visit.
 
 import { Kit } from '../../kit.js';
-import { SPEC } from './lines.js';
+import { SPEC, Y } from './lines.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
 import { buildDeck } from './deck.js';
@@ -31,10 +31,10 @@ export const PLACES = [
 export function build(M) {
   const K = tune(new Kit());
   const F = fpFinishes(M);   // colours measured from photographs of the real boat
-  buildHulls(K, F);
+  K.window(() => buildHulls(K, F));
   buildExterior(K, F);
   buildDeck(K, F);
-  K.below(() => buildInterior(K, F));
+  K.below(() => buildInterior(K, F), Y.sole);
   const out = K.build();
   out.group.name = 'fp48';
   return { ...out, places: PLACES, spec: SPEC, dry: dryOutlines(), topsides: F.gel.base };   // topsides: the material of her own gelcoat (tinted gloss), for the paint in the simulator's Look page

@@ -83,10 +83,13 @@ Boat coordinates, metres: `t` to starboard of the centreline (port negative),
   ceiling and walls facing inward.
 - Nothing may poke through the outer skin: shape bulkheads and furniture to the
   hull section (see `tools().bulk` in `aura51/interior.js`).
-- Build what is below inside `K.below(() => buildInterior(K, M))`. While the
-  person is on deck away from it, or outside, the simulator then leaves out the
-  pieces smaller than 1.5 m corner to corner (cushions, taps, handles), and keeps
-  the bulkheads, soles and settees that show through the windows.
+- Build what is below inside `K.below(() => buildInterior(K, M), Y.sole)` (the
+  saloon's sole, on a catamaran). From outside, and from a helm on deck, the
+  simulator leaves all of it out and draws the boat shut up, so she also needs
+  her closed door (`K.shut`), the leaves that slide back (`K.ajar`) and her cabin
+  windows (`K.window`) marked. In a catamaran's cockpit it leaves out only the
+  small things down in the hulls. See "Shutting her up" in
+  `boat-template/AGENTS.md`. Glass a helmsman looks through is not a cabin window.
 - Avoid two surfaces in the same plane facing the same way (z-fighting).
 - No builder artwork, renders or 3D assets in the repo. Trace dimensions from
   published plans; keep materials procedural.

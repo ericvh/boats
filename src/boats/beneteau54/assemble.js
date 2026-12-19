@@ -18,7 +18,7 @@ export function dryOutline(L) {
 export function assemble(K, M, L) {
   const C = makeMats();
   paints(K, C.atlas);        // the kit takes the atlas cells (C.gap, C.glow ...) wherever it takes a material
-  buildHull(K, M, C, L);
+  K.window(() => buildHull(K, M, C, L));
   const Mi = { ...M, liner: C.liner, counter: C.counter };   // the boat's own headlining and worktops
   buildDeck(K, Mi, C, L);
   K.below(() => buildInterior(K, Mi, C, L));
