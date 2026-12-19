@@ -23,6 +23,11 @@ export class Sound {
     if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime + far / 340, near = clamp(2500 / far, 0.2, 1), s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; s.playbackRate.value = 0.5; F.type = 'lowpass'; F.frequency.setValueAtTime(120 + 700 * near * near, at); F.frequency.exponentialRampToValueAtTime(70, at + 4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1.5 * near, at + 0.1); for (let k = 1; k < 7; k++) g.gain.linearRampToValueAtTime(1.5 * near * (0.25 + 0.75 * Math.random()) * Math.exp(-k * 0.35), at + k * 0.7); g.gain.linearRampToValueAtTime(0, at + 6); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2, 4); s.stop(at + 6.2);
   }
+  /** A whale's breath or an animal falling back in: 'blow' or 'splash', metres off, size 0 to 1.5. */
+  burst(is, far, size) {
+    if (!this.ctx || !this.on || far > 500) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp((0.25 + size) * (12 / (12 + far)), 0, 0.9), blow = is === 'blow', T = blow ? 0.4 + size * 1.1 : 0.5 + size, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = blow ? 'bandpass' : 'lowpass'; F.Q.value = 0.8; F.frequency.setValueAtTime(blow ? 1500 - size * 700 : 1500, at); F.frequency.linearRampToValueAtTime(blow ? 500 : 300, at + T);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.06); g.gain.exponentialRampToValueAtTime(0.001, at + T); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + T + 0.05);
+  }
   /** The fog signal: one long blast under power, one long and two short under sail. */
   horn(sailing) {
     this.start(); if (!this.ctx) return; const A = this.ctx, g = A.createGain(), F = A.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 900; g.gain.value = 0; F.connect(g).connect(this.out); let t = A.currentTime + 0.05; const t0 = t;

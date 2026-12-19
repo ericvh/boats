@@ -6,6 +6,7 @@ import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
 import { Crew } from '../src/sail/crew.js';
+import { SeaLife, KINDS, whereabouts } from '../src/sail/life.js';
 import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
 import { shapeOf, sailForce } from '../src/sail/aero.js';
 import { rawBase, checkSailing } from '../src/boats/imported.js';
@@ -175,6 +176,20 @@ for (const id of Object.keys(SAILING)) {
   for (const id of ['balance464', 'dufour48']) { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0.4, sea: 'sheltered' }), crew = new Crew(b), M = new Moorings([[0, -250]], () => 8, 0); wx.bed = () => -8; b.reset({ heading: 290, speed: 2 }); crew.prepare(12); crew.holdWind(70); let load = 0; const run = (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); M.step(1 / 60, wx); crew.update(1 / 60); b.step(1 / 60, wx); load = Math.max(load, b.tackle.load); } };
     run(3); const no = crew.pickUp(wx, M.list[0], () => 8); for (let t = 0; crew.job && t < 600; t++) run(1); run(60); check(`${id} motors to a mooring ball, picks it up and lies to it`, !no && b.tackle.state === 'ball' && load < 0.15 * b.spec.displacement * 9.81, no || `${(load / 1000).toFixed(1)} kN at most`); crew.letGo(); run(5); check('   and lets it go', b.tackle.stowed); }
   { const f = findField((x, z) => 4 + Math.hypot(x, z) / 100, [0, 0], { least: 5, deepest: 11, far: 3500, step: 90 }); check('mooring balls go where the water is deep enough and not too deep', f.length > 2 && f.every(([x, z]) => { const d = 4 + Math.hypot(x, z) / 100; return d >= 5 && d <= 11; }), `${f.length} balls`); }
+}
+
+// sea life
+{ let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const id of ['aura51', 'dufour48']) for (const kind of Object.keys(KINDS)) {
+    const deep = kind === 'fish' ? 6 : 60, b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 14 * KN, from: 0, gust: 0.3, sea: 'sheltered' }), crew = new Crew(b), L = new SeaLife(() => deep, rnd); wx.bed = () => -deep; b.reset({ heading: 290, speed: 3 }); crew.prepare(14); crew.holdWind(70);
+    const no = L.call(kind, b), seen = {}; let sane = true, inside = 0, quick = 0, low = 0; L.wait = 1e9;
+    for (let i = 0; i < 60 * 240; i++) { wx.step(1 / 60); crew.update(1 / 60); b.step(1 / 60, wx); const was = kind === 'fish' ? [] : L.groups.flatMap((g) => g.a.map((a) => [a, a.x, a.y, a.z])); L.step(1 / 60, b, wx); L.wait = 1e9; for (const [a, x, y, z] of was) quick = Math.max(quick, Math.hypot(a.x - x, a.y - y, a.z - z) * 60);
+      for (const e of L.events) seen[e.is] = (seen[e.is] || 0) + 1; L.events.length = 0;
+      for (const g of L.groups) for (const a of g.a) { sane &&= [a.x, a.y, a.z, a.hd, a.pitch, a.roll].every(Number.isFinite); low = Math.min(low, a.y + deep); if (kind === 'fish') continue; const r = b.toBody(a.x - b.p[0], 0, a.z - b.p[2]); if (a.y > -1 && b.hull.stations.some((q) => Math.abs(b.lcg - q.s - r[2]) < 0.3 && Math.abs(r[0] - q.x) < q.b * 0.8)) inside++; } }
+    const shows = kind === 'fish' || (kind === 'squid' ? seen.rise : seen.blow > 3); check(`${KINDS[kind].name} come to the ${id}, show themselves, keep out of her hulls and ${kind === 'fish' ? 'stay about' : 'leave'}`, !no && sane && shows && inside < 60 && quick < 20 && low >= 0 && (kind === 'fish' || !L.groups.length), no || `${JSON.stringify(seen)}, ${inside} frames inside, ${quick.toFixed(0)} m/s`); }
+  const b = new Boat('aura51', SAILING.aura51), L = new SeaLife(() => 6, rnd), wx = calm(); b.reset({ heading: 0 }); check('whales do not come into 6 m of water', typeof L.call('whales', b) === 'string' && !L.groups.length); L.often = 'off'; L.call('fish', b); L.step(1 / 60, b, wx); check('with sea life off there is none', !L.groups.length);
+  const O = new SeaLife(() => 60, rnd); O.often = 'lots'; let met = 0, had = false; for (let i = 0; i < 3600 * 4; i++) { O.step(0.25, b, wx); const has = O.groups.length > 0; if (has && !had) met++; had = has; } check('left to itself the sea has company every few minutes, when asked for often', met > 5 && met < 60, `${met} in an hour`);
+  check('the crew say where they saw it', whereabouts(b, b.p[0] + 50, b.p[2] - 50) === 'off the starboard bow' && whereabouts(b, b.p[0] - 50, b.p[2]) === 'on the port beam');
 }
 
 // sun, moon and stars, against known events

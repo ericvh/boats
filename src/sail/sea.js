@@ -13,6 +13,10 @@ const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple textu
 const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
 export const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
 export const LAMPS = 6;                    // lights that show on the water
+const BED = 160, BED_CELL = 8, CORAL = 9;  // the bottom: a map this many cells across, metres a cell; one coral head to each patch this wide, at most
+/** How clear the water is: what is lost a metre (red, green, blue) and the water's own tint. Roughly Jerlov's water types (est); see: how far down you can see, about. */
+export const CLARITY = { gin: { name: 'Crystal', k: [0.28, 0.032, 0.02], tint: [0.8, 1.06, 1.12], see: 35 }, clear: { name: 'Clear', k: [0.31, 0.052, 0.038], tint: [1, 1, 1], see: 20 }, coast: { name: 'Coastal', k: [0.42, 0.15, 0.19], tint: [1.25, 1.02, 0.72], see: 9 }, murky: { name: 'Murky', k: [0.75, 0.48, 0.65], tint: [2.1, 1.1, 0.5], see: 3 } };
+export const GROUND = { sand: [0.78, 0.7, 0.52], mud: [0.3, 0.26, 0.18], weed: [0.16, 0.23, 0.1], rock: [0.3, 0.29, 0.26] };
 export const DRY = 4;                     // hull map value where there is nothing overhead
 
 const VERT = /* glsl */ `
@@ -48,8 +52,23 @@ const FRAG = /* glsl */ `
   uniform float uRough, uSigma, uCaps, uGust, uDeck, uRain, uTime;
   uniform mat4 uToBoat;
   uniform sampler2D uRipple, uNoise, uWake, uHull;
+  uniform vec3 uK, uMurk, uBedCol;
+  uniform vec2 uBedAt, uCellI, uCellF;
+  uniform float uBedOn, uCoral, uBedTide;
+  uniform sampler2D uBed;
   varying vec3 vPos;
   varying vec3 vWave;
+  float bedAt(vec2 q) { return texture2D(uBed, q / ${(BED * BED_CELL).toFixed(1)} + uBedAt).r + uBedTide; }      // depth of the water
+  vec3 hash3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+  /** Coral at a place on the bottom: its colour, and how high it stands. */
+  vec4 coral(vec2 q, float d) {
+    float live = smoothstep(1.6, 3.2, d) * (1.0 - smoothstep(13.0, 19.0, d)) * uCoral; if (live <= 0.0) return vec4(0.0);
+    vec2 g = uCellF + q / ${CORAL.toFixed(1)}, i = mod(floor(g) + uCellI, 512.0), f = fract(g); vec3 h = hash3(i), k = hash3(i + 37.0);
+    float patch_ = texture2D(uNoise, (i + 0.5) / 47.0).r; if (h.x > (0.34 + 0.5 * patch_) * live) return vec4(0.0);
+    vec2 e = (f - 0.36 - 0.28 * h.yz) * vec2(1.0, 0.75 + 0.5 * k.x); float r = 0.13 + 0.2 * k.y, lump = texture2D(uRipple, f * 0.9 + h.xy).z, o = length(e) / (r * (0.86 + 0.14 * sin(atan(e.y, e.x) * 3.0 + h.y * 6.0) + 0.1 * lump)); if (o >= 1.0) return vec4(0.0);
+    vec3 c = k.z < 0.4 ? vec3(0.3, 0.22, 0.1) : k.z < 0.65 ? vec3(0.24, 0.26, 0.11) : k.z < 0.85 ? vec3(0.4, 0.28, 0.16) : vec3(0.33, 0.17, 0.26);
+    return vec4(c * (0.55 + 0.75 * lump) * (0.6 + 0.4 * sqrt(1.0 - o)), r * 4.2 * sqrt(1.0 - o * o));
+  }
   void main() {
     // inside a hull or a cabin? then there is no water here
     vec4 b = uToBoat * vec4(vPos, 1.0);
@@ -89,7 +108,16 @@ const FRAG = /* glsl */ `
     vec3 sky = air(r, uSkySea) * mix(1.0, shade, 0.85);
     float sd = max(dot(r, uLight), 0.0);
     float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
-    vec3 body = uLit * uDeep * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
+    vec3 body = uLit * uDeep * uMurk * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
+    float seen = uBedOn * (1.0 - smoothstep(430.0, 600.0, max(abs(vPos.x), abs(vPos.z)))), deep = seen > 0.0 ? bedAt(vPos.xz) : 99.0;
+    if (deep * uK.b < 2.6 && deep < 60.0) { // the bottom shows: follow the line of sight down to it, bent by the surface
+      vec3 rd = refract(-v, normalize(vec3(-(vWave.y + rip.x * 0.45), 1.0, -(vWave.z + rip.y * 0.45))), 0.75); vec2 run = rd.xz / max(-rd.y, 0.3); float top = vPos.y;
+      deep = clamp(bedAt(vPos.xz + run * max(deep, 0.0)) + top, 0.02, 80.0); vec2 at = vPos.xz + run * deep; vec4 reef = coral(at, deep);
+      if (reef.a > 0.0) { at = vPos.xz + run * max(0.02, deep - reef.a); vec4 near = coral(at, deep); reef = near.a > 0.0 ? near : vec4(reef.rgb * 0.6, 0.0); }
+      float grain = texture2D(uNoise, at / 37.0 + uCellI / 512.0).r, down = max(0.02, deep - reef.a), net = pow(texture2D(uRipple, at / 3.4 + uRip[0] * 0.4).z * 0.6 + texture2D(uRipple, at.yx / 4.7 - uRip[0].yx * 0.3).z * 0.4, 4.0) * 1.6 * exp(-down * 0.16);
+      vec3 ground = (reef.r + reef.g > 0.0 ? reef.rgb : mix(uBedCol, uBedCol * vec3(0.5, 0.62, 0.45), smoothstep(0.35, 0.8, grain) * uCoral) * (0.9 + 0.16 * grain)) * (uLit * 0.72 + uLightCol * (0.1 + net));
+      vec3 T = exp(-uK * down * (1.0 + length(vec3(run.x, 1.0, run.y)))) * seen; body = mix(body, ground, T);
+    }
     vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * uLightCol;
     vec3 lamps = vec3(0.0);
     for (int i = 0; i < ${LAMPS}; i++) { // each lamp's path on the water, inside the arc it shines over
@@ -202,6 +230,7 @@ export class Sea {
       uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
       uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
       uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
+      uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uCoral: { value: 1 }, uBedTide: { value: 0 }, uBed: { value: none },
       uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none },
     };
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u }));
@@ -246,6 +275,20 @@ export class Sea {
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.autoClear = clear;
   }
 
+  /** clarity: a CLARITY; ground: a GROUND; coral: 1 where it grows, 0 where the water is too cold or the bottom wrong. */
+  look(clarity, ground, coral) { const C = CLARITY[clarity]; this.u.uK.value.set(...C.k); this.u.uMurk.value.set(...C.tint); this.u.uBedCol.value.set(...GROUND[ground]); this.u.uCoral.value = coral; }
+  /** The bottom round the boat, for drawing: measured again when she has moved on. depthAt gives depth at the tide's level now. */
+  bottom(depthAt, level, ox, oz, again) {
+    const u = this.u, size = BED * BED_CELL; let B = this.bed;
+    if (!B || again || Math.max(Math.abs(ox - B.x), Math.abs(oz - B.z)) > 72) {
+      if (!B) { const data = new Uint16Array(BED * BED), tex = new THREE.DataTexture(data, BED, BED, THREE.RedFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; B = this.bed = { data, tex }; u.uBed.value = tex; }
+      B.x = Math.round(ox / BED_CELL) * BED_CELL; B.z = Math.round(oz / BED_CELL) * BED_CELL; let least = 99;
+      for (let j = 0; j < BED; j++) for (let i = 0; i < BED; i++) { const d = depthAt(B.x + (i + 0.5 - BED / 2) * BED_CELL, B.z + (j + 0.5 - BED / 2) * BED_CELL) - level; if (d < least) least = d; B.data[j * BED + i] = THREE.DataUtils.toHalfFloat(Math.max(-60, Math.min(200, d))); }
+      B.tex.needsUpdate = true; u.uBedOn.value = least < 38 ? 1 : 0;
+    }
+    const part = (v) => { const c = v / CORAL, i = Math.floor(c); return [((i % 512) + 512) % 512, c - i]; }, [ix, fx] = part(ox), [iz, fz] = part(oz);
+    u.uBedAt.value.set((ox - B.x) / size + 0.5, (oz - B.z) / size + 0.5); u.uCellI.value.set(ix, iz); u.uCellF.value.set(fx, fz); u.uBedTide.value = level;
+  }
   setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
 
   /** ox, oz: where the scene's origin is in the world. toBoat: scene to boat coordinates. */

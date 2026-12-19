@@ -387,6 +387,30 @@ The crew can miss a ball in 30 knots, or when wind and stream oppose; they go ro
 again, and say so if they give up. The Melges 15 has no engine, so sail up to
 the ball and press *Pick one up* when you are on it.
 
+### Sea life and clear water
+
+The **Sea life** page sets how often animals turn up (*Now and then* to start with, or
+never) and brings some at once. The crew call out what they see.
+
+- **Fish** mill about in schools over the shallows and scatter from the boat.
+- **Dolphins** ride the bow when you make a few knots, breathing and leaping.
+- **Orcas** pass in a pod, coming up one after another.
+- **Whales**, humpbacks, keep their distance. They blow a few times, lift their tail and go
+  down; now and then one breaches.
+- **A giant squid**, very rarely, over deep water. Live ones stay hundreds of metres down, so
+  this one is for fun.
+
+The bottom shows through the water where it is shallow enough, with light playing on it, and
+coral heads grow in 2 to 19 m within 32° of the equator. *Crystal*, *Clear*, *Coastal* and *Murky*
+set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in the tropics and
+coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
+shallows* goes to the mooring balls, which is the place to look for fish and coral.
+
+Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
+read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
+they behave, are estimates. Nothing here touches the boat: no collisions, and coral heads do not count as
+shoals. You cannot go under water to look.
+
 ### How close is it
 
 `tests/run.sh` sails the boats against seventeen speeds reported in published
@@ -676,6 +700,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   wet.js, spray.js        water over the decks and below; how it and the spray look
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
   tackle.js               how that gear looks
+  life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)

@@ -20,6 +20,8 @@ import { Lighting, NavLights } from './lights.js';
 import { Rain } from './rain.js';
 import { Spray } from './spray.js';
 import { TackleView } from './tackle.js';
+import { SeaLife, KINDS, whereabouts } from './life.js';
+import { Creatures } from './creatures.js';
 import { Moorings, findField } from './moor.js';
 import { Sky, SKIES, CALM } from './sky.js';
 import { when } from './heavens.js';
@@ -66,7 +68,7 @@ app.feedback = new Feedback(scene, 'simulator', () => ({
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.tackle = new TackleView(app, quest); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.sighted = (e) => say(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -121,7 +123,7 @@ function mountDials(steer) {
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart(spot) {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; chart.stop(); app.life.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
   wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
   b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
   if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
@@ -140,6 +142,11 @@ function toMoorings() {
   if (!at) at = [mid.x - Math.sin(f) * 45, mid.z + Math.cos(f) * 45];
   restart({ x: at[0], z: at[1], heading: wx.from, quiet: b.spec.engine.kw >= 2 });
 }
+/** How clear the water is, what the bottom is made of, and whether coral grows on it: by the settings, the Anchor page's choice and the latitude. */
+app.clearWater = (again) => {
+  const lat = Math.abs(here()[0]), bottom = app.boat?.tackle.bottom || 'sand'; app.clarity = settings.clarity === 'auto' ? (lat < 32 ? 'clear' : 'coast') : settings.clarity;
+  sea.look(app.clarity, bottom, lat < 32 && bottom !== 'mud' ? 1 : 0); if (again) sea.bed && (sea.bed.x = 1e9);
+};
 function race() { chart.lay(app.boat, wx); say('Course laid. Sail to the mark under the orange beam.', 8); }
 function setWind(knots, from) {
   if (knots != null) wx.tws = knots * KN;
@@ -208,7 +215,7 @@ function surroundings(now) {
 const STEP = 1 / 60;
 function tick(dt) {
   wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.boat.step(dt, wx);
-  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow;
+  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow; app.life.often = settings.life; app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
   app.track.add(app.boat.p[0], app.boat.p[2]);
   const ev = chart.update(dt, app.boat, wx); if (ev) say(ev === 'finish' ? 'Finished!' : `Round the ${chart.course.names[chart.course.next].toLowerCase()} next.`, 7);
 }
@@ -222,7 +229,7 @@ const aim = new THREE.Vector3(); let shadowAge = 99;
 function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1], o[2] - oz); g.quaternion.set(...b.q); app.gear.update(dt, b); g.updateMatrixWorld(true);
-  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
+  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between
@@ -236,7 +243,7 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  wakeStamps(b, dt);
+  wakeStamps(b, dt); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 

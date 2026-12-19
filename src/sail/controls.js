@@ -10,10 +10,11 @@ import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
 import { BOTTOMS as GROUND } from './moor.js';
+import { CLARITY } from './sea.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['weather', 'Weather'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['weather', 'Weather'], ['life', 'Sea life'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -36,6 +37,16 @@ export function rows(page, app) {
       { label: 'Engines', items: [['Astern', -0.5], ['Stop', 0], ['Half', 0.5], ['Full', 1]].map(([text, t]) => ({ text, on: near(c.throttle[0], t, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = t; }) })) },
     ];
   }
+  if (page === 'life') {
+    const bring = (kind) => go(() => { if (settings.life === 'off') changeSettings({ life: 'some' }); app.life.often = settings.life; const no = app.life.call(kind, b); if (no) app.say(no, 7); }), about = [...new Set(app.life.groups.filter((g) => g.kind === 'fish' || g.seen).map((g) => ({ fish: 'fish', dolphins: 'dolphins', orcas: 'orcas', whales: 'a whale', squid: 'a giant squid' })[g.kind]))], pick = (key, list) => list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => { changeSettings({ [key]: v }); app.clearWater(); }) }));
+    return [
+      { label: about.length ? `About now: ${about.join(', ')}` : 'Nothing about just now', items: pick('life', [['None', 'off'], ['Now and then', 'some'], ['Often', 'lots']]) },
+      { label: 'Bring some now', items: [['Fish', 'fish'], ['Dolphins', 'dolphins'], ['Orcas', 'orcas']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: '', items: [['Whale', 'whales'], ['Giant squid', 'squid']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: `Water: you can see about ${CLARITY[app.clarity]?.see} m down. Fish and coral are where it is shallow`, items: pick('clarity', [['Auto', 'auto'], ...Object.entries(CLARITY).map(([id, C]) => [C.name, id])]) },
+      { label: '', items: [{ text: 'Take me to the shallows', act: go(() => app.toMoorings()) }] },
+    ];
+  }
   if (page === 'anchor') {
     const k = b.tackle, g = k.gear, line = g.rope ? 'line' : 'chain', ask = (f) => go(() => { const no = f(); if (no) app.say(no, 7); }), near = k.held ? null : app.mooring?.nearest(b.p[0], b.p[2]), kN = (x) => (x < 995 ? `${Math.round(x / 10) * 10} N` : `${(x / 1000).toFixed(1)} kN`);
     const where = k.state === 'ball' ? `On a mooring in ${k.depth.toFixed(1)} m, pulling ${kN(k.load)}` : k.anchored ? `${k.dragging ? 'Dragging! ' : ''}${Math.round(k.out)} m of ${line} in ${k.depth.toFixed(1)} m: ${k.scope.toFixed(1)} to 1. Pulling ${kN(k.load)}, set to hold ${kN(k.most)}` : k.state === 'falling' ? `The anchor is ${k.out.toFixed(0)} m below the roller` : `${k.depth > 39.5 && !app.place ? 'More than 40' : k.depth.toFixed(1)} m of water at the bow. She carries ${g.length} m of ${line}, anchor ${g.kg < 10 ? g.kg.toFixed(1) : Math.round(g.kg)} kg`;
@@ -46,7 +57,7 @@ export function rows(page, app) {
         : k.stowed ? [{ text: 'Anchor here', big: true, act: ask(() => crew.anchor(wx, scope)) }] : [{ text: 'Weigh anchor', big: true, act: ask(() => crew.weigh(wx)) }] },
       ...(k.state === 'ball' ? [] : [{ label: `${g.rope ? 'Line' : 'Chain'} for each metre from the bow down to the bottom`, items: [3, 5, 7].map((n) => ({ text: `${n} to 1`, on: scope === n, act: go(() => { app.scope = n; if (k.anchored && !crew.job) { k.free = false; k.want = k.forScope(n); } }) })) }]),
       ...(k.state === 'ball' ? [] : [{ label: 'Windlass, by hand', items: [{ text: 'Let go', on: !k.stowed && k.want > k.out, act: go(() => { crew.job = null; k.drop(k.forScope(scope)); }) }, { text: `Haul 5 m`, act: go(() => k.veer(-5)) }, { text: `Veer 5 m`, act: go(() => k.veer(5)) }, { text: 'Hold', act: go(() => { if (!k.stowed) { k.free = false; k.want = k.out; } }) }, { text: 'Haul up', on: !k.stowed && k.want < k.out, act: go(() => k.haul()) }] },
-        { label: 'The bottom', items: Object.entries(GROUND).map(([id, B]) => ({ text: B.name, on: k.bottom === id, act: go(() => { app.bottom = k.bottom = id; }) })) }]),
+        { label: 'The bottom', items: Object.entries(GROUND).map(([id, B]) => ({ text: B.name, on: k.bottom === id, act: go(() => { app.bottom = k.bottom = id; app.clearWater(); }) })) }]),
       ...(near ? [{ label: `Mooring balls: the nearest is ${dist} away, bearing ${String(brg).padStart(3, '0')}°. Made up, not real ones`, items: [{ text: 'Pick one up', act: ask(() => crew.pickUp(wx, near.ball, app.depthAt)) }, { text: 'Take me there', act: go(() => app.toMoorings()) }] }] : k.held ? [] : [{ label: 'No mooring balls: nowhere near here is shallow enough', items: [] }]),
       { label: 'Sails and engines', items: [{ text: 'Make sail', on: c.mainUp > 0, act: go(() => crew.makeSail()) }, { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, ...[['Astern', -0.5], ['Stop', 0], ['Half', 0.5]].map(([text, t]) => ({ text, on: Math.abs(c.throttle[0] - t) < 0.01, act: go(() => { crew.job = null; c.throttle[0] = c.throttle[1] = t; }) }))] },
     ];

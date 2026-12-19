@@ -11,6 +11,8 @@ const DEFAULTS = {
   tales: ['headLuff', 'mainLeech', 'shrouds'],   // which telltales the simulator shows (TALES)
   taleSize: 'normal',  // normal, large (easier to see in a headset), huge
   beamWidth: 'normal', // headset pointer beams: thin, normal, thick
+  life: 'some',        // how often sea life turns up in the simulator: off, some, lots
+  clarity: 'auto',     // how clear its water is: auto (by latitude), or one of CLARITY in sail/sea.js
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
   ghToken: '',         // GitHub token for filing them; kept in this browser only
@@ -37,6 +39,8 @@ const clean = {
   crewKg: (v) => (Number.isFinite(v) ? Math.round(Math.min(150, Math.max(30, v))) : DEFAULTS.crewKg),
   tales: (v) => (Array.isArray(v) ? TALES.map(([k]) => k).filter((k) => v.includes(k)) : DEFAULTS.tales),
   beamWidth: (v) => (['thin', 'normal', 'thick'].includes(v) ? v : DEFAULTS.beamWidth),
+  life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),
+  clarity: (v) => (['auto', 'gin', 'clear', 'coast', 'murky'].includes(v) ? v : DEFAULTS.clarity),
   palmMenu: (v) => v !== false,
   developer: (v) => v === true,
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
