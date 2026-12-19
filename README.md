@@ -68,6 +68,23 @@ To avoid the warning, or to use it away from your Mac, open the published copy:
 (`.github/workflows/publish.yml`). It is plain files (`index.html`, `src/`,
 `vendor/`), so any other static web host that serves https works too.
 
+### Which version is this
+
+Both pages show the version they are running at the foot of their panel, and in a
+headset on the walkthrough's *Settings* page and at the foot of the simulator's
+menu: a number that goes up with each publish, the commit, and the commit's date.
+When a newer one is out, a button beside it loads it. The pages look when they
+open, when you come back to them, and every ten minutes. Design feedback reports
+carry the version too.
+
+Browsers keep each file for a while (ten minutes, from GitHub Pages), so without
+care a page can run some scripts from one version and some from the next.
+`tools/stamp.py`, run as part of publishing, writes the version into the pages and
+gives every script an address ending in a hash of its contents, so the version
+shown is that of all of them. From `serve.py`, which lets the browser keep nothing,
+the line reads *Working copy*, with the commit, whether there are changes since,
+and when a file last changed.
+
 ## Sail them
 
 `sail.html` (or **Sail this boat** in the panel) puts the same boats under sail:
@@ -550,6 +567,7 @@ src/options.js          a boat's optional extras (e.g. a windscreen): shown or h
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
+src/build.js            the version running, and whether a newer one is out
 src/xrui.js             headset pointer beams, the palm-up menu gesture, carrying VR between pages
 src/photos.js           lays 360-degree photos over the model (?photos)
 align.html              works out where each 360-degree photo was taken
@@ -573,6 +591,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
+tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)

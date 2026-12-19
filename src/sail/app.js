@@ -13,6 +13,7 @@ import { applyOptions } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
 import { Feedback, mountDeveloper } from '../feedback.js';
+import { mountBuild } from '../build.js';
 import { Boat } from './boat.js';
 import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
@@ -271,6 +272,7 @@ for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 mountDeveloper($('imports'));
+mountBuild($('build'), () => app.boat?.id || $('boat').value);
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
 $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);
