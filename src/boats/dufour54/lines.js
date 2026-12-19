@@ -131,6 +131,10 @@ export const SALOON = {
 };
 
 /** sole: colour of the saloon sole; the 54 in Dufour's photos has a light grey-beige oak (the 48's is smoked). */
+/** Owner's ensuite: mirror = the WC and basin to port, the shower to starboard (D54-Classic-Master-scaled.png); the 48
+ *  has them the other way round. */
+export const ENSUITE = { mirror: true };
+
 export const MAT = {
   hullColour: 0xf2f2ee, stripe: 0x2f3438, sole: ['#b8ab98', '#7d7262'],
   cushion: '#9b8e7f', hullLiner: '#a59c90',   // taupe upholstery and a warm grey-beige lining (photos 02, 03, 05)

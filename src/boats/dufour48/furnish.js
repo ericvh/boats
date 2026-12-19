@@ -344,9 +344,12 @@ export function furnish(K, M, C, H, R) {
     for (const [t0, t1, s0, s1] of [[-0.34, 0.34, s - 0.34, s - 0.3], [-0.34, 0.34, s + 0.3, s + 0.34], [-0.34, -0.3, s - 0.3, s + 0.3], [0.3, 0.34, s - 0.3, s + 0.3]]) K.box(t0, t1, s0, s1, y - 0.03, y, C.oak);
   }
 
-  // ---------------------------------------------------------------- owner's suite: shower to port, WC and basin to starboard, island bed
+  // ---------------------------------------------------------------- owner's suite: shower to port, WC and basin to starboard (mirrored on the 54), island bed
   {
     const [a, b] = S.ensuite, [b0, b1] = S.bed, gw = I.ensuiteWall, fs = Y.fwdSole;
+    // L.ENSUITE.mirror (the 54, Dufour's Classic Master plan): the WC and basin to port, the shower to starboard. The
+    // ensuite is built as the 48 has it and then mirrored about the centreline (the hull is symmetric, so it still fits).
+    mirrored(L.ENSUITE && L.ENSUITE.mirror, () => {
     // port: a shower in the forward part behind a glass screen, its tray, a rain head and a hand shower
     const sx = a + 0.55, so = (s) => Math.min(lin(s, fs + 0.1), lin(s, fs + 0.005)) - 0.01;   // the tray's foot too stays inside the hull
     K.box(-(gw + 0.5), -so(sx), sx - 0.01, sx + 0.01, fs + 0.1, fs + 1.8, M.showerGlass);   // the way in is inboard of it
@@ -379,6 +382,8 @@ export function furnish(K, M, C, H, R) {
     // doors into each, hung on the after jamb and open inwards
     for (const sd of [-1, 1]) leaf(K, P, [sd * (gw + 0.035), a + 0.27], fs + (sd < 0 ? 0.08 : 0.01), fs + 1.83, sd > 0 ? 0.54 : 0.58, sd > 0 ? 90 : 270, C.oak, sd);
     lamp(-(gw + 0.5), (a + b) / 2, ceil((a + b) / 2, gw + 0.5)); lamp(gw + 0.5, (a + b) / 2, ceil((a + b) / 2, gw + 0.5)); lamp(0, (a + b) / 2, ceil((a + b) / 2, 0));
+
+    });
 
     // the island bed: oak base, mattress with rolled edges, pillows, a throw, a padded headboard on the forward bulkhead
     const ss = range(b0, b1, 0.15), wBase = (s) => Math.min(0.8, Math.max(0.02, lin(s, fs + 0.05) - 0.06)), wTop = (s) => Math.min(0.82, Math.max(0.15, lin(s, Y.fwdBerth - 0.16) - 0.04)), yM = Y.fwdBerth - 0.18;
@@ -416,6 +421,17 @@ export function furnish(K, M, C, H, R) {
   }
 
   // ---------------------------------------------------------------- helpers for the wet rooms
+  /** Runs fn; if `on`, mirrors everything it added across the centreline (t -> -t), keeping the faces facing out. */
+  function mirrored(on, fn) {
+    if (!on) return fn();
+    const before = new Map([...K.bins].map(([m, gs]) => [m, gs.length]));
+    fn();
+    for (const [m, gs] of K.bins) for (const g of gs.slice(before.get(m) || 0)) {
+      g.scale(-1, 1, 1);
+      if (g.index) { const ix = g.index; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, t); } ix.needsUpdate = true; }
+      else for (const at of Object.values(g.attributes)) for (let i = 0; i < at.count; i += 3) for (let k = 0; k < at.itemSize; k++) { const t = at.getComponent(i + 1, k); at.setComponent(i + 1, k, at.getComponent(i + 2, k)); at.setComponent(i + 2, k, t); }
+    }
+  }
   /** A basin standing on a worktop: a white bowl, centre [t, s]. */
   function basin(t, s, y) {
     lathe(K, [t, y, s], [[0, 0.012], [0.13, 0.016], [0.2, 0.06], [0.215, 0.13], [0.2, 0.13], [0.185, 0.07], [0.12, 0.03], [0, 0.026]], M.ceramic, 18);
