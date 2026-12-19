@@ -37,6 +37,12 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 |---|---|---|
 | Thunderstorm, 30 knots, reefed | Fog, with the navigation lights on | Light snow |
 
+**Sail through the night** ([lights, moon and stars](#night-sky-and-weather))
+
+| ![Catamaran at night, windows lit, green sidelight shining on the water](docs/screenshots/night-outside.jpg) | ![Behind the wheel at night, screens glowing](docs/screenshots/night-helm.jpg) |
+|---|---|
+| Cabin and navigation lights on the Aura 51 | At her helm after dark |
+
 Boats (pick one in the panel, in the headset menu under *Boats*, or with
 `?boat=<id>`):
 
