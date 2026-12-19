@@ -87,8 +87,8 @@ as much as you like.
 | Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
 | Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
 
-The menu also has the choice of sails, wind, gusts, waves, current, engines, boards, a
-race course and the horizon: *Steady* keeps you upright while the deck heels
+The menu also has the choice of sails, wind, gusts, waves, current, engines, boards,
+racing and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
 `&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
@@ -213,7 +213,7 @@ and pinch, or click) to use it:
 - Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
   range and *Head up* / *North up*. It shows the islands, the 2, 5 and 10 m
   depth contours, your track, the dashed line of where you will be in two
-  minutes, and on a race course the marks and the laylines (green on starboard
+  minutes, and in a race the course, the line and the laylines (green on starboard
   tack, red on port). It warns when the water gets shallow.
 - Small displays show one reading; each press steps to the next.
 
@@ -273,7 +273,7 @@ give them: red to port, green to starboard, white astern. A steaming light comes
 when the engines run, and under sail alone *Lights* can show a masthead tricolour
 instead. The lights come on by themselves at sunset and in poor visibility, and
 light up the bows and the water. Cabin lights glow through the windows, and there
-are a deck floodlight and red screens for night sailing. Race marks flash yellow,
+are a deck floodlight and red screens for night sailing. Race marks flash yellow and the signal boat shows an anchor light,
 the islands have lighthouses and a village, and real shores show lights round
 their towns (the towns are real; each light's position is invented). **H** sounds
 the fog signal, and **L** steps through the light settings. Thunder follows
@@ -410,6 +410,36 @@ Depths are the simulator's own. Corals, weed and where the animals are, are made
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
 they behave, are estimates. Nothing here touches the boat: no collisions, and coral heads do not count as
 shoals. You cannot go under water to look.
+
+### Racing
+
+The **Race** page lays a course to windward of you, anchors a signal boat at the starboard
+end of the line and runs the start. Sounds come from her horn, flags fly from her mast, and
+the crew tell you what each signal means, on the page and on the instruments in a headset.
+
+- **Race card**: *W1*, *W2* and *W3* go up and down the wind one, two or three times, *T1* is a
+  triangle and *O1* a triangle followed by one more up and down. The beat is 0.3, 0.5 or 1 nautical
+  mile, shortened where land or shoals are in the way. All marks are left to port and every race
+  finishes back at the starting line. The codes are this simulator's own.
+- **Start**: *5 minutes, flags* is rule 26 of the Racing Rules of Sailing 2025-2028 (signals at
+  5, 4, 1 and 0 minutes). *3 minutes, sounds* is US Sailing's Appendix U. *1 minute* is for
+  practice. You can skip on to the next signal, except in the last minute, or postpone (AP).
+- **Preparatory flag**: with *P* you go back if you are over at the start. With *I*, if you are over in the
+  last minute you go back round an end. With *U* or *Black* you are then out.
+- **Judging**: X flag if you are over early; no start or finish unless you cross between the ends
+  from the right side; each mark rounded the right way (a taut string along your track);
+  a one-turn penalty, one tack and one gybe, for touching a mark or the signal boat; and
+  disqualification for more than ten seconds of engine after the preparatory signal.
+- **Result**: your time from the starting signal, each leg, and how that compares with the best the
+  boat's polars allow. That figure counts no tacks, waves, current or wind shifts, so 100% is out of reach.
+
+A beam stands over the next mark and a band along the line; *Hide* takes both away, as at sea.
+The plotter shows the course, the line and the laylines. At night the marks flash.
+
+You race the clock: there are no other boats, so no right-of-way rules, general recall or
+scoring, and the Z flag is left out. The hull is judged by its waterline, not bowsprits.
+Nothing stops the boat when it hits a mark or the signal boat. The course does not move
+if the wind shifts. Ten seconds of engine is this simulator's own allowance; the rule has none.
 
 ### How close is it
 
@@ -700,6 +730,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   wet.js, spray.js        water over the decks and below; how it and the spray look
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
   tackle.js               how that gear looks
+  race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear

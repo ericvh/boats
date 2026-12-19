@@ -1,4 +1,4 @@
-// The sailing area: islands to steer by (and run aground on) and a race course laid to suit the wind.
+// The sailing area: islands to steer by (and run aground on).
 // World coordinates: x east, z south, metres, with the boat starting at 0, 0.
 
 import * as THREE from 'three';
@@ -55,33 +55,5 @@ export class Chart {
     const wood = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), leaf, trees.length), M = new THREE.Matrix4();
     trees.forEach(([x, y, z, s], i) => wood.setMatrixAt(i, M.makeScale(s * 1.3, s, s * 1.3).setPosition(x, y + s * 0.35, z)));
     wood.frustumCulled = false; this.islands.add(wood);
-
-    const orange = new THREE.MeshStandardMaterial({ color: 0xff6a1f, roughness: 0.6 }), shape = new THREE.LatheGeometry([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 70, 12, 1, true).translate(0, 37, 0), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    this.beam.visible = false; this.group.add(this.beam);
-    this.marks = [0, 1, 2].map(() => { const m = new THREE.Mesh(shape, orange); m.visible = false; this.group.add(m); return m; });
-    this.course = null; this._w = { h: 0, hd: 0, u: 0, w: 0 };
-  }
-
-  /** Lay a triangle: a beat of 600 m, a reach to a wing mark, a run or broad reach back. Shorter or turned over where land is in the way. */
-  lay(boat, wx) {
-    const up = [Math.sin(wx.from * DEG), -Math.cos(wx.from * DEG)], left = [up[1], -up[0]], [x, , z] = boat.p, at = (u, l) => [x + up[0] * u + left[0] * l, z + up[1] * u + left[1] * l];
-    let marks = null; for (const [k, side] of [[1, 1], [1, -1], [0.7, 1], [0.7, -1], [0.45, 1], [0.45, -1], [0.3, 1], [0.3, -1]]) { const m = [at(600 * k, 0), at(330 * k, 260 * k * side), at(40, 0)]; marks ||= m; if (m.every(([a, b]) => depthAt(a, b) > 3)) { marks = m; break; } }
-    this.course = { marks, names: ['Windward mark', 'Wing mark', 'Finish'], next: 0, time: 0, done: false };
-    this.marks.forEach((m, i) => { [m.position.x, m.position.z] = this.course.marks[i]; m.visible = true; });
-  }
-  stop() { this.course = null; this.beam.visible = false; for (const m of this.marks) m.visible = false; }
-
-  /** Bearing (true) and distance of the next mark. Returns an event name when one is rounded. */
-  update(dt, boat, wx) {
-    const C = this.course; if (!C) return null;
-    this.marks.forEach((m) => { const w = wx.water(m.position.x, m.position.z, this._w); m.position.y = w.h + level; m.rotation.set(w.u * 0.12, 0, -w.w * 0.12); });
-    if (C.done) return null;
-    C.time += dt;
-    const [mx, mz] = C.marks[C.next], dx = mx - boat.p[0], dz = mz - boat.p[2]; C.dist = Math.hypot(dx, dz); C.bearing = (Math.atan2(dx, -dz) / DEG + 360) % 360;
-    this.beam.position.set(mx, level, mz); this.beam.visible = true;
-    if (C.dist > 35) return null;
-    if (++C.next < C.marks.length) return 'mark';
-    C.done = true; C.next = C.marks.length - 1; this.beam.visible = false; return 'finish';
   }
 }

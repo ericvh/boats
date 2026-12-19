@@ -31,7 +31,7 @@ export class Crew {
 
   /** Set out with the right sails already up. */
   prepare(tws) {
-    const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null;
+    const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null; this.swap = false;
     this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, b.spec.headsails.length); b.prepare(tws);
   }
 
@@ -100,7 +100,8 @@ export class Crew {
       this.wish = best !== this.want && Math.abs(this.twa) > 30 ? this.wish + dt : 0;
       if (this.wish > 9 || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }
     }
-    if (this.want !== c.headsail) { c.furl = 0; if (b.unfurled <= 0.03) { c.headsail = this.want; c.furl = this.want < 0 ? 0 : FURL[c.reef]; } }
+    if (this.want !== c.headsail) { c.furl = 0; this.swap = true; if (b.unfurled <= 0.03) { c.headsail = this.want; c.furl = this.want < 0 ? 0 : FURL[c.reef]; this.swap = false; } }
+    else if (this.swap) { this.swap = false; c.furl = this.want < 0 ? 0 : FURL[c.reef]; }      // thought better of it: roll the old one out again
   }
 
   /** One line of advice on what matters most right now. */

@@ -34,6 +34,12 @@ export class Sound {
     for (const len of sailing ? [4.2, 1, 1] : [4.2]) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.06); g.gain.setValueAtTime(0.4, t + len - 0.08); g.gain.linearRampToValueAtTime(0, t + len); t += len + 1; }
     for (const f of [311, 370]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t); }
   }
+  /** The committee's horn: sounds as [when, how long] in seconds, metres off. */
+  signal(sounds, far) {
+    if (!this.ctx || !this.on) return; const A = this.ctx, t0 = A.currentTime + 0.03 + far / 340, loud = clamp(60 / (60 + far), 0.08, 1) * 0.4, g = A.createGain(), F = A.createBiquadFilter(), end = Math.max(...sounds.map(([a, l]) => a + l)); F.type = 'lowpass'; F.frequency.value = clamp(2600 - far * 3, 700, 2600); g.gain.setValueAtTime(0, t0); F.connect(g).connect(this.out);
+    for (const [a, l] of sounds) { g.gain.setValueAtTime(0, t0 + a); g.gain.linearRampToValueAtTime(loud, t0 + a + 0.03); g.gain.setValueAtTime(loud, t0 + a + l - 0.05); g.gain.linearRampToValueAtTime(0, t0 + a + l); }
+    for (const f of [466, 554]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t0 + end + 0.1); }
+  }
   /** inside: 0 on deck, 1 down below. rain: mm an hour. */
   update(dt, boat, inside, rain = 0) {
     if (!this.ctx || !this.on) return;

@@ -11,10 +11,11 @@ import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
 import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
+import { CARD, BEATS, STARTS, PREPS, PREP_MEANS } from './race.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol;
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['weather', 'Weather'], ['life', 'Sea life'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -35,6 +36,23 @@ export function rows(page, app) {
       { label: 'Point of sail', items: [['Upwind', up], ['Reach', 90], ['Broad reach', 125], ['Downwind', down]].map(([text, a]) => ({ text, on: held != null && near(held, a, 1), act: steer(a) })) },
       ...boards,
       { label: 'Engines', items: [['Astern', -0.5], ['Stop', 0], ['Half', 0.5], ['Full', 1]].map(([text, t]) => ({ text, on: near(c.throttle[0], t, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = t; }) })) },
+    ];
+  }
+  if (page === 'race') {
+    const R = app.race, pick = (label, key, list) => ({ label, items: list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => changeSettings({ [key]: v })) })) }), card = Object.entries(CARD), time = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–');
+    const again = { text: 'Race', big: true, act: go(() => app.startRace()) }, aids = { label: 'Aids: a beam over the next mark, a band along the line', items: [['Show', true], ['Hide', false]].map(([text, v]) => ({ text, on: settings.raceAids === v, act: go(() => changeSettings({ raceAids: v })) })) };
+    if (R.on && !R.over) return [
+      { label: R.view.text, items: R.postponed ? [{ text: 'Take AP down', big: true, act: go(() => R.resume()) }] : R.t < 0 ? [{ text: 'On to the next signal', on: false, act: go(() => R.skip()) }, { text: 'Postpone', act: go(() => R.postpone()) }] : [{ text: 'Abandon', act: go(() => R.abandon()) }] },
+      { label: `Course ${R.how.card}, ${R.board}. Round ${R.course.legs.join(', ')}, all left to port, and finish where you started`, items: [{ text: 'Take it away', act: go(() => R.stop()) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
+      { label: R.t < 0 || !R.started ? `${R.bias(app.hud?.v?.twd ?? o.twd)}. Flags up: ${[...R.flags].map((f) => ({ class: 'class', black: 'black', orange: 'orange' })[f] || f).join(', ') || 'none'}` : `Flags up: ${[...R.flags].join(', ') || 'none'}`, items: aids.items.map((i) => ({ ...i, text: `${i.text} the aids` })) },
+      ...(R.log.length ? [{ label: `So far: ${R.log.slice(-4).join('. ')}`, items: [] }] : []),
+    ];
+    const last = R.over ? [{ label: `${R.result}. ${R.code && R.why ? `${R.why}. ` : ''}${R.splits.length ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}` : ''}`, items: [] }] : [];
+    return [
+      ...last, { label: 'Lays a course to windward of you and begins the start', items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => R.stop()) }] : [])] },
+      pick(`Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k])),
+      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), aids,
+      ...(R.past.length ? [{ label: `Earlier: ${R.past.map((p) => `${p.card} ${time(p.time)}${p.code ? ` ${p.code}` : ''}`).join(', ')}`, items: [] }] : []),
     ];
   }
   if (page === 'life') {
@@ -181,11 +199,10 @@ export function rows(page, app) {
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];
   }
-  const P = app.player, T = P.height, C = app.chart.course, places = app.model.places, out = [
+  const P = app.player, T = P.height, places = app.model.places, out = [
     { label: `Your height ${heightText(T.now)}`, items: [{ text: '− 2 cm', act: go(() => T.step(-0.02)) }, { text: '+ 2 cm', act: go(() => T.step(0.02)) }, ...(P.inXR
       ? [{ text: 'As measured', on: !settings.fitHeadset, act: go(() => T.unfit()) }, { text: `Always ${settings.height.toFixed(2)} m`, on: settings.fitHeadset, act: go(() => T.fit()) }]
       : [{ text: 'In a headset too', on: settings.fitHeadset, act: go(() => changeSettings({ fitHeadset: !settings.fitHeadset })) }])] },
-    { label: 'Race course', items: [{ text: C ? 'Restart course' : 'Lay a course', act: go(() => app.race()) }, ...(C ? [{ text: 'Clear', act: go(() => app.chart.stop()) }] : [])] },
     { label: 'Horizon', items: [{ text: 'Steady', on: P.level, act: go(() => { P.level = true; }) }, { text: 'Heel with boat', on: !P.level, act: go(() => { P.level = false; }) }] },
     { label: 'Telltales: red and green wool on the luffs, orange ribbons on the leeches', items: TALES.map(([k, text]) => ({ text, on: settings.tales.includes(k), act: go(() => changeSettings({ tales: settings.tales.includes(k) ? settings.tales.filter((x) => x !== k) : [...settings.tales, k] })) })) },
     { label: 'Telltale size', items: [['Normal', 'normal'], ['Large', 'large'], ['Huge', 'huge']].map(([text, v]) => ({ text, on: settings.taleSize === v, act: go(() => changeSettings({ taleSize: v })) })) },

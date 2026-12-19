@@ -78,7 +78,7 @@ export class Lighting {
     this.saloon = P(0xffd9a0, 7); this.below = small ? null : P(0xffd9a0, 5); this.glow = small ? [] : [P(0xff2010, 5), P(0x10ff58, 5), P(0xffe2b8, 6)];
     this.spot = new THREE.SpotLight(0xfff2dc, 0, 22, 0.75, 0.6, 1.2); this.spot.visible = false; app.scene.add(this.spot, this.spot.target);
     // the course marks flash yellow; lighthouses and a village on the islands
-    this.marks = new Lamps([0, 1, 2].map(() => ({ at: [0, 0, 0], col: YELLOW, size: 1.6, px: 3, on: 0 }))); app.chart.group.add(this.marks.mesh);
+    this.marks = new Lamps([0, 1, 2, 3, 4].map((i) => ({ at: [0, 0, 0], col: i < 4 ? YELLOW : WHITE, size: 1.6, px: 3, on: 0 }))); app.chart.group.add(this.marks.mesh);
     const isles = [], body = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.8 }), cap = new THREE.MeshStandardMaterial({ color: 0x8e2a22, roughness: 0.6 }); let r = 7; const rand = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
     for (const [i, period, n] of [[0, 10, 2], [1, 5, 1], [4, 15, 3]]) { const o = ISLANDS[i], d = Math.hypot(o.x, o.z), x = o.x - (o.x / d) * o.r * 0.62, z = o.z - (o.z / d) * o.r * 0.62, y = groundAt(x, z), tower = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 17, 16).translate(0, 7.5, 0), body), top = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 3, 12).translate(0, 17.5, 0), cap); tower.position.set(x, y, z); top.position.copy(tower.position); app.chart.islands.add(tower, top); isles.push({ at: [x, y + 17.6, z], col: WHITE, size: 9, px: 4.5, on: 0, flash: [period, n] }); }
     for (let k = 0; k < 70; k++) { const o = ISLANDS[1], th = 2.5 + rand() * 0.9, f = 0.9 - rand() * 0.22, x = o.x + o.r * f * Math.cos(th), z = o.z + o.r * f * Math.sin(th); const y = groundAt(x, z); if (y > 1) isles.push({ at: [x, y + 3 + rand() * 3, z], col: rand() < 0.75 ? [1, 0.7, 0.35] : WHITE, size: 2.2, px: 2, on: 0, town: 1 + 1.2 * rand() }); }
@@ -104,7 +104,7 @@ export class Lighting {
     shared.uTall.value = tall; shared.uFogFar.value = Math.max(60, sky.is.vis * 1.1); shared.uFogK.value = Math.min(1, (sky.fogK || 0) * 2); shared.uGlare.value = 1 - 0.72 * day; N.show(this.navOn, motoring);
 
     // marks, lighthouses, towns
-    const lit = sky.lampsDue, C = app.chart.course; [0, 1, 2].forEach((i) => { const m = app.chart.marks[i]; if (m.visible) this.marks.move(i, m.position.x, m.position.y + 2.7, m.position.z); this.marks.set(i, lit && m.visible ? (C && C.next === i && !C.done ? (t % 1 < 0.45 ? 1 : 0) : t % 4 < 0.6 ? 0.8 : 0) : 0); });
+    const lit = sky.lampsDue, R = app.committee.lamps; R.forEach((l, i) => { if (l.on) this.marks.move(i, l.x, l.y, l.z); this.marks.set(i, !lit || !l.on ? 0 : l.white ? 1 : l.next ? (t % 1 < 0.45 ? 1 : 0) : t % 4 < 0.6 ? 0.8 : 0); });      // the signal boat shows an anchor light
     this.isles.mesh.visible = lit; if (lit) this.isles.list.forEach((l, i) => { if (!l.flash) return this.isles.set(i, l.town); const u = t % l.flash[0], k = Math.floor(u / 1.6), v = u % 1.6; this.isles.set(i, k < l.flash[1] && v < 0.7 ? Math.sin((v / 0.7) * Math.PI) : 0.0); }); if (this.town) this.town.mesh.visible = lit;
 
     // true lights: having them costs time in every surface, so they are only there when something is switched on
@@ -117,7 +117,7 @@ export class Lighting {
     const dl = app.model.daylight; if (dl) dl.emissiveIntensity = 0.75 * Math.min(1, day);   // windows seen from below, where a boat draws the daylight in them
 
     // things drawn without light of their own have to be dimmed by hand
-    const k = 0.2 + 0.8 * Math.min(1, day * 1.5), shade = (m, base) => m.color.setHex(base).multiplyScalar(0.03 + 0.97 * Math.min(1, day * 1.2)), G = app.gear; shade(G.wool.lee, 0x1f9d55); shade(G.wool.wind, 0xd8342b); shade(G.vane.material, 0xff5a36); app.chart.beam.material.opacity = 0.05 + 0.23 * day;
+    const k = 0.2 + 0.8 * Math.min(1, day * 1.5), shade = (m, base) => m.color.setHex(base).multiplyScalar(0.03 + 0.97 * Math.min(1, day * 1.2)), G = app.gear; shade(G.wool.lee, 0x1f9d55); shade(G.wool.wind, 0xd8342b); shade(G.vane.material, 0xff5a36);
     for (const s of [G.main, ...G.heads]) s.mesh.material.emissiveIntensity = 0.1 * Math.min(1, day * 1.1);
     const dark = this.red && day < 0.6; for (const s of app.screens.list) s.mesh.material.color.setRGB(k, dark ? k * 0.16 : k, dark ? k * 0.1 : k); const f = 0.35 + 0.65 * Math.min(1, day * 1.5); app.hud.dials.mesh.material.color.setRGB(f, dark ? f * 0.2 : f, dark ? f * 0.14 : f); app.hud.menu.mesh.material.color.setScalar(0.5 + 0.5 * Math.min(1, day * 1.5));
 
