@@ -10,6 +10,7 @@ import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } fr
 import { XR_FEATURES, carryOn } from './xrui.js';
 import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 import { mountBuild } from './build.js';
+import { boatOpened, countVR, mountVisits } from './visits.js';
 import { optionOn, setOption } from './options.js';
 
 const $ = (id) => document.getElementById(id);
@@ -79,6 +80,7 @@ async function selectBoat(id) {
   url.searchParams.set('boat', id);
   url.searchParams.delete('place');
   history.replaceState(null, '', url);
+  boatOpened(BOATS.find((b) => b.id === id), 'walkthrough');
   return true;
 }
 
@@ -181,6 +183,7 @@ $('export').onclick = async () => {
 };
 
 mountBuild($('build'), () => app.boat.id);
+mountVisits($('settings')); countVR(renderer.xr);
 const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
 app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
 onSettings(() => { showDeveloper(); drawFeedback(); });
