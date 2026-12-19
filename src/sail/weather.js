@@ -70,6 +70,7 @@ export class Weather {
     this.old = [{ hs: 0, len: 30, from: 0 }, { hs: 0, len: 30, from: 0 }];
     this.live = null;                                            // the sea as reported: { own, swell }, each { hs, period, from } or null
     this.lee = null;                                             // shelter from the land: { own, swell, other }, each { open, length }
+    this.odd = null;                                             // what else moves the water and the air: hazards.js
     this.flow = [0, 0]; this.carried = [0, 0];                   // the current, and how far it has carried the water (and its waves) so far
     this.seas = [];                                              // what is running now: { hs, len, from }, the wind's own sea first
     this._waves(1);
@@ -137,19 +138,19 @@ export class Weather {
   wind(x, z, h, out) {
     const prof = Math.log(Math.max(h, 0.3) / 2e-4) / Math.log(10 / 2e-4);
     const g = this.gustAt(x, z), v = this.tws * (1 + g) * prof, d = (this.from + this.shift + 10 * g + 180) * DEG;
-    out[0] = v * Math.sin(d) - this.flow[0]; out[1] = 0; out[2] = -v * Math.cos(d) - this.flow[1];
+    out[0] = v * Math.sin(d) - this.flow[0]; out[1] = 0; out[2] = -v * Math.cos(d) - this.flow[1]; this.odd?.wind(x, z, h, out);
     return out;
   }
 
   /** Surface height, its rate of change and slope (sx, sz: felt by a hull, so eased for the short waves that die out above its keel), and the velocity of the water near the surface in the waves (the current not included). */
   water(x, z, out) {
-    x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0;
+    const x0 = x, z0 = z; x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0;
     for (const c of this.waves) {
       if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
       h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co; const e = s * c.felt; sx -= c.kx * e; sz -= c.kz * e;
     }
-    out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz;
+    out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz; this.odd?.water(x0, z0, out);
     return out;
   }
 }

@@ -271,6 +271,7 @@ export class Boat {
 
     // ---------------------------------------------------------------- anchor or mooring
     this.tackle.step(dt, wx, F, T);
+    wx.odd?.push(dt, this, F, T);                                // and what else has hold of her: hazards.js
 
     // all the speeds here are through the water; the current carries boat and water along together
     const flow = wx.flow || [0, 0];
@@ -296,6 +297,7 @@ export class Boat {
     const gx = m * (w[1] * v[2] - w[2] * v[1]), gy = m * (w[2] * v[0] - w[0] * v[2]), gz = m * (w[0] * v[1] - w[1] * v[0]);
     v[0] += ((F[0] - gx) / M[0]) * dt; v[1] += ((F[1] - gy) / M[1]) * dt; v[2] += ((F[2] - gz) / M[2]) * dt;
     for (let i = 0; i < 3; i++) w[i] += (T[i] / this.I[i]) * dt;
+    v[0] = clamp(v[0], -12, 12); v[1] = clamp(v[1], -12, 12); v[2] = clamp(v[2], -30, 30); for (let i = 0; i < 3; i++) w[i] = clamp(w[i], -5, 5);      // far beyond sailing. Thrown about faster, as hazards.js can, a light boat's drag would overshoot within a step and grow without end
     const d = this.toWorld(v[0], v[1], v[2]); for (let i = 0; i < 3; i++) this.p[i] += d[i] * dt; this.p[0] += flow[0] * dt; this.p[2] += flow[1] * dt;
     const [x, y, z, s] = this.q, h = dt / 2, q = this.q;
     q[0] += h * (s * w[0] + y * w[2] - z * w[1]); q[1] += h * (s * w[1] + z * w[0] - x * w[2]);

@@ -25,6 +25,8 @@ import { Spray } from './spray.js';
 import { TackleView } from './tackle.js';
 import { SeaLife, KINDS, whereabouts } from './life.js';
 import { Creatures } from './creatures.js';
+import { Hazards } from './hazards.js';
+import { HazardView } from './hazards-view.js';
 import { Race } from './race.js';
 import { Committee } from './committee.js';
 import { Moorings, findField } from './moor.js';
@@ -74,7 +76,7 @@ app.feedback = new Feedback(scene, 'simulator', () => ({
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); wx.bed = (x, z) => -depthAt(x, z); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.bed = (x, z) => Math.max(-depthAt(x, z), app.hazards.bed(x, z)); app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -129,7 +131,7 @@ function mountDials(steer) {
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart(spot) {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }, quiet = spot?.quiet;
   wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
   b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
   if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
@@ -229,8 +231,8 @@ function surroundings(now) {
 
 const STEP = 1 / 60;
 function tick(dt) {
-  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.boat.step(dt, wx);
-  const d = (app.boat.depth = depthAt(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow; app.life.often = settings.life; app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
+  wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.hazards.step(dt, app.boat, wx); app.boat.step(dt, wx);
+  const d = (app.boat.depth = -wx.bed(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow; app.life.often = settings.life; if (app.hazards.now) { app.life.wait = Math.max(app.life.wait || 0, 30); for (const g of app.life.groups) g.gone = true; } app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
   app.track.add(app.boat.p[0], app.boat.p[2]);
   if (app.race.on) { app.race.step(dt, app.boat); if (app.race.events.length) referee(); }
 }
@@ -258,7 +260,7 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  wakeStamps(b, dt); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
+  wakeStamps(b, dt); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 

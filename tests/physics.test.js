@@ -7,6 +7,7 @@ import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
 import { Crew } from '../src/sail/crew.js';
 import { SeaLife, KINDS, whereabouts } from '../src/sail/life.js';
+import { Hazards, HAZARDS, RINGS } from '../src/sail/hazards.js';
 import { Race, signals } from '../src/sail/race.js';
 import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
 import { shapeOf, sailForce } from '../src/sail/aero.js';
@@ -219,6 +220,28 @@ for (const id of Object.keys(SAILING)) {
   for (const id of ['perfcat46', 'mono48']) { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0.4, sea: 'sheltered' }), crew = new Crew(b), M = new Moorings([[0, -250]], () => 8, 0); wx.bed = () => -8; b.reset({ heading: 290, speed: 2 }); crew.prepare(12); crew.holdWind(70); let load = 0; const run = (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); M.step(1 / 60, wx); crew.update(1 / 60); b.step(1 / 60, wx); load = Math.max(load, b.tackle.load); } };
     run(3); const no = crew.pickUp(wx, M.list[0], () => 8); for (let t = 0; crew.job && t < 600; t++) run(1); run(60); check(`${id} motors to a mooring ball, picks it up and lies to it`, !no && b.tackle.state === 'ball' && load < 0.15 * b.spec.displacement * 9.81, no || `${(load / 1000).toFixed(1)} kN at most`); crew.letGo(); run(5); check('   and lets it go', b.tackle.stowed); }
   { const f = findField((x, z) => 4 + Math.hypot(x, z) / 100, [0, 0], { least: 5, deepest: 11, far: 3500, step: 90 }); check('mooring balls go where the water is deep enough and not too deep', f.length > 2 && f.every(([x, z]) => { const d = 4 + Math.hypot(x, z) / 100; return d >= 5 && d <= 11; }), `${f.length} balls`); }
+}
+
+// hazards
+{ const rig = (id, seed = 1, deep = 40) => { let a = seed; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647); rnd(); const wx = new Weather({ tws: 14 * KN, from: 0, gust: 0.5, sea: 'sheltered' }), b = new Boat(id, SAILING[id]), H = new Hazards(() => deep, rnd), crew = new Crew(b); wx.odd = H; wx.bed = (x, z) => Math.max(-deep, H.bed(x, z)); b.setCrew({ n: SAILING[id].crewIn?.n || 2, kg: 80, at: 'windward' }); b.reset({ heading: 290, speed: 3 }); crew.prepare(14); crew.holdWind(70);
+    const run = (secs, each) => { for (let i = 0; i < secs * 60; i++) { wx.step(1 / 60); crew.update(1 / 60); H.step(1 / 60, b, wx); b.step(1 / 60, wx); if (each) each(); } }; run(15); return { wx, b, H, crew, run }; };
+  const at0 = {}, at = (H, x, z) => { const o = { h: 0, hd: 0, u: 0, w: 0, sx: 0, sz: 0 }; H.water(x, z, o); return o; };
+  { const H = new Hazards(() => 40), o = { h: 1, hd: 2, u: 3, w: 4, sx: 5, sz: 6 }, v = [1, 2, 3]; H.water(0, 0, o); H.wind(0, 0, 5, v); check('with no hazard about, sea, wind and bottom are left alone', JSON.stringify([o, v]) === '[{"h":1,"hd":2,"u":3,"w":4,"sx":5,"sz":6},[1,2,3]]' && H.bed(0, 0) < -90); }
+  for (const kind of Object.keys(HAZARDS)) { let sane = true, off = 0, said = 0, clear = 0; const why = [];
+    for (const id of ['perfcat54', 'mono48', 'dinghy15']) { const R = rig(id), { b, H, wx } = R, no = H.start(kind, b); if (no) { why.push(no); sane = false; continue; } let t = 0;
+      while (H.now && t < 200) { R.run(1, () => { sane &&= [...b.p, ...b.v, ...b.q].every(Number.isFinite); if (!b.capsized) clear = Math.max(clear, b.p[1] - wx.water(b.p[0], b.p[2], at0).h); for (const e of H.events.splice(0)) if (e.is === 'end') { said++; why.push(`${id} ${e.report?.verdict}`); } }); t++;
+        // the slope and the rise it gives the hull must be those of the water it draws
+        for (const [dx, dz] of [[0, 0], [23, -11], [-40, 37]]) { const x = b.p[0] + dx, z = b.p[2] + dz, e = 0.02, o = at(H, x, z), sx = (at(H, x + e, z).h - at(H, x - e, z).h) / (2 * e), sz = (at(H, x, z + e).h - at(H, x, z - e).h) / (2 * e); if (Math.hypot(x - H.rings[0].x, z - H.rings[0].z) > 2) off = Math.max(off, Math.hypot(o.sx - sx, o.sz - sz)); } }
+      sane &&= !H.now; const v = wx.wind(b.p[0], b.p[2], 10, [0, 0, 0]); sane &&= Math.hypot(v[0], v[2]) < 14; }
+    check(`${HAZARDS[kind].name}: comes to three boats, the sums hold, it goes away again and says how they did`, sane && said === 3, why.join(', ')); check('   nobody is flung far out of the water', clear < 4.5, `${clear.toFixed(1)} m at most`); check('   the slope of its water is the slope of its height', off < (kind === 'rapids' ? 0.1 : 0.001), `off by ${off.toFixed(4)} at most`); }
+  { const H = rig('mono48').H, q = H.rings[0]; H.quiet = false; Object.assign(q, { x: 0, z: 0, a: 3, w: 12, c: 14, far: 400, near: 40, r: 60, h: 2 }); const e = 1e-3, a = at(H, 63, 0); q.r += q.c * e; const h1 = at(H, 63, 0).h; check('a ring of waves lifts a hull as fast as it passes', Math.abs((h1 - a.h) / e - a.hd) < 0.02, `${a.hd.toFixed(2)} m/s`); }
+  { const R = rig('mono48'); R.H.start('wave', R.b); R.run(10); const N = R.H.now, d = [N.x + N.dir[0] * (N.s + 4), N.z + N.dir[1] * (N.s + 4)], a = at(R.H, ...d), e = 1e-3, s = N.s; N.s += N.c * e; const h1 = at(R.H, ...d).h; N.s = s; check('   and so does the tidal wave', Math.abs((h1 - a.h) / e - a.hd) < 0.05 && a.hd > 0, `${a.hd.toFixed(2)} m/s`); }
+  { const R = rig('mono48', 1, 4); check('nothing that needs depth comes into 4 m of water', typeof R.H.start('whirlpool', R.b) === 'string' && typeof R.H.start('kraken', R.b) === 'string' && !R.H.now); }
+  for (const [kind, id] of [['spout', 'cruisingcat51'], ['wave', 'mono48'], ['volcano', 'mono54a']]) { const heel = (size) => [1, 77, 4242].reduce((t, seed) => { const R = rig(id, seed); R.H.start(kind, R.b, size); for (let i = 0; R.H.now && i < 200; i++) R.run(1); return t + R.H.past[0].heel / 3; }, 0), [a, b, c] = ['small', 'big', 'worst'].map(heel); check(`${HAZARDS[kind].name}: the worse it is the further the ${id} heels`, a < b && b < c, [a, b, c].map((x) => `${x.toFixed(0)}°`).join(', ')); }
+  for (const size of ['small', 'big', 'worst']) for (const kind of ['volcano', 'lizard', 'wave']) { const R = rig('mono48'); R.H.start(kind, R.b, size); let g = 0; for (let i = 0; i < 60; i++) { R.run(1); const N = R.H.now; if (kind === 'wave' && N) g = Math.max(g, (2 * N.h * N.c ** 2) / (N.w * 0.75) ** 2 / 9.81); for (const q of R.H.rings) if (q.h > 0) g = Math.max(g, (q.h * (4.84 + 2) * q.c ** 2) / q.w ** 2 / 9.81); } check(`${HAZARDS[kind].name}, ${size}: its waves never fall away faster than a hull can`, g > 0 && g < 1, `${g.toFixed(2)} g at most`); }
+  { const hold = (throttle) => { const R = rig('mono48'); R.H.start('kraken', R.b); let t = 0; while (R.H.now && t < 90) { R.b.c.throttle = [throttle, throttle]; R.run(1); t++; } return t; }, idle = hold(0), full = hold(1); check('the kraken lets go sooner of a boat that pulls', full < idle - 5, `${full} s against ${idle} s`); }
+  { const R = rig('perfcat54'); R.H.start('wave', R.b); R.run(5); R.H.stop(); R.run(8); check('sent away, it goes, and is not counted as weathered', !R.H.now && !R.H.past.length && R.H.events.some((e) => e.is === 'end' && !e.report)); }
+  { const R = rig('perfcat54'); R.H.start('spout', R.b); R.run(5); R.H.reset(); const o = at(R.H, R.b.p[0], R.b.p[2]); check('starting again clears it away', !R.H.now && R.H.quiet && o.h === 0); check('the sea\'s shader knows as many rings as the physics', R.H.rings.length === RINGS); }
 }
 
 // sea life

@@ -492,8 +492,35 @@ shallows* goes to the mooring balls, which is the place to look for fish and cor
 
 Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
-they behave, are estimates. Nothing here touches the boat: no collisions, and coral heads do not count as
+they behave, are estimates. None of these animals touches the boat: no collisions, and coral heads do not count as
 shoals. You cannot go under water to look.
+
+### Hazards
+
+City builders have disasters; the **Hazards** page has these. Bring one on, choose how bad
+(*Mild*, *Bad* or *Worst*), and see how she copes. They come one at a time and only when asked.
+
+- **Waterspout.** Comes for you with storm-force winds that turn right round as it passes over.
+- **Tidal wave.** A single steep wave, 8 m high when *Bad*. Meet it bow or stern first.
+- **Whirlpool.** A hole in the sea with a current round it that draws you in.
+- **Rapids.** Fast, broken water with rocks in it, and she can strike them.
+- **Volcano.** Rises out of the sea, sends out waves and throws lava bombs, some of them at you.
+- **Kraken.** Takes hold of the rails and heaves. It tires sooner of a boat that pulls.
+- **Megalodon.** Circles, then rams the side.
+- **Giant lizard.** Wades up, roars, and brings its tail down on the water beside you.
+
+*Meet it*, *Run*, *Sails down* and *Full ahead* are there for when there is no time to look for
+them. Afterwards you are told how far she heeled and pitched, what she shipped and what hit her, and the
+last few results stay on the page to compare boats. *Send it away* ends it; *Start again*
+rights a boat that has capsized.
+
+Nothing decides beforehand who goes over. The water, wind, rocks and blows act on the hull and
+sails through the same physics as the rest of the simulator. So keelboats are laid over and come back,
+the dinghy capsizes readily, and the catamarans stay flat until a bad enough waterspout gets
+under them, after which they stay upside down. How big and strong each hazard is, is made up to
+make a good story; do not take seamanship from it. Boats are never holed, dismasted or sunk.
+
+`tests/run.sh hazards.check.js [boat or all] [hazard] [small, big or worst]` prints how each boat fares.
 
 ### Racing
 
@@ -855,6 +882,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   tackle.js               how that gear looks
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
+  hazards.js, hazards-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)
@@ -866,6 +894,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
+tests/hazards.check.js  how each boat takes each hazard
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)

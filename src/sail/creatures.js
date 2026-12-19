@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { AIR } from './sky.js';
 import { KINDS } from './life.js';
 
-const MOST = { fish: 140, dolphins: 8, orcas: 5, whales: 2, squid: 1 };
+const MOST = { fish: 140, dolphins: 8, orcas: 5, whales: 2, squid: 1, megalodon: 1 }, LONG = { ...Object.fromEntries(Object.entries(KINDS).map(([k, K]) => [k, K.long])), megalodon: 14 };      // the last is one of the hazards of hazards.js
 const lerp = (a, b, t) => a + (b - a) * t, mixc = (a, b, t) => a.map((x, i) => lerp(x, b[i], Math.min(1, Math.max(0, t)))), step = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 /** Collects lofts: rows of points joined by quads. x starboard, y up, nose towards -z. */
-class Shape {
+export class Shape {
   constructor() { this.p = []; this.c = []; this.i = []; }
   loft(rows, colour, close = true) {
     const n = rows[0].length, at = this.p.length / 3, from = this.i.length; rows.forEach((r, j) => r.forEach((q, k) => { this.p.push(...q); this.c.push(...colour(q, j / (rows.length - 1), k / n)); }));
@@ -66,6 +66,14 @@ const BUILD = {
     s.fin([[0, 1.05, 1.25, 1.5, 0.14], [0, 1.32, 1.85, 0.85, 0.08], [0, 1.5, 2.35, 0.25, 0.02]], [1, 0], () => dark);
     const flip = (j) => mixc(dark, pale, j * 1.6); s.pair([[1.2, -0.55, -3.4, 0.95, 0.15], [2.2, -0.95, -2.9, 1.05, 0.12], [3.3, -1.3, -2.1, 0.85, 0.08], [4.3, -1.5, -1.1, 0.5, 0.05], [4.75, -1.55, -0.55, 0.15, 0.015]], [0.25, 0.96], flip);
     return s.pair([[0, 0.2, 5.5, 1.1, 0.1], [0.8, 0.2, 5.75, 1.05, 0.07], [1.6, 0.2, 6.15, 0.75, 0.04], [2.15, 0.2, 6.65, 0.16, 0.01]], [0, 1], () => dark).make();
+  },
+  megalodon() { // a great white's shape, at the size the biggest are now thought to have reached or near it
+    const L = 14, s = new Shape(), grey = [0.2, 0.22, 0.235], pale = [0.74, 0.74, 0.7];
+    s.body(L, [[0, 0.05, 0.05, 0.1], [0.5, 0.5, 0.42, 0.08], [1.6, 1.0, 0.95, 0], [3.4, 1.42, 1.5, -0.02], [5.6, 1.5, 1.62, 0], [8, 1.12, 1.25, 0.06], [10.4, 0.55, 0.66, 0.14], [12, 0.26, 0.3, 0.2], [12.8, 0.14, 0.2, 0.22]], (q) => { const st = q[2] + L / 2, gill = st > 3 && st < 4.2 && Math.abs(q[1]) < 0.65 && Math.sin(st * 26) > 0.55, mouth = st > 0.9 && st < 2.1 && Math.abs(q[1] + 0.34 + 0.1 * (st - 1)) < 0.09; return mouth || gill ? [0.05, 0.05, 0.055] : q[1] < -0.3 + 0.12 * Math.sin(st * 2.2) ? pale : grey; }, 36, 80);
+    for (const sd of [-1, 1]) { const e = (r, o) => Array.from({ length: 10 }, (_, i) => [sd * (0.72 + o), 0.28 + Math.cos((i / 10) * 6.283) * r, -5.75 - sd * Math.sin((i / 10) * 6.283) * r]); s.loft([e(0.13, 0), e(0.1, 0.07), e(0.01, 0.1)], () => [0.008, 0.008, 0.01]); }
+    s.fin([[0, 1.45, -1.9, 2.1, 0.16], [0, 2.3, -1.0, 1.45, 0.1], [0, 3.1, 0.0, 0.8, 0.05], [0, 3.5, 0.75, 0.25, 0.015]], [1, 0], () => grey); s.fin([[0, 0.66, 3.2, 0.5, 0.05], [0, 1.0, 3.6, 0.2, 0.01]], [1, 0], () => grey); s.fin([[0, -0.6, 3.3, 0.5, 0.05], [0, -0.95, 3.7, 0.2, 0.01]], [1, 0], () => grey);
+    s.pair([[1.25, -0.55, -3.1, 1.5, 0.14], [2.4, -1.0, -2.3, 1.15, 0.1], [3.5, -1.45, -1.2, 0.65, 0.05], [4.1, -1.7, -0.3, 0.15, 0.012]], [0.3, 0.95], (j) => mixc(grey, [0.12, 0.13, 0.14], j)); s.pair([[0.7, -0.75, 1.5, 0.8, 0.07], [1.25, -1.0, 2.0, 0.2, 0.012]], [0.3, 0.95], () => grey);
+    s.fin([[0, 0.2, 5.2, 1.0, 0.12], [0, 1.4, 5.9, 0.85, 0.08], [0, 2.8, 6.8, 0.2, 0.015]], [1, 0], () => grey); return s.fin([[0, 0.2, 5.2, 1.0, 0.12], [0, -0.9, 5.8, 0.75, 0.07], [0, -1.95, 6.5, 0.18, 0.015]], [1, 0], () => grey).make();
   },
   squid() { // swims tail first, arms trailing
     const L = 10, s = new Shape(), red = [0.42, 0.11, 0.08], pale = [0.66, 0.36, 0.3], col = (q) => mixc(pale, red, step(-0.35, 0.25, q[1]) * (0.8 + 0.2 * Math.sin(q[2] * 9 + q[0] * 13)));
@@ -127,7 +135,7 @@ export class Creatures {
   /** Made the first time one turns up. */
   _kind(kind) {
     if (this.kinds[kind]) return this.kinds[kind]; const n = MOST[kind], g = BUILD[kind](), at = (name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
-    const q = { g, swim: at('swim', 4), hue: at('hue', 3), surf: at('surf', 1) }, S = this.app.sea.u, u = { ...S, uLong: { value: KINDS[kind].long }, uSide: { value: kind === 'fish' ? 1 : kind === 'squid' ? 2 : 0 }, uTime: this.time }, mat = (o) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: THREE.DoubleSide, ...o });
+    const q = { g, swim: at('swim', 4), hue: at('hue', 3), surf: at('surf', 1) }, S = this.app.sea.u, u = { ...S, uLong: { value: LONG[kind] }, uSide: { value: kind === 'fish' || kind === 'megalodon' ? 1 : kind === 'squid' ? 2 : 0 }, uTime: this.time }, mat = (o) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: THREE.DoubleSide, ...o });
     const add = (m, order) => { const k = new THREE.InstancedMesh(g, m, n); k.frustumCulled = false; k.renderOrder = order; k.name = kind; k.raycast = () => {}; k.count = 0; this.group.add(k); return k; };
     if (kind !== 'fish') q.over = add(mat({}), 0);
     q.under = add(mat({ side: THREE.FrontSide, defines: { UNDER: '' }, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), -2);      // straight after the sea and before all else
@@ -137,10 +145,10 @@ export class Creatures {
   /** stamps: foam to add to the sea, as app.js collects it. */
   update(dt, life, wx, ox, oz, stamps) {
     this.time.value = (this.time.value + dt) % 1000; const count = {}; let any = false;
-    for (const g of life.groups) { const q = this._kind(g.kind), M = q.under.instanceMatrix; let i = count[g.kind] || 0; const most = this.small && g.kind === 'fish' ? Math.min(MOST.fish, i + 20) : MOST[g.kind];
+    for (const g of [...life.groups, ...(this.app.hazards?.groups || [])]) { const q = this._kind(g.kind), M = q.under.instanceMatrix; let i = count[g.kind] || 0; const most = this.small && g.kind === 'fish' ? Math.min(MOST.fish, i + 20) : MOST[g.kind];
       const still = g.kind === 'fish' ? wx.water(g.x, g.z, this._w).h : 0;
       for (const a of g.a) { if (i >= most) break; const h = g.kind === 'fish' ? still : wx.water(a.x, a.z, this._w).h, lift = h * Math.max(0, Math.min(1, 1 + a.y / 6)); _e.set(a.pitch, (g.kind === 'squid' ? 180 - a.hd : -a.hd) * (Math.PI / 180), a.roll, 'YXZ'); _m.compose(_p.set(a.x - ox, a.y + lift, a.z - oz), _q.setFromEuler(_e), _s.setScalar(a.size)); _m.toArray(M.array, i * 16);
-        q.swim.array.set([a.phase % 6283.185, a.amp / a.size, a.arch, 0], i * 4); q.hue.array.set(g.kind === 'fish' ? FISH[g.look] : [1, 1, 1], i * 3); q.surf.array[i] = h; i++; if (g.kind !== 'fish' && a.y > -0.5 * KINDS[g.kind].long * 0.13 && a.y < 0.4) stamps.push([a.x - wx.carried[0], a.z - wx.carried[1], KINDS[g.kind].long * 0.3, Math.min(1, a.v / 6) * 0.07 * dt * 60]); }
+        q.swim.array.set([a.phase % 6283.185, a.amp / a.size, a.arch, 0], i * 4); q.hue.array.set(g.kind === 'fish' ? FISH[g.look] : [1, 1, 1], i * 3); q.surf.array[i] = h; i++; if (g.kind !== 'fish' && g.kind !== 'megalodon' && a.y > -0.5 * LONG[g.kind] * 0.13 && a.y < 0.4) stamps.push([a.x - wx.carried[0], a.z - wx.carried[1], LONG[g.kind] * 0.3, Math.min(1, a.v / 6) * 0.07 * dt * 60]); }
       count[g.kind] = i; if (i) any = true; }
     for (const k in this.kinds) { const q = this.kinds[k], n = count[k] || 0; q.under.count = n; if (q.over) q.over.count = n; if (n) q.under.instanceMatrix.needsUpdate = q.swim.needsUpdate = q.hue.needsUpdate = q.surf.needsUpdate = true; }
     this.app.sea.mesh.renderOrder = any ? -3 : 0; this._events(dt, life, wx, ox, oz, stamps);

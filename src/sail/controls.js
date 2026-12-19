@@ -11,11 +11,12 @@ import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
 import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
+import { HAZARDS, SIZES, details } from './hazards.js';
 import { CARD, BEATS, STARTS, PREPS, PREP_MEANS } from './race.js';
 
-const near = (a, b, tol) => Math.abs(a - b) < tol;
+const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -63,6 +64,17 @@ export function rows(page, app) {
       { label: '', items: [['Whale', 'whales'], ['Giant squid', 'squid']].map(([text, k]) => ({ text, act: bring(k) })) },
       { label: `Water: you can see about ${CLARITY[app.clarity]?.see} m down. Fish and coral are where it is shallow`, items: pick('clarity', [['Auto', 'auto'], ...Object.entries(CLARITY).map(([id, C]) => [C.name, id])]) },
       { label: '', items: [{ text: 'Take me to the shallows', act: go(() => app.toMoorings()) }] },
+    ];
+  }
+  if (page === 'hazards') {
+    const H = app.hazards, N = H.now, name = (id) => app.boats.find((q) => q.id === id)?.name || id, bring = (k) => ({ text: HAZARDS[k].name, on: N?.kind === k, act: go(() => { const no = H.start(k, b); if (no) app.say(no, 7); }) }), kinds = Object.keys(HAZARDS).map(bring), away = (to) => go(() => { const x = N.kind === 'wave' ? -N.dir[0] : N.x - b.p[0], z = N.kind === 'wave' ? -N.dir[1] : N.z - b.p[2]; crew.holdCourse(); if (c.helm === 'heading') c.target = (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + to + 360) % 360; });
+    return [
+      { label: N ? `${HAZARDS[N.kind].name}. ${HAZARDS[N.kind].tip}` : 'For fun: see how she copes. It all acts on the boat, and each boat takes it her own way', items: N ? [{ text: 'Look at it', act: go(() => app.hazardView.look()) }, { text: 'Send it away', act: go(() => H.stop()) }] : [] },
+      ...(N ? [{ label: 'Quickly now', items: [...(N.kind === 'kraken' || N.kind === 'megalodon' ? [] : [{ text: 'Meet it', act: away(0) }, { text: 'Run', act: away(180) }]), { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, { text: 'Full ahead', on: near(c.throttle[0], 1, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = 1; }) }] }] : []),
+      { label: 'Bring on', items: kinds.slice(0, 4) }, { label: '', items: kinds.slice(4) },
+      { label: 'How bad', items: Object.entries(SIZES).map(([k, [text]]) => ({ text, on: H.size === k, act: go(() => { H.size = k; }) })) },
+      ...(b.capsized ? [{ label: 'She has capsized', items: [{ text: 'Start again', big: true, act: go(() => app.restart()) }] }] : []),
+      ...H.past.slice(0, N ? 1 : 3).map((r) => ({ label: `${HAZARDS[r.kind].name}, ${SIZES[r.size][0].toLowerCase()}: the ${name(r.id)} ${r.verdict}. ${cap(details(r))}`, items: [] })),
     ];
   }
   if (page === 'anchor') {

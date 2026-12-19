@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
 import { AIR } from './sky.js';
+import { FIELD, RINGS } from './hazards.js';
 
 const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
@@ -23,6 +24,7 @@ const VERT = /* glsl */ `
   precision highp float;
   uniform vec4 uWaves[${N}];      // kx, kz, amplitude, phase here and now
   uniform float uSpacing;
+  ${FIELD}
   varying vec3 vPos;
   varying vec3 vWave;             // height, slope x, slope z
   void main() {
@@ -37,6 +39,7 @@ const VERT = /* glsl */ `
       h += a * cos(p);
       g -= c.xy * (a * sin(p));
     }
+    if (uOdd > 0) { vec3 odd = field(w.xz); w.y += odd.x; g += odd.yz; }
     w.y += h;
     vPos = w.xyz; vWave = vec3(h, g);
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -56,6 +59,7 @@ const FRAG = /* glsl */ `
   uniform vec2 uBedAt, uCellI, uCellF;
   uniform float uBedOn, uCoral, uBedTide;
   uniform sampler2D uBed;
+  ${FIELD}
   varying vec3 vPos;
   varying vec3 vWave;
   float bedAt(vec2 q) { return texture2D(uBed, q / ${(BED * BED_CELL).toFixed(1)} + uBedAt).r + uBedTide; }      // depth of the water
@@ -95,6 +99,7 @@ const FRAG = /* glsl */ `
     float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0;
     float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
     float caps = uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);
+    if (uOdd > 0) caps += froth(vPos.xz, uRipple) + ringFroth(vPos.xz);
     float cover = clamp(wake + caps, 0.0, 1.0);
     float lace = r0.z * 0.62 + texture2D(uRipple, vPos.zx / 2.3 + uRip[0].yx).z * 0.38;
     float foam = cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12);
@@ -119,6 +124,7 @@ const FRAG = /* glsl */ `
       vec3 T = exp(-uK * down * (1.0 + length(vec3(run.x, 1.0, run.y)))) * seen; body = mix(body, ground, T);
     }
     vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * uLightCol;
+    if (uOdd == 2) col *= mix(vec3(1.0), vec3(0.34, 0.56, 0.55), face(vWave.yz));
     vec3 lamps = vec3(0.0);
     for (int i = 0; i < ${LAMPS}; i++) { // each lamp's path on the water, inside the arc it shines over
       if (uLampP[i].w <= 0.0) continue; vec3 to = uLampP[i].xyz - vPos; float d = length(to); to /= d;
@@ -231,6 +237,7 @@ export class Sea {
       uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
       uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
       uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uCoral: { value: 1 }, uBedTide: { value: 0 }, uBed: { value: none },
+      uOdd: { value: 0 }, uOddT: { value: 0 }, uBore: { value: new THREE.Vector4() }, uWhirl: { value: new THREE.Vector4(0, 0, 1, 0) }, uRun: { value: new THREE.Vector4() }, uRunIs: { value: new THREE.Vector4(1, 1, 0, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uRingIs: { value: Array.from({ length: RINGS }, () => new THREE.Vector2()) },
       uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none },
     };
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u }));
