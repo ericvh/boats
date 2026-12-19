@@ -147,3 +147,17 @@ differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its lon
   furnish.js builds the ensuite as the 48 has it and then mirrors that geometry across the centreline. The hull is
   symmetric, so the vertex hull check still passes clean on both boats. The ensuite place now looks to port, at the
   WC and basin. The 48 is unchanged.
+
+## Saloon rebuilt on straight linings (Dec 2026, fourth pass)
+- Photos 01, 02, 03, 05, 07: the real saloon has upright linings inside the hull, from the seat backs up to the lockers,
+  with window openings in them. furnish.js now builds those (`lining`, `lockers`, `kick`; numbers in `SALOON`), so the
+  curved hull no longer cuts into the furniture. Two windows a side are openings in front of the one long hull window.
+- The starboard settee started at s 7.55, inside the second head (its bulkhead is at 7.85): it now starts at 7.87.
+- Seats and backs are one straight line each, in full-depth cushions; sofa, sideboard and galley fronts moved inboard.
+- Windows and hatches seen from below show daylight (`C.day`; the simulator dims it at night, src/sail/lights.js).
+- Foredeck hatch: the windlass stood on it. The hatch is now 0.68 x 0.52 m at s 14.1 on the deck's slope, and is drawn from
+  below too; the windlass is in the anchor locker's lid (both Dufours).
+- `HARDTOP.front` is 'tubes', as on the 48 (asked for by the user), in place of the white composite struts.
+- In the simulator (Kit.split) the bathing platform is folded up with its ladder and lower steps stowed (both Dufours).
+- Doubts: the saloon is about 1.3 m shorter than on Dufour's plan, because the companionway stands further forward in the
+  model, so the settee and galley are compressed lengthways.

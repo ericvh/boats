@@ -99,13 +99,13 @@ export const RUDDER = { s0: 1.95, root: 0.66, tip: 0.45, draft: 2.1 };
 export const HULL_WINDOWS = [[7.2, 10.1, 0.78, 0.95], [11.9, 13.3, 0.9, 1.04], [3.6, 4.5, 0.92, 1.05]];
 export const TRUNK_WINDOW = [5.7, 12.5];
 export const ROOF_HATCHES = [8.0, 10.7, 12.0];
-export const DECK_HATCHES = [14.25];
+export const DECK_HATCHES = [14.1];
 export const STANCHIONS = [2.7, 5.1, 7.5, 9.9, 12.3, 14.0];
 
 /** Composite hardtop over the cockpit with solar panels (est from Dufour's photos; see ../dufour48/lines.js for the fields). */
 export const HARDTOP = {
   s0: 0.32, s1: 5.5, under: Y.cockpit + 1.97, aft: 1.14, wide: 1.86, nose: 1.0, notch: [1.75, 2.4], chamfer: 4.35,
-  legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96], front: 'fairing',
+  legAft: 0.95, mid: 2.8, midKind: 'blade', skylights: [1.62, 2.5, 0.4, 0.96], front: 'tubes',
 };
 /** Black-framed glass windscreen across the front of the cockpit (an option, on by default; see ../dufour48/lines.js for the
  *  fields). Taller and squarer-fronted than the 48's, with a diagonal brace in each side (the header photo): its top
@@ -125,9 +125,13 @@ export const LADDER = { edge: 0.3 };
  * overhead lockers' fronts. All est off the plan against the 15.9 m hull, ±15 cm.
  */
 export const SALOON = {
-  galley: [9.75, 11.0], galleyIn: 1.62, peninsula: 0.75,
-  settee: [7.55, 9.7], setteeIn: 1.75, returnIn: 0.9, table: [8.15, 9.1], tableT: [0.95, 1.62],
-  sofa: [8.4, 10.1], sofaIn: 1.75, sideboard: [10.1, 10.75], chart: 7.87, lockerIn: 2.1, portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
+  galley: [9.75, 11.03], galleyIn: 1.2, peninsula: 0.5,
+  settee: [7.87, 9.735], setteeIn: 1.28, returnIn: 0.55, table: [8.35, 9.25], tableT: [0.55, 1.4], pouf: 0.2,
+  sofa: [8.4, 10.0], sofaIn: 1.25, sideboard: [10.02, 11.03], sideboardIn: 1.0, chart: 7.87, chartIn: 1.35,
+  // the upright linings: |t| of the lining and of the locker fronts over it, the lockers' underside, and the window
+  // openings (s on each side, and y) in front of the long hull window
+  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[8.1, 8.7], [8.95, 9.55]], windowsPort: [[8.6, 9.2], [9.4, 10.0]], windowY: [0.78, 0.95],
+  portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
 };
 
 /** sole: colour of the saloon sole; the 54 in Dufour's photos has a light grey-beige oak (the 48's is smoked). */
@@ -137,5 +141,5 @@ export const ENSUITE = { mirror: true };
 
 export const MAT = {
   hullColour: 0xf2f2ee, stripe: 0x2f3438, sole: ['#b8ab98', '#7d7262'],
-  cushion: '#9b8e7f', hullLiner: '#a59c90',   // taupe upholstery and a warm grey-beige lining (photos 02, 03, 05)
+  oak: '#dfbd92', cushion: '#a08c78', hullLiner: '#a59c90',   // taupe upholstery and a warm grey-beige lining (photos 02, 03, 05)
 };

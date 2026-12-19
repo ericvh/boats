@@ -42,7 +42,7 @@ export function buildInterior(K, M, C, H) {
     // inside of the trunk sides, dark where the windows are
     K.band(ds.map((s) => [sd * (trunkHalf(s) - 0.03), sideTop(s), s]), ds.map((s) => [sd * (trunkHalf(s) - 0.03), Math.max(sideTop(s), roofY(s, trunkHalf(s)) - ROOF), s]), C.head, { face: [-sd, 0, 0] });
     const [a, b] = L.TRUNK_WINDOW, ws = range(a, b, 0.2);
-    K.band(ws.map((s) => [sd * (trunkHalf(s) - 0.035), deckY(s, trunkHalf(s)) + 0.1, s]), ws.map((s) => [sd * (trunkHalf(s) - 0.035), roofY(s, trunkHalf(s)) - 0.06, s]), M.darkGlass, { face: [-sd, 0, 0] });
+    K.band(ws.map((s) => [sd * (trunkHalf(s) - 0.035), deckY(s, trunkHalf(s)) + 0.1, s]), ws.map((s) => [sd * (trunkHalf(s) - 0.035), roofY(s, trunkHalf(s)) - 0.06, s]), C.day, { face: [-sd, 0, 0] });
   }
   const HW = 0.42, cols = (a, b, n = 4) => range(0, 1, 1 / n).map((q) => a + (b - a) * q);
   for (const sd of [-1, 1]) K.grid(range(ta, S.hatch, 0.2).map((s) => cols(HW, trunkHalf(s) - 0.03).map((t) => V(sd * t, roofY(s, t) - ROOF, s))), C.head, down);
@@ -114,7 +114,7 @@ export function buildInterior(K, M, C, H) {
     }
   }
 
-  furnish(K, M, C, H, { ceil, sideTop, door });
+  furnish(K, M, C, H, { ceil, sideTop, door, part });
   void hb;
 }
 

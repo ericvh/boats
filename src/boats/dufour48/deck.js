@@ -137,9 +137,17 @@ export function buildDeck(K, M, C, H) {
   // sliding hatch, pushed forward, in its garage
   K.rbox(-HW - 0.06, HW + 0.06, S.hatch - 0.1, S.hatch + 0.85, Y.roofCrown + 0.005, Y.roofCrown + 0.07, M.darkGlass, 0.02);
   // opening deck hatches over the saloon and the owner's cabin
-  const hatch = (s, t, w, d) => { const y = (s < w0 ? roofY(s, t) : deckY(s, t)); K.box(t - w - 0.025, t + w + 0.025, s - d - 0.025, s + d + 0.025, y - 0.01, y + 0.03, M.alu); K.box(t - w, t + w, s - d, s + d, y + 0.03, y + 0.045, M.darkGlass); };
-  for (const s of L.ROOF_HATCHES) hatch(s, 0, 0.3, 0.3);
-  for (const s of L.DECK_HATCHES) hatch(s, 0, 0.27, 0.27);
+  // each lies on the deck's own slope: a slim aluminium frame, dark acrylic, hinges forward
+  const hatch = (s, w, d, yAt) => {
+    const lay = (a, b, c, e, dy, mat) => K.quad([[a, yAt(c) + dy, c], [b, yAt(c) + dy, c], [b, yAt(e) + dy, e], [a, yAt(e) + dy, e]], mat, up);
+    const f = 0.03, h = 0.022, a = w + f, c = s - d - f, e = s + d + f;
+    lay(-a, a, c, e, h, M.alu); lay(-w, w, s - d, s + d, h + 0.003, M.darkGlass);
+    for (const [q, g] of [[c, 1], [e, -1]]) K.quad([[-a, yAt(q) - 0.03, q], [a, yAt(q) - 0.03, q], [a, yAt(q) + h, q], [-a, yAt(q) + h, q]], M.alu, { face: [0, 0, g] });
+    for (const sd of [-1, 1]) K.quad([[sd * a, yAt(c) - 0.03, c], [sd * a, yAt(e) - 0.03, e], [sd * a, yAt(e) + h, e], [sd * a, yAt(c) + h, c]], M.alu, { face: [sd, 0, 0] });
+    for (const t of [-w * 0.6, w * 0.6]) K.box(t - 0.03, t + 0.03, e - 0.012, e + 0.012, yAt(e) + 0.004, yAt(e) + h + 0.012, M.alu);
+  };
+  for (const s of L.ROOF_HATCHES) hatch(s, 0.3, 0.3, (q) => roofY(q, 0));
+  for (const s of L.DECK_HATCHES) hatch(s, 0.34, 0.26, (q) => deckY(q, 0));
 
   // ---------------------------------------------------------------- lifelines, pushpit, pulpit, bow roller
   const stS = L.STANCHIONS;
@@ -156,5 +164,5 @@ export function buildDeck(K, M, C, H) {
   K.box(-0.09, 0.09, end - 0.7, S.sprit - 0.05, yb - 0.08, yb + 0.03, M.steel);
   K.rod([0, yb - 0.02, S.sprit - 0.08], [0, yb - 0.02, S.sprit], 0.06, M.black, { seg: 12 });
   K.box(-0.03, 0.03, S.sprit - 0.55, S.sprit - 0.08, yb - 0.25, yb - 0.08, M.steel);
-  K.box(-0.18, 0.18, end - 1.6, end - 1.35, deckY(end - 1.5, 0), deckY(end - 1.5, 0) + 0.12, M.steel);   // windlass
+  K.rod([-0.1, deckY(end - 0.95, 0) + 0.06, end - 0.95], [0.12, deckY(end - 0.95, 0) + 0.06, end - 0.95], 0.055, M.steel, { seg: 16 });   // windlass, low in the anchor locker's lid, clear of the deck hatch
 }

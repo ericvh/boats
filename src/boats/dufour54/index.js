@@ -11,7 +11,7 @@ export const PLACES = [
   { id: 'platform', label: 'Bathing platform', t: 0.3, s: -0.55, y: 0.45, heading: 0 },
   { id: 'saloon', label: 'Saloon', t: 0.2, s: 6.8, y: -0.3, heading: 15 },
   { id: 'galley', label: 'Galley (photo 08)', t: 0.15, s: 10.75, y: -0.3, heading: 115 },
-  { id: 'settee', label: 'Saloon settee (photo 03)', t: -1.0, s: 8.65, y: -0.3, heading: 90 },
+  { id: 'settee', label: 'Saloon settee (photo 03)', t: -0.55, s: 8.65, y: -0.3, heading: 90 },
   { id: 'sofa', label: 'Port sofa (photo 05)', t: 0.5, s: 9.2, y: -0.3, heading: -100 },
   { id: 'office', label: 'Port room', t: -1.2, s: 7.15, y: -0.3, heading: -90 },
   { id: 'table', label: 'Saloon table', t: 0.3, s: 9.9, y: -0.3, heading: 130 },

@@ -114,6 +114,7 @@ export class Lighting {
     const on = this.navOn ? dusk * (1 - 0.6 * day) : 0, low = N.on[0]; this.glow.forEach((l, i) => { const a = [N.at.port, N.at.star, N.at.stern][i]; set(l, [a[0] + (i < 2 ? Math.sign(a[0]) * 0.16 : 0), a[1] + 0.12, a[2] + (i < 2 ? -0.1 : 0.2)], on * low * 1.1); });
     this.spot.visible = this.flood; if (this.flood) { const M = N.at.steam; this.spot.intensity = 60; this.spot.position.set(0, M[1] * 0.92, M[2] - 0.25).applyMatrix4(g.matrixWorld); this.spot.target.position.set(0, 0, M[2] - 4.4).applyMatrix4(g.matrixWorld); this.spot.target.updateMatrixWorld(); }
     const lamp = app.materials.lamp; lamp.emissiveIntensity = cabin ? 1.2 + day : day > 0.5 ? 2.2 * day : 0.02;
+    const dl = app.model.daylight; if (dl) dl.emissiveIntensity = 0.75 * Math.min(1, day);   // windows seen from below, where a boat draws the daylight in them
 
     // things drawn without light of their own have to be dimmed by hand
     const k = 0.2 + 0.8 * Math.min(1, day * 1.5), shade = (m, base) => m.color.setHex(base).multiplyScalar(0.03 + 0.97 * Math.min(1, day * 1.2)), G = app.gear; shade(G.wool.lee, 0x1f9d55); shade(G.wool.wind, 0xd8342b); shade(G.vane.material, 0xff5a36); app.chart.beam.material.opacity = 0.05 + 0.23 * day;

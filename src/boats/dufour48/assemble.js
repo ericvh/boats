@@ -25,5 +25,5 @@ export function assemble(M, L, places, name) {
   out.group.add(screen.group);
   out.tris += screen.tris;
   const { name: full, short, loa, beam, draft, layout } = L.SPEC;
-  return { ...out, places, spec: { name: full, short, loa, beam, draft, layout }, dry: [dryOutline(H)], options: [{ id: 'windscreen', label: 'Windscreen', on: true, group: screen.group }] };
+  return { ...out, daylight: C.day, places, spec: { name: full, short, loa, beam, draft, layout }, dry: [dryOutline(H)], options: [{ id: 'windscreen', label: 'Windscreen', on: true, group: screen.group }] };
 }

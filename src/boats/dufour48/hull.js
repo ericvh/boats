@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { V, range, uniq } from './shape.js';
+import { Kit } from '../../kit.js';
 import { tube } from '../aura51/fittings.js';
 import { rb } from './parts.js';
 
@@ -50,7 +51,7 @@ export function buildHull(K, M, C, H) {
   for (const sd of [-1, 1]) for (const [s0, s1, y0, y1] of L.HULL_WINDOWS) {
     pane(s0 - 0.05, s1 + 0.05, y0 - 0.035, y1 + 0.035, sd, 0.003, C.stripe, 1);
     pane(s0, s1, y0, y1, sd, 0.006, M.darkGlass, 1);
-    pane(s0, s1, y0, y1, sd, -0.043, M.darkGlass, -1);
+    pane(s0, s1, y0, y1, sd, -0.043, C.day, -1);
   }
 
   // the chine: a crease along the topsides aft, standing a few centimetres proud, fading out forward
@@ -97,6 +98,17 @@ export function buildHull(K, M, C, H) {
   } else K.sheet(0, [[-gi, yst], [gi, yst], [gi, sheer(0)], [-gi, sheer(0)]], M.gel2);
   const hi = tr.filter(([, y]) => y > yst);
   for (const sd of [-1, 1]) K.sheet(0, [[sd * go, yst], [sd * hb(0, yst), yst], ...hi.map(([t, y]) => [sd * t, y]), [sd * go, sheer(0)]], M.gel2);
+  // In the walkthrough the platform is down, with its steps and ladder; under sail (Kit.split) it is folded up and
+  // closes the stern, its underside outermost, the ladder stowed inside it.
+  if (Kit.split) {
+    const yt = Math.min(sheer(0) + 0.01, Y.platform - S.platform), y0 = Y.platform - 0.05, so = -0.085;
+    const side = range(y0, yt, 0.05).map((y) => [hb(0, Math.min(y, sheer(0))) - 0.012, y]), outline = [...side, ...side.slice().reverse().map(([t, y]) => [-t, y])];
+    K.sheet(so, outline, M.gel2); K.sheet(-0.07, outline, M.teak);
+    for (const sd of [-1, 1]) K.band(side.map(([t, y]) => [sd * t, y, so]), side.map(([t, y]) => [sd * t, y, -0.002]), M.gel2, { face: [sd, 0, 0] });
+    const w = side[side.length - 1][0], v = side[0][0];
+    K.quad([[-w, yt, so], [w, yt, so], [w, yt, -0.07], [-w, yt, -0.07]], M.gel2, { face: [0, 1, 0] });
+    K.quad([[-v, y0, so], [v, y0, so], [v, y0, -0.002], [-v, y0, -0.002]], M.gel2, { face: [0, -1, 0] });
+  } else {
   // the platform, folded down, its teak top, and the lower step up into each walk-through
   const pw = hb(0, Y.platform) - 0.05;
   K.box(-pw, pw, S.platform, -0.002, Y.platform - 0.07, Y.platform - 0.012, M.gel);
@@ -112,6 +124,7 @@ export function buildHull(K, M, C, H) {
   const lt = L.LADDER ? pw - L.LADDER.edge : pw * 0.45, ls = S.platform + 0.06;
   for (const d2 of [-0.17, 0.17]) tube(K, [[lt + d2, Y.platform - 0.01, ls + 0.12], [lt + d2, Y.platform + 0.02, ls], [lt + d2, Y.platform - 0.12, ls - 0.04], [lt + d2, -0.85, ls - 0.04]], 0.012, M.steel, { bend: 0.05, seg: 6 });
   for (let i = 0; i < 4; i++) { const y = Y.platform - 0.32 - i * 0.28; rb(K, lt - 0.18, lt + 0.18, ls - 0.08, ls, y - 0.02, y + 0.01, M.steel, 0.008); }
+  }
   for (const sd of [-1, 1]) for (const t of [gi - 0.05, go + 0.05]) {
     tube(K, [[sd * t, yst + 0.1, -0.002], [sd * t, yst + 0.1, -0.06], [sd * t, Y.cockpit + 0.35, -0.06], [sd * t, Y.cockpit + 0.35, -0.002]], 0.012, M.steel, { bend: 0.04, seg: 6 });
   }

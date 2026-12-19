@@ -3,7 +3,7 @@
 // hull no. 1 (video, 41:00 to 50:40) and its deck photographs; see NOTES.md.
 
 import * as THREE from 'three';
-import { lerp } from '../../kit.js';
+import { Kit, lerp } from '../../kit.js';
 import { S, Y, Do, Di, Si, Dr, sheer, roofTop, STEP } from './lines.js';
 import { range, AFT_WIN } from './hull.js';
 import { ROPE, along, bevel, block, card, cleat, coil, coveredWinch, foot, hatch, line, loft, rope, rr, sag, tube, turned, walkOnly } from './parts.js';
@@ -181,6 +181,7 @@ function transom(K, M, X, sd) {
   tube(K, [at(sh - 0.02, 0.77, 1.06), at(sh - 0.05, 0.8, 1.06), at(sh - 0.05, 0.86, 1.1)], 0.012, M.steel, { bend: 0.03, n: 2, seg: 6 }); turned(K, at(sh - 0.012, 0.8, 1.14), [[0.02, 0], [0.018, 0.02], [0, 0.022]], M.steel, 8, [-sd, 0, 0]);
   for (const s of [1.5, 2.5]) cleat(K, M, sd * (Do(s) - 0.1), sheer(s), s);
   turned(K, at(Do(2.2) - 0.1, sheer(2.2), 2.2), [[0.038, 0], [0.036, 0.008], [0.026, 0.01], [0, 0.011]], M.steel, 12);      // diesel filler
-  // swimming ladder folded flat against the platform edge
-  for (const u of [2.3, 2.62]) K.rod(at(u, 0.28, -0.0), at(u, -0.12, 0.02), 0.012, M.steel); for (const y of [0.16, -0.04]) K.rod(at(2.3, y, 0.0), at(2.62, y, 0.0), 0.014, M.steel);
+  // swimming ladder hung from the platform edge; under sail (Kit.split) it is swung up, clear of the water
+  const up = Kit.split, yl = (y) => (up ? 0.62 - y : y), sl = up ? 0.04 : 0;
+  for (const u of [2.3, 2.62]) K.rod(at(u, yl(0.28), sl), at(u, yl(-0.12), up ? 0.04 : 0.02), 0.012, M.steel); for (const y of [0.16, -0.04]) K.rod(at(2.3, yl(y), sl), at(2.62, yl(y), sl), 0.014, M.steel);
 }

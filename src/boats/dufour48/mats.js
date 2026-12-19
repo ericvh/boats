@@ -35,7 +35,7 @@ export function makeMats(L) {
   return {
     stripe: std(`${n}-stripe`, { color: L.MAT.stripe, roughness: 0.35 }),           // cove and boot stripes, hull-window surrounds
     floor: std(`${n}-floor`, { map: tex(512, 0.9, 2.4, planks(512, 6, ...(L.MAT.sole || ['#5a4a3c', '#2a221c']), 2, 41, 0.1)), roughness: 0.5 }),   // smoked-oak sole, darker than the joinery (Dufour's photos)
-    oak: std(`${n}-oak`, { map: tex(512, 1.4, 1.4, veneer(512, '#d6bd93', 17)), roughness: 0.5, side: THREE.DoubleSide }),   // pale oak: furniture and bulkheads, both faces
+    oak: std(`${n}-oak`, { map: tex(512, 1.4, 1.4, veneer(512, L.MAT.oak || '#d6bd93', 17)), roughness: 0.5, side: THREE.DoubleSide }),   // pale oak: furniture and bulkheads, both faces
     dark: std(`${n}-smoked-oak`, { map: tex(512, 1.2, 1.2, veneer(512, '#6e5440', 23)), roughness: 0.45 }),   // table top, trims, fiddles, headboards
     grey: std(`${n}-grey`, { map: tex(256, 0.5, 0.5, veneer(256, '#8b8e93', 5)), roughness: 0.3 }),   // lacquered fronts: a faint brushed grain
     gap: std(`${n}-gap`, { color: 0x2b2622, roughness: 0.95 }),                       // shadow gaps, plinths, carcass behind the fronts
@@ -43,6 +43,8 @@ export function makeMats(L) {
     cushion: std(`${n}-cushion`, { map: tex(128, 0.18, 0.18, weave(L.MAT.cushion || '#aaa7a2', 3)), roughness: 1 }),   // saloon upholstery: warm light grey, woven, cooler than the oak
     accent: std(`${n}-accent`, { map: tex(128, 0.18, 0.18, weave('#3f5d6b', 9)), roughness: 1 }),    // scatter cushions, blue
     accent2: std(`${n}-accent2`, { map: tex(128, 0.18, 0.18, weave('#c39a52', 12)), roughness: 1 }), // scatter cushions, ochre
+    day: Object.assign(std(`${n}-daylight`, { color: 0x9fb4c0, emissive: 0xcfe2ee, emissiveIntensity: 0.75, roughness: 0.2 }), { userData: { noShadow: true } }),   // windows and hatches from inside: daylight through them
+    panel: std(`${n}-panel`, { map: tex(128, 0.25, 0.25, weave('#9a8b7b', 57)), roughness: 0.9 }),   // taupe upright lining behind the settees
     lacquer: std(`${n}-white-lacquer`, { color: 0xf3f1ec, roughness: 0.18, metalness: 0 }),   // gloss white overhead lockers (photos 01, 02, 05)
     niche: std(`${n}-niche`, { map: tex(512, 1.4, 1.4, veneer(512, '#e0a868', 29)), roughness: 0.5, emissive: 0x6a3a10, emissiveIntensity: 0.6 }),   // lit oak niche in the lockers
     worktop: std(`${n}-worktop`, { map: tex(256, 0.6, 0.6, stone('#d9d8d4', 31)), roughness: 0.25 }),   // light grey solid surface
