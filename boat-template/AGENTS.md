@@ -134,6 +134,9 @@ compare with the boat there most like yours (`catalina25` is the monohull;
   monohull (length, position of the mast's front, degrees it can be squared) or
   `{ beam, max }` on a catamaran (bow off the centreline). `symmetric(spec)` in
   `src/sail/specs.js` works one out from the rig.
+- `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
+  with nothing to flood, seconds for the cockpit to drain, the sill's height as a
+  share of the cockpit's depth, and the pump in litres a second. Estimated if left out.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
   values fall back to the Catalina 25's. With a tiller,

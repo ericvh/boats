@@ -322,7 +322,8 @@ against it, and lies there until the sheets are let go. It comes out of these:
   sea on the quarter slews her round.
 - The end of the boom drags if it goes in the water, and cannot swing out.
 
-When the crew trims, they let everything go as soon as she broaches. If you trim,
+When the crew trims, they let everything go as soon as she broaches. If she does
+it again within a minute, or cannot recover, they reef. If you trim,
 that is your job: the status line says when the rudder is losing its grip. Catamarans
 heel too little to broach this way; pressed too hard, they lift a hull and
 capsize. A keelboat knocked flat comes back up; a catamaran or a dinghy does not.
@@ -330,6 +331,32 @@ capsize. A keelboat knocked flat comes back up; a catamaran or a dinghy does not
 How fast the rudder lets go, how much lift it loses and how hard a heeled hull turns
 are this project's own estimates, not measurements. Not modelled: rolling to
 windward and gybing by accident, spinnakers collapsing and refilling, and broken gear.
+
+### Spray and water aboard
+
+Where the sea stands higher than the edge of the deck, it comes aboard. It slows
+her and weighs her down, runs aft and to the low side, and leaves over the rail
+or through the cockpit drains. A bow or side driven hard into rising water throws
+up spray. You see both, and hear them; the decks stay dark and wet for a while.
+
+- **In the cockpit**: it fills, drains in a few seconds to half a minute, and holds
+  less the more she heels.
+- **Below**: a little seeps through hatches and vents. More runs down the
+  companionway if the cockpit fills past the sill, or if she is knocked so flat that
+  the sea reaches it. The bilge pump takes it out again. It lies on the cabin sole,
+  on the low side, where you can see it.
+- **On the Boat page**: how many litres are where, the pump on or off, and the
+  companionway open, shut, or left to the crew, who shut it once it gets rough.
+
+Flooding is limited on purpose: at most 12% of her weight gets below, so she sits
+lower and slower but never sinks. The Melges 15 has no cabin to flood. Flat water
+keeps everyone dry, so the polars are unaffected.
+
+The low-sided keelboats are the wettest. Beating into a steep sea, they dip the lee
+rail often; the catamarans mostly throw spray. How fast water comes aboard follows the
+usual formula for flow over a weir. Cockpit sizes, drains, pumps, the height of the
+bow wave and what makes spray are this project's own estimates. Not modelled: seas
+hitting the underside of a bridgedeck, a capsized boat filling up, and damage.
 
 ### How close is it
 
@@ -617,6 +644,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
   sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
+  wet.js, spray.js        water over the decks and below; how it and the spray look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)

@@ -8,6 +8,7 @@
 import { G, KN } from './weather.js';
 import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, frictionORC, foil } from './hydro.js';
 import { shapeOf, KINDS, sailForce, bestTrim, bestPole, spanFactor } from './aero.js';
+import { Wet } from './wet.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -69,6 +70,7 @@ export class Boat {
     this.luff = spec.main.head[0] - spec.main.neck[0];
     this.foot = spec.main.neck[1] - spec.main.clew[1];
     this._w = { h: 0, hd: 0, u: 0, w: 0 }; this._s = { cl: 0, cd: 0, luff: 0, stall: 0, alpha: 0 }; this._f = { cl: 0, cd: 0, stall: 0 };
+    this.wet = new Wet(this);
     this.reset();
   }
 
@@ -120,7 +122,7 @@ export class Boat {
     this.capsized = false; this.aground = false; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
     this.vent = [0, 0]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each; out of control: see _control
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0 }, jib: { side: -1, luff: 0, stall: 0, cl: 0 } };
-    this._rot(); this.out = {};
+    this._rot(); this.out = {}; this.wet.reset();
     this._instruments([0, 0, 0], { u: 0, w: 0 }, 0);
   }
 
@@ -263,6 +265,9 @@ export class Boat {
     const aw = this._sails(dt, wx, F, T, uy);
     this._dip(F, T, wx);
 
+    // ---------------------------------------------------------------- water aboard
+    this.wet.step(dt, wx); for (let i = 0; i < 3; i++) { F[i] += this.wet.F[i]; T[i] += this.wet.F[i + 3]; }
+
     // all the speeds here are through the water; the current carries boat and water along together
     const flow = wx.flow || [0, 0];
     if (this.aground) { const fb = this.toBody(flow[0], 0, flow[1]); for (const i of [0, 2]) F[i] -= (v[i] + fb[i]) * this.mass * 0.3; T[1] -= w[1] * this.I[1] * 2; }
@@ -282,10 +287,10 @@ export class Boat {
     }
 
     // ---------------------------------------------------------------- motion
-    const m = this.mass;
+    const m = this.mass, M = this.M.map((x) => x + this.wet.kg);
     T[0] -= w[0] * this.I[0] * 0.12; T[1] -= w[1] * this.I[1] * 0.08; T[2] -= w[2] * this.I[2] * (S.mono ? 0.3 : 0.12);
     const gx = m * (w[1] * v[2] - w[2] * v[1]), gy = m * (w[2] * v[0] - w[0] * v[2]), gz = m * (w[0] * v[1] - w[1] * v[0]);
-    v[0] += ((F[0] - gx) / this.M[0]) * dt; v[1] += ((F[1] - gy) / this.M[1]) * dt; v[2] += ((F[2] - gz) / this.M[2]) * dt;
+    v[0] += ((F[0] - gx) / M[0]) * dt; v[1] += ((F[1] - gy) / M[1]) * dt; v[2] += ((F[2] - gz) / M[2]) * dt;
     for (let i = 0; i < 3; i++) w[i] += (T[i] / this.I[i]) * dt;
     const d = this.toWorld(v[0], v[1], v[2]); for (let i = 0; i < 3; i++) this.p[i] += d[i] * dt; this.p[0] += flow[0] * dt; this.p[2] += flow[1] * dt;
     const [x, y, z, s] = this.q, h = dt / 2, q = this.q;
@@ -445,7 +450,10 @@ export class Boat {
       // the crew sets the shape to match: flatter with outhaul, backstay and Cunningham as the wind rises, the traveller under the boom, vang on hard when pressed
       const u = (1 - c.flat) / 0.38; c.outhaul = c.backstay = c.cunningham = clamp(u, 0, 1); c.car = Math.min(c.mainSheet, this.carMax); c.vang = blow ? 0 : c.mainSheet > this.carMax ? 1 : clamp(0.4 + 0.6 * u, 0, 1); c.lead += clamp(-c.lead, -dt, dt);
       // reef when flattening and easing are not enough, shake it out when there is power to spare
-      this.auto.reefT += dt;
+      this.auto.reefT += dt; this.auto.calm = (this.auto.calm ?? 99) + dt;
+      if (this.broaches > (this.auto.seen || 0)) { this.auto.seen = this.broaches; if (this.auto.calm < 60) this.auto.again = true; this.auto.calm = 0; }   // a second broach within a minute: she has too much sail up
+      this.auto.stuck = this.wild ? (this.auto.stuck || 0) + dt : 0; if (this.auto.stuck > 8) { this.auto.stuck = 0; if (c.reef < 3) this._reef(c.reef + 1); }      // or one she does not come out of
+      if (this.auto.again && !this.wild) { this.auto.again = false; if (c.reef < 3) this._reef(c.reef + 1); }
       if (this.auto.reefT > 12 && this.strain > 1.05 && c.reef < 3) this._reef(c.reef + 1);
       else if (this.auto.reefT > 40 && this.strain < 0.42 && c.reef > 0) this._reef(c.reef - 1);
     }

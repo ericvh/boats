@@ -18,6 +18,7 @@ import { Weather, MIXES, KN } from './weather.js';
 import { Sea, hullMap, roofMap } from './sea.js';
 import { Lighting, NavLights } from './lights.js';
 import { Rain } from './rain.js';
+import { Spray } from './spray.js';
 import { Sky, SKIES, CALM } from './sky.js';
 import { when } from './heavens.js';
 import { Rig } from './rig.js';
@@ -47,7 +48,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerW
 rig.add(camera); scene.add(rig);
 const env = makeEnvironment(renderer, scene, { shadowSize: quest ? [2048, 2048] : [4096, 4096] });
 scene.remove(env.ocean); scene.fog = new THREE.Fog(0xbcd3e2, 500, 4600);
-const sky = new Sky(renderer, scene, env, quest), sea = new Sea(sky.u, env.ocean.material.uniforms.uDeep, quest), chart = new Chart(), rain = new Rain(scene, quest), sound = new Sound(), materials = makeMaterials();
+const sky = new Sky(renderer, scene, env, quest), sea = new Sea(sky.u, env.ocean.material.uniforms.uDeep, quest), chart = new Chart(), rain = new Rain(scene, quest), spray = new Spray(scene, sea, quest), sound = new Sound(), materials = makeMaterials();
 scene.add(sea.mesh, chart.group);
 
 // Where a person stands to steer each boat
@@ -55,7 +56,7 @@ const HELM = { windelo54: 'wheel', windelo54l: 'wheel', catalina25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
 
-const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
+const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
   skies: SKIES, load, restart, race, setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
@@ -81,7 +82,7 @@ async function load(id) {
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -(k.model.spec.loa ?? 12) / 2];   // an open boat: over the middle of her
-  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew();
+  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
@@ -231,6 +232,7 @@ function wakeStamps(b, dt) {
     at(x, -0.5, half * 2.2, k * 0.075 * wet); at(x, 0.1, half * 1.5, k * 0.06 * wet);                                       // stern wash
     for (const e of [-1, 1]) { at(x + e * half * 0.75, S.lwl * 0.83, half * 0.9, k * k * 0.13 * wet); at(x + e * (half + 0.12), S.lwl * 0.62, half * 0.7, k * k * 0.07 * wet); }   // bow waves
   }
+  for (const e of b.wet.edge) { const a = Math.max(e.spray, Math.min(1, e.green * 2)); if (a > 0.08) at(e.x + e.sd * 0.4, e.s, half * (0.8 + a), a * 0.07); }      // where the spray falls
   const th = Math.max(...b.c.throttle.map(Math.abs)); if (th > 0.02) for (const sd of b.hull.sides) at(sd * S.hull.c, -0.9, half * 1.8, th * 0.12);
 }
 
@@ -238,8 +240,8 @@ const wind = [0, 0, 0];
 /** Lamps, rain and wet decks. */
 function outdoors(dt) {
   const XR = renderer.xr, layer = XR.isPresenting && XR.getBaseLayer?.(), tall = layer ? layer.textureHeight || layer.framebufferHeight || 1800 : renderer.domElement.height, b = app.boat; app.lights.update(dt, tall);
-  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9);
-  const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
+  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9); spray.update(dt, wind, toBoat, tall);
+  const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : b.wet.slam > 0.1 ? 0.25 * b.wet.slam : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
 }
 const damp = [materials.nonskid, materials.teak].map((m) => [m, m.roughness, m.color.clone()]);
 const _eye = new THREE.Vector3(), _look = new THREE.Vector3();

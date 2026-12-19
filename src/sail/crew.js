@@ -91,6 +91,10 @@ export class Crew {
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
     if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
     if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [b.spec.mono ? 'Heeling hard. Ease the main or reef.' : 'Windward hull is light. Ease the main and reef.', 2];
+    const W = b.wet, L = W.litres.below;
+    if (W.cabin && L > 60 && W.came > W.pumps && !W.shut) return ['Water is getting below. Shut the companionway.', 2];
+    if (W.cabin && W.below > 0.25 * W.most) return [`${Math.round(L / 10) * 10} litres below. ${W.pump ? 'Pumping. Ease off until it is out.' : 'Turn the bilge pump on.'}`, 2];
+    if (W.slam > 0.75 && a < 80 && W.edge.some((e) => e.f > 0.6 && e.green > 0.05)) return ['Seas over the bow. Slow down, or bear away.', 1];
     const K = this.kite;
     if (K && set && Math.abs(o.awa) < 65) return ['Too close to the wind for the spinnaker. Bear away.', 1];
     if (K && set && this.aws > KINDS[K.kind].strong) return ['Too much wind for the spinnaker. Take it down.', 2];

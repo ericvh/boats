@@ -141,11 +141,14 @@ export function rows(page, app) {
   }
   if (page === 'boat') {
     const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
+    const W = b.wet, L = W.litres, lit = (x) => `${x < 20 ? Math.round(x) : Math.round(x / 10) * 10} L`;
     const where = { windward: 'on the windward rail', hike: 'hiking out to windward', middle: 'in the middle', leeward: 'to leeward', below: 'below' }[C.at];
     return [
       { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
       { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      { label: `Water aboard: ${lit(L.deck)} on deck, ${lit(L.well)} in the cockpit${W.cabin ? `, ${lit(L.below)} below` : ''}`, items: W.cabin ? [{ text: W.pump ? 'Bilge pump on' : 'Bilge pump off', on: W.pump, act: go(() => { W.pump = !W.pump; }) }] : [{ text: 'She drains over the stern', act: () => {} }] },
+      ...(W.cabin ? [{ label: `${S.mono ? 'Companionway' : 'Saloon door'} ${W.shut ? 'shut' : 'open'}`, items: [['Crew decides', 'crew'], ['Open', 'open'], ['Shut', 'shut']].map(([text, v]) => ({ text, on: W.hatch === v, act: go(() => { W.hatch = v; }) })) }] : []),
       ...(app.model.options?.length ? [{ label: 'Options', items: app.model.options.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),

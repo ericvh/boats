@@ -254,6 +254,7 @@ export const SAILING = {
       deck: 0.41,                                                // model
       ends: [0.02, 4.4],                                         // model
     },
+    wet: { drain: 4 },                                           // est: she has an open transom
     unballasted: true, kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
     keel: { kind: 'board', draft: 0.79, draftUp: 0.3, chord: 0.3, s: 3.1 },   // draft pub; daggerboard
     rudder: { draft: 0.72, chord: 0.24, s: -0.12, tiller: true },             // est: kick-up blade

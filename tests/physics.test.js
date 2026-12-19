@@ -127,6 +127,22 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   check('and her polars agree with her physics', Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25, `${TEMPLATE_POLARS.speed[3][1]} against ${r.bsp.toFixed(2)} kn` + (Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25 ? '' : ': make them again (boat-template/AGENTS.md)'));
 }
 
+// a crew caught with everything up in 25 kn reefs, rather than broaching for ever
+for (const [tws, angle] of [[20, 75], [25, 135]]) { const b = new Boat('catalina25', SAILING.catalina25), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 360 - angle, speed: tws * 0.2 }); b.c.helm = 'wind'; b.c.target = angle; b.c.headsail = angle > 100 ? 1 : 0;
+  sail(b, wx, 90); const n0 = b.broaches; sail(b, wx, 60); check(`the Catalina's crew gets her under control in ${tws} kn at ${angle} deg with full sail up`, b.c.reef > 0 && b.broaches === n0 && !b.wild && Math.abs(Math.abs(b.out.twa) - angle) < 8, `reef ${b.c.reef}, ${b.broaches} broaches, ${b.out.bsp.toFixed(1)} kn`); }
+
+// water aboard
+{ const go = (id, set, secs, o = {}) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: set.tws * KN, from: 0, gust: 0.3, sea: set.sea || 'open', flat: !!set.flat }), m = { green: 0, spray: 0, well: 0, deck: 0 }; b.reset({ heading: 310, speed: 3 }); b.c.helm = 'wind'; b.c.target = 50; b.prepare(set.tws); Object.assign(b.wet, o);
+    sail(b, wx, secs, () => { const W = b.wet; m.green += W.edge.reduce((t, e) => t + e.green, 0) / 60; m.spray = Math.max(m.spray, W.slam); m.well = Math.max(m.well, W.well.v); m.deck = Math.max(m.deck, W.deck); }); return { b, m }; };
+  const f = go('dufour54', { tws: 10, flat: true }, 60).m, g = go('dufour54', { tws: 30 }, 120), c = go('fp48', { tws: 30 }, 120).m;
+  check('in flat water she stays dry', f.green === 0 && f.spray < 0.05 && f.deck < 0.002, `${(1000 * f.deck).toFixed(1)} L on deck`);
+  check('beating into a big sea she throws spray and ships water', g.m.green > 1 && g.m.spray > 0.5, `${g.m.green.toFixed(0)} m3 over the rails in two minutes`);
+  check('a high-sided catamaran ships far less', c.green < 0.2 * g.m.green, `${c.green.toFixed(1)} m3`);
+  const b = g.b, wx = new Weather({ tws: 8 * KN, from: 0, gust: 0, flat: true }); b.wet.below = 0.2; sail(b, wx, 60); const left = b.wet.litres; check('in calm water the deck and cockpit drain and the pump empties her', left.deck < 1 && left.well < 10 && left.below < 140, `${left.below.toFixed(0)} L of 200 left after a minute`);
+  b.wet.pump = false; const was = b.wet.below; sail(b, wx, 30); check('with the pump off it stays', Math.abs(b.wet.below - was) < 1e-6); }
+for (const id of Object.keys(SAILING)) { const b = bare(id), W = b.wet; if (!W.cabin) { W.below = 0; continue; } W.pump = false; W.below = W.most; sail(b, calm(), 25); const sink = -b.origin()[1];
+  check(`${id} as full as she can get sits lower but floats upright`, W.below === W.most && sink > 0.005 && sink < 0.35 * b.spec.hull.deck && Math.abs(b.out.heel) < 6 && !b.capsized, `${(1000 * W.most).toFixed(0)} L, ${(100 * sink).toFixed(0)} cm lower, heel ${b.out.heel.toFixed(0)}`); }
+
 // tides, and taking the ground
 { const d = new Tide(0); d.setRange(4); let lo = 9, hi = -9; for (let t = 0; t < 45000; t += 60) { lo = Math.min(lo, d.at(t)); hi = Math.max(hi, d.at(t)); } check('a 4 m tide rises and falls 4 m', Math.abs(hi - lo - 4) < 0.01);
   d.jump('high'); check('the tide clock finds high water, where the stream is slack', Math.abs(d.at(d.t) - 2) < 0.01 && d.stream().kn < 0.1 && d.next().high === false);
