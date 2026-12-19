@@ -81,6 +81,10 @@ Boat coordinates, metres: `t` to starboard of the centreline (port negative),
   ceiling and walls facing inward.
 - Nothing may poke through the outer skin: shape bulkheads and furniture to the
   hull section (see `tools().bulk` in `aura51/interior.js`).
+- Build what is below inside `K.below(() => buildInterior(K, M))`. While the
+  person is on deck away from it, or outside, the simulator then leaves out the
+  pieces smaller than 1.5 m corner to corner (cushions, taps, handles), and keeps
+  the bulkheads, soles and settees that show through the windows.
 - Avoid two surfaces in the same plane facing the same way (z-fighting).
 - No builder artwork, renders or 3D assets in the repo. Trace dimensions from
   published plans; keep materials procedural.

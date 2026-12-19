@@ -33,7 +33,7 @@ export function buildAura51(M, V = {}) {
   paints(K, F.atlas);
   buildHulls(K, F);
   buildExterior(K, F, V);
-  buildInterior(K, F);
+  K.below(() => buildInterior(K, F));
   const out = K.build();
   out.group.name = V.id || 'aura51';
   return { ...out, places: V.places || PLACES, spec: { ...SPEC, short: 'Aura 51', ...V.spec } };

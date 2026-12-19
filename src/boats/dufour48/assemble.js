@@ -16,7 +16,7 @@ export function assemble(M, L, places, name) {
   buildDeck(K, M, C, H);
   buildHardware(K, M, C, H);
   buildHardtop(K, M, C, H);
-  buildInterior(K, M, C, H);
+  K.below(() => buildInterior(K, M, C, H));
   buildRig(K, M, C, H);
   const out = K.build();
   out.group.name = name;

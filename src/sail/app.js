@@ -44,7 +44,8 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = quest ? THREE.PCFSh
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); if (quest) renderer.xr.setFoveation(1);
 document.body.prepend(renderer.domElement);
 
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.06, 3600), rig = new THREE.Group();
+const FAR = 5200;                                        // metres: beyond where the made-up islands are lost in the haze (sky.reach), or they would be seen cut through
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.06, FAR), rig = new THREE.Group();
 rig.add(camera); scene.add(rig);
 const env = makeEnvironment(renderer, scene, { shadowSize: quest ? [2048, 2048] : [4096, 4096] });
 scene.remove(env.ocean); scene.fog = new THREE.Fog(0xbcd3e2, 500, 4600);
@@ -154,7 +155,7 @@ async function goTo(lat, lon, name) {
 function leave() { app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); }
 /** Back to the made-up islands. */
 function goToIslands() {
-  going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = 3600; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
+  going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = FAR; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
   const url = new URL(location.href); url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
 }
 function takeLive(L) {
@@ -242,6 +243,12 @@ function outdoors(dt) {
   wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9);
   const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
 }
+/** Draw the furnishings below only when the person is below, or on deck close enough to see in: a catamaran's cockpit, level with her saloon, looks right into it. */
+function furnish() {
+  const F = app.model.furnishings, P = app.player; if (!F?.at.length) return false;
+  const me = P.inXR ? P._head(_eye).add(P.pos) : P.pos, far = Math.abs(P.pos.y + 1.9 - app.saloonAt[1]) < 0.45 ? 5 : 2.3;
+  return F.show(!!P.inside || ((P.mode === 'deck' || P.inXR) && F.near(me.x, P.pos.y, me.z, F.shown ? far + 0.15 : far)));
+}
 const damp = [materials.nonskid, materials.teak].map((m) => [m, m.roughness, m.color.clone()]);
 const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 let timer = performance.now(), fps = 60;
@@ -250,6 +257,7 @@ renderer.setAnimationLoop((time, frame) => {
   app.player.update(dt, frame);
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
   place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
+  if (furnish()) renderer.shadowMap.needsUpdate = true;
   sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
   renderer.render(scene, camera);
   fps = fps * 0.95 + 0.05 * (1 / Math.max(dt, 1e-3));

@@ -42,7 +42,7 @@ export function build(M) {
   buildTrunk(K, M, C);
   buildDeck(K, M, C);
   buildRig(K, M, C);
-  buildInterior(K, M, C, DINETTE ? 'dinette' : 'settees');
+  K.below(() => buildInterior(K, M, C, DINETTE ? 'dinette' : 'settees'));
   const out = K.build();
   out.group.name = 'catalina25';
   return { ...out, places: PLACES, spec: { ...SPEC, layout: `swing keel, standard rig, pop-top, ${DINETTE ? 'dinette' : 'two-settee'} interior`, short: 'Catalina 25', stoop: true }, dry: [dryOutline()] };

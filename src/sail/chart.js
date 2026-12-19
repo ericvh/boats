@@ -46,15 +46,19 @@ export class Chart {
       fr.forEach((f) => { for (let i = 0; i < nA; i++) {
         const th = (i / nA) * Math.PI * 2, edge = shore(o, th), r = edge * f, x = r * Math.cos(th), z = r * Math.sin(th), y = rise(o, f, edge, o.x + x, o.z + z); pos.push(x, y, z);
         c.copy(sand).lerp(grass, THREE.MathUtils.smoothstep(y, 2.2, 6)).lerp(rock, THREE.MathUtils.smoothstep(rough(o.x + x * 2, o.z + z * 2), 0.25, 0.6) * (y > 3 ? 0.8 : 0)); col.push(c.r, c.g, c.b);
-        if (f > 0.1 && f < 0.93 && y > 4) for (let k = 0; k < 2; k++) { const q = Math.sin(i * 12.9 + f * 78 + k * 37.7) * 43758.5, p = q - Math.floor(q); if (p < 0.4) trees.push([o.x + x * (0.97 + 0.1 * p), y - 1, o.z + z * (0.95 + 0.12 * p), 5 + 9 * p]); }
+        if (f > 0.1 && f < 0.93 && y > 4) for (let k = 0; k < 2; k++) { const q = Math.sin(i * 12.9 + f * 78 + k * 37.7) * 43758.5, p = q - Math.floor(q); if (p < 0.4) trees.push([o.x + x * (0.97 + 0.1 * p), y - 1, o.z + z * (0.95 + 0.12 * p), 5 + 9 * p, o]); }
       } });
       for (let k = 0; k < fr.length - 1; k++) for (let i = 0; i < nA; i++) { const a = k * nA + i, b = k * nA + ((i + 1) % nA); idx.push(a, b, a + nA, b, b + nA, a + nA); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.position.set(o.x, 0, o.z); this.islands.add(m);
     }
-    const wood = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), leaf, trees.length), M = new THREE.Matrix4();
-    trees.forEach(([x, y, z, s], i) => wood.setMatrixAt(i, M.makeScale(s * 1.3, s, s * 1.3).setPosition(x, y + s * 0.35, z)));
-    wood.frustumCulled = false; this.islands.add(wood);
+    // the trees, island by island so that those out of sight are not drawn, and simpler ones from afar
+    const M = new THREE.Matrix4(), crown = [1, 0].map((k) => new THREE.IcosahedronGeometry(0.5, k)); crown[1].attributes.normal.array.set(crown[1].attributes.position.array.map((v) => v * 2));      // round, not faceted
+    for (const o of ISLANDS) {
+      const mine = trees.filter((t) => t[4] === o), wood = new THREE.LOD(); wood.position.set(o.x, 0, o.z);
+      crown.forEach((g, k) => { const w = new THREE.InstancedMesh(g, leaf, mine.length); mine.forEach(([x, y, z, s], i) => w.setMatrixAt(i, M.makeScale(s * 1.3, s, s * 1.3).setPosition(x - o.x, y + s * 0.35, z - o.z))); wood.addLevel(w, k ? o.r + 450 : 0, 0.05); });
+      this.islands.add(wood);
+    }
 
     const orange = new THREE.MeshStandardMaterial({ color: 0xff6a1f, roughness: 0.6 }), shape = new THREE.LatheGeometry([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 70, 12, 1, true).translate(0, 37, 0), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));

@@ -38,7 +38,7 @@ export function build(M) {
   K.rbox = (t0, t1, s0, s1, y0, y1, mat, r = 0.05) => cbox(K, t0, t1, s0, s1, y0, y1, mat, r, 3);   // same shape as the kit's, a quarter of the triangles
   buildHulls(K, S, X);
   buildExterior(K, S, X);
-  buildInterior(K, S, X);
+  K.below(() => buildInterior(K, S, X));
   const out = K.build();
   out.group.name = 'balance502';
   return { ...out, places: PLACES, spec: SPEC, dry };

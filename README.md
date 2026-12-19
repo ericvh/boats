@@ -213,6 +213,16 @@ What each screen shows is this simulator's own layout, not a copy of any maker's
 In VR an extra instrument panel floats at helms with fewer than two screens of
 their own in reach; *View* in the menu shows or hides it.
 
+### What is drawn
+
+To keep a headset's frame rate up, the simulator draws less of what you would
+not miss. The small furnishings of a cabin (cushions, taps, handles) are left
+out while you look from outside, or stand on deck more than a couple of metres
+from the cabin (further in a catamaran's cockpit, which looks into the saloon);
+the bulkheads, soles and large furniture stay, so a window never shows an empty
+hull. The islands' trees are drawn only for islands in view, and with simpler
+shapes from afar.
+
 ### Real places and live weather
 
 Type a town, a latitude and longitude, or paste a Google Maps link into *Sail at*
