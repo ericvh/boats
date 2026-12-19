@@ -3,7 +3,23 @@
 True-scale virtual walkthroughs of sailboats that run in a headset's own
 browser (WebXR): Safari on Apple Vision Pro, and the Meta Quest Browser.
 There is nothing to install on the headset. The same page works as a desktop
-preview with mouse and keyboard.
+preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
+
+**Walk through them**
+
+![The boats moored in a row, the Aura 51 nearest](docs/screenshots/walkthrough-row.jpg)
+
+| ![Saloon with sofas, table and windows all round](docs/screenshots/walkthrough-saloon.jpg) | ![Walnut saloon looking forward to the wheel](docs/screenshots/walkthrough-helm.jpg) |
+|---|---|
+| Saloon of the Xquisite X54′ | Saloon and inside helm of the HH52 |
+
+**Sail them** ([how](#sail-them))
+
+![The HH52 under sail, two islands behind](docs/screenshots/sailing-outside.jpg)
+
+| ![Behind the wheel, with chart and speed on the screens](docs/screenshots/sailing-helm.jpg) | ![Yacht heeling under sail at dusk](docs/screenshots/sailing-sunset.jpg) |
+|---|---|
+| At the helm of the Aura 51 | Beneteau Oceanis Yacht 60 towards sunset |
 
 Boats (pick one in the panel, in the headset menu under *Boats*, or with
 `?boat=<id>`):
