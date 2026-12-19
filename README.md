@@ -573,6 +573,7 @@ A game for learning and comparing, not a tool for planning a real passage.
 | Your height | *Settings* in the menu | Same | The gear button in the panel |
 | Sit, lie down | Stand over a seat or berth, then *Sit* or *Lie down* in the menu | Same | Look at a seat or berth and press X (sit) or Z (lie down), or the buttons in the panel |
 | Boat options | The toggles at the top of the menu's places page | Same | *Options* in the panel; in the simulator, *Options* on the *Boat* page |
+| Holidays (13 December to 6 January) | *Christmas lights* and *Fireworks* on the menu's places page | Same | *Holidays* in the panel |
 
 Whatever a pointer is on lights up: a menu button gets a yellow outline and the
 beam turns yellow with a dot at its tip. The beams can be made thicker (or
@@ -601,6 +602,15 @@ Some boats have optional extras, such as the first two big monohulls' windscreen
 sprayhood, shown or hidden with their toggles (each starts as the builder's photos
 show the boat); the choice is kept per boat in
 the browser's settings and is the same in the walkthrough and the simulator.
+
+### Christmas and New Year
+
+Within twelve days of Christmas (13 December to 6 January) the walkthrough offers
+*Christmas lights*, which strings coloured lights up the mast and rigging of every boat on a
+snowy night, and *Fireworks*, which go up in the direction you are looking. Both start
+off. With the lights on, the fireworks come on by themselves on New Year's Eve and
+New Year's Day unless you turned them off. To see them on any other day, add
+`?holiday=christmas` or `?holiday=fireworks` to the address.
 
 ### Your height
 
@@ -793,6 +803,8 @@ src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
 src/settings.js         the visitor's settings (height, boat options), kept in the browser
 src/options.js          a boat's optional extras (e.g. a windscreen): shown or hidden per the settings
+src/season.js           when Christmas lights and fireworks are offered, and what was chosen
+src/holiday.js          what they look like: the strings of lights, snow, night sky and fireworks
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue

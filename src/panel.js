@@ -7,6 +7,7 @@ import { settings, heightText, changeSettings } from './settings.js';
 import { goVR } from './xrui.js';
 import { KINDS } from './feedback.js';
 import { optionOn, setOption } from './options.js';
+import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 import { buildText, newerText, loadNewer, onBuild } from './build.js';
 
 const W = 1024, H = 1290, PANEL_W = 0.56;            // canvas px, panel width in metres
@@ -124,8 +125,9 @@ export class Panel {
       if (newerText()) btn(W - 56 - 330, top + 892, 330, 52, `${newerText()}: load it`, 'newer', true);
     } else {
       // the boat's options (a sprayhood, say) in a row of their own above the places
-      const opts = this.app.boat.options || [], ot = opts.length ? 76 + 18 : 0, ow = opts.length && (W - 112 - 24 * (opts.length - 1)) / opts.length;
+      const opts = this.app.boat.options || [], oh = opts.length ? 76 + 18 : 0, hols = holidaysOffered() ? HOLIDAYS : [], ot = oh + (hols.length ? 76 + 18 : 0), ow = opts.length && (W - 112 - 24 * (opts.length - 1)) / opts.length;
       opts.forEach((o, i) => btn(56 + i * (ow + 24), top, ow, 76, `${o.label}: ${optionOn(this.app.boat.id, o) ? 'on' : 'off'}`, `option:${o.id}`, optionOn(this.app.boat.id, o), true));
+      hols.forEach((o, i) => { const on = holidaysOn()[o.id]; btn(56 + i * (bw + 24), top + oh, bw, 76, `${o.label}: ${on ? 'on' : 'off'}`, `holiday:${o.id}`, on, true); });   // in season
       const yp = H - 56 - bh * 2 - 18, rows = Math.ceil(places.length / cols), row = Math.min(bh + 18, (yp - 104 - top - ot) / rows);
       places.forEach((p, i) => {
         btn(56 + (i % cols) * (bw + 24), top + ot + Math.floor(i / cols) * row, bw, row - Math.min(18, row * 0.16), p.label, `place:${p.id}`, !nav.mini && nav.place === p.id);
@@ -199,6 +201,7 @@ export class Panel {
     else if (a === 'turnR') nav.turn(45);
     else if (a === 'mini') { nav.setMini(!nav.mini); this.setOpen(false); }
     else if (a.startsWith('place:')) { nav.goTo(a.slice(6)); this.setOpen(false); }
+    else if (a.startsWith('holiday:')) { const k = a.slice(8); setHoliday(k, !holidaysOn()[k]); this.redraw(); }
     else if (a.startsWith('option:')) { const o = this.app.boat.options.find((k) => k.id === a.slice(7)); setOption(this.app.boat, o.id, !optionOn(this.app.boat.id, o)); this.redraw(); }
   }
 

@@ -12,6 +12,7 @@ import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 import { mountBuild } from './build.js';
 import { boatOpened, countVR, mountVisits } from './visits.js';
 import { optionOn, setOption } from './options.js';
+import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -97,8 +98,24 @@ function showOptions() {
   }));
 }
 
+/** In season, Christmas lights and fireworks, as buttons of their own; what they show is loaded when first asked for. */
+let festive = null;
+async function showHolidays() {
+  const on = holidaysOn();
+  $('holidays').replaceChildren(...(holidaysOffered() ? ['Holidays', ...HOLIDAYS.map(({ id, label }) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.classList.toggle('on', on[id]);
+    b.setAttribute('aria-pressed', on[id]);
+    b.onclick = () => { setHoliday(id, !holidaysOn()[id]); app.panel?.redraw(); };
+    return b;
+  })] : []));
+  if (!festive && !on.christmas && !on.fireworks) return;
+  try { app.holiday = await (festive ||= import('./holiday.js').then(({ Holiday }) => new Holiday(app, mobileGPU))); app.holiday.set(holidaysOn()); } catch (err) { console.error(err); festive = null; }
+}
+
 // the headset menu changes them too: follow the settings, and draw the shadows again
-onSettings(() => { if (!app.boat) return; showOptions(); renderer.shadowMap.needsUpdate = true; });
+onSettings(() => { if (!app.boat) return; showOptions(); showHolidays(); renderer.shadowMap.needsUpdate = true; });
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
@@ -263,8 +280,10 @@ renderer.setAnimationLoop((time, frame) => {
   app.photos?.update(dt);
   if (fleet.show({ alone: app.nav.mini || !!app.photos?.aboard, eye: outside ? camera.position : null, passing: !!app.nav.flight })) renderer.shadowMap.needsUpdate = true;
   env.update(time / 1000);
+  app.holiday?.update(dt, app.nav.mode === 'walk' && !app.nav.mini);
   renderer.render(scene, camera);
 });
 
+showHolidays();
 if (params.get('place')) app.nav.goTo(params.get('place'));
 fleet.fill();

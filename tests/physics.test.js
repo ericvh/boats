@@ -14,6 +14,7 @@ import { rawBase, checkSailing } from '../src/boats/imported.js';
 import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
 import { POLARS as TEMPLATE_POLARS } from '../boat-template/polars.js';
 import { sunAt, moonAt, lit, height, bearing, when, turnSky, apply, stars } from '../src/sail/heavens.js';
+import { inSeason, shown } from '../src/season.js';
 
 const log = globalThis.print || console.log;
 let bad = 0, n = 0;
@@ -21,6 +22,15 @@ const check = (what, ok, detail = '') => { n++; if (!ok) bad++; log(`${ok ? 'ok 
 const calm = () => new Weather({ flat: true, gust: 0, tws: 0.01 });
 const sail = (b, wx, secs, each) => { for (let i = 0; i < secs * 60; i++) { wx.step(1 / 60); b.step(1 / 60, wx); if (each) each(i / 60); } };
 const bare = (id) => { const b = new Boat(id, SAILING[id]); b.c.headsail = -1; b.c.mainUp = 0; b.hoisted = 0; b.unfurled = 0; b.v = [0, 0, 0]; b.c.autoTrim = false; return b; };
+
+{ // the holidays: 13 December to 6 January, with the fireworks joining the lights at New Year
+  const day = (m, d) => new Date(2026, m - 1, d, 12), none = { christmas: false, fireworks: null }, lit = { christmas: true, fireworks: null }, s = (c, d, a) => { const r = shown(c, d, a); return `${+r.christmas}${+r.fireworks}`; };
+  check('holidays are offered within twelve days of Christmas', [[12, 12], [12, 13], [12, 25], [12, 31], [1, 1], [1, 6], [1, 7], [7, 1]].map(([m, d]) => +inSeason(day(m, d))).join('') === '01111100');
+  check('both start off, even at New Year', s(none, day(12, 25)) === '00' && s(none, day(12, 31)) === '00');
+  check('fireworks join the lights at New Year only, unless turned off', s(lit, day(12, 25)) === '10' && s(lit, day(12, 31)) === '11' && s(lit, day(1, 1)) === '11' && s({ christmas: true, fireworks: false }, day(12, 31)) === '10');
+  check('fireworks can be had alone any day of the season', s({ christmas: false, fireworks: true }, day(12, 20)) === '01');
+  check('nothing shows out of season, unless asked for in the address', s({ christmas: true, fireworks: true }, day(7, 1)) === '00' && s(none, day(7, 1), 'christmas') === '10' && s(none, day(7, 1), 'fireworks') === '01');
+}
 
 for (const id of Object.keys(SAILING)) {
   let b = bare(id); sail(b, calm(), 20);

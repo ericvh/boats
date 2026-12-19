@@ -21,6 +21,8 @@ const DEFAULTS = {
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
   ghToken: '',         // GitHub token for filing them; kept in this browser only
+  christmas: false,    // Christmas lights and snow in the walkthrough, in season (season.js)
+  fireworks: null,     // New Year fireworks there; null = with the lights on New Year's Eve and Day
   boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true } }
 };
 /** The sets of telltales on offer. */
@@ -56,6 +58,8 @@ const clean = {
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
+  christmas: (v) => v === true,
+  fireworks: (v) => (typeof v === 'boolean' ? v : null),
   boatOptions: (v) => {   // { boat id: { option id: true | false } }, ids of letters, digits, - and _ only
     const ok = (k) => /^[\w-]{1,40}$/.test(k), out = {};
     if (v && typeof v === 'object') for (const [b, opts] of Object.entries(v)) {

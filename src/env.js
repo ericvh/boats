@@ -12,7 +12,7 @@ const OCEAN_VERT = /* glsl */ `
   }`;
 
 const OCEAN_FRAG = /* glsl */ `
-  uniform float uTime;
+  uniform float uTime, uGlint;
   uniform vec3 uSun, uDeep, uSky, uHorizon;
   uniform vec2 uOrigin;
   varying vec3 vWorld;
@@ -38,7 +38,7 @@ const OCEAN_FRAG = /* glsl */ `
     r.y = abs(r.y);
     vec3 sky = mix(uHorizon, uSky, pow(r.y, 0.45));
     float sd = max(dot(r, uSun), 0.0);
-    vec3 col = mix(uDeep, sky, fres) + (pow(sd, 600.0) * 5.0 + pow(sd, 60.0) * 0.18) * vec3(1.0, 0.95, 0.85);
+    vec3 col = mix(uDeep, sky, fres) + (pow(sd, 600.0) * 5.0 + pow(sd, 60.0) * 0.18) * uGlint * vec3(1.0, 0.95, 0.85);
     col = mix(col, uHorizon, smoothstep(500.0, 1900.0, dist));
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
@@ -102,7 +102,7 @@ export function makeEnvironment(renderer, scene, { shadowSize = [8192, 2048] } =
     new THREE.ShaderMaterial({
       vertexShader: OCEAN_VERT, fragmentShader: OCEAN_FRAG,
       uniforms: {
-        uTime: { value: 0 }, uSun: { value: sun }, uDeep: { value: deep }, uSky: { value: zenith }, uHorizon: { value: horizon },
+        uTime: { value: 0 }, uGlint: { value: 1 }, uSun: { value: sun }, uDeep: { value: deep }, uSky: { value: zenith }, uHorizon: { value: horizon },
         uOrigin: { value: new THREE.Vector2() },
       },
     }),
@@ -113,7 +113,7 @@ export function makeEnvironment(renderer, scene, { shadowSize = [8192, 2048] } =
 
   const row = [-4, 4];
   return {
-    sun, light, ocean, sky,
+    sun, light, hemi, ocean, sky,
     update(t) { ocean.material.uniforms.uTime.value = t; },
     /** Tell the sea and the sun where the row of boats lies: from x0 to x1, having slid by `shift` in all. */
     setRow(x0, x1, shift) {
