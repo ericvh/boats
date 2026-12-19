@@ -94,8 +94,7 @@ export function buildDeck(K, M, C) {
     const tt = sd * 0.6, ty = deckY(2.35, 0.6);
     K.box(tt - 0.011, tt + 0.011, 2.12, 2.58, ty - 0.002, ty + 0.009, M.black);
     for (let s = 2.16; s < 2.56; s += 0.04) K.box(tt - 0.003, tt + 0.003, s - 0.003, s + 0.003, ty + 0.009, ty + 0.0095, M.steel);
-    K.box(tt - 0.018, tt + 0.018, 2.34, 2.42, ty + 0.009, ty + 0.021, M.alu);
-    block(K, M, [tt, ty + 0.042, 2.38], 0.018, 't');
+    K.as(sd < 0 ? 'car_p' : 'car_s', () => { K.box(tt - 0.018, tt + 0.018, 2.34, 2.42, ty + 0.009, ty + 0.021, M.alu); block(K, M, [tt, ty + 0.042, 2.38], 0.018, 't'); });
     const rb = [sd * 0.62, deckY(1.98, 0.62), 1.98];
     K.rod(rb, [rb[0], rb[1] + 0.055, rb[2]], 0.013, M.black, { seg: 8 });
     block(K, M, [rb[0], rb[1] + 0.08, rb[2]], 0.026, 't');

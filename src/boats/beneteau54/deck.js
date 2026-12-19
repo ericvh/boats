@@ -269,7 +269,7 @@ function rails(K, M, P, L) {
     K.band(gs.map((s) => [gt(s) - 0.012, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), gs.map((s) => [gt(s) + 0.012, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), M.alu, { face: [0, 1, 0] });
     for (const d of [-0.012, 0.012]) K.band(gs.map((s) => [gt(s) + d, L.deckY(s, Math.abs(gt(s))), s]), gs.map((s) => [gt(s) + d, L.deckY(s, Math.abs(gt(s))) + 0.018, s]), M.alu, { face: [Math.sign(d), 0, 0] });
     const cs = mix(g0, g1, 0.55);
-    block(K, [gt(cs), L.deckY(cs, Math.abs(gt(cs))) + 0.018, cs], 0.06, 0.04, 0.16, P.black, { heading: 0, r: 0.01 });
+    K.as(sd < 0 ? 'car_p' : 'car_s', () => block(K, [gt(cs), L.deckY(cs, Math.abs(gt(cs))) + 0.018, cs], 0.06, 0.04, 0.16, P.black, { heading: 0, r: 0.01 }));
   }
 }
 

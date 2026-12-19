@@ -12,9 +12,10 @@ function skin(K, mat, st, lo, hi, n) {
   const P = st.map((s) => {
     const a = Math.max(keelLine(s), lo(s)), b = Math.max(a, hi(s));
     const half = range(0, 1, 1 / n).map((f) => { const y = a + (b - a) * f; return [hb(s, y), y]; });
-    return [...half.slice().reverse().map(([t, y]) => V(-t, y, s)), ...half.slice(1).map(([t, y]) => V(t, y, s))];
+    return [half.slice().reverse().map(([t, y]) => V(-t, y, s)), half.map(([t, y]) => V(t, y, s))];
   });
-  K.grid(P, mat, { flip: false });
+  if (st.every((s) => lo(s) <= keelLine(s))) K.grid(P.map(([port, stbd]) => [...port, ...stbd.slice(1)]), mat, { flip: false });      // in one piece under the keel
+  else for (const i of [0, 1]) K.grid(P.map((r) => r[i]), mat, { flip: false });                                                     // else a strip to either side
 }
 
 /** Thin symmetrical foil (board or rudder blade): chord c0 at y0 (leading edge s0) to c1 at y1 (leading edge s1). */

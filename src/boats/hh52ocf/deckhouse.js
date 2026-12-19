@@ -65,7 +65,7 @@ function hardtop(K, M) {
   shell(K, tt.map((t) => [[-0.028, 0], [-0.02, 0.034], [0.02, 0.034], [0.028, 0]].map(([d, h]) => on(t, trk(t) + d, h + 0.004))), up, () => M.black);
   trace(K, tt.map((t) => on(t, trk(t), 0.038)), 0.014, M.inox, up);
   for (const t of [-0.8, -0.4, 0.4, 0.8]) K.rbox(t - 0.03, t + 0.03, trk(t) - 0.05, trk(t) + 0.05, roofY(t, trk(t)) - 0.01, roofY(t, trk(t)) + 0.012, M.black, 0.006);
-  K.rbox(-0.11, 0.11, 2.455, 2.545, roofY(0, 2.5) + 0.03, roofY(0, 2.5) + 0.075, M.black, 0.015);
+  K.as('car_main', () => K.rbox(-0.11, 0.11, 2.455, 2.545, roofY(0, 2.5) + 0.03, roofY(0, 2.5) + 0.075, M.black, 0.015));
   for (const sd of [-1, 1]) {
     sheave(K, M, on(sd * 1.02, trk(0.95)), 0.04, 0.055);
     rope(K, [[sd * 0.1, roofY(0, 2.5) + 0.055, 2.45], on(sd * 0.98, trk(0.95) - 0.045, 0.04), on(sd * 1.07, trk(0.95), 0.04), on(sd * 1.0, trk(0.95) + 0.06, 0.03), on(sd * 0.95, 4.5, 0.018), on(sd * 1.1, 6.6, 0.018), on(sd * 1.02, 8.1, 0.018)], M.cloth.grey, 0.006, { n: 16 });

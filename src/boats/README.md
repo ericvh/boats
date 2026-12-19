@@ -43,6 +43,8 @@ export function build(M) {            // M = shared materials from src/materials
   wheel, so build them inside `K.as(name, () => { ... }, data)`. In the
   walkthrough that changes nothing. Names: `boom` (swings about the gooseneck);
   `mainStow` (stowed mainsail, lazy jacks, mainsheet: hidden under sail);
+  `car_main` (mainsheet traveller car), `car_self` (self-tacking jib car, with
+  `at`), `car_p` and `car_s` (headsail cars): they slide with the trim;
   `jibStow`, or `jibStow_<sail id>` if there are several furled sails;
   `board0` and `board1` (port and starboard daggerboards, with `{ at: [t, deck y, s],
   top }`, plus `tip` if the whole board is modelled and not just the part above

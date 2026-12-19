@@ -305,7 +305,7 @@ function foredeck(K, M, X) {
   const at = (t) => [t, y + 0.034, 9.64 + 0.07 * t * t], track = Array.from({ length: 17 }, (_, k) => at(-2.0 + (4.0 * k) / 16));
   strip(K, track, 0.03, 0.026, [0, 1, 0], M.black); for (let k = 0; k <= 16; k += 2) K.rod([track[k][0], y, track[k][2]], track[k], 0.016, M.black, { seg: 6 });
   for (const t of [-1.99, 1.99]) cbox(K, t - 0.03, t + 0.03, at(t)[2] - 0.03, at(t)[2] + 0.03, y + 0.01, y + 0.065, M.black, 0.01);
-  cbox(K, -0.06, 0.06, 9.605, 9.675, y + 0.03, y + 0.07, M.black, 0.012); block(K, M, [0, y + 0.11, 9.64], 0.04, [0, 0, 1]);
+  K.as('car_self', () => { cbox(K, -0.06, 0.06, 9.605, 9.675, y + 0.03, y + 0.07, M.black, 0.012); block(K, M, [0, y + 0.11, 9.64], 0.04, [0, 0, 1]); }, { at: [0, y + 0.11, 9.64] });
   // jib sheet and furling line led aft along the starboard side deck through fairleads
   for (const [d, c] of [[0.0, 'blue'], [0.028, 'red'], [0.056, 'lime']]) line(K, X, [[2.78 + d, sheer(9) + 0.028, 9.2], [2.93 + d, sheer(7.5) + 0.028, 7.2], [3.03 + d, sheer(5.6) + 0.028, 5.5], [3.03 + d, sheer(4) + 0.028, 3.9]], c, 0.005, 4);
   for (const s of [9.1, 7.2, 5.5, 4.0]) cbox(K, (s > 8 ? 2.77 : s > 6 ? 2.92 : 3.02) - 0.005, (s > 8 ? 2.77 : s > 6 ? 2.92 : 3.02) + 0.085, s - 0.015, s + 0.015, sheer(s), sheer(s) + 0.045, M.black, 0.008);

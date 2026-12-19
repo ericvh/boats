@@ -403,7 +403,8 @@ The boat's `boat.json` lists its files. They are fetched once and kept in the
 browser, so the boat stays as it was until you press *Update*; *Remove* takes it
 away. A boat with a sailing specification can also be sailed; one without
 appears in the walkthrough only. If it brings no polars, the crew borrows those
-of the most similar boat here. **Importing runs that repository's code in the
+of the most similar boat here. Its specification can say where her sheets run
+(`sheeting`, in the form described in `src/sail/sheeting.js`). **Importing runs that repository's code in the
 page, so import only boats from people you trust.**
 
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
@@ -563,6 +564,7 @@ sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
   specs.js                each boat's sailing data, with where it came from
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
+  sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
@@ -574,6 +576,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tests/run.sh            the physics checks
+tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)
 src/boats/README.md     how a boat is built: contract, rules, method

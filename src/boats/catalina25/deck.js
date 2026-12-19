@@ -146,8 +146,10 @@ function deckSide(K, M, C, sd) {
   const b = 6.98, e = 0.02; cleat(K, M, [sd * (Do(b) - 0.034), sheer(b) + 0.027, b], [sd * (Do(b + e) - Do(b - e)), 2 * e], 0.16);
   // genoa sheet block on its car
   const s = 2.78, t = sd * (Do(s) - 0.034), y = sheer(s) + 0.034;
-  bar(K, t - 0.02, t + 0.02, s - 0.045, s + 0.045, y, y + 0.016, M.alu, 0.005); K.rod([t, y + 0.016, s - 0.03], [t, y + 0.03, s - 0.03], 0.005, M.steel, { seg: 6 });
-  block(K, M, [t, y + 0.055, s + 0.005], 0.026);
+  K.as(sd < 0 ? 'car_p' : 'car_s', () => {
+    bar(K, t - 0.02, t + 0.02, s - 0.045, s + 0.045, y, y + 0.016, M.alu, 0.005); K.rod([t, y + 0.016, s - 0.03], [t, y + 0.03, s - 0.03], 0.005, M.steel, { seg: 6 });
+    block(K, M, [t, y + 0.055, s + 0.005], 0.026);
+  });
   // deck plates: water to starboard, waste to port (deck drawing; 113948 shows the starboard one)
   turned(K, [sd * 1.0, deckY(4.6, 1.0) + 0.003, 4.6], [[0.036, 0], [0.034, 0.005], [0.024, 0.006], [0.023, 0.004], [0.0005, 0.004]], M.steel, { seg: 16 });
   K.box(sd * 1.0 - 0.012, sd * 1.0 + 0.012, 4.598, 4.602, deckY(4.6, 1.0) + 0.006, deckY(4.6, 1.0) + 0.0085, M.black);
@@ -186,8 +188,8 @@ function foredeckFittings(K, M, C) {
 function traveller(K, M) {
   sweep(K, [[-0.27, 1.02, 0.075], [-0.27, 1.085, 0.07], [0.27, 1.085, 0.07], [0.27, 1.02, 0.075]], 0.009, M.steel, { R: 0.05, seg: 8 });
   for (const t of [-0.27, 0.27]) turned(K, [t, 1.002, 0.075], [[0.026, 0], [0.026, 0.005], [0.012, 0.01], [0.011, 0.03]], M.steel, { seg: 12 });
-  sweep(K, Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [0, 1.096 + 0.021 * Math.cos(a), 0.07 + 0.021 * Math.sin(a)]; }), 0.004, M.steel, { seg: 5 });
-  block(K, M, [0, 1.146, 0.07], 0.03); K.box(-0.02, 0.02, 0.085, 0.125, 1.13, 1.142, M.black);
+  K.as('car_main', () => sweep(K, Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [0, 1.096 + 0.021 * Math.cos(a), 0.07 + 0.021 * Math.sin(a)]; }), 0.004, M.steel, { seg: 5 }));
+  K.as('car_main', () => { block(K, M, [0, 1.146, 0.07], 0.03); K.box(-0.02, 0.02, 0.085, 0.125, 1.13, 1.142, M.black); });
 }
 
 /** Boarding ladder folded up on the port side of the transom (94826, 91064, 113942). */

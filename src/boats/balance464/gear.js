@@ -115,7 +115,7 @@ function foredeck(K, M, X) {
   for (const d2 of [-0.016, 0.016]) K.band(Array.from({ length: n + 1 }, (_, k) => { const p = tr(k / n); return [p[0], p[1], p[2] + d2]; }), Array.from({ length: n + 1 }, (_, k) => { const p = tr(k / n, 0.026); return [p[0], p[1], p[2] + d2]; }), M.black, { face: [0, 0, d2 > 0 ? -1 : 1] });
   for (let k = 0; k < 30; k++) { const [t, yy, s] = tr((k + 0.5) / 30, 0.0265); card(K, X, 26, [[t - 0.006, yy, s - 0.006], [t + 0.006, yy, s - 0.006], [t + 0.006, yy, s + 0.006], [t - 0.006, yy, s + 0.006]]); } // bolt heads
   for (const f of [0.005, 0.995]) { const p = tr(f); bevel(K, p[0] - 0.02, p[0] + 0.02, p[2] - 0.03, p[2] + 0.03, y, y + 0.05, M.black); }
-  const car = tr(0.5); bevel(K, car[0] - 0.07, car[0] + 0.07, car[2] - 0.035, car[2] + 0.035, y + 0.02, y + 0.06, M.black, 0.01); block(K, M, [car[0], y + 0.095, car[2]], 0.035);
+  const car = tr(0.5); K.as('car_self', () => { bevel(K, car[0] - 0.07, car[0] + 0.07, car[2] - 0.035, car[2] + 0.035, y + 0.02, y + 0.06, M.black, 0.01); block(K, M, [car[0], y + 0.095, car[2]], 0.035); }, { at: [car[0], y + 0.095, car[2]] });
   // capped deck sockets, the covered halyard winch and the blocks round the mast foot
   for (const [t, s] of [[0.48, 10.3], [0.48, 10.43], [-0.48, 10.3], [-0.48, 10.43], [0.95, 8.98], [1.02, 8.92]]) turned(K, [t, y, s], [[0.032, 0], [0.03, 0.007], [0.012, 0.01], [0, 0.007]], M.black, 10);
   coveredWinch(K, M, [0.42, y, 8.95], 0.08, 0.2);

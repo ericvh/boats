@@ -52,6 +52,7 @@ export function buildRig(K, M, C, L) {
     for (const sd of [-1, 1]) for (const d of [-0.015, 0.015]) K.rod([d, GN - 0.17, aS], [sd * 0.25 + d, L.arch.top - 0.02, aS], 0.006, M.rope, { seg: 4 });
     K.rod([0, GN + 0.05, L.boomEnd + 0.15], [0, top - 0.2, ms - 0.25], 0.004, M.rope, { seg: 4 });   // topping lift
   });
+  K.as('car_self', () => { const y = L.roofY(L.jibTrack.s, 0), s = L.jibTrack.s; K.box(-0.06, 0.06, s - 0.06, s + 0.06, y, y + 0.04, M.black); }, { at: [0, L.roofY(L.jibTrack.s, 0) + 0.06, L.jibTrack.s] });
   K.as('jibStow', () => {
     const r = (f) => (f < 0.02 ? 0.04 : 0.04 + 0.05 * Math.sin(Math.min(1, f * 1.4) * Math.PI) * (1 - f * 0.5));
     const pts = [0.012, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96].map((f) => toward(tack, head, f));
@@ -59,6 +60,5 @@ export function buildRig(K, M, C, L) {
     // sheet from the clew down to the self-tacking car
     const clew = toward(tack, head, 0.04), car = [0, L.roofY(L.jibTrack.s, 0) + 0.05, L.jibTrack.s];
     sweep(K, [clew, toward(clew, car, 0.5).map((v, i) => (i === 1 ? v - 0.15 : v)), car], 0.007, M.rope, { seg: 5 });
-    K.box(-0.06, 0.06, car[2] - 0.06, car[2] + 0.06, car[1] - 0.05, car[1] - 0.01, M.black);
   });
 }

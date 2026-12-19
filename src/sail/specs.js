@@ -6,6 +6,7 @@
 //
 // Lengths in metres, areas in m2, masses in kg. Positions are boat coordinates:
 // s = forward of the stern, y = above the waterline (see src/boats/README.md).
+// The heights of the clews are set so that the sails clear the coachroof (tests/clearance.js); the physics does not use them.
 //
 // hull.wl / hull.yk / hull.sheer are the waterline half-breadth, canoe-body depth and deck height
 // of one hull, copied from src/boats/<id>/lines.js (model). If those lines change, copy them again.
@@ -30,8 +31,8 @@ export const SAILING = {
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },                // est
     main: { area: 95, neck: [4.4, 9.38], clew: [5.3, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [3.3, 7.4], 'pub'),
-      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [3.4, 4.0], 'est'),
+      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
+      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [4.0, 4.0], 'est'),
     ],
     windage: { front: 23, side: 42, y: 2.1 },                    // est from the model
     engine: { n: 2, kw: 44, sep: 2.9 },                          // pub: 2 x 60 hp
@@ -52,8 +53,8 @@ export const SAILING = {
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },
     main: { area: 95, neck: [5.65, 9.38], clew: [5.8, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [3.3, 7.4], 'pub'),
-      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [3.4, 4.0], 'est'),
+      sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
+      sail('code0', 'Code 0', 'code0', 125, [1.9, 15.7], [22.2, 9.1], [4.0, 4.0], 'est'),
     ],
     windage: { front: 26, side: 47, y: 2.4 },                    // est from the model
     engine: { n: 2, kw: 42, sep: 2.9 },                          // pub: FP51, 2 x 57 hp
@@ -71,7 +72,7 @@ export const SAILING = {
     rudder: { draft: 1.1, chord: 0.55, s: 1.0 },
     main: { area: 85, neck: [4.37, 9.08], clew: [5.05, 1.8], head: [22.0, 8.76], boomMax: 72 },    // area pub: YACHT
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 49, [2.0, 14.12], [20.5, 8.8], [3.3, 7.2], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 49, [2.0, 14.12], [20.5, 8.8], [3.9, 7.2], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 140, [1.9, 14.8], [21.9, 8.8], [3.2, 3.6], 'pub'),
     ],
     windage: { front: 22, side: 39, y: 2.1 },
@@ -90,7 +91,7 @@ export const SAILING = {
     rudder: { draft: 1.05, chord: 0.45, s: 0.8 },                // draft pub
     main: { area: 99, neck: [3.95, 9.14], clew: [4.5, 1.65], head: [23.5, 8.64], boomMax: 70 },    // pub: Multihulls World
     headsails: [
-      sail('solent', 'Solent', 'jib', 45, [2.3, 15.1], [21.9, 8.7], [3.2, 8.9], 'pub'),
+      sail('solent', 'Solent', 'jib', 45, [2.3, 15.1], [21.9, 8.7], [3.6, 8.9], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 169, [2.1, 17.1], [23.2, 8.66], [3.2, 3.6], 'pub'),
     ],
     windage: { front: 20, side: 41, y: 1.9 },
@@ -132,8 +133,8 @@ export const SAILING = {
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 40, [1.85, 13.4], [18.3, 7.75], [2.9, 8.7], 'pub'),
       sail('screecher', 'Upwind screecher', 'code0', 72, [1.7, 14.2], [20.2, 7.65], [2.9, 5.0], 'pub'),
-      sail('screecher2', 'Downwind screecher', 'gennaker', 125, [1.7, 14.2], [20.6, 7.62], [2.8, 2.9], 'pub'),
-      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 166, [1.7, 14.3], [20.8, 7.6], [2.9, 1.4], 'pub'),
+      sail('screecher2', 'Downwind screecher', 'gennaker', 125, [1.7, 14.2], [20.6, 7.62], [3.0, 2.9], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 166, [1.7, 14.3], [20.8, 7.6], [3.1, 1.4], 'pub'),
     ],
     windage: { front: 18, side: 34, y: 1.8 },
     engine: { n: 2, kw: 29, sep: 2.75 },
@@ -152,8 +153,8 @@ export const SAILING = {
     // Two sail plans are listed for the HH52: 98.4 + 63.5 and 86.0 + 54.6 m2. The smaller is taken as the OC's.
     main: { area: 86, neck: [3.92, 9.12], clew: [4.02, 2.2], head: [21.8, 7.87], boomMax: 70 },
     headsails: [
-      sail('solent', 'Solent', 'genoa', 54.6, [3.0, 14.82], [19.98, 8.0], [3.0, 7.6], 'pub'),
-      sail('reacher', 'Reacher', 'code0', 130, [2.0, 16.95], [21.6, 7.88], [2.9, 4.4], 'est'),
+      sail('solent', 'Solent', 'genoa', 54.6, [3.0, 14.82], [19.98, 8.0], [3.15, 7.6], 'pub'),
+      sail('reacher', 'Reacher', 'code0', 130, [2.0, 16.95], [21.6, 7.88], [3.2, 4.4], 'est'),
     ],
     windage: { front: 17, side: 36, y: 1.7 },
     engine: { n: 2, kw: 28, sep: 2.87 },                         // pub: 2 x 38 hp (SAIL)
@@ -171,7 +172,7 @@ export const SAILING = {
     rudder: { draft: 1.15, chord: 0.55, s: 0.95 },
     main: { area: 105, neck: [4.72, 9.62], clew: [5.27, 2.0], head: [23.7, 8.63], boomMax: 68 },   // pub: builder
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 65, [2.17, 14.98], [20.9, 8.86], [3.2, 6.4], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 65, [2.17, 14.98], [20.9, 8.86], [4.2, 6.4], 'pub'),
       sail('jib', 'Self-tacking jib', 'jib', 39, [2.12, 14.35], [19.6, 8.96], [3.3, 10.2], 'pub'),
       sail('code65', 'Code 65', 'gennaker', 135, [1.95, 15.85], [22.4, 8.73], [3.2, 3.4], 'pub'),
     ],
@@ -219,7 +220,7 @@ export const SAILING = {
     rudder: { draft: 1.12, chord: 0.36, s: -0.2, tiller: true }, // model
     main: { area: 17.42, neck: [1.78, 5.08], clew: [1.78, 1.27], head: [10.92, 5.08], boomMax: 80 },   // pub: P 9.14, E 3.81
     headsails: [
-      sail('jib', 'Jib', 'jib', 13.9, [1.0, 7.9], [10.25, 5.12], [1.2, 4.75], 'pub'),                 // pub: I 9.60, J 2.90
+      sail('jib', 'Jib', 'jib', 13.9, [1.0, 7.9], [10.25, 5.12], [1.3, 4.75], 'pub'),                 // pub: I 9.60, J 2.90
       sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 65, [1.05, 9.25], [10.4, 5.12], [1.5, 1.4], 'pub'),
     ],
     windage: { front: 1.9, side: 5.4, y: 0.7 },                  // est
@@ -269,7 +270,7 @@ export const SAILING = {
     rudder: { draft: 2.0, chord: 0.52, s: 1.5 },                 // model
     main: { area: 64, neck: [3.28, 8.72], clew: [3.38, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est (model: boom raised 0.3 m to clear the hardtop)
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.1, 7.7], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.25, 7.7], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 140, [1.75, 15.1], [19.3, 8.9], [3.2, 4.0], 'est'),
     ],
     windage: { front: 11.7, side: 27.8, y: 1.65 },               // est from the model: 9 / 26 m2 at 1.5 m, plus the hardtop (about 1.2 m2 head-on and 1.3 m2 abeam: its edge, legs and posts) at about 2.6 m, plus the windscreen (about 1.5 / 0.5 m2) at about 2.0 m
@@ -316,7 +317,7 @@ export const SAILING = {
     main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75 },    // area pub: in-mast furling main (YACHT); rig model
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 51, [1.86, 15.88], [23.0, 10.16], [2.7, 10.75], 'pub'),
-      sail('genoa', 'Genoa', 'genoa', 65, [1.86, 15.88], [23.0, 10.16], [2.0, 9.6], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 65, [1.86, 15.88], [23.0, 10.16], [2.6, 9.6], 'pub'),
       sail('code0', 'Code 0', 'code0', 123, [1.9, 16.9], [23.6, 10.0], [2.6, 5.0], 'pub'),
     ],
     windage: { front: 12.5, side: 31.5, y: 1.5 },                // est from the model: 11 / 30 m2 at 1.45 m with the bulwark, plus the sprayhood up, the longer bimini and its posts (about 1.5 m2 head-on, 1.5 m2 abeam) at about 2.6 m
@@ -340,7 +341,7 @@ export const SAILING = {
     main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75 },   // area pub: in-mast furling main (SAIL-WORLD); rig model
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 62, [1.97, 17.55], [23.5, 11.16], [2.9, 11.8], 'pub'),
-      sail('genoa', '109% genoa', 'genoa', 82, [1.97, 17.55], [23.5, 11.16], [2.1, 9.9], 'pub'),      // pub for the classic-mast boat; carried here as an option
+      sail('genoa', '109% genoa', 'genoa', 82, [1.97, 17.55], [23.5, 11.16], [2.6, 9.9], 'pub'),      // pub for the classic-mast boat; carried here as an option
       sail('code0', 'Code 0', 'code0', 125, [2.0, 18.65], [24.1, 11.0], [2.8, 5.6], 'pub'),
     ],
     windage: { front: 14, side: 37.5, y: 1.6 },                  // est from the model: 12 / 35 m2 at 1.5 m with the bulwark, plus the composite top's edge, its legs and the sprayhood up in place of the bimini (about 2.2 m2 head-on, 2.4 m2 abeam) at about 2.8 m

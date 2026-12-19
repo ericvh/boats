@@ -69,7 +69,7 @@ export function rigging(K, M, F, X, o) {
   for (const [y0, y1, w] of [[0, 0.035, 0.026], [0.035, 0.05, 0.036]]) for (let i = 0; i < tt.length - 1; i++) X.beam([tt[i], ht(tt[i]) + (y0 + y1) / 2, o.horse], [tt[i + 1], ht(tt[i + 1]) + (y0 + y1) / 2, o.horse], w * 2, y1 - y0, M.black);
   for (const sd of [-1, 1]) {
     const t = sd * 0.5, L = X.frame([t, ht(t) + 0.045, o.horse], [0, 1, 0], [0, 0, -1]);
-    L.box(-0.09, 0.09, -0.045, 0.045, 0, 0.035, 'dark', 0.008); X.block([t, ht(t) + 0.04, o.horse], [0, 1, 0], 0.04);
+    K.as('car_main', () => { L.box(-0.09, 0.09, -0.045, 0.045, 0, 0.035, 'dark', 0.008); X.block([t, ht(t) + 0.04, o.horse], [0, 1, 0], 0.04); });
     K.box(sd * 1.22, sd * 1.3, o.horse - 0.05, o.horse + 0.05, ht(1.26), ht(1.26) + 0.07, M.black);
   }
 
