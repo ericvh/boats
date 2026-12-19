@@ -15,6 +15,7 @@ import { rawBase } from '../boats/imported.js';
 import { BOATS } from '../boats/registry.js';
 import { CLOTHS } from './rig.js';
 
+const NO_ROOM = 'This browser has no room left to keep this look, or does not allow it: it lasts until the page closes. Download it, or forget an old design.';
 const KEY = 'boats.look.', DESIGNS = 'boats.designs', KIND = 'boats.look';
 export const HULLS = [['White', '#f3f2ee'], ['Cream', '#ece3cc'], ['Silver', '#b9bec3'], ['Navy', '#1d2c46'], ['Flag blue', '#1f5fa8'], ['Racing green', '#1f4a36'], ['Red', '#a8262a'], ['Black', '#141618']];
 export const STRIPES = [['None', null], ['Navy', '#1d2c46'], ['Red', '#b3282d'], ['Teal', '#1c8f8a'], ['Gold', '#d4a03a'], ['White', '#f3f2ee']];
@@ -65,7 +66,11 @@ export class Look {
     if (this.s.mine) await this._own(this.s.mine).catch(() => {});
     this.apply();
   }
-  save() { try { localStorage.setItem(KEY + this.app.boat.id, JSON.stringify(this.s)); } catch { /* full or blocked: lasts until the page closes */ } }
+  /** Keep the look in this browser. If it will not take it, say so, once for each time it goes wrong. */
+  save() {
+    try { localStorage.setItem(KEY + this.app.boat.id, JSON.stringify(this.s)); if (this.unkept) this.note = ''; this.unkept = false; }
+    catch { this.note = NO_ROOM; if (!this.unkept) this.app.tell?.(NO_ROOM, 10, 1); this.unkept = true; }
+  }
 
   set(changes) { Object.assign(this.s, changes); this.save(); this.apply(); }
 

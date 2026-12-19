@@ -10,11 +10,13 @@ import { SeaLife, KINDS, whereabouts } from '../src/sail/life.js';
 import { Race, signals } from '../src/sail/race.js';
 import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
 import { shapeOf, sailForce } from '../src/sail/aero.js';
-import { rawBase, checkSailing } from '../src/boats/imported.js';
+import { rawBase, atCommit, checkSailing } from '../src/boats/imported.js';
 import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
 import { POLARS as TEMPLATE_POLARS } from '../boat-template/polars.js';
 import { sunAt, moonAt, lit, height, bearing, when, turnSky, apply, stars } from '../src/sail/heavens.js';
 import { inSeason, shown } from '../src/season.js';
+import { settings, changeSettings, settingsToKeep, restoreSettings } from '../src/settings.js';
+import { collect, parse, summary, clashes, restore, repoPlace, asLibrary } from '../src/backup.js';
 
 const log = globalThis.print || console.log;
 let bad = 0, n = 0;
@@ -23,6 +25,36 @@ const calm = () => new Weather({ flat: true, gust: 0, tws: 0.01 });
 const sail = (b, wx, secs, each) => { for (let i = 0; i < secs * 60; i++) { wx.step(1 / 60); b.step(1 / 60, wx); if (each) each(i / 60); } };
 const bare = (id) => { const b = new Boat(id, SAILING[id]); b.c.headsail = -1; b.c.mainUp = 0; b.hoisted = 0; b.unfurled = 0; b.v = [0, 0, 0]; b.c.autoTrim = false; return b; };
 
+{ // keeping a copy of everything: what goes in, what comes back, and what never leaves
+  const store = new Map(), was = globalThis.localStorage; let room = Infinity;
+  globalThis.localStorage = { get length() { return store.size; }, key: (i) => [...store.keys()][i], getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { if (String(v).length > room) throw new Error('full'); store.set(k, String(v)); } };
+  const put = (k, v) => store.set(k, JSON.stringify(v)), get = (k) => JSON.parse(store.get(k) ?? 'null'), clean = (v) => ({ hull: typeof v.hull === 'string' ? v.hull : '#fff' }), fail = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
+  changeSettings({ height: 1.9, ghToken: 'secret-a', saveToken: 'secret-b', saveRepo: 'me/mine' });
+  put('boats.look.mono48', { hull: '#111111' }); put('boats.designs', [{ id: 'x', name: 'One', boat: 'mono48', look: { hull: '#222222' }, at: 'then' }]);
+  put('boats.imported', [{ id: 'skiff', name: 'Skiff', url: 'github.com/a/b', commit: 'a'.repeat(40), files: { 'index.js': 'code' } }]);
+  const text = JSON.stringify(collect()), doc = parse(text, clean);
+  check('a copy holds looks, designs, settings and links to boats', summary(doc) === '1 look, 1 design, your settings and a link to 1 imported boat' && doc.boats[0].commit === 'a'.repeat(40), summary(doc));
+  check('a copy has no token, no repository and no code in it', !/secret|me\/mine|index\.js/.test(text) && !('ghToken' in settingsToKeep()));
+  restoreSettings({ height: 1.5, ghToken: 'theirs', saveToken: 'theirs', nonsense: 1, crew: 'lots' });
+  check('settings read from a file are checked, and cannot set a token', settings.height === 1.5 && settings.ghToken === 'secret-a' && settings.saveToken === 'secret-b' && settings.crew === 0 && !('nonsense' in settings));
+  put('boats.look.mono48', { hull: '#999999' }); put('boats.look.mono60', { hull: '#333333' }); store.delete('boats.imported');
+  check('a copy that differs from what is here is noticed', clashes(doc) && !clashes(parse(JSON.stringify(collect()), clean)));
+  restore(doc, 'keep'); check('keeping mine changes no look and no setting', get('boats.look.mono48').hull === '#999999' && settings.height === 1.5 && get('boats.designs').length === 1);
+  const back = restore(doc, 'replace');
+  check('using the saved ones puts them back, and leaves what they do not mention', get('boats.look.mono48').hull === '#111111' && get('boats.look.mono60').hull === '#333333' && settings.height === 1.9 && get('boats.designs').length === 1);
+  check('boats are offered, not imported', back.boats.length === 1 && !store.has('boats.imported'));
+  room = 5; check('what finds no room is counted', restore(doc, 'replace').left === 2); room = Infinity;
+  check('a single design file opens as a copy too', summary(parse(JSON.stringify({ kind: 'boats.look', version: 1, name: 'D', boat: 'mono48', look: {} }), clean)) === '1 design');
+  check('anything else is refused', [['{', /not one/], ['{"kind":"x"}', /not a file/], ['{"kind":"boats.backup","version":2}', /newer/]].every(([t, re]) => re.test(fail(() => parse(t, clean)))));
+  const lib = asLibrary(JSON.parse(text), JSON.stringify({ images: [{ name: 'L', url: 'l.png' }], designs: [{ name: 'File', boat: 'mono48', url: 'f.json' }], note: 'mine' }));
+  check('a library written by hand keeps its logos and designs', lib.images.length === 1 && lib.designs.length === 2 && lib.note === 'mine' && lib.kind === 'boats.backup');
+  check('and designs forgotten here leave a copy saved before', asLibrary({ ...JSON.parse(text), designs: [] }, JSON.stringify(lib)).designs.map((d) => d.name).join() === 'File');
+  const rp = (t) => { const P = repoPlace(t); return P && [P.owner, P.repo, P.folder, P.ref || ''].join('|'); };
+  check('a repository is read from a name or a link', rp('me/mine') === 'me|mine||' && rp('me/mine/a/b') === 'me|mine|a/b|' && rp('https://github.com/me/mine/tree/dev/a/') === 'me|mine|a|dev' && rp('github.com/me/mine.git') === 'me|mine||');
+  check('and from nothing else', ['mine', '', 'https://example.com/a/b', 'me/../x', 'me/mine/../x'].every((t) => !repoPlace(t)));
+  check('a boat is fetched again at the commit it was', atCommit(rawBase('github.com/a/b/tree/main/c'), 'f'.repeat(40)) === `https://raw.githubusercontent.com/a/b/${'f'.repeat(40)}/c/`);
+  changeSettings({ height: 1.76, ghToken: '', saveToken: '', saveRepo: '' }); if (was) globalThis.localStorage = was; else delete globalThis.localStorage;
+}
 { // the holidays: 13 December to 6 January, with the fireworks joining the lights at New Year
   const day = (m, d) => new Date(2026, m - 1, d, 12), none = { christmas: false, fireworks: null }, lit = { christmas: true, fireworks: null }, s = (c, d, a) => { const r = shown(c, d, a); return `${+r.christmas}${+r.fireworks}`; };
   check('holidays are offered within twelve days of Christmas', [[12, 12], [12, 13], [12, 25], [12, 31], [1, 1], [1, 6], [1, 7], [7, 1]].map(([m, d]) => +inSeason(day(m, d))).join('') === '01111100');

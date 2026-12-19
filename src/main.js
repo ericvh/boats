@@ -7,11 +7,12 @@ import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
 import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
+import { mountBackup } from './backup-ui.js';
 import { XR_FEATURES, carryOn } from './xrui.js';
 import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 import { mountBuild } from './build.js';
 import { boatOpened, countVR, mountVisits } from './visits.js';
-import { optionOn, setOption } from './options.js';
+import { applyOptions, optionOn, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 
 const $ = (id) => document.getElementById(id);
@@ -200,7 +201,7 @@ $('export').onclick = async () => {
 };
 
 mountBuild($('build'), () => app.boat.id);
-mountVisits($('settings')); countVR(renderer.xr);
+mountBackup($('settings'), { builtIn: BOATS, restored() { for (const b of fleet.boats?.values?.() || [app.boat]) applyOptions(b); renderer.shadowMap.needsUpdate = true; } }); mountVisits($('settings')); countVR(renderer.xr);
 const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
 app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
 onSettings(() => { showDeveloper(); drawFeedback(); });

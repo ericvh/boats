@@ -21,6 +21,8 @@ const DEFAULTS = {
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
   ghToken: '',         // GitHub token for filing them; kept in this browser only
+  saveRepo: '',        // the visitor's own GitHub repository for saving to: owner/repo[/folder] (backup.js)
+  saveToken: '',       // a token for that repository alone; kept in this browser only
   christmas: false,    // Christmas lights and snow in the walkthrough, in season (season.js)
   fireworks: null,     // New Year fireworks there; null = with the lights on New Year's Eve and Day
   boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true } }
@@ -56,6 +58,8 @@ const clean = {
   palmMenu: (v) => v !== false,
   developer: (v) => v === true,
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
+  saveRepo: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
+  saveToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
   christmas: (v) => v === true,
@@ -88,3 +92,10 @@ export function changeSettings(changes) {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* lasts until the page closes */ }
   for (const f of listeners) f(settings);
 }
+
+/** Settings that stay in this browser: the tokens, and where to save. */
+const HERE_ONLY = ['ghToken', 'saveToken', 'saveRepo'];
+/** The settings as they may leave this browser, in a file or a repository: never a token. */
+export const settingsToKeep = () => Object.fromEntries(Object.entries(settings).filter(([k]) => !HERE_ONLY.includes(k)));
+/** Settings read from a file: those this version knows, each checked, and nothing that stays in the browser. */
+export const restoreSettings = (x) => changeSettings(Object.fromEntries(Object.keys(DEFAULTS).filter((k) => !HERE_ONLY.includes(k) && Object.hasOwn(x, k)).map((k) => [k, x[k]])));

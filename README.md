@@ -665,6 +665,29 @@ page, so import only boats from people you trust.**
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
 makes its polars from the physics.
 
+### Keep a copy
+
+Looks, saved designs, settings and imported boats are kept in the browser, so they do not
+follow you to another browser or a headset, and go if the site's data is cleared. *Settings →
+Keep a copy*, on both pages, saves them all:
+
+- **To a file.** *Save everything to a file* and *Open a saved file*. No account needed. In
+  browsers that allow it (Chrome, Edge) a second button saves straight back to the same file.
+- **To a GitHub repository of your own.** Give it as `owner/repo`, with a folder after it if you
+  like, and a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for
+  that one repository (*Contents: read and write*). Each save is one commit. Bringing it back
+  from a public repository needs no token, which spares typing one in a headset.
+
+Both hold the same document. In a repository it is called `library.json`, so the designs in a
+public one can also be opened by others from the *Look* page, and logos or designs you listed
+there by hand stay. Where a saved look or design differs from yours you are asked which to
+keep. Imported boats are saved as links with the commit they were fetched at, not as copies,
+and are only imported again if you say so, as that runs their code.
+
+Tokens are never part of a copy. They stay in the browser, where the code of a boat you import
+could read them: give a token no more than the one repository. Anyone can read what you save to
+a public repository, settings such as your height included.
+
 ### 360-degree photos
 
 `?photos` lays 360-degree photos of the real boat over the model. Each surface takes
@@ -807,6 +830,7 @@ src/season.js           when Christmas lights and fireworks are offered, and wha
 src/holiday.js          what they look like: the strings of lights, snow, night sky and fireworks
 src/headheight.js       applies the height in a headset
 src/posture.js          sitting and lying down; measures berths and lays a figure on them
+src/backup.js, backup-ui.js  a copy of everything the visitor has made, to a file or their own repository
 src/feedback.js         design feedback: mark a spot, file it as a GitHub issue
 src/build.js            the version running, and whether a newer one is out
 src/visits.js           counts visits to the published site, with the visitor's leave

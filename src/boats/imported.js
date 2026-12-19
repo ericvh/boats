@@ -42,9 +42,20 @@ function store(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { throw new Error('This browser has no room left to keep the boat.'); }
 }
 
-/** Fetch a boat's files. Resolves { id, name, url, base, files: { path: text }, at }. */
-export async function fetchBoat(text) {
-  const base = rawBase(text), get = async (path) => {
+/** The commit a GitHub repository's raw files are at now, or null if GitHub does not say (or it is not GitHub). */
+async function commitOf(base) {
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\//.exec(base); if (!m) return null;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}/commits/${encodeURIComponent(m[3])}`, { headers: { Accept: 'application/vnd.github.sha' }, cache: 'no-cache' }), sha = r.ok ? (await r.text()).trim() : '';
+    return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+  } catch { return null; }
+}
+/** The same raw files as they were at a commit (GitHub only). */
+export const atCommit = (base, commit) => (commit ? base.replace(/^(https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/)[^/]+/, `$1${commit}`) : base);
+
+/** Fetch a boat's files, as they are now or at a commit. Resolves { id, name, url, commit, base, files: { path: text }, at }. */
+export async function fetchBoat(text, at = null) {
+  const now = rawBase(text), commit = at || await commitOf(now), base = atCommit(now, commit), get = async (path) => {
     const r = await fetch(new URL(path, base), { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status === 404 ? `${path} was not found at ${base}` : `${path}: ${r.status} ${r.statusText}`);
     return r.text();
@@ -58,7 +69,7 @@ export async function fetchBoat(text) {
   const files = {}; let bytes = 0;
   for (const f of list) { files[f] = await get(f); bytes += files[f].length; }
   if (bytes > MAX_BYTES) throw new Error('That boat is too large to keep in the browser.');
-  return { id: man.id, name: String(man.name).slice(0, 60), url: text.trim(), base, files, at: Date.now() };
+  return { id: man.id, name: String(man.name).slice(0, 60), url: text.trim(), commit, base, files, at: Date.now() };
 }
 
 /** Run a fetched boat's code. Its own imports between its files are kept; shared code comes in as "boats/..." through the page's import map. */
@@ -81,9 +92,9 @@ export async function loadBoat(pkg) {
   return import(make('index.js'));
 }
 
-/** Import (or update) a boat: fetch it, run it once to check it, keep it. Resolves the kept record. */
-export async function importBoat(text, builtIn) {
-  const pkg = await fetchBoat(text);
+/** Import (or update) a boat: fetch it (at a commit, if given), run it once to check it, keep it. Resolves the kept record. */
+export async function importBoat(text, builtIn, commit = null) {
+  const pkg = await fetchBoat(text, commit);
   if (builtIn.some((b) => b.id === pkg.id && !b.imported)) throw new Error(`"${pkg.id}" is already one of this site's own boats. Give it another id in boat.json.`);
   const mod = await loadBoat(pkg);
   if (typeof mod.build !== 'function') throw new Error('index.js must export build(M).');

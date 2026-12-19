@@ -8,6 +8,7 @@ import { BOATS } from '../boats/registry.js';
 import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
+import { mountBackup } from '../backup-ui.js';
 import { settings, changeSettings } from '../settings.js';
 import { applyOptions } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
@@ -327,6 +328,7 @@ for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
 }
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+mountBackup($('imports'), { builtIn: BOATS, restored() { if (!app.boat) return; seatCrew(); app.clearWater(); applyOptions(app.model); app.look.load().then(() => app.changed()); } });
 mountDeveloper($('imports')); mountVisits($('imports')); countVR(renderer.xr);
 mountBuild($('build'), () => app.boat?.id || $('boat').value);
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
