@@ -54,17 +54,17 @@ export const S = {
   platform: -0.95,
   helmSeat: [0.12, 1.0],
   wheel: 1.75, wheelT: 1.32, wheelR: 0.6,
-  seats: [2.4, 5.1],
-  table: [2.85, 4.55], tableW: 0.45,
+  seats: [2.4, 4.3],
+  table: [2.6, 3.95], tableW: 0.45,
   traveller: 2.55, track: 0.95,
-  trunkAft: 5.1,
-  hatch: 6.2,
-  stairs: [5.15, 6.35],
-  aftCabin: [2.15, 6.45], aftBerth: [2.25, 4.75], cabinWall: 0.9,
-  head2: [6.45, 7.85],
-  galley: [6.5, 9.4],
-  table2: [8.4, 10.25],
-  settee: [7.95, 10.95],
+  trunkAft: 4.3,                   // companionway, off D54-Classic-Master-scaled.png; it lies well under the hardtop and windscreen
+  hatch: 5.4,
+  stairs: [4.35, 5.45],
+  aftCabin: [1.75, 5.5], aftBerth: [1.8, 3.9], cabinWall: 0.9,
+  head2: [5.5, 6.85],
+  galley: [9.2, 11.0],             // these three only for the 48's layout: the 54's are in SALOON
+  table2: [7.5, 8.6],
+  settee: [6.87, 9.2],
   mainBulk: 11.05,
   mast: 9.9,                       // on the cabin top over the saloon, with a pillar under it
   ensuite: [11.1, 12.35],
@@ -78,7 +78,7 @@ export const S = {
 export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.68, aftLocker: 1.8, ensuiteWall: 0.5, tableT: [0.35, 1.32] };
 
 /** Cabin trunk half-width. */
-export const TRUNK_HALF = [[5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
+export const TRUNK_HALF = [[4.3, 1.82], [5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
 /** Cockpit: bench fronts and coamings at |t|. */
 export const COCKPIT = { seatIn: 1.36, coaming: 1.95, walk: [1.0, 1.76], console: 'white' };
 
@@ -125,12 +125,12 @@ export const LADDER = { edge: 0.3 };
  * overhead lockers' fronts. All est off the plan against the 15.9 m hull, ±15 cm.
  */
 export const SALOON = {
-  galley: [9.75, 11.03], galleyIn: 1.2, peninsula: 0.5,
-  settee: [7.87, 9.735], setteeIn: 1.28, returnIn: 0.55, table: [8.35, 9.25], tableT: [0.55, 1.4], pouf: 0.2,
-  sofa: [8.4, 10.0], sofaIn: 1.25, sideboard: [10.02, 11.03], sideboardIn: 1.0, chart: 7.87, chartIn: 1.35,
+  galley: [9.2, 11.03], galleyIn: 1.2, peninsula: 0.5,
+  settee: [6.87, 9.185], setteeIn: 1.28, returnIn: 0.55, table: [7.5, 8.55], tableT: [0.5, 1.42], pouf: 0.2,
+  sofa: [7.4, 9.3], sofaIn: 1.25, sideboard: [9.32, 10.0], sideboardIn: 0.8, cabinet: [10.0, 11.03], cabinetIn: 1.3, chart: 6.87, chartIn: 1.35,
   // the upright linings: |t| of the lining and of the locker fronts over it, the lockers' underside, and the window
   // openings (s on each side, and y) in front of the long hull window
-  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[8.1, 8.7], [8.95, 9.55]], windowsPort: [[8.6, 9.2], [9.4, 10.0]], windowY: [0.78, 0.95],
+  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[7.35, 8.0], [8.3, 8.95]], windowsPort: [[7.65, 8.3], [8.6, 9.25]], windowY: [0.78, 0.95],
   portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
 };
 

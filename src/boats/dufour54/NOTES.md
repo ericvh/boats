@@ -159,5 +159,13 @@ differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its lon
   below too; the windlass is in the anchor locker's lid (both Dufours).
 - `HARDTOP.front` is 'tubes', as on the 48 (asked for by the user), in place of the white composite struts.
 - In the simulator (Kit.split) the bathing platform is folded up with its ladder and lower steps stowed (both Dufours).
-- Doubts: the saloon is about 1.3 m shorter than on Dufour's plan, because the companionway stands further forward in the
-  model, so the settee and galley are compressed lengthways.
+
+## Companionway moved aft to the plan (Dec 2026)
+- Off D54-Classic-Master-scaled.png (15.9 m of hull over 643 px): the stairs run from s 4.3 to 5.35; they stood 0.8 m
+  further forward. `S.trunkAft` 5.1 -> 4.3, with the cockpit benches and table, aft cabins, second head and port room.
+  The hardtop and windscreen agree with the aerial photo (Dufour-54-Sailboat-Exterior-05.jpg) and did not move.
+- The saloon is 1 m longer: settee 2.3 m (2.4 on the plan), galley 1.8 m (2.1), second head 1.35 m (1.4), sofa 1.9 m.
+- The aft cabins reach s 1.75 (1.56 on the plan). There the hull is shallower than the aft sole, so the cabins' walls and
+  sole stop at the hull under the berths.
+- Doubts: on the plan the heads stand beside the stairs, outboard of a passage to the aft cabins; here they are forward of
+  the cabin doors, so the second head, settee and galley still sit 0.9 to 1.2 m further forward than drawn.

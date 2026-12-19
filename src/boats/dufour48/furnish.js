@@ -296,6 +296,7 @@ export function furnish(K, M, C, H, R) {
     let yb = so + 0.09; while (yb < top - 0.3 && hullIn(g0, g1, yb, yb + 0.02) < G + 0.04) yb += 0.02;
     const yt = top - 0.07;
     oven(K, P, G, -1, hc - 0.3, hc + 0.3, yb + 0.03, yt);
+    fronts(K, P, 't', G, -1, [[g0 + 0.63, hc - 0.31, yb, yt, C.oak, 'slot'], [hc + 0.31, g1 - 0.03, yb, yt, C.oak, 'slot']].filter(([a, b]) => b - a > 0.15));
     // the peninsula: from the hull inboard to t = pen, across s g0..g0+0.6, with a double sink facing forward and a mixer
     const p0 = g0, p1 = g0 + 0.6;
     K.box(pen, G + 0.02, p0, p1, so + 0.12, top - 0.04, C.oak);
@@ -318,7 +319,7 @@ export function furnish(K, M, C, H, R) {
     for (const [a, b] of [[u0, u0 + rd], [u1 - rd, u1]]) K.box(rin + 0.04, ui + 0.02, a, b, so, seat, C.oak);
     K.box(ui - 0.006, ui, u0 + rd, u1 - rd, so + 0.002, so + 0.022, M.lamp);   // LED at the foot of the plinth
     K.box(rin + 0.05, ui, u0 + rd, u0 + rd + 0.006, so + 0.002, so + 0.022, M.lamp); K.box(rin + 0.05, ui, u1 - rd - 0.006, u1 - rd, so + 0.002, so + 0.022, M.lamp);
-    cush(ui - 0.03, bk, u0 + rd, u1 - rd, seat, cy, walk);
+    { const m = Math.max(1, Math.round((u1 - u0 - 2 * rd) / 0.65)), l = (u1 - u0 - 2 * rd) / m; for (let k = 0; k < m; k++) cush(ui - 0.03, bk, u0 + rd + k * l, u0 + rd + (k + 1) * l, seat, cy, walk); }
     for (const [a, b] of [[u0, u0 + rd], [u1 - rd, u1]]) { cush(rin, (rin + bk) / 2 - 0.004, a, b, seat, cy, walk); cush((rin + bk) / 2 + 0.004, bk, a, b, seat, cy, walk); }
     for (let k = 0; k < 3; k++) { const l = (u1 - u0) / 3; cush(bk - 0.005, W - 0.03, u0 + k * l, u0 + (k + 1) * l, cy - 0.1, by); }
     for (const [a, b, r0] of [[u0, u0 + 0.15, CW + 0.04], [u1 - 0.15, u1, rin + 0.05]]) for (const [f, g] of [[0, 0.5], [0.5, 1]]) cush(mix2(r0, bk, f) + 0.003, mix2(r0, bk, g) - 0.003, a, b, cy - 0.02, by);
@@ -335,23 +336,28 @@ export function furnish(K, M, C, H, R) {
     soft(SL.pouf - 0.22, SL.pouf + 0.22, sm - 0.22, sm + 0.22, so, so + 0.44, C.cushion, 0.06, walk);   // pouffe
 
     // port: the sofa, a sideboard at worktop height forward of it, a chart counter and panel aft
-    const [q0, q1] = SL.sofa, qi = SL.sofaIn, wp = Math.min(W, hullIn(q0, q1, cy - 0.1, by) - 0.01 + 0.03), bp = wp - 0.2, ql = (q1 - q0) / 2;
+    const [q0, q1] = SL.sofa, qi = SL.sofaIn, wp = Math.min(W, hullIn(q0, q1, cy - 0.1, by) - 0.01 + 0.03), bp = wp - 0.2, qn = Math.max(2, Math.round((q1 - q0) / 0.65)), ql = (q1 - q0) / qn;
     block(-1, qi, q0, q1, so, seat, C.oak, C.oak); kick(-1, qi, q0, q1);
     K.box(-(qi - 0.006), -qi, q0, q1, so + 0.002, so + 0.022, M.lamp);
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < qn; k++) {
       cush(-(qi - 0.03), -bp, q0 + k * ql, q0 + (k + 1) * ql, seat, cy, walk);
       cush(-(bp - 0.005), -(wp - 0.03), q0 + k * ql, q0 + (k + 1) * ql, cy - 0.1, by);
     }
     soft(-(qi - 0.04), -(qi - 0.48), q0 + 0.03, q0 + 0.5, so, cy, C.cushion, 0.06, walk);   // a footstool that slides under the sofa's front (photo 05)
     pillow(K, C.accent2, -(bp - 0.14), cy, q0 + 0.3, 110, 0.4, 0.3); pillow(K, C.accent, -(bp - 0.14), cy, q1 - 0.3, 80, 0.38, 0.3);
-    const [d0, d1] = SL.sideboard, di = SL.sideboardIn;
+    const [d0, d1] = SL.sideboard, di = SL.sideboardIn, [c0, c1] = SL.cabinet, cI = SL.cabinetIn;
     K.quad([[-(wp - 0.04), by, q0], [-(wp - 0.04), by, q1], [-W, by, q1], [-W, by, q0]], C.oak, up);
-    lining(-1, W, q0, d1, by, lo, C.panel, SL.windowsPort, [w0, w1]);
-    lockers(-1, LK, q0, d1, lo, 5, 1);
+    lining(-1, W, q0, c1, by, lo, C.panel, SL.windowsPort, [w0, w1]);
+    lockers(-1, LK, q0, c1, lo, 7, 1);
     block(-1, di, d0, d1, so, top - 0.03, C.oak, C.oak, { noTop: true }); kick(-1, di, d0, d1);
     K.prism([[-(di - 0.02), d0 - 0.02], [-W, d0 - 0.02], [-W, d1], [-(di - 0.02), d1]], top - 0.03, top, C.oak);
     let yd = so + 0.08; while (yd < top - 0.3 && hullIn(d0, d1, yd, yd + 0.02) < di + 0.04) yd += 0.02;
     run(-1, di, [[d0 + 0.03, d1 - 0.03, yd, (yd + top) / 2 - 0.03, C.oak, 'slot'], [d0 + 0.03, d1 - 0.03, (yd + top) / 2 - 0.03, top - 0.06, C.oak, 'slot']], { bare: true });
+    // a cabinet along the hull from there to the main bulkhead
+    block(-1, cI, c0, c1, so, top - 0.03, C.oak, C.oak, { noTop: true }); kick(-1, cI, c0, c1);
+    K.prism([[-(cI - 0.02), c0], [-W, c0], [-W, c1], [-(cI - 0.02), c1]], top - 0.03, top, C.oak);
+    let yk = so + 0.08; while (yk < top - 0.3 && hullIn(c0, c1, yk, yk + 0.02) < cI + 0.04) yk += 0.02;
+    run(-1, cI, [[c0 + 0.03, (c0 + c1) / 2, yk, top - 0.06, C.oak, 'slot'], [(c0 + c1) / 2, c1 - 0.03, yk, top - 0.06, C.oak, 'slot']], { bare: true });
     const ns = SL.chart, ci = SL.chartIn;   // chart counter against the port room's forward wall, the switch panel and VHF over it
     block(-1, ci, ns, q0 - 0.02, so, top + 0.1, C.oak, C.oak);
     let yc = so + 0.08; while (yc < top - 0.3 && hullIn(ns, q0, yc, yc + 0.02) < ci + 0.04) yc += 0.02;

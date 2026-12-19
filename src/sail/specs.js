@@ -297,7 +297,7 @@ export const SAILING = {
     ],
     windage: { front: 14.4, side: 33.1, y: 1.75 },               // est from the model: 11 / 31 m2 at 1.6 m, plus the hardtop (about 1.4 m2 head-on and 1.5 m2 abeam) at about 2.7 m, plus the windscreen (about 2.0 / 0.6 m2) at about 2.1 m
     engine: { n: 1, kw: 59, sep: 0 },                            // pub: 80 hp Yanmar (YACHT)
-    fit: { traveller: [0, 3.09, 3.32], track: 0.95, lead: 0.6, leadAft: 9.25, shroud: [2.2, 3.3, 9.65], roll: 2.05, below: [0.5, 5.1] },   // model
+    fit: { traveller: [0, 3.09, 3.32], track: 0.95, lead: 0.6, leadAft: 9.25, shroud: [2.2, 3.3, 9.65], roll: 2.05, below: [0.5, 4.3] },   // model
   },
   beneteau54: {
     displacement: 16600 + 300,                                   // pub: 16.6 t (YACHT, Cruising World), plus crew and stores (est)
