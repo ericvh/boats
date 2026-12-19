@@ -7,31 +7,31 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 
 **Walk through them**
 
-![The boats moored in a row, the Aura 51 nearest](docs/screenshots/walkthrough-row.jpg)
+![The boats moored in a row, the Cruising cat 51 nearest](docs/screenshots/walkthrough-row.jpg)
 
 | ![Saloon with sofas, table and windows all round](docs/screenshots/walkthrough-saloon.jpg) | ![Walnut saloon looking forward to the wheel](docs/screenshots/walkthrough-helm.jpg) |
 |---|---|
-| Saloon of the Xquisite X54′ | Saloon and inside helm of the HH52 |
+| Saloon of the Cruising cat 54 | Saloon and inside helm of the Performance cat 52 |
 
 **Sail them** ([how](#sail-them))
 
-![The HH52 under sail, two islands behind](docs/screenshots/sailing-outside.jpg)
+![The Performance cat 52 under sail, two islands behind](docs/screenshots/sailing-outside.jpg)
 
 | ![Behind the wheel, with chart and speed on the screens](docs/screenshots/sailing-helm.jpg) | ![Yacht heeling under sail at dusk](docs/screenshots/sailing-sunset.jpg) |
 |---|---|
-| At the helm of the Aura 51 | Beneteau Oceanis Yacht 60 towards sunset |
+| At the helm of the Cruising cat 51 | Monohull 60 towards sunset |
 
 **Meet the dolphins** ([sea life](#sea-life-and-clear-water))
 
 | ![Dolphins leaping by the bows of a catamaran](docs/screenshots/dolphins-leaping.jpg) | ![Dolphins under the water ahead of a catamaran](docs/screenshots/dolphins-bow.jpg) |
 |---|---|
-| Leaping beside the Aura 51 | Riding the bow |
+| Leaping beside the Cruising cat 51 | Riding the bow |
 
 **Pick your weather** ([night, sky and weather](#night-sky-and-weather))
 
 ![Yacht burying her bow in a big sea, spray bursting over the foredeck](docs/screenshots/weather-spray.jpg)
 
-*Spray over the bow of the Beneteau Oceanis Yacht 54, in 32 knots and an open sea ([how it works](#spray-and-water-aboard))*
+*Spray over the bow of the Monohull 54, B, in 32 knots and an open sea ([how it works](#spray-and-water-aboard))*
 
 | ![Catamaran reefed in driving rain and whitecaps](docs/screenshots/weather-storm.jpg) | ![Catamaran in fog with her green light lit](docs/screenshots/weather-fog.jpg) | ![Catamaran under a grey sky in light snow](docs/screenshots/weather-snow.jpg) |
 |---|---|---|
@@ -41,30 +41,30 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 
 | ![Catamaran at night, windows lit, green sidelight shining on the water](docs/screenshots/night-outside.jpg) | ![Behind the wheel at night, screens glowing](docs/screenshots/night-helm.jpg) |
 |---|---|
-| Cabin and navigation lights on the Aura 51 | At her helm after dark |
+| Cabin and navigation lights on the Cruising cat 51 | At her helm after dark |
 
 Boats (pick one in the panel, in the headset menu under *Boats*, or with
 `?boat=<id>`):
 
 | id | Boat | Version modelled | Notes |
 |---|---|---|---|
-| `aura51` | Fountaine Pajot Aura 51 | Full Maestro: owner's hull to port, 4 cabins | this file, below |
-| `fp51fly` | Fountaine Pajot FP51 Fly | The Aura 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/fp51fly/NOTES.md` |
-| `fp48` | Fountaine Pajot FP48 | Full Maestro: owner's hull to port, 2 doubles to starboard | `src/boats/fp48/NOTES.md` |
-| `windelo54` | Windelo 54, U galley | Yachting, owner's hull to port, 3 cabins, U-shaped galley | `src/boats/windelo54/NOTES.md` |
-| `windelo54l` | Windelo 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/windelo54l/NOTES.md` |
-| `balance502` | Balance 502 | Owner's version, suite to starboard, 3 cabins | `src/boats/balance502/NOTES.md` |
-| `balance464` | Balance 464 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from the 442 plan) | `src/boats/balance464/NOTES.md` |
-| `hh52ocf` | HH52-OCF | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/hh52ocf/NOTES.md` |
-| `xquisitex5` | Xquisite X5 Plus | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex5/NOTES.md` |
-| `xquisitex54` | Xquisite X54′ E-PLUS | Owner's version, suite to starboard, 3 cabins | `src/boats/xquisitex54/NOTES.md` |
-| `catalina25` | Catalina 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/catalina25/NOTES.md` |
-| `j80` | J/80 | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/j80/NOTES.md` |
-| `melges15` | Melges 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/melges15/NOTES.md` |
-| `dufour48` | Dufour 48 | Deep keel, genoa; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour48/NOTES.md` |
-| `dufour54` | Dufour 54 | Deep keel, self-tacking jib; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/dufour54/NOTES.md` |
-| `beneteau54` | Beneteau Oceanis Yacht 54 | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/beneteau54/NOTES.md` |
-| `beneteau60` | Beneteau Oceanis Yacht 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/beneteau60/NOTES.md` |
+| `cruisingcat51` | Cruising cat 51 | Owner's version: owner's hull to port, 4 cabins | this file, below |
+| `cruisingcat51fly` | Cruising cat 51, flybridge | The Cruising cat 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/cruisingcat51fly/NOTES.md` |
+| `cruisingcat48` | Cruising cat 48 | Owner's version: owner's hull to port, 2 doubles to starboard | `src/boats/cruisingcat48/NOTES.md` |
+| `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
+| `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
+| `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |
+| `perfcat46` | Performance cat 46 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from a sister boat's plan) | `src/boats/perfcat46/NOTES.md` |
+| `perfcat52` | Performance cat 52 | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/perfcat52/NOTES.md` |
+| `cruisingcat50` | Cruising cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat50/NOTES.md` |
+| `cruisingcat54` | Cruising cat 54 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat54/NOTES.md` |
+| `mono25` | Monohull 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/mono25/NOTES.md` |
+| `mono26` | Monohull 26, sport | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/mono26/NOTES.md` |
+| `dinghy15` | Dinghy 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/dinghy15/NOTES.md` |
+| `mono48` | Monohull 48 | Deep keel, genoa; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/mono48/NOTES.md` |
+| `mono54a` | Monohull 54, A | Deep keel, self-tacking jib; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/mono54a/NOTES.md` |
+| `mono54b` | Monohull 54, B | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/mono54b/NOTES.md` |
+| `mono60` | Monohull 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/mono60/NOTES.md` |
 
 All seventeen lie side by side in one row, sterns level, with about 6 m of water
 between them. Choosing a boat moves the focus along the row; from outside you
@@ -126,7 +126,7 @@ and when a file last changed.
 ### Counting visits
 
 `src/visits.js` counts visits to the published site with Google Analytics: each
-boat opened, as a page view named *Aura 51: simulator* or *walkthrough*, and each
+boat opened, as a page view named *Cruising cat 51: simulator* or *walkthrough*, and each
 time someone enters VR (the event `enter_vr`). Analytics adds the country, the kind
 of device and the site they came from. It is not told where someone sails, or the
 names and addresses of boats they import. Advertising features are off.
@@ -190,7 +190,7 @@ and Shift does the opposite.
 
 ### Symmetric spinnakers
 
-Every boat but the J/80 and the Melges 15, which are built round a bowsprit, can
+Every boat but the Monohull 26, sport and the Dinghy 15, which are built round a bowsprit, can
 set a symmetric spinnaker: *Trim → Symmetric spinnaker*. It is the sail for running.
 It pulls well dead before the wind, where an asymmetric or gennaker hides behind
 the main, and loses to them on a reach. The crew never picks it for you, and the
@@ -236,7 +236,7 @@ A look can be kept as a **design**. *Save this look* keeps it in this browser
 under a name; the desktop page also lists every design, for any boat, to use
 (changing boat if need be), download as a `.boat.json` file to share, or forget,
 and opens such a file. A library can share designs too: add
-`"designs": [{ "name": "Club colours", "boat": "dufour48", "url": "club.boat.json" }]`
+`"designs": [{ "name": "Club colours", "boat": "mono48", "url": "club.boat.json" }]`
 to its `library.json`. A logo from a library or your own picture goes inside the
 design file, so it travels with it.
 
@@ -258,28 +258,28 @@ leech, shrouds) and their size: *Large* or *Huge* are easier to see in a headset
 The menu's *Boat* page sets who is aboard: how many (1 to 8), their average
 weight, and where they sit: on the windward rail (the default; they cross over
 when she tacks or gybes), hiking out, in the middle, to leeward (to heel her in
-light air), or below. Their weight acts where they sit, so on the Catalina 25
+light air), or below. Their weight acts where they sit, so on the Monohull 25
 two people on the rail take her from about 16° of heel to 12° close-hauled in
 14 knots, and four hiking hold her nearly upright. On the big catamarans it
-hardly shows. The published displacement of the Catalina 25 already counts two
+hardly shows. The published displacement of the Monohull 25 already counts two
 people; the other boats' figures count none, so the crew adds to them.
 
 ### Daggerboards
 
-The Balance 464, Balance 502 and both Windelo 54s have a board in each hull, and
-the Catalina 25 a swing keel and the Melges 15 a daggerboard (B, or the menu). Each board has its own setting on
+The Performance cat 46, Performance cat 50 and both Performance cat 54s have a board in each hull, and
+the Monohull 25 a swing keel and the Dinghy 15 a daggerboard (B, or the menu). Each board has its own setting on
 the menu's *Sail* page. They take 6 to 10 seconds to move, the boards on deck rise
 and fall with them, and the two bars beside the wind dial show how deep they are.
 Down, they hold the boat against the sideways push of the sails: raising both on
-the Windelo going upwind in 12 knots takes her leeway from about 4 to 13 degrees.
+the Performance cat 54 going upwind in 12 knots takes her leeway from about 4 to 13 degrees.
 Up, they save a little drag downwind (about 0.1 knot) and let her into shallow
 water. The other boats have fixed keels.
 
 ### Screens on board
 
 The boats' own displays are live: chart plotters, the instruments round each
-helm and nav station, the Windelos' television and the laptop on the Balance
-464's desk. The Catalina 25 has none. Point at one and pull the trigger (or look
+helm and nav station, the Performance cat 54s' television and the laptop on the Performance
+cat 46's desk. The Monohull 25 has none. Point at one and pull the trigger (or look
 and pinch, or click) to use it:
 
 - Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
@@ -300,7 +300,7 @@ not miss. From outside, on the side decks and at a helm out on deck, the boat is
 shut up: doors and hatches closed, windows dark (and lit from within at night),
 and nothing below drawn. She opens as you step down into a catamaran's cockpit or
 come to a monohull's companionway, and when you go below. On boats steered from
-inside (the HH52 and the Windelos) the saloon stays open and furnished at the
+inside (the Performance cat 52 and the Performance cat 54s) the saloon stays open and furnished at the
 wheel. From the cockpit and from an inside wheel, the small things in the hull
 cabins, which you cannot see from there, are left out. The islands' trees are
 drawn only for islands in view, and with simpler shapes from afar.
@@ -330,7 +330,7 @@ uncover, and the stream turns with it. *Weather* shows the height, the next high
 or low water and its time there, and can jump to it or run the clock 60 times
 faster. The made-up islands can have a tide of 1, 3 or 6 m. Run aground on a
 falling tide and the boat settles on the bottom until the water comes back; the
-Catalina lies over on her side. Heights are against mean sea level, so the depth
+Monohull 25 lies over on her side. Heights are against mean sea level, so the depth
 reading includes the tide but the chart's shading does not.
 
 **Not for navigation.** Between the shore and 25 m the depth is a guess from the
@@ -433,7 +433,7 @@ up spray. You see both, and hear them; the decks stay dark and wet for a while.
   companionway open, shut, or left to the crew, who shut it once it gets rough.
 
 Flooding is limited on purpose: at most 12% of her weight gets below, so she sits
-lower and slower but never sinks. The Melges 15 has no cabin to flood. Flat water
+lower and slower but never sinks. The Dinghy 15 has no cabin to flood. Flat water
 keeps everyone dry, so the polars are unaffected.
 
 The low-sided keelboats are the wettest. Beating into a steep sea, they dip the lee
@@ -468,7 +468,7 @@ weight of anchor and chain, how well each bottom holds, and how fast the windlas
 estimates. Small boats carry rope. Not modelled: boats sheering about at anchor as much as real ones
 do, fouled anchors, a second anchor, other boats in the anchorage, and picking up a ball by hand.
 The crew can miss a ball in 30 knots, or when wind and stream oppose; they go round
-again, and say so if they give up. The Melges 15 has no engine, so sail up to
+again, and say so if they give up. The Dinghy 15 has no engine, so sail up to
 the ball and press *Pick one up* when you are on it.
 
 ### Sea life and clear water
@@ -529,19 +529,19 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 
 `tests/run.sh` sails the boats against seventeen speeds reported in published
 sailing tests: 9 of 17 fall inside the reported range, and all are within 15% of
-the middle of it. The misses: the Dufour 48 is fast upwind in a breeze (8.6
-against 7.2 to 7.8) and the Beneteau 60 a tenth of a knot over both its upwind
-figures; the Aura 51 upwind in 12 knots, the Windelo 54 and the Xquisite X5
-reaching are about 12% fast (the X5 was tested loaded with ten aboard, at an
-angle not stated); the Balance 502 is 7% fast at 80 degrees apparent; and the
-HH52-OCF is 8% slow close reaching (but that was the daggerboard version).
+the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.6
+against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
+figures; the Cruising cat 51 upwind in 12 knots, the Performance cat 54 and the Cruising cat 50
+reaching are about 12% fast (the Cruising cat 50 was tested loaded with ten aboard, at an
+angle not stated); the Performance cat 50 is 7% fast at 80 degrees apparent; and the
+Performance cat 52 is 8% slow close reaching (but that was the daggerboard version).
 Review speeds are themselves rough, taken in whatever sea was running, and the
 sails carried are not always stated.
 
-Against ORC certificates (flat water, racing trim), the J/80 comes out about 6%
+Against ORC certificates (flat water, racing trim), the Monohull 26, sport comes out about 6%
 slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
-Dufour 54 about 3% slow against the Dufour 530's. Against the Balance builder's
-VPP the Balance 502 and 464 come out about 10% slow on average, and about 20%
+Monohull 54, A about 3% slow against a sister boat's. Against the Performance cat builder's
+VPP the Performance cat 50 and 46 come out about 10% slow on average, and about 20%
 slow reaching in 16 to 20 knots.
 
 Keelboat hulls use the ORC VPP's friction line and form factor. Catamaran hulls
@@ -552,10 +552,10 @@ rigs, and without it the cruising cats beat to windward far faster than any
 review reports.
 
 Not published, so estimated: centres of gravity, windage, keel chords and
-positions, rudders, and the areas of the Aura's Code 0 and the HH52's reacher.
-Two sail plans are listed for the HH52; the smaller is taken to be the OCF's. No
-sail areas were found for the X54, which carries the X5 Plus sails. There were
-no published test speeds to check the Balance 464 or the X54.
+positions, rudders, and the areas of the Cruising cat 51's Code 0 and the Performance cat 52's reacher.
+Two sail plans are listed for the Performance cat 52; the smaller is taken to be the forward-helm version's. No
+sail areas were found for the Cruising cat 54, which carries the Cruising cat 50 sails. There were
+no published test speeds to check the Performance cat 46 or the Cruising cat 54.
 
 Left out: spray, broken gear, and what the shore does to the wind.
 A game for learning and comparing, not a tool for planning a real passage.
@@ -597,7 +597,7 @@ the berth is through the spot you chose, and how much room that leaves you. Get 
 by walking, or with *Stand*; the figure stays on the berth so you can look at it
 from the door, until *Clear figure*.
 
-Some boats have optional extras, such as the Dufours' windscreen or the Beneteaus'
+Some boats have optional extras, such as the first two big monohulls' windscreen or the 54 B and 60 monohulls'
 sprayhood, shown or hidden with their toggles (each starts as the builder's photos
 show the boat); the choice is kept per boat in
 the browser's settings and is the same in the walkthrough and the simulator.
@@ -605,7 +605,7 @@ the browser's settings and is the same in the walkthrough and the simulator.
 ### Your height
 
 The gear button opens the settings, where you set how tall you are; your eyes are
-put 11 cm below that. On the desktop you stoop in the Catalina 25's cabin, where
+put 11 cm below that. On the desktop you stoop in the Monohull 25's cabin, where
 there is not room to stand up. A headset measures your height itself, so it ignores the
 setting unless you ask for it: tick *Use this height in a headset too*, or open
 *Settings* in the headset menu, where − and + make you shorter or taller than you
@@ -661,11 +661,11 @@ makes its polars from the physics.
 its colour from the photos that could see it, so there is real depth and true scale,
 and you can walk between the spots where they were taken. Surfaces no photo saw
 keep the model's own look. To try it without photos,
-<http://localhost:8790/?boat=aura51&photos=test> uses pictures of the model itself.
+<http://localhost:8790/?boat=cruisingcat51&photos=test> uses pictures of the model itself.
 
 Put the photos in `panos/<boat id>/`: the usual 2:1 JPEGs that 360 cameras write.
 Then work out where each was taken with the alignment page,
-<http://localhost:8790/align.html?boat=aura51>:
+<http://localhost:8790/align.html?boat=cruisingcat51>:
 
 1. **Add photos**, and *Go to* the place in the model where the photo was taken.
 2. Click a sharp corner in the photo, then the same corner in the model. Drag to look
@@ -707,24 +707,24 @@ edges smear or show double. Reflections, and the tint of glass, end up painted o
 is behind them. `tests/photos.js` makes these figures.
 
 `panos/` is left out of git and of the published site. Use photos you took or have
-permission for. The tour on Fountaine Pajot's site is not usable: its
+permission for. The tour on the builder's site is not usable: its
 photographer, Imacis, forbids copying or changing it.
 
-## How accurate is the Aura 51
+## How accurate is the Cruising cat 51
 
 A dimensionally faithful architectural model, not a photogrammetric scan and
 not the builder's CAD.
 
 - **Overall size**: published figures. LOA 15.54 m, beam 8.08 m, air draft 23.25 m.
 - **Plan positions** (bulkheads, berths, heads, galley, seating, stairs, helm,
-  deck hatches, lounge deck, foredeck lounge): traced from Fountaine Pajot's own
-  presentation plans, including the Full Maestro hull plan, against a metric
+  deck hatches, lounge deck, foredeck lounge): traced from the builder's own
+  presentation plans, including the owner's hull plan, against a metric
   grid scaled on the beam. Expect about ±5 cm.
 - **Heights** (sheer, saloon sole, coachroof, hardtop, boom): scaled from the
   published side profile and tied to review figures (bridgedeck clearance about
   0.9 m, saloon headroom about 2.1 m). Expect about ±10 cm.
 - **Checked against photographs**: the builder's 360-degree tour of a real
-  Aura 51 was used to correct the arrangement and look of the cockpit, aft
+  Cruising cat 51 was used to correct the arrangement and look of the cockpit, aft
   deck, helm, lounge deck, foredeck, saloon, galley and cabins. From it came:
   the helm well with its bench, wheel pedestal and the two moulded steps up to
   the lounge deck; the lounge deck recessed into the hardtop with a white
@@ -739,14 +739,14 @@ not the builder's CAD.
   photographs. The bench length and plancha position are measured from a stern
   photograph (about ±10 cm): the plan shows a gap between the two, the boat
   does not have one.
-  The boat in that tour is the five-cabin Maestro, so the desk, wardrobes and
-  forward bathroom of the Full Maestro are modelled from the plan alone; the
-  owner's lounge sofa follows a review photograph of a Maestro owner's hull.
+  The boat in that tour is the five-cabin version, so the desk, wardrobes and
+  forward bathroom of the owner's version are modelled from the plan alone; the
+  owner's lounge sofa follows a review photograph of an owner's hull.
 - **Detail from press and review photographs** (sources in `lines.js`): helm
   wheel and instrument pod, winches, clutches and lines, cockpit cushions and
   table, hardtop lights, the masthead, spreaders, lazy bag and a radar dome,
   galley fronts and hob, cabin headboards and reading lights, saloon ceiling
-  lights. The heads follow a photograph of the later FP51. Wheel spokes, the
+  lights. The heads follow a photograph of the later Cruising cat 51. Wheel spokes, the
   masthead fittings, the anchor and how the lines are led are estimated.
 - **Estimated, not published**: the hull section shape below the deck edge, and
   with it the exact floor width in the hull cabins (the modelled cabin soles are
@@ -763,15 +763,15 @@ not the builder's CAD.
   outdoor cushions, silvery teak, and the scatter cushions the boat was
   dressed with. The textures themselves are drawn procedurally; no
   photographs are used in the model. The values are in
-  `src/boats/aura51/finishes.js`. Lighting is simple: there is no
+  `src/boats/cruisingcat51/finishes.js`. Lighting is simple: there is no
   bounced light, so interiors look flatter than in photographs.
 
 Dimensions and sources are recorded at the top of
-[src/boats/aura51/lines.js](src/boats/aura51/lines.js).
+[src/boats/cruisingcat51/lines.js](src/boats/cruisingcat51/lines.js).
 
 ## Tested
 
-- Desktop preview in a Chromium-based browser: all fourteen Aura 51 places,
+- Desktop preview in a Chromium-based browser: all fourteen Cruising cat 51 places,
   and walking between cockpit, saloon, both hulls, helm, lounge deck and
   transoms.
 - The headset code path (enter VR, teleport, menu, places, snap turn, glide,
@@ -834,7 +834,7 @@ tests/clearance.js      do the sails and sheets cut through the boat? (run in th
 tests/photopose.test.js checks those sums
 tests/photos.js         measures the views between 360-degree photos (run in the browser)
 src/boats/README.md     how a boat is built: contract, rules, method
-src/boats/aura51/       the worked example
+src/boats/cruisingcat51/       the worked example
   lines.js                dimensions and hull lines
   hull.js                 hulls, lining, decks, bridgedeck, scoops, trampoline
   exterior.js             coachroof, cockpit, helm, lounge deck, foredeck, rig
@@ -854,7 +854,7 @@ centreline, `y` above the waterline, `s` forward of the stern.
   Reality Converter if you want a USDZ for a native visionOS app later. These
   are snapshots: after changing a boat's code, use **Download model (.glb)**
   in the desktop panel to save a fresh one.
-- `?boat=aura51&place=saloon` opens the desktop view at a place.
+- `?boat=cruisingcat51&place=saloon` opens the desktop view at a place.
 - `?emulate=1` loads Meta's Immersive Web Emulation Runtime from a CDN so the
   VR path can be tried in a desktop browser.
 

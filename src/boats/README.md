@@ -7,7 +7,7 @@ boats built into this repository.
 Each boat is a folder `src/boats/<id>/` whose `index.js` exports `build(M)`.
 The viewer loads it through `src/boats/registry.js` (`?boat=<id>` in the URL,
 or the boat picker). Its place in that list is its berth in the row of boats
-(`src/fleet.js`); berths are 14 m apart. The Aura 51 in `src/boats/aura51/` is the worked example:
+(`src/fleet.js`); berths are 14 m apart. The Cruising cat 51 in `src/boats/cruisingcat51/` is the worked example:
 read `lines.js`, `hull.js`, `exterior.js`, `interior.js` and `index.js` there,
 and `src/kit.js`, before starting.
 
@@ -82,7 +82,7 @@ Boat coordinates, metres: `t` to starboard of the centreline (port negative),
   faces, or single-sided `quad`/`band` panels. Every room needs its own floor,
   ceiling and walls facing inward.
 - Nothing may poke through the outer skin: shape bulkheads and furniture to the
-  hull section (see `tools().bulk` in `aura51/interior.js`).
+  hull section (see `tools().bulk` in `cruisingcat51/interior.js`).
 - Build what is below inside `K.below(() => buildInterior(K, M), Y.sole)` (the
   saloon's sole, on a catamaran). From outside, and from a helm on deck, the
   simulator leaves all of it out and draws the boat shut up, so she also needs
@@ -94,7 +94,7 @@ Boat coordinates, metres: `t` to starboard of the centreline (port negative),
 - No builder artwork, renders or 3D assets in the repo. Trace dimensions from
   published plans; keep materials procedural.
 
-## Method that worked for the Aura 51
+## Method that worked for the Cruising cat 51
 
 1. Collect published numbers (LOA, beam, draft, air draft, berth sizes,
    headroom, bridgedeck clearance) from the builder's spec sheet and at least

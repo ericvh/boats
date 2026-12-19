@@ -237,7 +237,7 @@ export class Rig {
     const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !inPart(m, model)) solid.push(m); });
     const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
     model.group.updateMatrixWorld(true);
-    // A monohull may give these in spec.fit (boat coordinates); otherwise they are the Catalina's.
+    // A monohull may give these in spec.fit (boat coordinates); otherwise they are the Monohull 25's.
     const F = spec.fit || {}, bv = (p) => new THREE.Vector3(p[0], p[1], -p[2]);
     this.traveller = F.traveller ? bv(F.traveller) : spec.mono ? new THREE.Vector3(0, 1.06, -0.07) : deckAt(0, M.clew[1] + 0.35, M.clew[0] - 0.25, 1);
     const own = this.sheeting.main; if (own) this.ends = own.ends.map(bv);

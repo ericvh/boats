@@ -22,7 +22,7 @@ export const TUNE = {
   sailCloth: 0.95,      // cruising sails and crews against ORC's racing-grade coefficients
   catUpwind: 0.75,      // lift a catamaran's rig keeps close-hauled (25 deg apparent) against the ORC tables, all of it from 70 deg: high
                         // booms over hardtops, open trampolines and wide-sheeted genoas. Set so the cruising cats match their reviews
-                        // and the Balance 502 its builder's VPP upwind
+                        // and the Performance cat 50 its builder's VPP upwind
   seal: 0.87,          // trampolines and a tall cabin leak air under a catamaran's sails (1 = ORC monohull)
   form: 1.05,          // viscous form factor of a keelboat's canoe body, with ORC's friction line (ORC VPP 2023, 6.1.1); a catamaran's comes from catForm
   rough: 1.05,         // antifouled, not polished
@@ -224,7 +224,7 @@ export class Boat {
     if (S.mono) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + TUNE.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
 
     // ---------------------------------------------------------------- keels, boards, rudders
-    const K = S.keel, slow = S.mono ? 2 : 1;                     // the Catalina's keel is winched up by hand
+    const K = S.keel, slow = S.mono ? 2 : 1;                     // the Monohull 25's keel is winched up by hand
     for (const i of [0, 1]) this.boards[i] += clamp(c.boards[i] - this.boards[i], -dt / (10 * slow), dt / (6 * slow));
     let keelSide = 0;
     const fin = (sd, draft, chord, s, extra, wash, rud = -1) => {

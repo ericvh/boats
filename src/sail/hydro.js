@@ -51,7 +51,7 @@ export function buildHull(spec) {
   const H = spec.hull, N = spec.mono ? 14 : 13;
   if (spec.mono) { H._k = spline(H.keelLine); H._d = spline(H.deckHalf); H._n = spline(H.nS); H._m = spline(H.mS); }
   else { H._w = spline(H.wl); H._k = spline(H.yk); }
-  const s0 = spec.mono ? (H.ends?.[0] ?? 0.05) : H.wl[0][0], s1 = spec.mono ? (H.ends?.[1] ?? 6.8) : H.wl[H.wl.length - 1][0];   // a monohull's waterline ends: the Catalina's unless given
+  const s0 = spec.mono ? (H.ends?.[0] ?? 0.05) : H.wl[0][0], s1 = spec.mono ? (H.ends?.[1] ?? 6.8) : H.wl[H.wl.length - 1][0];   // a monohull's waterline ends: the Monohull 25's unless given
   const ds = (s1 - s0) / N, sides = spec.mono ? [0] : [-1, 1];
   const K = spec.keel, sweep = 0.62 * 0.09 * K.chord * K.chord;                 // section area of a 9% foil
   const keelVol = sides.length * sweep * Math.max(0, K.draft - 0.5);
@@ -86,7 +86,7 @@ export function buildHull(spec) {
  *
  * Catamarans: Michell's thin-ship integral over the actual hull lines, with the two hulls' wave trains
  * interfering. Thin-ship theory suits hulls this slender (length about 10 times beam).
- * The Catalina is far too beamy for it, so she uses a typical residuary-resistance curve for
+ * The Monohull 25 is far too beamy for it, so she uses a typical residuary-resistance curve for
  * a displacement keelboat of her length/displacement ratio. Planing monohulls give their own (spec.residuary).
  */
 export function waveDrag(spec, hull) {

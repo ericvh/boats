@@ -4,7 +4,7 @@ import { Boat, wrap } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { Crew, bestAngles } from '../src/sail/crew.js';
 import { Race, CARD } from '../src/sail/race.js';
-const log = globalThis.print || console.log, a = globalThis.arguments || globalThis.process?.argv.slice(2) || [], [id = 'j80', card = 'all', tws = 12, beat = 'short'] = a, DEG = Math.PI / 180;
+const log = globalThis.print || console.log, a = globalThis.arguments || globalThis.process?.argv.slice(2) || [], [id = 'mono26', card = 'all', tws = 12, beat = 'short'] = a, DEG = Math.PI / 180;
 for (const k of id === 'all' ? Object.keys(SAILING) : [id]) for (const c of card === 'all' ? Object.keys(CARD) : [card]) {
   const b = new Boat(k, SAILING[k]), wx = new Weather({ tws: tws * KN, from: 20, gust: 0.4, sea: 'sheltered' }), crew = new Crew(b), R = new Race(() => 40); wx.bed = () => -40; b.reset({ heading: 310, speed: 3 }); b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.prepare(+tws); crew.holdWind(70);
   const no = R.begin(b, 20, +tws, { card: c, beat, start: 'one', prep: 'P' }); if (no) { log(k, c, no); continue; } const C = R.course, said = [], { up, down } = bestAngles(k, +tws), at = (u, r) => [C.mid[0] + C.up[0] * u + C.right[0] * r, C.mid[1] + C.up[1] * u + C.right[1] * r];

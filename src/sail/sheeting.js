@@ -15,8 +15,8 @@
 
 const quarter = (car, ...stbd) => ({ car, stbd });
 const arch = (s, y, block) => ({ block, drop: 0.13, ends: [[-0.25, y, s], [0.25, y, s]], track: 0 });
-const aura = { main: { block: 0.977, drop: 0.25, ends: [[0, 3.6, 1.56]], track: 1.3, over: { t: 1.62, y: 3.97 } }, code0: quarter([3.72, 2.14, 1.3], [3.08, 2.16, 2.7]) };
-const windelo = {
+const cat51 = { main: { block: 0.977, drop: 0.25, ends: [[0, 3.6, 1.56]], track: 1.3, over: { t: 1.62, y: 3.97 } }, code0: quarter([3.72, 2.14, 1.3], [3.08, 2.16, 2.7]) };
+const perfcat54Sheets = {
   main: { block: 0.83, drop: 0.2, ends: [[-0.5, 3.76, 2.96], [0.5, 3.76, 2.96]], track: 0.8 },
   solent: { track: { y: 2.42, s: 9.545, half: 1.3 } },
   gennaker: { ...quarter([3.57, 2.2, 3.1], [3.1, 2.2, 4]), winch: true },
@@ -31,42 +31,42 @@ const xq = (horse, over, hood = []) => ({
 const cat25 = { car: [1.17, 1.14, 2.785], stbd: [[0.89, 1.2, 1.58]], fitted: true };
 
 export const SHEETING = {
-  aura51: { ...aura, genoa: { car: [1.8, 3.44, 6.9], stbd: [[2.07, 3.45, 6.28]], port: [[-0.8, 3.53, 6.7], [0.8, 3.53, 6.36], [1.5, 3.45, 6.22]] } },
-  fp51fly: { ...aura, main: { ...aura.main, over: { t: 2.4, y: 4.43 } }, genoa: { car: [2, 3.45, 7.2], stbd: [[1.38, 3.95, 6.92]], port: [[-1.67, 3.95, 6.92]] } },
-  fp48: {
+  cruisingcat51: { ...cat51, genoa: { car: [1.8, 3.44, 6.9], stbd: [[2.07, 3.45, 6.28]], port: [[-0.8, 3.53, 6.7], [0.8, 3.53, 6.36], [1.5, 3.45, 6.22]] } },
+  cruisingcat51fly: { ...cat51, main: { ...cat51.main, over: { t: 2.4, y: 4.43 } }, genoa: { car: [2, 3.45, 7.2], stbd: [[1.38, 3.95, 6.92]], port: [[-1.67, 3.95, 6.92]] } },
+  cruisingcat48: {
     main: { block: 0.947, drop: 0.2, ends: [[0, 3.64, 1.79]], track: 1.3, over: { t: 1.6, y: 3.97 } },
     genoa: { car: [1.74, 3.28, 7.58], stbd: [[2.12, 3.36, 6.26]], port: [[0.9, 3.27, 6.98], [1.63, 3.36, 6.05]], fitted: true },
     gennaker: quarter([3.49, 2.04, 3.1], [3.72, 1.95, 2.55]),
   },
-  windelo54: windelo,
-  balance502: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
-  balance464: { main: { block: 0.95, drop: 0.2, ends: [[-0.55, 1.58, 1.95], [0.55, 1.58, 1.95]], track: 0, over: { s: 2, y: 3.21 } }, jib: { track: { y: 2.075, s: 9.24, half: 1.45, bow: -0.08 } }, screecher: b464, screecher2: b464, spinnaker: b464 },
-  hh52ocf: {
+  perfcat54: perfcat54Sheets,
+  perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
+  perfcat46: { main: { block: 0.95, drop: 0.2, ends: [[-0.55, 1.58, 1.95], [0.55, 1.58, 1.95]], track: 0, over: { s: 2, y: 3.21 } }, jib: { track: { y: 2.075, s: 9.24, half: 1.45, bow: -0.08 } }, screecher: b464, screecher2: b464, spinnaker: b464 },
+  perfcat52: {
     main: { block: 0.968, drop: 0.2, ends: [[0, 3.1, 2.5]], track: 0.85 },
     solent: { car: [3.2, 2.03, 6.2], stbd: [[2.85, 2.1, 4.35], [2.6, 2.66, 4.2], [2.08, 2.12, 3.65]], over: { t: 2.4, y: 2.97 } },
     reacher: quarter([3.47, 1.74, 1.9], [2.2, 2.1, 3.42]),
   },
-  xquisitex5: xq(2.75, { t: -2.1, y: 4.13 }), xquisitex54: xq(2.95, undefined, [[-0.58, 4.18, 5.69]]),
-  catalina25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25, symmetric: quarter([0.92, 1.17, 0.75], [0.95, 1.22, 1.5]) },
-  j80: {
+  cruisingcat50: xq(2.75, { t: -2.1, y: 4.13 }), cruisingcat54: xq(2.95, undefined, [[-0.58, 4.18, 5.69]]),
+  mono25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25, symmetric: quarter([0.92, 1.17, 0.75], [0.95, 1.22, 1.5]) },
+  mono26: {
     main: { block: 1, drop: 0.1, ends: [[0, 0.5, 1.05]], track: 0.38, over: { t: 0.5, y: 0.64 } },
     jib: { car: [0.93, 0.89, 4.28], stbd: [[1.08, 0.85, 3.27]], fitted: true, over: { t: 0.8, y: 1.18 } },
     spinnaker: quarter([0.9, 0.89, 0.62], [1.07, 0.98, 2], [1.09, 0.85, 3.13]),
   },
-  melges15: { main: { block: 0.79, drop: 0.06, ends: [[0, 0.4, 1.4]], track: 0 }, jib: { car: [0.6, 0.462, 2.38], stbd: [[0.62, 0.487, 1.98]], fitted: true }, spinnaker: { car: [0.68, 0.445, 0.4], stbd: [] } },
-  dufour48: {
+  dinghy15: { main: { block: 0.79, drop: 0.06, ends: [[0, 0.4, 1.4]], track: 0 }, jib: { car: [0.6, 0.462, 2.38], stbd: [[0.62, 0.487, 1.98]], fitted: true }, spinnaker: { car: [0.68, 0.445, 0.4], stbd: [] } },
+  mono48: {
     main: { block: 1.02, drop: 0.1, ends: [[0, 3.08, 2.52]], track: 0.75 },
     genoa: { car: [1.75, 1.47, 6.9], stbd: [[1.85, 1.85, 2.2]], fitted: true, over: { t: 1.66, y: 1.82 } }, gennaker: quarter([2, 1.4, 1], [1.96, 1.77, 1.31], [1.86, 1.85, 2.0]),
   },
-  dufour54: {
+  mono54a: {
     main: { block: 1.02, drop: 0.1, ends: [[0, 3.14, 3.32]], track: 0.85 },
     jib: { track: { y: 1.98, s: 10.72, half: 1.0, bow: -0.2 } }, gennaker: quarter([2.2, 1.48, 1.2], [2.02, 1.94, 2.18]),
   },
-  beneteau54: {
+  mono54b: {
     main: arch(5.75, 2.96, 0.638), jib: { track: { y: 2.19, s: 10.75, half: 0.8 } },
     genoa: { car: [2.02, 1.62, 8.92], stbd: [[2.17, 1.51, 2.58]], fitted: true }, code0: quarter([2.4, 1.61, 2.9], [2.2, 1.56, 2.58]),
   },
-  beneteau60: {
+  mono60: {
     main: arch(6.35, 3.29, 0.618), jib: { track: { y: 2.29, s: 11.8, half: 0.85 } },
     genoa: { car: [2.15, 1.7, 9.92], stbd: [[2.32, 1.58, 2.73]], fitted: true }, code0: quarter([2.45, 1.64, 3.05], [2.34, 1.6, 2.74]),
   },

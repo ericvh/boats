@@ -3,7 +3,7 @@ import { SAILING } from '../src/sail/specs.js';
 import { Boat, TUNE } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 const log = globalThis.print || console.log, a = globalThis.arguments || globalThis.process?.argv.slice(2) || [];
-const [id = 'j80', set = 'spinnaker', twa = 120, tws = 14, gust = 24, sea = 'flat', who = 'hold', every = 0, tune = ''] = a;
+const [id = 'mono26', set = 'spinnaker', twa = 120, tws = 14, gust = 24, sea = 'flat', who = 'hold', every = 0, tune = ''] = a;
 for (const p of tune.split(',').filter(Boolean)) { const [k, v] = p.split('='); TUNE[k] = +v; }
 for (const boat of id === 'all' ? Object.keys(SAILING) : [id]) {
   const S = SAILING[boat], b = new Boat(boat, S), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: sea === 'flat', sea: sea === 'flat' ? 'bay' : sea });

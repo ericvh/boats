@@ -21,7 +21,7 @@ const DEFAULTS = {
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
   ghToken: '',         // GitHub token for filing them; kept in this browser only
-  boatOptions: {},     // per boat, the options chosen (options.js): { dufour48: { sprayhood: true } }
+  boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true } }
 };
 /** The sets of telltales on offer. */
 export const TALES = [['headLuff', 'Headsail luff'], ['headLeech', 'Headsail leech'], ['mainLuff', 'Main luff'], ['mainLeech', 'Main leech'], ['shrouds', 'Shrouds']];

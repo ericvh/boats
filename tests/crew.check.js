@@ -3,7 +3,7 @@ import { SAILING } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 const log = globalThis.print || console.log, args = globalThis.arguments || globalThis.process?.argv.slice(2) || [];
-globalThis.BOAT = args[0] || 'catalina25';
+globalThis.BOAT = args[0] || 'mono25';
 for (const [n, at] of [[2, 'middle'], [2, 'windward'], [2, 'hike'], [4, 'windward'], [4, 'hike'], [2, 'leeward'], [0, 'middle']]) {
   const b = new Boat(globalThis.BOAT, SAILING[globalThis.BOAT]); b.setCrew({ n, at });
   const wx = new Weather({ tws: 14 * KN, from: 0, gust: 0, flat: true });

@@ -61,7 +61,7 @@ const sky = new Sky(renderer, scene, env, quest), sea = new Sea(sky.u, env.ocean
 scene.add(sea.mesh, chart.group);
 
 // Where a person stands to steer each boat
-const HELM = { windelo54: 'wheel', windelo54l: 'wheel', catalina25: 'cockpit' };
+const HELM = { perfcat54: 'wheel', perfcat54l: 'wheel', mono25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
 
@@ -118,7 +118,7 @@ function make(id, model) {
   return { model, gear, screens, map, nav, roof };
 }
 
-/** Instruments: just ahead of the wheel, or where a tiller boat's spec.fit.dials puts them (the Catalina's cabin bulkhead if not given). */
+/** Instruments: just ahead of the wheel, or where a tiller boat's spec.fit.dials puts them (the Monohull 25's cabin bulkhead if not given). */
 function mountDials(steer) {
   const g = app.gear, floor = app.player.pos.y, eye = new THREE.Vector3(app.player.pos.x, floor + app.player.eye, app.player.pos.z), w = g.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
   const D = app.boat.spec.fit?.dials, at = w ? new THREE.Vector3(w.at.x, Math.min(w.at.y + w.r + 0.08, eye.y - 0.2), w.at.z - 0.34) : D ? new THREE.Vector3(D[0], D[1], -D[2]) : new THREE.Vector3(0.0, 1.62, -2.35);
@@ -340,7 +340,7 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's WebXR emulator from a CDN
   const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js'), device = new IWER.XRDevice(IWER.metaQuest3); device.installRuntime({ forceInstall: true }); window.xrDevice = device;
 }
-const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'aura51'))) await load('aura51');
+const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'cruisingcat51'))) await load('cruisingcat51');
 
 if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)); }
 

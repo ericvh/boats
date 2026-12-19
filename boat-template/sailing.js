@@ -34,7 +34,7 @@ export const SAILING = {
   engine: { n: 1, kw: 15, sep: 0 },                            // n engines of kw each, sep metres apart
 
   // Monohulls only: where things are on this boat (boat coordinates [t, y, s]).
-  // Leave any out to get the Catalina 25's, which suit a boat about 7.5 m long.
+  // Leave any out to get the Monohull 25's, which suit a boat about 7.5 m long.
   fit: {
     traveller: [0, 0.55, 1.5],                                 // middle of the mainsheet traveller
     track: 0.4,                                                // half its length

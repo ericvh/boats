@@ -132,8 +132,8 @@ Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 ## The sailing specification (`sailing.js`)
 
 The same fields as every entry in `src/sail/specs.js` of the main repository;
-compare with the boat there most like yours (`catalina25` is the monohull;
-`fp48` a cruising catamaran; `balance502` one with daggerboards). Notes:
+compare with the boat there most like yours (`mono25` is the monohull;
+`cruisingcat48` a cruising catamaran; `perfcat50` one with daggerboards). Notes:
 
 - **Hull, monohull**: `mono: true`, and `hull` holds `keelLine`, `deckHalf`,
   `nS`, `mS`, `deck`, `ends`: the same knots the model uses. The physics finds
@@ -164,7 +164,7 @@ compare with the boat there most like yours (`catalina25` is the monohull;
   roller when it is let go.
 - `fit` (monohulls): traveller position and half-length, sheet-lead position,
   a point on the shroud, roll radius, and where "below" begins. Missing
-  values fall back to the Catalina 25's. With a tiller,
+  values fall back to the Monohull 25's. With a tiller,
   `tiller: [height, length]` and `dials: [t, y, s]`, where the instruments go.
 - `residuary` (optional, monohulls): `{ fn, rr }`, residuary resistance over
   weight against Froude number, for a light boat that planes. Leave it out for

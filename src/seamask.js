@@ -4,7 +4,7 @@
 // a cabin. A boat can list its "dry" waterplane outlines (boat.dry, polygons of
 // [t, s] points just inside the hull at the waterline); the viewer then draws
 // invisible depth-only patches over them after the boat and before the sea.
-// (The technique comes from the Xquisite X5 Plus model.)
+// (The technique comes from the Cruising cat 50 model.)
 
 import * as THREE from 'three';
 
