@@ -1,12 +1,13 @@
 // What the hazards of hazards.js look and sound like. The shapes of the water itself are drawn by the sea's own shader
 // (FIELD); here are the funnel, the volcano and what it throws, rocks, smoke and spray, the kraken and the lizard.
-// The megalodon swims with the other animals, in creatures.js. Each is built the first time it is called up.
+// The pirates are in pirates-view.js. The megalodon and the orcas swim with the other animals, in creatures.js. Each is built the first time it is called up.
 
 import * as THREE from 'three';
 import { AIR } from './sky.js';
 import { Shape } from './creatures.js';
 import { HAZARDS, RINGS, ROCKS, details } from './hazards.js';
 import { whereabouts } from './life.js';
+import { PIRATES, muzzle, runSkiffs, sailPirates } from './pirates-view.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const END = `
@@ -40,7 +41,7 @@ class Smoke {
   clear() { for (const q of this.list) q.age = 99; }
 }
 
-const skin = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...o });
+export const skin = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...o });
 /** Scales or warts: the sea's own net pattern laid over a skin from three sides. size: metres a tile; deep: how far it stands out, metres. */
 function rough(mat, tex, size, deep) {
   mat.onBeforeCompile = (s) => {
@@ -51,7 +52,7 @@ function rough(mat, tex, size, deep) {
   }; return mat;
 }
 /** A Shape as a mesh in three's own materials, which take the sun and the fog. */
-function solid(shape, mat) { const g = shape.make(); g.setAttribute('color', g.attributes.tint); g.deleteAttribute('tint'); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.raycast = () => {}; return m; }
+export function solid(shape, mat) { const g = shape.make(); g.setAttribute('color', g.attributes.tint); g.deleteAttribute('tint'); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.raycast = () => {}; return m; }
 /** Rings along a line in the plane of x = x0: rows [y, z, half width, half depth]. */
 function along(s, rows, colour, around = 22, x0 = 0) {
   return s.loft(rows.map(([y, z, w, d], i) => { const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ny = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; return Array.from({ length: around }, (_, k) => { const q = (k / around) * TAU, o = Math.cos(q) * d; return [x0 + Math.sin(q) * w, y + ny * o, z + nz * o]; }); }), colour);
@@ -114,7 +115,7 @@ const BUILD = {
 
 export class HazardView {
   constructor(app, small) { this.app = app; this.small = small; this.group = new THREE.Group(); this.group.name = 'hazards'; app.scene.add(this.group); this.made = {}; this.time = 0; this.owed = 0; this._w = { h: 0, hd: 0, u: 0, w: 0 }; }
-  _get(k) { const m = (this.made[k] ||= BUILD[k](this)); if (!m.parent) this.group.add(m); return m; }
+  _get(k) { const m = (this.made[k] ||= (BUILD[k] || PIRATES[k])(this)); if (!m.parent) this.group.add(m); return m; }
   water(x, z) { return this.app.wx.water(x, z, this._w).h; }
 
   /** Set out: turn to look at it, unless you are wearing the headset. */
@@ -125,14 +126,14 @@ export class HazardView {
 
   update(dt, ox, oz, stamps) {
     const { app } = this, H = app.hazards, N = H.now, b = app.boat, wx = app.wx; this.time += dt; this._events(H, b, ox, oz); if (!N && !this.busy) return;
-    const u = app.sea.u, on = N ? ease(N.on) : 0, shown = N?.kind === 'megalodon' ? null : N?.kind; for (const k in this.made) this.made[k].visible = k === shown || (k === 'bombs' && shown === 'volcano');
+    const u = app.sea.u, on = N ? ease(N.on) : 0, shown = N?.kind; for (const k in this.made) this.made[k].visible = k === shown || (k === 'bombs' && shown === 'volcano');
     u.uOddT.value = this.time % 1000; u.uOdd.value = { wave: 2, whirlpool: 3, rapids: 4 }[N?.kind] || (H.quiet ? 0 : 1);
     H.rings.forEach((q, i) => { u.uRing.value[i].set(q.x - ox, q.z - oz, q.r, q.w); u.uRingIs.value[i].set(q.h, q.c); });
     const wind = (this.wind = wx.wind(b.p[0], b.p[2], 12, this.wind || [0, 0, 0])); if (N && !this.smoke) this.smoke = new Smoke(this.group, app.sky.u, this.small);
     if (N) this[`_${N.kind}`]?.(N, on, dt, ox, oz, stamps, b); this.smoke?.update(dt, wind, ox, oz); this.busy = !!N || !H.quiet || this.smoke?.mesh.visible; app.sound.deep = this._din(N, on, b);
   }
   /** How loud it is, 0 to 1, by what it is and how far. */
-  _din(N, on, b) { if (!N) return 0; const far = Math.hypot(N.x - b.p[0], N.z - b.p[2]), by = (r) => on * r / (r + far); return { spout: 1.1 * by(60), wave: on * clamp(1 - Math.abs(N.dir ? N.dir[0] * (b.p[0] - N.x) + N.dir[1] * (b.p[2] - N.z) - N.s : 0) / 420, 0, 1) ** 2, whirlpool: 0.8 * by(40), rapids: 0.75 * by(130), volcano: 0.5 * by(300) + 0.5 * (N.blast || 0), lizard: 0.35 * by(60), kraken: 0.25 * on }[N.kind] || 0; }
+  _din(N, on, b) { if (!N) return 0; const far = Math.hypot(N.x - b.p[0], N.z - b.p[2]), by = (r) => on * r / (r + far); return { spout: 1.1 * by(60), wave: on * clamp(1 - Math.abs(N.dir ? N.dir[0] * (b.p[0] - N.x) + N.dir[1] * (b.p[2] - N.z) - N.s : 0) / 420, 0, 1) ** 2, whirlpool: 0.8 * by(40), rapids: 0.75 * by(130), volcano: 0.5 * by(300) + 0.5 * (N.blast || 0), lizard: 0.35 * by(60), kraken: 0.25 * on, skiffs: 0.5 * by(18) }[N.kind] || 0; }
 
   _spray(x, z, y, n, R, up, size, ox, oz, out = 1) { const P = this.app.spray; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, r = R * Math.sqrt(Math.random()); P._one(x - ox + Math.cos(a) * r, y + 0.2, z - oz + Math.sin(a) * r, Math.cos(a) * out * up * 0.5 * Math.random(), up * (0.3 + 0.7 * Math.random()), Math.sin(a) * out * up * 0.5 * Math.random(), size * (0.4 + Math.random()), 1.2 + 1.6 * Math.random(), Math.random() < 0.4, y - 1); } }
 
@@ -143,9 +144,14 @@ export class HazardView {
     for (let i = 0; i < 5; i++) { const a = Math.random() * TAU; stamps.push([N.x + Math.cos(a) * N.r * 0.7 - this.app.wx.carried[0], N.z + Math.sin(a) * N.r * 0.7 - this.app.wx.carried[1], 7, 0.16 * on]); }
   }
   _wave(N, on, dt, ox, oz, stamps, b) {
-    const u = this.app.sea.u, d = N.dir[0] * (b.p[0] - N.x) + N.dir[1] * (b.p[2] - N.z) - N.s; u.uBore.value.set(N.dir[0], N.dir[1], -d, N.w); u.uRunIs.value.set(0, 0, N.h, 0); if (Math.abs(d) > 500) return;
+    const u = this.app.sea.u, d = N.dir[0] * (b.p[0] - N.x) + N.dir[1] * (b.p[2] - N.z) - N.s; u.uBore.value.set(N.dir[0], N.dir[1], -d, N.w); u.uRunIs.value.set(N.front, 0, N.h, N.broke * on); if (Math.abs(d) > 500) return; if (N.broke > 0.05) this._breaker(N, d, on * N.broke, dt, b);
     this.owed += dt * on * (this.small ? 10 : 26); while (this.owed > 1) { this.owed--; const e = rnd(240), x = b.p[0] - N.dir[0] * (d - 4) - N.dir[1] * e, z = b.p[2] - N.dir[1] * (d - 4) + N.dir[0] * e; this.smoke.puff(x, N.h * 0.95 + 0.5, z, N.dir[0] * N.c * 0.8, 1.5 + Math.random() * 2, N.dir[1] * N.c * 0.8, 2, 7, 1.8, [0.95, 0.97, 1, 0.32], 0.5); }
     const near = Math.abs(d) < 70 ? Math.round(dt * on * (this.small ? 60 : 240)) : 0, P = this.app.spray; for (let i = 0; i < near; i++) { const e = rnd(60), x = -N.dir[0] * (d - 3) - N.dir[1] * e, z = -N.dir[1] * (d - 3) + N.dir[0] * e; P._one(x, N.h * 0.97, z, N.dir[0] * (N.c + 2) + rnd(2), 1 + 3 * Math.random(), N.dir[1] * (N.c + 2) + rnd(2), 0.8 + Math.random(), 1.2 + Math.random(), Math.random() < 0.5, N.h * 0.2); }
+  }
+  /** White water tumbling down the front of it, and the spindrift it throws ahead. */
+  _breaker(N, d, on, dt, b) {
+    const wall = N.w * N.front; this.owe2 = (this.owe2 || 0) + dt * on * (this.small ? 34 : 95); while (this.owe2 > 1) { this.owe2--; const e = rnd(Math.random() < 0.6 ? 70 : 200), f = Math.random() ** 1.6 * 0.95 * wall, k = 1 / Math.cosh(f / wall), x = b.p[0] - N.dir[0] * (d - f) - N.dir[1] * e, z = b.p[2] - N.dir[1] * (d - f) + N.dir[0] * e; this.smoke.puff(x, N.h * k * k + 0.6, z, N.dir[0] * N.c * 1.05, 2.5 - 3 * Math.random(), N.dir[1] * N.c * 1.05, 1.4, 4.5, 1.3, [0.97, 0.985, 1, 0.7], 0.25); }
+    const P = this.app.spray, n = Math.abs(d) < 120 ? Math.round(dt * on * (this.small ? 120 : 700)) : 0; for (let i = 0; i < n; i++) { const e = rnd(70), f = Math.random() * wall * 0.5, k = 1 / Math.cosh(f / wall), x = -N.dir[0] * (d - f) - N.dir[1] * e, z = -N.dir[1] * (d - f) + N.dir[0] * e; P._one(x, N.h * k * k + 0.4, z, N.dir[0] * (N.c * 1.15) + rnd(3), 2 + 5 * Math.random(), N.dir[1] * (N.c * 1.15) + rnd(3), 0.8 + 1.6 * Math.random(), 1.2 + Math.random(), Math.random() < 0.4, 0); }
   }
   _whirlpool(N, on, dt, ox, oz) { this.app.sea.u.uWhirl.value.set(N.x - ox, N.z - oz, N.r, N.deep * on); if (Math.random() < dt * 8 * on) { const a = Math.random() * TAU; this.smoke.puff(N.x + Math.cos(a) * 3, -N.deep * on + 1, N.z + Math.sin(a) * 3, 0, 1.2, 0, 1.5, 6, 3, [0.9, 0.95, 0.97, 0.16]); } }
   _rapids(N, on, dt, ox, oz, stamps) {
@@ -179,15 +185,20 @@ export class HazardView {
     if (on > 0.2 && Math.random() < dt * (4 + N.v) * on) { const f = N.hd * DEG, a = rnd(1.7); this.smoke.puff(N.x + Math.sin(f + a) * 12 * k, 0.8, N.z - Math.cos(f + a) * 12 * k, Math.sin(f + a) * (2 + N.v * 0.5), 2.5, -Math.cos(f + a) * (2 + N.v * 0.5), 2.5, 8, 2.4, [0.92, 0.95, 0.97, 0.38], 0.3); }
   }
 
+  _pirates(N, on, dt, ox, oz, stamps) { sailPirates(this, N, on, dt, ox, oz, stamps); }
+  _skiffs(N, on, dt, ox, oz, stamps, b) { runSkiffs(this, N, on, dt, ox, oz, stamps, b); }
+
   /** What it does to your ears, and what the crew say. */
   _events(H, b, ox, oz) {
     const { app } = this, S = app.sound; for (const e of H.events.splice(0)) {
       const far = e.x == null ? 0 : Math.hypot(e.x - b.p[0], e.z - b.p[2]); if (e.is === 'say') { const N = H.now, k = N?.kind, where = e.text === HAZARDS[k]?.warn && !['kraken', 'megalodon'].includes(k) ? ` ${cap(k === 'wave' ? whereabouts(b, b.p[0] - N.dir[0] * 400, b.p[2] - N.dir[1] * 400) : whereabouts(b, N.x, N.z))}. ${HAZARDS[k].tip}` : e.text === HAZARDS[k]?.warn ? ` ${HAZARDS[k].tip}` : ''; app.tell(e.text + where, where ? 10 : 5, e.level); }
       else if (e.is === 'begin') { this.smoke?.clear(); this.look(); }
-      else if (e.is === 'blast') S.thunder(Math.max(250, far * 0.6)); else if (e.is === 'roar') S.roar(far); else if (e.is === 'step') S.thump(far); else if (e.is === 'crest') S.burst('splash', 10, 1.5);
-      else if (e.is === 'ram' || e.is === 'hit') { S.thump(5); S.burst('splash', 8, 0.8); this._spray(e.x, e.z, this.water(e.x, e.z), 90, 1.5, 6, 0.8, ox, oz); if (app.hazards.kind === 'volcano') for (let i = 0; i < 8; i++) this.smoke?.puff(e.x, 2, e.z, rnd(2), 3, rnd(2), 1, 6, 3, [0.8, 0.8, 0.82, 0.5]); }
+      else if (e.is === 'blast') S.thunder(Math.max(250, far * 0.6)); else if (e.is === 'roar') S.roar(far); else if (e.is === 'step') S.thump(far); else if (e.is === 'crest') S.burst('splash', 10, 1.5); else if (e.is === 'curl') S.thunder(260);
+      else if (e.is === 'ram' || e.is === 'hit') { S.thump(5); S.burst('splash', 8, 0.8); this._spray(e.x, e.z, this.water(e.x, e.z), 90, 1.5, 6, 0.8, ox, oz); if (app.hazards.kind === 'volcano' || e.ball) for (let i = 0; i < 8; i++) this.smoke?.puff(e.x, 2, e.z, rnd(2), 3, rnd(2), 1, 6, 3, [0.8, 0.8, 0.82, 0.5]); }
       else if (e.is === 'splash' || e.is === 'slap') { const q = e.size || 1; S.burst('splash', far, Math.min(1.5, q)); this._spray(e.x, e.z, this.water(e.x, e.z), Math.round((this.small ? 60 : 170) * Math.min(1.6, q)), 1.2 + 3 * q, 7 + 5 * q, 1 + q, ox, oz); for (let i = 0; i < 6; i++) this.smoke?.puff(e.x + rnd(2), 1, e.z + rnd(2), rnd(3), 5 + 4 * q, rnd(3), 2, 7 + 4 * q, 2.6, [0.93, 0.96, 1, 0.5], 0.4); }
-      else if (e.is === 'end') { if (e.report) app.tell(`${app.model.spec.name} ${e.report.verdict}: ${details(e.report)}.`, 12, /capsized|flat|over/.test(e.report.verdict) ? 1 : 0); app.changed(); }
+      else if (e.is === 'gun') { S.gun(far, 1); muzzle(this, e, true); } else if (e.is === 'shot') { S.gun(far, 0.25); muzzle(this, e, false); } else if (e.is === 'ping') S.ping(); else if (e.is === 'plip') this._spray(e.x, e.z, this.water(e.x, e.z), this.small ? 4 : 10, 0.1, 2.4, 0.25, ox, oz, 0.2); else if (e.is === 'hook') S.thump(4);
+      else if (e.is === 'blow') { app.creatures.puffs.push({ x: e.x, z: e.z, t: 0, T: 0.35 + e.size * 0.7, size: e.size }); S.burst('blow', far, e.size); }
+      else if (e.is === 'end') { if (e.report) app.tell(`${app.model.spec.name} ${e.report.verdict}: ${details(e.report)}.`, 12, /capsized|flat|over$|boarded|lost her/.test(e.report.verdict) ? 1 : 0); app.changed(); }
     }
   }
 }

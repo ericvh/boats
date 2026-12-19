@@ -501,16 +501,25 @@ City builders have disasters; the **Hazards** page has these. Bring one on, choo
 (*Mild*, *Bad* or *Worst*), and see how she copes. They come one at a time and only when asked.
 
 - **Waterspout.** Comes for you with storm-force winds that turn right round as it passes over.
-- **Tidal wave.** A single steep wave, 8 m high when *Bad*. Meet it bow or stern first.
+- **Tidal wave.** A single steep wave, 11 m high when *Bad*. At its *Worst* it is 18 m, and breaks as it reaches you.
+  Meet it bow or stern first.
 - **Whirlpool.** A hole in the sea with a current round it that draws you in.
 - **Rapids.** Fast, broken water with rocks in it, and she can strike them.
 - **Volcano.** Rises out of the sea, sends out waves and throws lava bombs, some of them at you.
 - **Kraken.** Takes hold of the rails and heaves. It tires sooner of a boat that pulls.
 - **Megalodon.** Circles, then rams the side.
 - **Giant lizard.** Wades up, roars, and brings its tail down on the water beside you.
+- **Pirate ship.** A black square-rigger that comes down from windward and fires broadsides. A ball through
+  the side lets in water until the crew plug it. She cannot sail close to the wind, so you can.
+- **Pirate skiffs.** Fast open boats with rifles, which try to get a grapnel over the rail and climb aboard. Weave and
+  they cannot hold on. High sides help too.
+- **Angry orcas.** They bite the rudder and hold it hard over, which slews her round, and they ram her sides. Each bite leaves
+  less of the blade. A catamaran has a second one, a monohull does not. They give up in water less than 20 m deep.
+  Orcas off Spain and Portugal have been breaking rudders since 2020; these are a simplified version.
 
 *Meet it*, *Run*, *Sails down* and *Full ahead* are there for when there is no time to look for
-them. Afterwards you are told how far she heeled and pitched, what she shipped and what hit her, and the
+them, and *Hard on the wind*, *Weave* and *To the shallows* for those that can be beaten that way.
+Afterwards you are told how far she heeled and pitched, what she shipped and what hit her, and the
 last few results stay on the page to compare boats. *Send it away* ends it; *Start again*
 rights a boat that has capsized.
 
@@ -518,9 +527,11 @@ Nothing decides beforehand who goes over. The water, wind, rocks and blows act o
 sails through the same physics as the rest of the simulator. So keelboats are laid over and come back,
 the dinghy capsizes readily, and the catamarans stay flat until a bad enough waterspout gets
 under them, after which they stay upside down. How big and strong each hazard is, is made up to
-make a good story; do not take seamanship from it. Boats are never holed, dismasted or sunk.
+make a good story; do not take seamanship from it. Boats are never dismasted or sunk,
+and a bitten rudder is mended when the orcas have gone.
 
-`tests/run.sh hazards.check.js [boat or all] [hazard] [small, big or worst]` prints how each boat fares.
+`tests/run.sh hazards.check.js [boat or all] [hazard] [small, big or worst] [fight]` prints how each boat fares;
+`fight` has her do what the tip says against pirates and the tidal wave.
 
 ### Racing
 
@@ -882,7 +893,7 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   tackle.js               how that gear looks
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
-  hazards.js, hazards-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
+  hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   look.js                 her paint, name, logo and sail cloth (the Look page)

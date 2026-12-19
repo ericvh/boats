@@ -32,6 +32,15 @@ export class Sound {
   thump(far) {
     if (!this.ctx || !this.on || far > 900) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp(90 / (90 + far), 0.06, 0.9), o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(85, at); o.frequency.exponentialRampToValueAtTime(32, at + 0.35); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.015); g.gain.exponentialRampToValueAtTime(0.001, at + 0.8); o.connect(g).connect(this.out); o.start(at); o.stop(at + 0.85);
   }
+  /** A gun: big is 1 for a cannon, 0.25 for a rifle. */
+  gun(far, big) {
+    if (!this.ctx || !this.on || far > 900) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp((60 + 60 * big) / (60 + far), 0.05, 1) * (0.25 + 0.75 * big), s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(), T = 0.12 + 1.1 * big; s.buffer = this.buf; s.playbackRate.value = 1.6 - 0.9 * big; F.type = 'lowpass'; F.frequency.setValueAtTime(clamp(6500 - 4800 * big - far * 8, 350, 6500), at); F.frequency.exponentialRampToValueAtTime(160, at + T);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.004); g.gain.exponentialRampToValueAtTime(0.001, at + T); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + T + 0.05); if (big > 0.5) this.thump(far);
+  }
+  /** A bullet through glass fibre. */
+  ping() {
+    if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = 'bandpass'; F.Q.value = 5; F.frequency.value = 900 + 900 * Math.random(); g.gain.setValueAtTime(0.7, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.09); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 3); s.stop(at + 0.1);
+  }
   /** A roar: two rough low voices that rise and sag, with breath over them. */
   roar(far) {
     if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp(160 / (160 + far), 0.1, 1) * 0.55, g = A.createGain(), F = A.createBiquadFilter(); F.type = 'bandpass'; F.Q.value = 0.9; F.frequency.setValueAtTime(260, at); F.frequency.linearRampToValueAtTime(900, at + 0.7); F.frequency.linearRampToValueAtTime(240, at + 3.2);

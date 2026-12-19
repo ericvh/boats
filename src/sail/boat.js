@@ -108,7 +108,7 @@ export class Boat {
     const a = (-heading * DEG) / 2;
     this.q = [0, Math.sin(a), 0, Math.cos(a)];
     this.v = [0, 0, -speed]; this.w = [0, 0, 0];
-    this.wheel = 0; this.rudder = 0;
+    this.wheel = 0; this.rudder = 0; this.rudders = [1, 1];      // rudders: how much of each blade is left, port and starboard (a lone one is the first); see the orcas in hazards.js
     this.carMax = this.spec.mono ? 12 : 28;                           // boom angle the traveller can reach with the sheet hard in
     this.boom = 0; this.jib = 0;                                 // degrees off the centreline, + to starboard
     this.c = {                                                   // the controls
@@ -233,7 +233,7 @@ export class Boat {
         const o = this.toWorld(sd * S.hull.c, -kg, this.lcg - s); deep = (wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w).h - this.p[1] - o[1]) / Math.max(0.2, Math.abs(uy));
       }
       const wet = clamp(draft + deep, 0, draft + 0.4); if (wet < 0.03) { if (rud >= 0) this.vent[rud] = 1; return 0; }
-      const x = sd * S.hull.c, y = -draft + wet * 0.5 - kg, z = this.lcg - s, A = wet * chord;
+      const x = sd * S.hull.c, y = -draft + wet * 0.5 - kg, z = this.lcg - s, A = wet * chord * (rud >= 0 ? this.rudders[rud] : 1);
       const fw = this.toBody((g.u / g.n) * 0.7, 0, (g.w / g.n) * 0.7);
       const vx = v[0] + w[1] * z - w[2] * y - fw[0], vz = v[2] + w[0] * y - w[1] * x - fw[2], V2 = vx * vx + vz * vz, V = Math.sqrt(V2);
       if (V < 0.02) return 0;
