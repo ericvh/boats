@@ -20,7 +20,7 @@ export const PLACES = [
   { id: 'portaft', label: 'Port aft cabin', t: -1.35, s: 5.75, y: -0.24, heading: 180 },
   { id: 'stbdaft', label: 'Starboard aft cabin', t: 1.35, s: 5.75, y: -0.24, heading: 180 },
   { id: 'owner', label: 'Owner’s cabin', t: 0, s: 11.7, y: -0.16, heading: 0 },
-  { id: 'ensuite', label: 'Owner’s shower and WC', t: 0.1, s: 11.75, y: -0.16, heading: 90 },
+  { id: 'ensuite', label: 'Owner’s shower and WC', t: -0.1, s: 11.75, y: -0.16, heading: -90 },
   { id: 'sidedeck', label: 'Side deck', t: 2.15, s: 6.6, y: 1.42, heading: 0 },
   { id: 'cabintop', label: 'Cabin top, looking aft', t: 0.6, s: 8.8, y: 1.85, heading: 180 },
   { id: 'foredeck', label: 'Foredeck', t: 0.3, s: 14.4, y: 1.65, heading: 0 },

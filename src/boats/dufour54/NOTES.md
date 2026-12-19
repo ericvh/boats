@@ -142,3 +142,8 @@ differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its lon
   starboard), but the plan puts the WC to port and the shower to starboard. The aft-cabin places look aft at the
   trunk's lined face, because the berth lies under the cockpit, below eye level. The photo boat's owner's cabin is the
   other bed option.
+- Ensuite sides swapped (Dec 2026): `ENSUITE = { mirror: true }`. The WC, basin unit and mirror are now to port and the
+  shower to starboard, as in D54-Classic-Master-scaled.png. The doors, glass screen and lights are mirrored with them.
+  furnish.js builds the ensuite as the 48 has it and then mirrors that geometry across the centreline. The hull is
+  symmetric, so the vertex hull check still passes clean on both boats. The ensuite place now looks to port, at the
+  WC and basin. The 48 is unchanged.
