@@ -14,7 +14,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export function furnish(K, M, C, H, R) {
   const { L, S, Y, hb, lin, roofY, trunkHalf, ROOF } = H, { ceil, sideTop, door } = R;
   const P = fit(M, C), walk = { walk: true }, up = { face: [0, 1, 0] };
-  const ta = S.trunkAft, A0 = S.aftCabin[0], A1 = S.aftCabin[1], CW = S.cabinWall, MB = S.mainBulk, FB = S.fwdBulk, I = L.IN, HW = 0.42, LB = L.LOBBY, WL = LB ? LB.wall : CW;   // WL: |t| of the head's inboard wall
+  const ta = S.trunkAft, A0 = S.aftCabin[0], A1 = S.aftCabin[1], CW = S.cabinWall, MB = S.mainBulk, FB = S.fwdBulk, I = L.IN, HW = 0.42, LB = L.LOBBY, FW = L.FORWARD, WL = LB ? LB.wall : CW;   // WL: |t| of the head's inboard wall
   const lamp = (t, s, y) => roundLight(K, M, t, s, y - 0.0015, 0.036);
   /** Softer rounded box (cushions, pillows): two segments to an edge. */
   const soft = (t0, t1, s0, s1, y0, y1, mat, r = 0.04, o) => {
@@ -281,11 +281,11 @@ export function furnish(K, M, C, H, R) {
     for (const s of [s0, s1]) K.sheet(s, [[sd * u(s), lo], [sd * out(s), lo], [sd * (lin(s, hi) - 0.004), hi], [sd * u(s), hi]], C.oak);
   };
   /** A toe-kick that boxes in the turn of the bilge where the hull comes inboard of a furniture front at |t| = u. */
-  const kick = (sd, u, s0, s1) => {
-    const ss = range(s0, s1, 0.1), e = (s) => Math.min(u + 0.02, lin(s, Y.sole) - 0.015);
-    let h = 0.06; for (const s of ss) while (h < 0.4 && lin(s, Y.sole + h) < u + 0.01) h += 0.01;
-    const y = Y.sole + h + 0.005;
-    K.band(ss.map((s) => [sd * e(s), Y.sole, s]), ss.map((s) => [sd * e(s), y, s]), C.oak, { face: [-sd, 0, 0] });
+  const kick = (sd, u, s0, s1, y0 = Y.sole) => {
+    const ss = range(s0, s1, 0.1), e = (s) => Math.min(u + 0.02, lin(s, y0) - 0.015);
+    let h = 0.06; for (const s of ss) while (h < 0.5 && lin(s, y0 + h) < u + 0.01) h += 0.01;
+    const y = y0 + h + 0.005;
+    K.band(ss.map((s) => [sd * e(s), y0, s]), ss.map((s) => [sd * e(s), y, s]), C.oak, { face: [-sd, 0, 0] });
     K.band(ss.map((s) => [sd * e(s), y, s]), ss.map((s) => [sd * (u + 0.002), y, s]), C.oak, up);
   };
   if (L.SALOON) {
@@ -301,7 +301,8 @@ export function furnish(K, M, C, H, R) {
     let yb = so + 0.09; while (yb < top - 0.3 && hullIn(g0, g1, yb, yb + 0.02) < G + 0.04) yb += 0.02;
     const yt = top - 0.07;
     oven(K, P, G, -1, hc - 0.3, hc + 0.3, yb + 0.03, yt);
-    fronts(K, P, 't', G, -1, [[g0 + 0.63, hc - 0.31], [hc + 0.31, gr - 0.03]].filter(([a, b]) => b - a > 0.15).flatMap(([a, b]) => { const m = Math.max(1, Math.round((b - a) / 0.5)), l = (b - a) / m; return Array.from({ length: m }, (_, k) => [a + k * l, a + (k + 1) * l, yb, yt, C.oak, 'slot']); }));
+    const dr = [[g0 + 0.63, hc - 0.31], [hc + 0.31, gr - 0.03]].filter(([a, b]) => b - a > 0.15).flatMap(([a, b]) => { const m = Math.max(1, Math.round((b - a) / 0.5)), l = (b - a) / m; return Array.from({ length: m }, (_, k) => [a + k * l, a + (k + 1) * l, yb, yt, C.oak, 'slot']); });
+    if (dr.length) fronts(K, P, 't', G, -1, dr);
     // the counter's return across the main bulkhead, with the top-loading fridge (plan)
     { const ri = SL.returnGalleyIn, ro = Math.min(G + 0.02, hullIn(gr, g1, so, so + 0.1) - 0.01);
       K.box(ri, ro, gr, g1 - 0.003, so, so + 0.1, C.oak); K.box(ri, Math.min(G + 0.02, hullIn(gr, g1, so + 0.1, so + 0.12) - 0.01), gr, g1 - 0.003, so + 0.1, top - 0.04, C.oak);
@@ -395,7 +396,7 @@ export function furnish(K, M, C, H, R) {
     for (const s of [S.hatch + 0.5, (S.hatch + 0.5 + MB - 1) / 2, MB - 1.0]) lamp(0, s, roofY(s, 0) - ROOF);
     for (const s of [q0 + 0.4, q1 - 0.4]) lamp(-1.0, s, roofY(s, 1.0) - ROOF);
     for (const s of [s0, s1]) lamp(1.0, s, roofY(s, 1.0) - ROOF);
-    leaf(K, P, [-0.31, MB - 0.04], so + 0.01, door - 0.01, 0.62, 180, C.oak, 1);
+    leaf(K, P, [FW.door[1] - 0.02, MB + 0.03], Y.fwdSole + 0.01, door - 0.01, 0.55, 0, C.oak, -1);   // opens into the owner's cabin
   }
 
   // ---------------------------------------------------------------- deckhead: LED strips under the trunk windows, hatches seen from below
@@ -406,12 +407,13 @@ export function furnish(K, M, C, H, R) {
   }
   // long recessed LED panels down each side of the saloon deckhead (photos 01, 02, 04)
   for (const sd of [-1, 1]) for (const [s0, s1] of [[LB ? (sd > 0 ? S.head2 : LB.port)[1] + 0.15 : A1 + 0.3, S.mast - 0.5], [S.mast + 0.4, MB - 0.3]]) {
-    if (s1 - s0 < 0.4) continue;
-    const ps = range(s0, s1, 0.2), u0 = 0.9, u1 = 1.12;
+    const e = FW && sd < 0 ? Math.min(s1, FW.wc[0] - 0.15) : s1;
+    if (e - s0 < 0.4) continue;
+    const ps = range(s0, e, 0.2), u0 = 0.9, u1 = 1.12;
     K.band(ps.map((s) => [sd * u0, roofY(s, u0) - ROOF - 0.004, s]), ps.map((s) => [sd * u1, roofY(s, u1) - ROOF - 0.004, s]), M.lamp, { face: [0, -1, 0] });
   }
   // opening hatches seen from below: daylight in a white moulded frame, a thin black rim, two handles (photos 01, 02, 07)
-  for (const [s, w, d, y] of [...L.ROOF_HATCHES.map((s) => [s, 0.3, 0.3, (q) => roofY(q, 0) - ROOF]), ...L.DECK_HATCHES.map((s) => [s, 0.34, 0.26, (q) => ceil(q, 0)])]) {
+  for (const [s, w, d, y] of [...L.ROOF_HATCHES.map((s) => [s, 0.3, 0.3, (q) => roofY(q, 0) - ROOF]), ...L.DECK_HATCHES.filter((s) => s < FB).map((s) => [s, 0.34, 0.26, (q) => ceil(q, 0)])]) {
     const at = (t, q, dy) => [t, y(q) - dy, q], flat = (a, b, c, e, dy, mat) => K.quad([at(a, c, dy), at(b, c, dy), at(b, e, dy), at(a, e, dy)], mat, { face: [0, -1, 0] });
     flat(-w - 0.06, w + 0.06, s - d - 0.06, s + d + 0.06, 0.008, C.lacquer);
     flat(-w - 0.012, w + 0.012, s - d - 0.012, s + d + 0.012, 0.011, M.black);
@@ -419,12 +421,11 @@ export function furnish(K, M, C, H, R) {
     for (const t of [-w * 0.55, w * 0.55]) K.box(t - 0.035, t + 0.035, s - d + 0.01, s - d + 0.03, y(s - d) - 0.035, y(s - d) - 0.012, M.black);
   }
 
-  // ---------------------------------------------------------------- owner's suite: shower to port, WC and basin to starboard (mirrored on the 54), island bed
+  // ---------------------------------------------------------------- owner's suite: shower to port, WC and basin to starboard (the 54's: below), island bed
   {
-    const [a, b] = S.ensuite, [b0, b1] = S.bed, gw = I.ensuiteWall, fs = Y.fwdSole;
-    // L.ENSUITE.mirror (the 54, Dufour's Classic Master plan): the WC and basin to port, the shower to starboard. The
-    // ensuite is built as the 48 has it and then mirrored about the centreline (the hull is symmetric, so it still fits).
-    mirrored(L.ENSUITE && L.ENSUITE.mirror, () => {
+    const [b0, b1] = S.bed, fs = Y.fwdSole;
+    if (!FW) {
+    const [a, b] = S.ensuite, gw = I.ensuiteWall;
     // port: a shower in the forward part behind a glass screen, its tray, a rain head and a hand shower
     const sx = a + 0.55, so = (s) => Math.min(lin(s, fs + 0.1), lin(s, fs + 0.005)) - 0.01;   // the tray's foot too stays inside the hull
     K.box(-(gw + 0.5), -so(sx), sx - 0.01, sx + 0.01, fs + 0.1, fs + 1.8, M.showerGlass);   // the way in is inboard of it
@@ -457,11 +458,10 @@ export function furnish(K, M, C, H, R) {
     // doors into each, hung on the after jamb and open inwards
     for (const sd of [-1, 1]) leaf(K, P, [sd * (gw + 0.035), a + 0.27], fs + (sd < 0 ? 0.08 : 0.01), fs + 1.83, sd > 0 ? 0.54 : 0.58, sd > 0 ? 90 : 270, C.oak, sd);
     lamp(-(gw + 0.5), (a + b) / 2, ceil((a + b) / 2, gw + 0.5)); lamp(gw + 0.5, (a + b) / 2, ceil((a + b) / 2, gw + 0.5)); lamp(0, (a + b) / 2, ceil((a + b) / 2, 0));
-
-    });
+    }
 
     // the island bed: oak base, mattress with rolled edges, pillows, a throw, a padded headboard on the forward bulkhead
-    const ss = range(b0, b1, 0.15), wBase = (s) => Math.min(0.8, Math.max(0.02, lin(s, fs + 0.05) - 0.06)), wTop = (s) => Math.min(0.82, Math.max(0.15, lin(s, Y.fwdBerth - 0.16) - 0.04)), yM = Y.fwdBerth - 0.18;
+    const ss = range(b0, b1, 0.15), foot = (s) => (FW ? Math.min(0, -0.16 + (s - b0) * 0.2) : 0), wBase = (s) => Math.min(0.8 + foot(s), Math.max(0.02, lin(s, fs + 0.05) - 0.06)), wTop = (s) => Math.min(0.82 + foot(s), Math.max(0.15, lin(s, Y.fwdBerth - 0.16) - 0.04)), yM = Y.fwdBerth - 0.18;
     K.prism([...ss.map((s) => [wBase(s), s]), ...ss.slice().reverse().map((s) => [-wBase(s), s])], fs + 0.07, yM, C.oak);
     const ps = ss.filter((s) => lin(s, fs) > 0.05);   // the plinth stops where the canoe body comes up through the sole
     K.prism([...ps.map((s) => [Math.max(0.01, wBase(s) - 0.05), s]), ...ps.slice().reverse().map((s) => [-Math.max(0.01, wBase(s) - 0.05), s])], fs, fs + 0.07, C.gap);   // plinth, set back
@@ -472,6 +472,7 @@ export function furnish(K, M, C, H, R) {
     const th = range(b0 + 0.04, b0 + 0.75, 0.15);
     slab(K, [...th.map((s) => [wTop(s) + 0.015, s]), ...th.slice().reverse().map((s) => [-wTop(s) - 0.015, s])], Y.fwdBerth - 0.04, Y.fwdBerth + 0.012, M.throw, 0.012);
     const hw = Math.min(0.85, lin(FB, Y.fwdBerth + 0.1) - 0.08);
+    if (FW) forward(b0, b1);
     for (const [t0, t1] of [[-hw, -0.29], [-0.27, 0.27], [0.29, hw]]) soft(t0, t1, FB - 0.07, FB - 0.005, Y.fwdBerth + 0.02, Y.fwdBerth + 0.5, C.cushion, 0.03);
     for (const sd of [-1, 1]) {   // shelves with fiddles along the hull either side, and reading lights
       const y = Y.fwdBerth + 0.2, so2 = (s) => lin(s, y) - 0.005, si = (s) => Math.max(wTop(s) + 0.12, so2(s) - 0.22), sh = range(b0 + 0.15, b1 - 0.25, 0.2).filter((s) => so2(s) - si(s) > 0.08);
@@ -484,7 +485,7 @@ export function furnish(K, M, C, H, R) {
     const SLY = L.SALOON ? L.SALOON.lockerY : 0;
     for (const sd of [-1, 1]) {   // white lockers along the hull over the shelves, as in the saloon (photo 08)
       const e = b0 + 1.3, U = hullIn(b0 + 0.1, e, Y.seat - 0.3, Y.seat - 0.05) - 0.34;
-      if (L.SALOON) lockers(sd, (s) => hullIn(s, s, SLY, SLY + 0.25) - 0.34, b0 + 0.02, e, SLY, 3, 1);
+      if (L.SALOON) lockers(sd, (s) => hullIn(s, s, SLY, SLY + 0.25) - 0.34, FW.vanity[0] + 0.02, e, SLY, 3, 1);
       else if (U > 0.7) overhead(sd, b0 + 0.1, e, U);
     }
     lamp(0, (b0 + b1) / 2, ceil((b0 + b1) / 2, 0)); lamp(-0.55, b0 + 0.3, ceil(b0 + 0.3, 0.55)); lamp(0.55, b0 + 0.3, ceil(b0 + 0.3, 0.55));
@@ -499,16 +500,65 @@ export function furnish(K, M, C, H, R) {
   }
 
   // ---------------------------------------------------------------- helpers for the wet rooms
-  /** Runs fn; if `on`, mirrors everything it added across the centreline (t -> -t), keeping the faces facing out. */
-  function mirrored(on, fn) {
-    if (!on) return fn();
-    const before = new Map([...K.bins].map(([m, gs]) => [m, gs.length]));
-    fn();
-    for (const [m, gs] of K.bins) for (const g of gs.slice(before.get(m) || 0)) {
-      g.scale(-1, 1, 1);
-      if (g.index) { const ix = g.index; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, t); } ix.needsUpdate = true; }
-      else for (const at of Object.values(g.attributes)) for (let i = 0; i < at.count; i += 3) for (let k = 0; k < at.itemSize; k++) { const t = at.getComponent(i + 1, k); at.setComponent(i + 1, k, at.getComponent(i + 2, k)); at.setComponent(i + 2, k, t); }
+  /** The 54's owner's suite round the bed (L.FORWARD, Dufour's plan): WC and basin to port, the shower to starboard, the
+   *  cupboard by the door, wardrobe and vanity to port, locker and seat to starboard, cabinets either side of the bed. */
+  function forward(b0, b1) {
+    const fs = Y.fwdSole, top = Y.counter, { wc: [a, b], wcIn: w, wcLining: W, shower: [c, d], showerIn: u } = FW, lo = L.SALOON.lockerY;
+    // WC against the after wall facing forward, a vanity along the lining with the basin forward, window and mirror over it
+    const v = 1.5, ba = b - 0.36;
+    toilet(-(w + 0.36), a + 0.015, fs, 0.2, 1);
+    block(-1, v, a + 0.66, b - 0.01, fs, top - 0.03, C.oak, C.oak, { noTop: true }); kick(-1, v, a + 0.66, b - 0.01, fs);
+    K.box(-W, -(v + 0.1), a + 0.01, a + 0.66, top - 0.2, top - 0.03, C.oak);   // narrower beside the WC
+    K.prism([[-W, a + 0.01], [-W, b - 0.01], [-(v - 0.02), b - 0.01], [-(v - 0.02), a + 0.66], [-(v + 0.08), a + 0.6], [-(v + 0.08), a + 0.01]], top - 0.03, top, C.worktop);
+    run(-1, v, [[a + 0.68, (a + b + 0.65) / 2, fs + 0.1, top - 0.06, C.oak, 'slot'], [(a + b + 0.65) / 2, b - 0.03, fs + 0.1, top - 0.06, C.oak, 'slot']], { bare: true });
+    basin(-(v + 0.2), ba, top);
+    mixer(K, P, [-(v + 0.36), top, ba - 0.2], [1, 0], 0.16, 0.12);
+    lining(-1, W, a + 0.01, b - 0.01, top, sideTop(a) - 0.005, C.lacquer, [[a + 0.12, a + 0.6]], L.SALOON.windowY);
+    K.quad([[-W, sideTop(a) - 0.005, a], [-W, sideTop(a) - 0.005, b], [-trunkHalf(b), sideTop(a) - 0.005, b], [-trunkHalf(a), sideTop(a) - 0.005, a]], C.lacquer, { face: [0, -1, 0] });
+    K.quad([[-(W - 0.006), top + 0.18, ba - 0.24], [-(W - 0.006), top + 0.18, ba + 0.28], [-(W - 0.006), top + 0.68, ba + 0.28], [-(W - 0.006), top + 0.68, ba - 0.24]], M.mirror, { face: [1, 0, 0] });
+    K.box(-(w + 0.3), -(w + 0.5), a + 0.95, a + 1.0, fs + 0.001, fs + 0.004, M.steel);   // drain
+    ring(K, [-(w + 0.03), fs + 1.2, a + 0.3], 0.07, 0.006, M.steel, [-1, 0, 0], 16, 4);
+    leaf(K, P, [-(w + 0.035), b - 0.05], fs + 0.01, fs + 1.83, 0.5, 270, C.oak, -1);
+    // shower: a tray, a slatted seat along the lining, a rain head and hand shower on the after wall
+    const st = 1.25, sl = Math.min(1.7, hullIn(c, d, fs + 0.45, fs + 0.5) - 0.01), tx = u + 0.36, rh = Math.min(fs + 1.9, ceil(c + 0.25, tx) - 0.1);
+    { const ss = range(c + 0.01, d - 0.01, 0.1), e = (s) => Math.min(st + 0.02, lin(s, fs + 0.02) - 0.01); K.band(ss.map((s) => [u + 0.016, fs + 0.02, s]), ss.map((s) => [e(s), fs + 0.02, s]), M.wet, up); }
+    block(1, st, c + 0.01, d - 0.01, fs, fs + 0.43, C.lacquer, C.lacquer); kick(1, st, c + 0.01, d - 0.01, fs);
+    for (let t = st; t + 0.05 < sl; t += 0.065) K.box(t, t + 0.05, c + 0.06, d - 0.06, fs + 0.43, fs + 0.455, C.oak);
+    lining(1, sl, c + 0.01, d - 0.01, fs + 0.43, sideTop(c) - 0.005, C.lacquer);
+    K.quad([[sl, sideTop(c) - 0.005, c], [sl, sideTop(c) - 0.005, d], [Math.min(sl, trunkHalf(d)) - 0.03, sideTop(c) - 0.005, d], [Math.min(sl, trunkHalf(c)) - 0.03, sideTop(c) - 0.005, c]], C.lacquer, { face: [0, -1, 0] });
+    K.rod([tx + 0.25, fs + 0.8, c + 0.035], [tx + 0.25, rh, c + 0.035], 0.012, M.steel, { seg: 8 });
+    K.rod([tx + 0.25, rh, c + 0.035], [tx + 0.25, rh, c + 0.3], 0.01, M.steel, { seg: 6 });
+    disc(K, [tx + 0.25, rh - 0.02, c + 0.32], 0.1, 0.012, M.steel, [0, -1, 0], 16);
+    rb(K, tx + 0.19, tx + 0.31, c + 0.012, c + 0.05, fs + 1.0, fs + 1.08, M.steel, 0.01);
+    disc(K, [tx, fs + 0.022, (c + d) / 2], 0.05, 0.003, M.steel, undefined, 12);
+    leaf(K, P, [u + 0.035, d - 0.18], fs + 0.03, fs + 1.83, 0.55, 90, M.showerGlass, 1);
+    // cupboard beside the door, backing on to the galley
+    { const t0 = FW.door[1] + 0.2, t1 = FW.galleyIn - 0.016, s1 = FW.cupboard, yt = ceil(s1, t1) - 0.005;
+      K.box(t0, t1, MB + 0.013, s1, fs, yt, C.oak);
+      fronts(K, P, 's', s1, 1, [[t0 + 0.02, t1 - 0.02, fs + 0.08, yt - 0.06, C.oak, 'sideA']], { bare: true }); }
+    // port: hanging locker up to the side deck, then a vanity; starboard: a locker, then an upholstered seat
+    const [h0, h1] = FW.wardrobe, hi = FW.wardrobeIn, [n0, n1] = FW.vanity, ni = FW.vanityIn, [l0, l1] = FW.locker, [e0, e1] = FW.seat, li = FW.lockerIn, ei = FW.seatIn, yh = Math.min(sideTop(h0), sideTop(h1)) - 0.005;
+    const cab = (sd, ui, s0, s1, y1, mat, n, kind) => {
+      block(sd, ui, s0, s1, fs, y1, C.gap, mat); kick(sd, ui, s0, s1, fs);
+      let y = fs + 0.08; while (y < y1 - 0.2 && hullIn(s0, s1, y, y + 0.02) < ui + 0.03) y += 0.02;
+      const l = (s1 - s0) / n; run(sd, ui, Array.from({ length: n }, (_, k) => [s0 + k * l + 0.008, s0 + (k + 1) * l - 0.008, y, y1 - 0.02, C.oak, kind]), { bare: true });
+    };
+    cab(-1, hi, h0, h1, yh, C.oak, 2, 'sideA');
+    cab(-1, ni, n0, n1, top, C.worktop, 1, 'slot');
+    cab(1, li, l0, l1, top, C.worktop, 1, 'slot');
+    cab(1, ei, e0, e1, fs + 0.36, C.oak, 1, 'slot');
+    soft(ei - 0.02, hullIn(e0, e1, fs + 0.36, fs + 0.48) - 0.02, e0 + 0.01, e1 - 0.01, fs + 0.36, fs + 0.48, C.cushion, 0.04, walk);
+    // cabinets up to the bed's sides, level with the mattress
+    const z0 = FW.sides, z1 = b1 - 0.1, zi = 0.84, zy = Y.fwdBerth - 0.06;
+    for (const sd of [-1, 1]) {
+      const ss = range(z0, z1, 0.1).filter((s) => lin(s, zy) > zi + 0.06);
+      if (ss.length < 2) continue;
+      K.band(ss.map((s) => [sd * zi, zy, s]), ss.map((s) => [sd * (lin(s, zy) - 0.005), zy, s]), C.oak, up);
+      let yf = fs; while (yf < zy - 0.1 && lin(z0, yf) < zi + 0.02) yf += 0.01;   // its foot starts where the hull leaves room
+      const o = range(yf, zy, 0.05).map((y) => [sd * (lin(z0, y) - 0.005), y]);
+      K.sheet(z0, [[sd * zi, yf], ...o, [sd * zi, zy]], C.oak);
     }
+    lamp(-(w + 0.45), (a + b) / 2, ceil((a + b) / 2, w + 0.45)); lamp(u + 0.4, (c + d) / 2, ceil((c + d) / 2, u + 0.4)); lamp(-0.4, 10.4, ceil(10.4, 0.4));
   }
   /** A basin standing on a worktop: a white bowl, centre [t, s]. */
   function basin(t, s, y) {

@@ -9,7 +9,7 @@ export function buildInterior(K, M, C, H) {
   const { L, S, Y, hb, lin, sheer, keelLine, deckY, trunkHalf, roofY, ROOF } = H;
   const walk = { walk: true }, up = { face: [0, 1, 0] }, down = { face: [0, -1, 0] };
   const ta = S.trunkAft, CP = L.COCKPIT, w0 = S.windscreen[0];
-  const A0 = S.aftCabin[0], A1 = S.aftCabin[1], CW = S.cabinWall, FB = S.fwdBulk, MB = S.mainBulk, I = L.IN, door = Y.sole + 1.9, LB = L.LOBBY;
+  const A0 = S.aftCabin[0], A1 = S.aftCabin[1], CW = S.cabinWall, FB = S.fwdBulk, MB = S.mainBulk, I = L.IN, door = Y.sole + 1.9, LB = L.LOBBY, FW = L.FORWARD;
 
   /** Underside of whatever is overhead at (s, t). */
   const ceil = (s, t) => {
@@ -65,7 +65,7 @@ export function buildInterior(K, M, C, H) {
   if (!LB) sheet(S.head2[1], part(S.head2[1], 1, CW, Y.sole));
   // main bulkhead, with its doorway
   const mbOutline = (s, y0) => { const R = part(s, 1, 0, y0), Lp = part(s, -1, 0, y0); return [...R.slice(1), ...Lp.slice(1).reverse()]; };
-  sheet(MB, mbOutline(MB, Y.sole), { holes: [[[-0.33, Y.sole + 0.02], [0.33, Y.sole + 0.02], [0.33, door], [-0.33, door]]] });
+  if (!FW) sheet(MB, mbOutline(MB, Y.sole), { holes: [[[-0.33, Y.sole + 0.02], [0.33, Y.sole + 0.02], [0.33, door], [-0.33, door]]] });
   sheet(FB, mbOutline(FB, Math.max(Y.fwdSole, keelLine(FB) + 0.03)));
   // inboard walls of the aft cabins: low under the cockpit, full height under the trunk, with a doorway
   for (const sd of [-1, 1]) {
@@ -114,7 +114,7 @@ export function buildInterior(K, M, C, H) {
   // ---------------------------------------------------------------- soles
   const solBand = (s0, s1, y, uIn, sd, mat = C.floor) => { const ss = range(s0, s1, 0.2); K.band(ss.map((s) => [sd * uIn, y, s]), ss.map((s) => [sd * Math.max(uIn + 0.01, lin(s, y)), y, s]), mat, { ...walk, ...up }); };
   K.quad([[-CW, Y.sole, ta], [CW, Y.sole, ta], [CW, Y.sole, A1], [-CW, Y.sole, A1]], C.floor, { ...walk, ...up });   // foot of the stairs
-  for (const sd of [-1, 1]) solBand(A1, MB, Y.sole, 0, sd);
+  for (const sd of [-1, 1]) solBand(A1, FW && sd < 0 ? FW.wc[0] : MB, Y.sole, 0, sd);
   let as = A0 + 0.02; while (lin(as, Y.aftSole) < CW + 0.03) as += 0.05;   // under the berths the sole starts where the hull is deep enough for it
   for (const sd of [-1, 1]) solBand(as, LB ? S.head2[0] : A1, Y.aftSole, CW, sd);
   if (LB) {   // the cabins' standing room beside the head and port room, and those rooms' own soles
@@ -124,11 +124,31 @@ export function buildInterior(K, M, C, H) {
   solBand(S.head2[0], S.head2[1], Y.aftSole, LB ? LB.wall : CW, 1, M.wet);
   // the owner's sole stops where the canoe body comes up to it (under the bed's forward end)
   let fe = MB; while (fe < FB && keelLine(fe + 0.1) < Y.fwdSole - 0.04) fe += 0.1;
-  for (const sd of [-1, 1]) solBand(MB, fe, Y.fwdSole, 0, sd);
-  K.quad([[-0.33, Y.sole, MB - 0.02], [0.33, Y.sole, MB - 0.02], [0.33, Y.fwdSole, MB - 0.02], [-0.33, Y.fwdSole, MB - 0.02]], C.oak, { face: [0, 0, 1] });
+  const floor = (t0, t1, s0, s1, y) => K.quad([[t0, y, s0], [t1, y, s0], [t1, y, s1], [t0, y, s1]], C.floor, { ...walk, ...up });
+  if (FW) {   // the saloon's sole beside the WC and under the galley's forward end; the owner's sole between them, and the WC's
+    floor(-FW.wcIn, 0, FW.wc[0], MB, Y.sole); solBand(MB, FW.shower[0], Y.sole, FW.galleyIn, 1);
+    floor(-FW.wcIn, 0, MB, FW.wc[1], Y.fwdSole); floor(0, FW.galleyIn, MB, FW.shower[0], Y.fwdSole);
+    solBand(FW.wc[0], FW.wc[1], Y.fwdSole, FW.wcIn, -1, M.wet);
+    solBand(FW.wc[1], fe, Y.fwdSole, 0, -1); solBand(FW.shower[0], fe, Y.fwdSole, 0, 1);
+  } else for (const sd of [-1, 1]) solBand(MB, fe, Y.fwdSole, 0, sd);
+  const [m0, m1] = FW ? FW.door : [-0.33, 0.33];
+  K.quad([[m0, Y.sole, MB - 0.02], [m1, Y.sole, MB - 0.02], [m1, Y.fwdSole, MB - 0.02], [m0, Y.fwdSole, MB - 0.02]], C.oak, { face: [0, 0, 1] });
 
-  // the owner's ensuite: forward wall and the inboard walls either side of the way in, with their doorways
-  {
+  // L.FORWARD (the 54, Dufour's plan): the main bulkhead's middle part with the door, stepped aft round the WC to port and
+  // forward round the galley to starboard, where the shower stands against the galley's forward end
+  if (FW) {
+    const { wc: [a, b], wcIn: w, shower: [c, d], showerIn: u, galleyIn: g } = FW, dh = Y.fwdSole + 1.85;
+    const wall = (t, s0, s1, y0, y1) => K.box(t - 0.015, t + 0.015, s0, s1, y0, y1 ?? Math.max(ceil(s0 + 1e-3, t), ceil(s1, t)), C.oak);
+    for (const s of [MB - 0.012, MB + 0.012]) sheet(s, [[-w, Y.sole], [g, Y.sole], ...cols(g, -w, 8).map((t) => [t, ceil(s, t)])], { holes: [[[m0, Y.sole + 0.02], [m1, Y.sole + 0.02], [m1, door], [m0, door]]] });
+    wall(-w, a, MB + 0.1, Y.sole); wall(-w, b - 0.08, b, Y.fwdSole); wall(-w, MB + 0.1, b - 0.08, dh);
+    wall(g, MB, c, Y.sole);
+    wall(u, c, c + 0.12, Y.fwdSole); wall(u, d - 0.2, d, Y.fwdSole); wall(u, c + 0.12, d - 0.2, dh);
+    sheet(a, part(a, -1, w, Y.sole)); sheet(b, part(b, -1, w, Y.fwdSole));
+    sheet(c, part(c, 1, u, Y.sole)); sheet(d, part(d, 1, u, Y.fwdSole));
+  }
+
+  // the 48's ensuite: forward wall and the inboard walls either side of the way in, with their doorways
+  if (!FW) {
     const [a, b] = S.ensuite, gw = L.IN.ensuiteWall, top = (s, u) => ceil(s, u);
     for (const sd of [-1, 1]) {
       sheet(b, part(b, sd, gw, Y.fwdSole));

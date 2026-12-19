@@ -1,8 +1,8 @@
 // Dufour 54 - principal dimensions, hull lines, the vertical stack and the stations of the layout.
 //
 // Version modelled: deep keel, standard rig with the self-tacking jib, three cabins with the owner's
-// suite forward (forward-facing island bed, shower and WC either side of the way in), longitudinal
-// galley to port, second head to starboard. Sources: NOTES.md.
+// suite forward (forward-facing island bed, WC to port and shower to starboard of the way in), L galley
+// and second head to starboard. Sources: NOTES.md.
 //
 // The model is built by ../dufour48/assemble.js from this file, which has the same shape as the
 // Dufour 48's. It imports nothing.
@@ -65,23 +65,33 @@ export const S = {
   galley: [9.2, 11.0],             // these three only for the 48's layout: the 54's are in SALOON
   table2: [7.5, 8.6],
   settee: [6.87, 9.2],
-  mainBulk: 11.05,
-  mast: 9.9,                       // on the cabin top over the saloon, with a pillar under it
-  ensuite: [11.1, 12.35],
-  bed: [12.4, 14.45],
-  fwdBulk: 14.65,
+  mainBulk: 9.55,                  // its middle part, with the door: it is stepped either side (FORWARD)
+  mast: 9.9,                       // on the cabin top over the saloon, just forward of the main bulkhead
+  bed: [11.5, 13.66],
+  fwdBulk: 13.78,                  // the sail locker (or skipper's cabin) is forward of it
   windscreen: [12.75, 13.6],
   trunkFwd: 13.6,
   sprit: 16.84,
 };
 
-export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.78, aftLocker: 1.5, ensuiteWall: 0.5, tableT: [0.35, 1.32] };
+export const IN = { galley: 1.62, locker: 2.1, settee: 1.45, vanity: 1.78, aftLocker: 1.5, tableT: [0.35, 1.32] };
 
 /**
  * Lobbies either side of the stairs (Dufour's plan and photo 01): s from the aft cabin's door to the open portal from
  * the saloon; wall: |t| of the inboard wall of the second head (S.head2) and of the port room (port: s).
  */
 export const LOBBY = { s: [4.92, 5.5], wall: 1.16, port: [4.34, 6.25] };
+
+/**
+ * The stepped main bulkhead and the owner's suite (D54-Classic-Master-scaled.png). door: t of the way in. wc: the WC and
+ * basin to port, s, inboard wall at |t| wcIn, reaching aft of the bulkhead beside the saloon. shower: to starboard, inboard
+ * wall at |t| showerIn; the galley reaches forward to it, inside |t| galleyIn. cupboard: s1 of the one beside the door.
+ * wardrobe, vanity (port), locker, seat (starboard): s, with their fronts at |t| ...In; from s sides on the bed is boxed in.
+ */
+export const FORWARD = {
+  door: [-0.73, -0.15], wc: [8.96, 10.28], wcIn: 0.85, wcLining: 1.9, shower: [10.08, 11.0], showerIn: 0.58, galleyIn: 0.72, cupboard: 9.95,
+  wardrobe: [10.3, 11.3], wardrobeIn: 1.19, vanity: [11.3, 12.13], vanityIn: 1.1, locker: [11.02, 11.5], seat: [11.5, 12.13], lockerIn: 1.12, seatIn: 0.98, sides: 12.15,
+};
 
 /** Cabin trunk half-width. */
 export const TRUNK_HALF = [[4.3, 1.82], [5.1, 1.78], [7.8, 1.78], [10, 1.7], [11.6, 1.5], [12.75, 1.18], [13.6, 0.8]];
@@ -131,20 +141,16 @@ export const LADDER = { edge: 0.3 };
  * overhead lockers' fronts. All est off the plan against the 15.9 m hull, ±15 cm.
  */
 export const SALOON = {
-  galley: [8.05, 11.03], galleyIn: 1.2, peninsula: 0.5, galleyReturn: 0.6, returnGalleyIn: 0.75,
+  galley: [8.05, 10.065], galleyIn: 1.2, peninsula: 0.5, galleyReturn: 0.6, returnGalleyIn: 0.74,
   settee: [5.62, 8.035], setteeIn: 1.28, returnIn: 0.55, returnAftIn: 0.85, table: [6.25, 7.4], tableT: [0.5, 1.42], pouf: 0.2,
-  sofa: [6.27, 8.17], sofaIn: 1.25, sideboard: [8.19, 8.87], sideboardIn: 0.8, cabinet: [8.87, 11.03], cabinetIn: 1.3, chart: [5.62, 6.22], chartIn: 0.86,
+  sofa: [6.27, 7.55], sofaIn: 1.25, sideboard: [7.57, 8.25], sideboardIn: 0.65, cabinet: [8.25, 8.945], cabinetIn: 1.6, chart: [5.62, 6.22], chartIn: 0.86,
   // the upright linings: |t| of the lining and of the locker fronts over it, the lockers' underside, and the window
   // openings (s on each side, and y) in front of the long hull window
-  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[7.25, 7.9]], windowsPort: [[7.3, 8.0], [8.35, 9.05]], windowY: [0.78, 0.95],
+  lining: 2.0, lockerIn: 1.84, lockerY: 1.08, windows: [[7.25, 7.9]], windowsPort: [[7.3, 8.0], [8.3, 8.85]], windowY: [0.78, 0.95],
   portRoom: true, post: false,   // post: no compression post in the saloon (photos 01, 07: the centre is clear)
 };
 
 /** sole: colour of the saloon sole; the 54 in Dufour's photos has a light grey-beige oak (the 48's is smoked). */
-/** Owner's ensuite: mirror = the WC and basin to port, the shower to starboard (D54-Classic-Master-scaled.png); the 48
- *  has them the other way round. */
-export const ENSUITE = { mirror: true };
-
 export const MAT = {
   hullColour: 0xf2f2ee, stripe: 0x2f3438, sole: ['#b8ab98', '#7d7262'],
   oak: '#dfbd92', cushion: '#a08c78', hullLiner: '#a59c90',   // taupe upholstery and a warm grey-beige lining (photos 02, 03, 05)

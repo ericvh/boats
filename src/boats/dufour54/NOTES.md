@@ -9,9 +9,9 @@ Felci Yacht Design (interior by Luca Ardizio), Dufour Yachts' flagship, unveiled
   not modelled. The furling mast option is not modelled either (the main is a slab-reefed main in
   a lazy bag).
 - **Three cabins, owner's version**: owner's suite forward with the forward-facing island bed
-  (the first of the two forecabin options), its shower to port and WC and basin to starboard
-  either side of the way in; **longitudinal galley** along the port side of the saloon; saloon
-  table and L settee to starboard with a short settee to port; second head to starboard aft of the
+  (the first of the two forecabin options), its WC and basin to port and shower to starboard
+  either side of the way in; **L galley** forward to starboard; saloon
+  table and U settee to starboard with a sofa to port; second head to starboard aft of the
   saloon; two double aft cabins. The athwartships "peninsula" master bed is the other forecabin
   option, not modelled.
 - **Hardtop with solar panels, built in** (YACHT describes the optional arch carrying a large,
@@ -177,6 +177,19 @@ differently, so it gets its own `SALOON` block in lines.js (the 48 keeps its lon
 - Doubts:
   - The aft cabins' doors are at s 4.92, about 0.4 m forward of the plan: the cockpit sole is overhead aft of s 4.3. In
     Exterior-04 the real cockpit's benches turn inboard beside the companionway, which gives the headroom there; not modelled.
-  - The main bulkhead is at s 11.05 against about 9.5 on the plan, so the galley and the port cabinet are longer than drawn.
   - The settee's after return stops at t 0.85 (0.55 on the plan) to leave the way into the lobby clear.
   - Only one window opens through the settee's lining: the hull window starts at s 7.2.
+
+## Main bulkhead moved aft to the plan (Dec 2026)
+- Off D54-Classic-Master-scaled.png (137 px/m; s 0 at y 2356). The bulkhead is stepped, `FORWARD` in lines.js: its middle part,
+  with the door to port of the centreline, at s 9.55 (was 11.05); to port the WC reaches aft to s 8.96 beside the saloon; to
+  starboard the galley reaches forward to s 10.08, where the shower (s 10.08-11.0) stands against it.
+- Saloon: galley s 8.05-10.07, sofa 6.27-7.55, sideboard 7.57-8.25, cabinet 8.25-8.95, all within about 10 cm of the plan.
+- Owner's cabin: bed s 11.5-13.66 narrowing to its foot, forward bulkhead 13.78 (was 14.65: the sail locker or skipper's cabin is
+  forward of it, with the foredeck hatch), a cupboard by the door, wardrobe and vanity to port, locker and seat to starboard,
+  cabinets up to the bed's sides. `ENSUITE.mirror` is gone: the 54's WC and shower are now built on their own (furnish.js, `forward`).
+- Doubts:
+  - The plan's slanted walls are drawn square.
+  - The plan shows a square fitting on the centreline just aft of the bulkhead (s 9.35), perhaps the mast's post; the mast is at
+    s 9.9 in the model, forward of the bulkhead, with no post. Moving it would change the rig and the simulator.
+  - Inside heights, locker fronts and the port WC's window are estimates: no photos of the Classic Master cabin.
