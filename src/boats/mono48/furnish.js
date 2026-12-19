@@ -73,6 +73,9 @@ export function furnish(K, M, C, H, R) {
   for (const sd of [-1, 1]) tube(K, [[sd * (HW - 0.02), Y.cockpit + 0.3, st0 - 0.05], [sd * (HW - 0.02), Y.sole + 0.95, st1 + 0.05], [sd * (HW - 0.02), Y.sole + 0.95, st1 + 0.12]], 0.014, M.steel, { bend: 0.05 });
   // engine-room front behind the steps: an oak access panel either side of them
   K.quad([[-CW, Y.sole, ta + 0.02], [CW, Y.sole, ta + 0.02], [CW, Y.cockpit - 0.07, ta + 0.02], [-CW, Y.cockpit - 0.07, ta + 0.02]], LB ? C.oak : C.gap, { face: [0, 0, -1] });
+  // the sill over it, up to the cockpit sole: without it one looks in over the panel, under the sole, at the cabin walls
+  K.quad([[-CW, Y.cockpit - 0.07, ta + 0.02], [CW, Y.cockpit - 0.07, ta + 0.02], [CW, Y.cockpit - 0.001, ta + 0.02], [-CW, Y.cockpit - 0.001, ta + 0.02]], M.gel2, { face: [0, 0, -1] });
+  K.box(-HW, HW, ta - 0.005, ta + 0.03, Y.cockpit - 0.07, Y.cockpit + 0.012, M.gel2);   // and its lip, which the drop boards stand behind
   if (CW - HW > 0.2) for (const sd of [-1, 1]) fronts(K, P, 's', ta + 0.02, 1, [[Math.min(sd * HW, sd * (CW - 0.03)), Math.max(sd * HW, sd * (CW - 0.03)), Y.sole + 0.05, Y.cockpit - 0.1, C.oak, 'knob']], { bare: true });
 
   // ---------------------------------------------------------------- aft cabins
