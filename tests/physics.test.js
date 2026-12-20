@@ -1,11 +1,11 @@
 // Physics checks. No dependencies: run with   tests/run.sh
 
-import { SAILING, TRIALS, fitted } from '../src/sail/specs.js';
+import { SAILING, TRIALS, fitted, versions } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
-import { Crew } from '../src/sail/crew.js';
+import { Crew, polarSpeed } from '../src/sail/crew.js';
 import { POLARS } from '../src/sail/polars.js';
 import { SeaLife, KINDS, whereabouts } from '../src/sail/life.js';
 import { Hazards, HAZARDS, RINGS } from '../src/sail/hazards.js';
@@ -104,6 +104,7 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   check('the fin-keel boat stands up to her sail better', Math.abs(f.heel) < Math.abs(b.heel) - 1 && !f.capsized && !w.capsized, `heel ${Math.abs(b.heel).toFixed(1)} swing, ${Math.abs(f.heel).toFixed(1)} fin, ${Math.abs(w.heel).toFixed(1)} wing`);
   check('the wing keel makes most leeway, the deep swing keel least', Math.abs(w.leeway) > Math.abs(f.leeway) && Math.abs(f.leeway) > Math.abs(b.leeway) && Math.abs(w.leeway) < 7, `${Math.abs(b.leeway).toFixed(1)}, ${Math.abs(f.leeway).toFixed(1)} and ${Math.abs(w.leeway).toFixed(1)} deg`);
   check('all three sail within a few per cent of each other', [f, w].every((r) => r.bsp > b.bsp * 0.92 && r.bsp < b.bsp * 1.05 && Math.abs(r.rudder) < 6), `${b.bsp.toFixed(2)}, ${f.bsp.toFixed(2)} and ${w.bsp.toFixed(2)} kn close-hauled in 8 kn`);
+  check('each keel has polars of her own, and they agree with her physics', new Boat(id, B).polar === id && [[F, f], [W, w]].every(([S, r]) => new Boat(id, S).polar === S.polar && POLARS[S.polar] && versions()[S.polar][1].keel.draft === S.keel.draft && Math.abs(polarSpeed(S.polar, 8, 45) - r.bsp) < 0.1) && Math.abs(polarSpeed(id, 8, 45) - b.bsp) < 0.1, `${polarSpeed(id, 8, 45)}, ${polarSpeed(F.polar, 8, 45)} and ${polarSpeed(W.polar, 8, 45)} kn in the tables` + ([[B, b], [F, f], [W, w]].every(([S, r]) => Math.abs(polarSpeed(S.polar || id, 8, 45) - r.bsp) < 0.1) ? '' : ': make them again (tests/make-polars.js)'));
   const stiff = new Boat(id, F), up = bare(id); check('her weight follows the keel', Math.abs(stiff.mass - up.mass - (F.displacement - B.displacement)) < 1 && !new Crew(stiff).hasBoards && new Crew(up).hasBoards); }
 
 // head to wind there is no drive
@@ -149,7 +150,7 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   check('every boat but the dinghy has storm sails, once each', all.every((k) => SAILING[k].trysail && SAILING[k].headsails.filter((h) => h.kind === 'storm').length === 1 && J(SAILING[k]).kind === 'storm') && !SAILING.dinghy15.trysail && !SAILING.dinghy15.headsails.some((h) => h.kind === 'storm'));
   check('storm jibs are within the racing rules, and cut to their area', all.every((k) => { const S = SAILING[k], h = J(S), I = S.headsails[0].head[0] - S.hull.deck; return h.area <= 0.05 * I * I + 0.06 && Math.hypot(h.head[0] - h.tack[0], h.head[1] - h.tack[1]) <= 0.65 * I && Math.abs(flat(h) - h.area) < 0.1; }));
   check('and so are the trysails', all.every((k) => { const S = SAILING[k], M = S.main, Y = S.trysail; return Y.area <= 0.175 * (M.head[0] - M.neck[0]) * (M.neck[1] - M.clew[1]) + 0.06 && Math.abs(flat(Y) - Y.area) < 0.1 && Y.head[0] < M.head[0]; }), all.filter((k) => Math.abs(flat(SAILING[k].trysail) - SAILING[k].trysail.area) >= 0.1).join(' '));
-  check('no polar sends the crew for the storm jib', Object.entries(POLARS).every(([k, P]) => P.sail.flat().every((i) => SAILING[k].headsails[i].kind !== 'storm')));
+  check('no polar sends the crew for the storm jib', Object.entries(POLARS).every(([k, P]) => P.sail.flat().every((i) => (SAILING[k] || versions()[k][1]).headsails[i].kind !== 'storm')));
   const gale = (id, tws, twa = 110) => { const wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }), b = new Boat(id, SAILING[id]), crew = new Crew(b); b.reset({ heading: 360 - twa, speed: 3 }); b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.prepare(tws); crew.holdWind(twa); return { b, wx, crew, run: (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); crew.update(1 / 60); b.step(1 / 60, wx); } } }; };
   for (const id of ['mono48', 'cruisingcat48']) {
     const R = gale(id, 25), { b, wx, crew } = R, up = () => `${b.tryUp > 0.9 ? 'trysail' : b.hoisted > 0.9 ? 'main' : 'nothing'} + ${b.unfurled > 0.4 ? SAILING[id].headsails[b.c.headsail]?.id : 'nothing'}`, seen = []; R.run(20); seen.push(up()); wx.tws = 41 * KN; R.run(70); seen.push(up()); wx.tws = 52 * KN; R.run(90); seen.push(up()); wx.tws = 38 * KN; R.run(90); seen.push(up()); wx.tws = 20 * KN; R.run(90); seen.push(up());

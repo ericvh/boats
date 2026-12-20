@@ -23,7 +23,7 @@ const READ = { // name, value, unit, colour
   vmg: (v) => ['VMG wind', v.vmg.toFixed(1), 'kn', C.ink], heel: (v) => ['Heel', `${Math.abs(v.heel).toFixed(0)}°`, Math.abs(v.heel) < 0.5 ? '' : v.heel < 0 ? 'P' : 'S', C.ink],
   tide: (v, a) => ['Tide', `${a.tide.level < -0.05 ? '−' : '+'}${Math.abs(a.tide.level).toFixed(1)}`, a.tide.on ? (a.tide.rising ? 'm ↑' : 'm ↓') : 'm', C.ink],
   leeway: (v) => ['Leeway', `${Math.abs(v.leeway).toFixed(0)}°`, '', C.ink],
-  polar: (v, a) => { const p = polarSpeed(a.boat.id, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
+  polar: (v, a) => { const p = polarSpeed(a.boat.polar, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
 };
 const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel', 'tide'];
 const depth = (a) => { const d = a.boat.depth ?? 40; return !a.place && d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };
@@ -113,7 +113,7 @@ export class Screens {
       g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.path.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); g.strokeStyle = '#d5501f'; g.lineWidth = 2.6 * u * px; g.beginPath(); g.moveTo(...K.ends[0]); g.lineTo(...K.ends[1]); g.stroke();      // and the starting line
       if (live) {
         const [mx, mz] = K.at, off = Math.abs(wrap(K.bearing - v.twd)), { up } = app.best();
-        if (off < 80 && K.started) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { let a = (v.twd + q * up + 180) * DEG; const F = app.wx.flow, sp = Math.max(1, polarSpeed(b.id, Math.max(3, v.tws), up) * 0.514444); a = Math.atan2(Math.sin(a) * sp - F[0], Math.cos(a) * sp + F[1]); g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
+        if (off < 80 && K.started) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { let a = (v.twd + q * up + 180) * DEG; const F = app.wx.flow, sp = Math.max(1, polarSpeed(b.polar, Math.max(3, v.tws), up) * 0.514444); a = Math.atan2(Math.sin(a) * sp - F[0], Math.cos(a) * sp + F[1]); g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
         g.setLineDash([]); g.strokeStyle = '#a3159b'; g.lineWidth = 2.4 * u * px; g.beginPath(); g.moveTo(bx, bz); g.lineTo(mx, mz); g.stroke();
       }
     }

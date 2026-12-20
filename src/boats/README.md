@@ -40,7 +40,9 @@ export function build(M) {            // M = shared materials from src/materials
   choice between versions of a part, one of which is shown (the Monohull 25's
   keels); `note` goes in the line under her name. If a choice changes how she
   sails, list what it changes under `variants` in her entry in
-  `src/sail/specs.js`.
+  `src/sail/specs.js`, with a `polar` name for that version's own polars, and
+  make them: `tests/run.sh make-polars.js <that name>` prints the line to put in
+  `src/sail/polars.js`.
 - Optional `dry`: if any cabin sole lies below the waterline, return
   `dry: [polygon, ...]`, each polygon a list of `[t, s]` points just inside
   the hull at the waterline. The viewer then keeps the sea from showing inside

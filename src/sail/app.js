@@ -365,7 +365,7 @@ function together(dt, ox, oz) {
   const state = app.meet.stand(b, app.race, closeHauled);
   if (net.beat(dt)) net.pose(packPose(b, net.now(), { world: tag, eta: wx.water(b.p[0], b.p[2], _eta).h, lights: app.lights.navOn, state }));
   app.others.update(dt, ox, oz, tag, wakeStamps); app.meet.update(dt, tag, state); if (app.meet.events.length) touches(); keepRace();
-  if ((slow += dt) < 0.5 || !net.id) return; slow = 0; closeHauled = bestAngles(b.id, Math.max(3, wx.tws / KN)).up;
+  if ((slow += dt) < 0.5 || !net.id) return; slow = 0; closeHauled = bestAngles(b.polar, Math.max(3, wx.tws / KN)).up;
   const me = mine(), m = JSON.stringify(me); if (m !== told) { told = m; net.say(me); }
   for (const p of net.peers.values()) if (p.me && !p.met) { p.met = true; tell(`${p.me.name || `Boat ${p.id}`} is sailing with you.`, 6); app.changed(); }
   if (net.isHost) { const s = signature(app); if (s !== sentSig || (sinceWorld += 0.5) >= 2) { sentSig = s; sinceWorld = 0; net.say(packWorld(app, net.now())); } }

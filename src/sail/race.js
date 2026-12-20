@@ -88,7 +88,7 @@ export class Race {
     this.stop(); const C = CARD[how.card], up = [Math.sin(from * DEG), -Math.cos(from * DEG)], right = starboardOf(up), place = (u, r) => add(add(mid, up, u), right, r), lee = Math.max(60, B * 0.14);
     this.course = { card: how.card, from, tws, up, right, mid, half, beat: B, full, pin: place(0, -half), boat: place(0, half), marks: { 1: place(B, 0), 2: place((B + lee) / 2, -(B - lee) / 2), 3: place(lee, 0) }, legs: C.legs };
     this.how = { ...how }; this.id = boat.id; this.seq = signals(how.start, how.prep); this.prepAt = -STARTS[how.start].prep; this.on = true; this._sequence(t);
-    const pts = [mid, ...C.legs.map((m) => this.course.marks[m]), mid]; this.course.path = pts; this.course.par = pts.slice(1).map((q, i) => parLeg(boat.id, pts[i], q, from, tws));
+    const pts = [mid, ...C.legs.map((m) => this.course.marks[m]), mid]; this.course.path = pts; this.course.par = pts.slice(1).map((q, i) => parLeg(boat.polar, pts[i], q, from, tws));
   }
   /** What the signal boat's course board says. */
   get board() { const C = this.course; return `mark 1 bears ${String(Math.round(C.from) % 360).padStart(3, '0')}°, ${(C.beat / NM).toFixed(2)} NM`; }

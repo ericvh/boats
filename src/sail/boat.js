@@ -46,7 +46,7 @@ export const catForm = (slender) => lerp([[6.3, 1.5], [7.4, 1.38], [8.5, 1.3], [
 const FLAT = [0, 0, 0];
 export class Boat {
   constructor(id, spec, opts = {}) {
-    this.id = id; this.spec = spec;
+    this.id = id; this.spec = spec; this.polar = spec.polar || id;      // polar: whose polars she goes by (polars.js); her own, fitted out other than as standard (specs.js, `variants`)
     this.hull = opts.hull || buildHull(spec);
     this.wave = waveDrag(spec, this.hull);
     this.form = spec.mono ? TUNE.form : catForm(spec.lwl / Math.cbrt(spec.displacement / 1025 / 2));

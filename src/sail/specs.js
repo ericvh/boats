@@ -233,10 +233,10 @@ export const SAILING = {
     // The other keels she was sold with, by the model's Keel option: what each changes. Displacements pub (4,550 and 4,400 lb), with
     // the same crew of two; kg est, from the ballast (pub: 1,900 lb of iron, 1,750 lb of lead) with its centre near -0.70 and
     // -0.63 m and the rest of her where the swing-keel figures put it; drafts pub; chords and positions model. plate: how much the
-    // wings add to the keel's effective span, as an end plate does (est).
+    // wings add to the keel's effective span, as an end plate does (est). polar: the name her own polars are kept under (polars.js).
     variants: { keel: {
-      fin: { displacement: 2064 + 160, kg: 0.07, keel: { kind: 'fixed', draft: 1.22, chord: 1.3, s: 3.65 } },
-      wing: { displacement: 1996 + 160, kg: 0.12, keel: { kind: 'fixed', draft: 0.86, chord: 1.5, s: 3.7, plate: 1.3 } },
+      fin: { polar: 'mono25_fin', displacement: 2064 + 160, kg: 0.07, keel: { kind: 'fixed', draft: 1.22, chord: 1.3, s: 3.65 } },
+      wing: { polar: 'mono25_wing', displacement: 1996 + 160, kg: 0.12, keel: { kind: 'fixed', draft: 0.86, chord: 1.5, s: 3.7, plate: 1.3 } },
     } },
     rudder: { draft: 0.75, chord: 0.36, s: -0.22, tiller: true },
     main: { area: 118.12 * ft2, neck: [2.45, 4.34], clew: [2.45, 1.42], head: [9.95, 4.36], boomMax: 80 },   // pub: P 7.52, E 2.92
@@ -422,6 +422,16 @@ for (const S of new Set(Object.values(SAILING))) fitOut(S);
 export function fitted(id, chosen) {
   const S = SAILING[id]; let out = S;
   for (const [option, V] of Object.entries(S?.variants || {})) { const v = Object.hasOwn(V, chosen?.[option]) && V[chosen[option]]; if (v) out = { ...out, ...v }; }
+  return out;
+}
+
+/**
+ * The versions of the boats that have polars of their own, by the name those are kept under (a variant's `polar`):
+ * { mono25_fin: ['mono25', her specification with the fin keel] }. For making and checking the polars.
+ */
+export function versions() {
+  const out = {};
+  for (const [id, S] of Object.entries(SAILING)) for (const [option, V] of Object.entries(S.variants || {})) for (const [k, v] of Object.entries(V)) if (v.polar) out[v.polar] = [id, fitted(id, { [option]: k })];
   return out;
 }
 

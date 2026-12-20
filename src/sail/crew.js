@@ -35,7 +35,7 @@ export class Crew {
   /** Set out with the right sails already up. */
   prepare(tws) {
     const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null; this.swap = false; this.remain = false; this.again = null;
-    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, working(b.spec)); this._gale(tws); if (this.gale) this.want = b.c.headsail = this.storm; b.c.trysail = this.gale > 1; b.prepare(tws);
+    this.want = b.c.headsail = bestSail(b.polar, tws, b.out.twa, working(b.spec)); this._gale(tws); if (this.gale) this.want = b.c.headsail = this.storm; b.c.trysail = this.gale > 1; b.prepare(tws);
     if (this.gale) { b._reef(3); b.reefNow = REEFS[3]; b.unfurled = 1; } if (this.gale > 1) { b.hoisted = 0; b.tryUp = 1; }
   }
 
@@ -115,7 +115,7 @@ export class Crew {
   spare(wind = this.aws) { const J = this.boat.spec.headsails, D = this.boat.damage; return J.reduce((m, h, i) => (!D.heads[i].torn && KINDS[h.kind].strong > wind && Math.abs(this.twa) > (h.pole || isLight(h.kind) ? 80 : 0) && (m < 0 || h.area > J[m].area) ? i : m), -1); }
   stop() { if (!this.job) return; this.job = null; this.boat.c.throttle = [0, 0]; this.holdCourse(); }
   furlAll() { this.autoSail = false; this.want = -1; this.boat.c.mainUp = 0; }
-  makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this._gale(this.tws ?? 10); b.c.trysail = this.gale > 1; this.want = this.gale ? this.storm : bestSail(b.id, this.tws ?? 10, b.out.twa, working(b.spec)); }
+  makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this._gale(this.tws ?? 10); b.c.trysail = this.gale > 1; this.want = this.gale ? this.storm : bestSail(b.polar, this.tws ?? 10, b.out.twa, working(b.spec)); }
 
   update(dt) {
     const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
@@ -124,7 +124,7 @@ export class Crew {
     this.tws += (o.tws - this.tws) * k; this.twa = wrap(this.twa + wrap(o.twa - this.twa) * k); this.aws += (o.aws - this.aws) * Math.min(1, dt / 4);
     b.auto.least = this.autoSail && this.gale ? 3 : 0; if (b.auto.least && c.autoTrim && c.reef < 3) b._reef(3);      // in a gale the main stays deep reefed, however easily she runs
     if (this.autoSail) {
-      const J = b.spec.headsails, now = J[this.want], n = working(b.spec); let best = bestSail(b.id, this.tws, this.twa, n); this._watch(dt);
+      const J = b.spec.headsails, now = J[this.want], n = working(b.spec); let best = bestSail(b.polar, this.tws, this.twa, n); this._watch(dt);
       if (now && this.aws > KINDS[now.kind].strong) best = J.slice(0, n).reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
       if (this.gale) best = this.storm; if (b.spec.trysail && !b.damage.mast && !b.damage.trysail.torn && !this.remain) c.trysail = this.gale > 1;
       if (b.damage.heads[best]?.torn) best = this.spare();
