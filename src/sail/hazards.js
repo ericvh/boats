@@ -90,7 +90,7 @@ export class Hazards {
     else s = { x: b.p[0], z: b.p[2], a: way };
     if (!s || s.x == null) return `No room for ${H.a} here. Sail out to sea first.`;
     this.reset(); this.quiet = false; this.now = { kind, size, k, side, x: s.x, z: s.z, a: s.a, on: 0, t: 0, ...this[`_${kind}0`]?.(b, s, k, side) };
-    this.trial = { kind, size, id: b.id, heel: 0, pitch: 0, jolt: 0, hits: 0, below: b.wet.below, broaches: b.broaches, capsized: b.capsized, wasOver: b.capsized, spins: 0, t: 0, _v: null };
+    this.trial = { kind, size, id: b.id, heel: 0, pitch: 0, jolt: 0, hits: 0, below: b.wet.below, broaches: b.broaches, tears: b.damage.count, falls: b.damage.fell, capsized: b.capsized, wasOver: b.capsized, spins: 0, t: 0, _v: null };
     this.say(H.warn, 1); this.events.push({ is: 'begin', kind }); return null;
   }
   /** Send it away: it fades as it came, and how she took half of it is not counted. */
@@ -219,7 +219,7 @@ export class Hazards {
     }
     for (const q of N.balls) {
       q.t += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.vy -= G * dt; q.y += q.vy * dt; if (q.t < q.T) continue; q.done = true; const r = b.toBody(q.x - b.p[0], 0, q.z - b.p[2]), s = b.lcg - r[2], half = half_(b), hit = Math.abs(r[0]) < half + 1 && s > -0.4 && s < b.spec.lwl + 0.6, V = Math.hypot(q.vx, q.vz);
-      this.events.push({ is: hit ? 'hit' : 'splash', x: q.x, z: q.z, size: 0.45, ball: true }); if (hit) { const d = b.toBody(q.vx, 0, q.vz); this._knock(b, Math.min(7000, 0.35 * b.mass) * Math.sqrt(N.k), 0.15, [clamp(r[0], -half, half) - Math.sign(d[0]) * half * 0.2, b.spec.hull.deck * 0.6, clamp(s, 0, b.spec.lwl)], [q.vx / V, 0, q.vz / V]); this._hole(2.2 * N.k, 28); this.say(['She is hit!', 'Hit, near the waterline! Plug it!', 'Another one through her side!'][Math.floor(this.rnd() * 3)], 2); }
+      this.events.push({ is: hit ? 'hit' : 'splash', x: q.x, z: q.z, size: 0.45, ball: true }); if (hit) { const d = b.toBody(q.vx, 0, q.vz); this._knock(b, Math.min(7000, 0.35 * b.mass) * Math.sqrt(N.k), 0.15, [clamp(r[0], -half, half) - Math.sign(d[0]) * half * 0.2, b.spec.hull.deck * 0.6, clamp(s, 0, b.spec.lwl)], [q.vx / V, 0, q.vz / V]); if (!b.damage.shot(true)) this._hole(2.2 * N.k, 28), this.say(['She is hit!', 'Hit, near the waterline! Plug it!', 'Another one through her side!'][Math.floor(this.rnd() * 3)], 2); }
     }
     if (N.balls.length) N.balls = N.balls.filter((q) => !q.done);
     N.nearest = Math.min(N.nearest ?? 1e9, far); if (!N.leave && !N.over && ((N.t > 45 && far > 400) || (N.t > 60 && N.load < -35) || N.t > 130)) { N.leave = true; N.said = N.t; N.outcome = N.t > 130 ? null : 'gave the pirates the slip'; this.say(N.outcome ? 'They have given up the chase!' : 'They are out of shot, and bearing away.', 0); }
@@ -249,7 +249,7 @@ export class Hazards {
         q.burst--; q.gap = 0.11; const aim = b.toWorld(this.between(-1, 1) * (half + dist * 0.04), 0, b.lcg - this.between(-0.35, 1.35) * L), t = Math.max(0.05, dist / 190), x1 = b.p[0] + aim[0], z1 = b.p[2] + aim[2], r = b.toBody(aim[0], 0, aim[2]), s1 = b.lcg - r[2], hit = Math.abs(r[0]) < half && s1 > 0 && s1 < L; N.shots.push({ x: q.x, y: 1.5, z: q.z, x1, z1, y1: hit ? b.spec.hull.deck * (0.4 + 0.8 * this.rnd()) : 0, t: 0, T: t, hit }); this.events.push({ is: 'shot', x: q.x, y: 1.5, z: q.z, dx: (x1 - q.x) / dist, dz: (z1 - q.z) / dist });
       }
     }
-    for (const q of N.shots) { q.t += dt; if (q.t < q.T) continue; q.done = true; if (q.hit) { this.trial.holes = (this.trial.holes || 0) + 1; if (this.rnd() < 0.25) this._hole(0.15 * N.k, 20); } this.events.push({ is: q.hit ? 'ping' : 'plip', x: q.x1, z: q.z1 }); } if (N.shots.length) N.shots = N.shots.filter((q) => !q.done);
+    for (const q of N.shots) { q.t += dt; if (q.t < q.T) continue; q.done = true; if (q.hit) { this.trial.holes = (this.trial.holes || 0) + 1; if (b.damage.on) b.damage.shot(false); if (this.rnd() < 0.25) this._hole(0.15 * N.k, 20); } this.events.push({ is: q.hit ? 'ping' : 'plip', x: q.x1, z: q.z1 }); } if (N.shots.length) N.shots = N.shots.filter((q) => !q.done);
     N.x = N.list[0].x; N.z = N.list[0].z; N.holding = holding; N.climb = holding && !gone ? holding * clamp(1.35 / b.spec.hull.deck, 0.6, 1.5) * Math.sqrt(N.k) / 34 : -0.01; if (!gone) N.aboard = clamp(N.aboard + N.climb * dt, 0, 1);
     if (!gone && N.aboard >= 1) { N.leave = true; N.said = N.t; N.outcome = 'was boarded'; b.c.throttle = [0, 0]; N.base = null; this.say('They are aboard! They have taken the electronics, the rum and the good biscuits.', 2); } else if (!gone && N.t > 95) { N.leave = true; N.said = N.t; N.outcome = 'kept the pirates off'; N.base = null; this.say('They are low on fuel, and turning back!', 0); }
     return N.leave && N.t > N.said + 16;
@@ -338,7 +338,7 @@ export class Hazards {
       const p = b.toWorld(0, 0, b.lcg - f * L), d = N.dir[0] * (b.p[0] + p[0] - N.x) + N.dir[1] * (b.p[2] + p[2] - N.z) - N.s, z = N.broke * ease((1.05 * wall - d) / (0.4 * wall)) * ease((d + 0.35 * N.w) / (0.3 * N.w)); if (z < 0.01) continue; on = Math.max(on, z);
       const r = b.toBody(N.dir[0] * U - go[0], 0, N.dir[1] * U - go[2]), V = Math.hypot(r[0], r[2]), q = 0.5 * 450 * V * z; let fx = (q * r[0] * L * tall) / 3, fz = (q * r[2] * half * 0.5 * tall) / 3; const most = (1.5 * b.mass * G) / 3, A = Math.hypot(fx, fz), k = A > most ? most / A : 1; b._apply(F, T, fx * k, 0, fz * k, 0, S.hull.deck + 0.6 - S.kg, b.lcg - f * L); const w = b.toBody(0, (-b.mass * G * z * (0.2 + 2.2 * clamp((go[1] - (this._up || 0)) / 3, 0, 1))) / 3, 0); b._apply(F, T, w[0], w[1], w[2], 0, 0, b.lcg - f * L);      // she is inside it, not on top of it: it keeps her from flying on when the wave stops rising
     }
-    if (on > 0) for (const e of b.wet.edge) e.v += 0.05 * on * e.area * dt; if (on > 0.5 && !N.fell) { N.fell = true; this.trial.hits++; this.say('It has come down on top of her! Hold on!', 2); this.events.push({ is: 'slap', x: b.p[0], z: b.p[2], size: 1.6 }); }
+    if (on > 0) for (const e of b.wet.edge) e.v += 0.05 * on * e.area * dt; if (on > 0.5 && !N.fell) { N.fell = true; this.trial.hits++; b.damage.blow(0.75 * this.rnd() + (Math.abs(b.out.heel) > 45 ? 0.5 : 0.1)); this.say('It has come down on top of her! Hold on!', 2); this.events.push({ is: 'slap', x: b.p[0], z: b.p[2], size: 1.6 }); }
   }
   /**
    * Water that speeds up or slows down takes a floating hull with it: the pressure in it is that much higher or lower.
@@ -356,12 +356,12 @@ export class Hazards {
     if (b.capsized) J.capsized = true; J.most = Math.max(J.most || 0, b.wet.below - J.below);
   }
   _end(b) {
-    const J = this.trial, over = J.capsized && !J.wasOver, r = { kind: J.kind, size: J.size, id: J.id, heel: Math.round(J.heel), pitch: Math.round(J.pitch), jolt: J.jolt, hits: J.hits, litres: Math.round((J.most || 0) * 1000), holes: J.holes || 0, lost: J.lost || 0, verdict: over ? (b.capsized ? 'capsized' : 'rolled over and came back up') : this.now.outcome ? this.now.outcome : J.lost ? (b.hull.sides.length > J.lost ? 'lost one rudder of two' : `lost her rudder${J.lost > 1 ? 's' : ''}`) : J.heel > 60 ? 'was knocked flat and came back up' : J.heel > 35 ? 'was laid right over but held' : J.heel > (b.spec.mono ? 20 : 12) || J.pitch > 14 || J.jolt > 1 ? 'took a tossing and came through' : J.hits ? 'took some knocks and sailed on' : 'hardly noticed' };
+    const J = this.trial, over = J.capsized && !J.wasOver, r = { kind: J.kind, size: J.size, id: J.id, heel: Math.round(J.heel), pitch: Math.round(J.pitch), jolt: J.jolt, hits: J.hits, litres: Math.round((J.most || 0) * 1000), holes: J.holes || 0, lost: J.lost || 0, tears: b.damage.count - J.tears, mast: b.damage.fell > J.falls, verdict: over ? (b.capsized ? 'capsized' : 'rolled over and came back up') : b.damage.fell > J.falls ? 'lost her mast' : this.now.outcome ? this.now.outcome : J.lost ? (b.hull.sides.length > J.lost ? 'lost one rudder of two' : `lost her rudder${J.lost > 1 ? 's' : ''}`) : J.heel > 60 ? 'was knocked flat and came back up' : J.heel > 35 ? 'was laid right over but held' : J.heel > (b.spec.mono ? 20 : 12) || J.pitch > 14 || J.jolt > 1 ? 'took a tossing and came through' : J.hits ? 'took some knocks and sailed on' : 'hardly noticed' };
     const fair = !J.wasOver && !J.cut; if (fair) this.past = [r, ...this.past].slice(0, 8); if (b.rudders.some((r) => r < 1)) { b.rudders = [1, 1]; this.say('The crew have patched up the steering.', 0); } this.leaks = []; this.now = null; this.groups = []; this.trial = null; this.events.push({ is: 'end', kind: J.kind, report: fair ? r : null });
   }
 }
 
 /** "Heeled 34°, pitched 12°, 60 L below, struck twice". */
 export function details(r) {
-  return [`heeled ${r.heel}°`, `pitched ${r.pitch}°`, r.litres >= 5 && `${r.litres} L below`, r.hits && `struck ${r.hits === 1 ? 'once' : r.hits === 2 ? 'twice' : `${r.hits} times`}`, r.holes && `${r.holes} bullet hole${r.holes > 1 ? 's' : ''}`, r.lost && r.verdict !== 'lost one rudder of two' && !/^lost her/.test(r.verdict) && `${r.lost} rudder${r.lost > 1 ? 's' : ''} gone`].filter(Boolean).join(', ');
+  return [`heeled ${r.heel}°`, `pitched ${r.pitch}°`, r.litres >= 5 && `${r.litres} L below`, r.hits && `struck ${r.hits === 1 ? 'once' : r.hits === 2 ? 'twice' : `${r.hits} times`}`, r.holes && `${r.holes} bullet hole${r.holes > 1 ? 's' : ''}`, r.tears && `${r.tears} sail${r.tears > 1 ? 's' : ''} torn`, r.mast && r.verdict !== 'lost her mast' && 'mast lost', r.lost && r.verdict !== 'lost one rudder of two' && !/^lost her/.test(r.verdict) && `${r.lost} rudder${r.lost > 1 ? 's' : ''} gone`].filter(Boolean).join(', ');
 }

@@ -9,7 +9,7 @@ import { SAILING, LIKE } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { mountBackup } from '../backup-ui.js';
-import { settings, changeSettings } from '../settings.js';
+import { settings, changeSettings, onSettings } from '../settings.js';
 import { applyOptions } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
@@ -94,7 +94,7 @@ async function load(id) {
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -(k.model.spec.loa ?? 12) / 2];   // an open boat: over the middle of her
-  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
+  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew(); breakable(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();
@@ -111,6 +111,13 @@ app.load = load;   // a design made for another boat changes boat (look.js)
 /** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */
 function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n || 2; b.setCrew({ n, kg: settings.crewKg, at: settings.crewAt }); }
 app.seatCrew = seatCrew;
+/** Can sails tear and the mast come down? By the settings. */
+function breakable() { const D = app.boat?.damage; if (!D || D.on === settings.damage) return; D.on = settings.damage; if (!D.on) D.mend(); }
+onSettings(breakable);
+/** What has broken: heard, and said. */
+function broken() {
+  for (const e of app.boat.damage.events.splice(0)) { if (e.is === 'say') tell(e.text, 7, e.level); else if (e.is === 'tear') sound.rip(); else if (e.is === 'mast') sound.crack(true); else if (e.is === 'creak') sound.crack(false); else if (e.is === 'slam' || e.is === 'bang') sound.thump(5); if (e.is !== 'slam' && e.is !== 'bang') app.changed(); }
+}
 
 function make(id, model) {
   const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model);
@@ -305,7 +312,7 @@ renderer.setAnimationLoop((time, frame) => {
   const now = performance.now(), dt = Math.min((now - timer) / 1000, 0.1); timer = now; if (!app.ready) return;
   app.player.update(dt, frame);
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
-  place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
+  if (app.boat.damage.events.length) broken(); place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
   if (furnish()) renderer.shadowMap.needsUpdate = true;
   sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
   renderer.render(scene, camera);
@@ -313,7 +320,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 app.fps = () => fps;
 /** Fast-forward, for testing: sail on for some seconds without waiting. `each` is called every frame. */
-app.advance = (seconds, each) => { for (let t = 0; t < seconds; t += 1 / 30) { tick(1 / 60); tick(1 / 60); place(1 / 30); sea.drawWake(renderer, stamps, 1 / 30); app.hud._read(1 / 30); if (each) each(t); } };
+app.advance = (seconds, each) => { for (let t = 0; t < seconds; t += 1 / 30) { tick(1 / 60); tick(1 / 60); if (app.boat.damage.events.length) broken(); place(1 / 30); sea.drawWake(renderer, stamps, 1 / 30); app.hud._read(1 / 30); if (each) each(t); } };
 
 // --------------------------------------------------------------------- page
 

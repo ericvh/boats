@@ -20,13 +20,22 @@ export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
+/** What is broken, and what can be done about it. Empty when nothing is. */
+function damageRows(b, crew, go) {
+  const D = b.damage, M = D.mast, S = b.spec, fix = { text: 'Mend everything', act: go(() => { const down = !!D.mast; D.mend(); if (down) crew.makeSail(); }) }; if (!D.any) return [];
+  if (M) return [{ label: D.fouled ? (M.cutting ? `Cutting the wreckage away, ${Math.floor(M.cut * 10) * 10}%` : 'The mast is over the side. Until it is cut away it drags, pounds the hull and keeps the engines off') : 'She has lost her mast', items: [D.fouled ? { text: 'Cut it away', big: true, on: M.cutting, act: go(() => D.cutAway()) } : { text: D.juryUp ? 'Jury sail down' : 'Jury rig', on: D.juryUp, act: go(() => { D.juryRig(); if (D.juryUp) { b.c.autoTrim = true; crew.holdWind(125); } }) }, ...(!D.fouled && S.engine.kw > 0 ? [{ text: 'Motor', on: b.c.throttle[0] > 0, act: go(() => { b.c.throttle[0] = b.c.throttle[1] = b.c.throttle[0] > 0 ? 0 : 0.6; }) }] : []), fix] }];
+  const torn = [...(D.main.torn ? [['Mainsail', D.main]] : []), ...D.heads.map((k, i) => [S.headsails[i].name, k]).filter(([, k]) => k.torn)], up = (D.main.torn && b.c.mainUp > 0) || D.heads[crew.want]?.torn;
+  return [{ label: `Torn: ${torn.map(([n, k]) => `${n.toLowerCase()}${k.mend ? `, ${Math.floor(k.mend * 10) * 10}% mended` : ''}`).join('; ')}`, items: [{ text: 'Take it down and mend it', on: !up, act: go(() => crew.mendSails()) }, fix] }];
+}
+
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
   if (page === 'sail') {
     const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
     const board = (name, i) => ({ label: `${name}, ${(i == null ? b.draftNow : b.draft(i)).toFixed(1)} m deep`, items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: (i == null ? c.boards : [c.boards[i]]).every((k) => near(k, v, 0.01)), act: go(() => crew.board(i, v)) })) });
-    const boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
+    const hurt = damageRows(b, crew, go), boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
     return [
+      ...hurt,
       { label: 'Helm', items: [
         { text: 'I steer', on: c.helm === 'hand', act: go(() => crew.hand()) },
         { text: 'Pilot: course', on: c.helm === 'heading', act: go(() => crew.holdCourse()) },
@@ -73,6 +82,8 @@ export function rows(page, app) {
       ...(N ? [{ label: 'Quickly now', items: [...(N.kind === 'kraken' || N.kind === 'megalodon' ? [] : N.kind === 'skiffs' ? [{ text: 'Weave', on: N.base != null, act: go(() => H.weave(b)) }] : N.kind === 'pirates' ? [{ text: 'Hard on the wind', act: go(() => crew.holdWind(45)) }] : N.kind === 'orcas' ? [{ text: 'To the shallows', act: go(() => { const to = H.shoal(b); if (to == null) return app.say('No shallow water within reach.', 5); crew.holdCourse(); if (c.helm === 'heading') c.target = Math.round(to) % 360; }) }] : [{ text: 'Meet it', act: away(0) }, { text: 'Run', act: away(180) }]), { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, { text: 'Full ahead', on: near(c.throttle[0], 1, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = 1; }) }] }] : []),
       { label: 'Bring on', items: kinds.slice(0, 4) }, { label: '', items: kinds.slice(4, 8) }, { label: '', items: kinds.slice(8) },
       { label: 'How bad', items: Object.entries(SIZES).map(([k, [text]]) => ({ text, on: H.size === k, act: go(() => { H.size = k; }) })) },
+      ...damageRows(b, crew, go),
+      { label: 'Damage: sails can tear, and the mast can come down', items: [['On', true], ['Off', false]].map(([text, v]) => ({ text, on: settings.damage === v, act: go(() => changeSettings({ damage: v })) })) },
       ...(b.capsized ? [{ label: 'She has capsized', items: [{ text: 'Start again', big: true, act: go(() => app.restart()) }] }] : []),
       ...H.past.slice(0, N ? 1 : 3).map((r) => ({ label: `${HAZARDS[r.kind].name}, ${SIZES[r.size][0].toLowerCase()}: the ${name(r.id)} ${r.verdict}. ${cap(details(r))}`, items: [] })),
     ];

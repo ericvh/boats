@@ -60,12 +60,13 @@ export class NavLights {
     this.group = new THREE.Group(); this.group.name = 'nav-lights'; this.group.add(this.lamps.mesh);
     this.lens = [[p, 0xff2a1a], [s, 0x19ff6a], [aft, 0xfff0d0], [steam, 0xfff0d0], [mast, 0xfff0d0]].map(([at, c], i) => { // small housings with coloured lenses
       const r = spec.mono ? 0.03 : 0.045, box = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 1.25, r * 0.7, 12), plastic), lens = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.5, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.5), emissive: c, emissiveIntensity: 0, roughness: 0.2 }));
-      box.position.set(at[0], at[1] - r * 1.1, at[2]); lens.position.set(...at); this.group.add(box, lens); return lens; });
+      box.position.set(at[0], at[1] - r * 1.1, at[2]); lens.position.set(...at); this.group.add(box, lens); if (i > 2) (this.aloft ||= []).push(box, lens); return lens; });
     this.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   }
   /** show: 'deck', 'tricolour', 'anchor' (one white light all round) or null; motoring adds the steaming light (and rules out the tricolour). */
   show(show, motoring) {
-    const tri = show === 'tricolour' && !motoring ? 1 : 0, moored = show === 'anchor' ? 1 : 0, low = show && !tri && !moored ? 1 : 0, on = [low, low, low, show && !moored && motoring ? 1 : 0, tri, tri, tri, moored]; on.forEach((k, i) => this.lamps.set(i, k)); this.on = on;
+    const D = this.down, tri = show === 'tricolour' && !motoring && !D ? 1 : 0, moored = show === 'anchor' ? 1 : 0, low = show && !tri && !moored ? 1 : 0, on = [low, low, low, show && !moored && motoring && !D ? 1 : 0, tri, tri, tri, moored && !D ? 1 : 0];      // down: the mast is, and its lights with it
+    this.aloft.forEach((m) => { m.visible = !D; }); on.forEach((k, i) => this.lamps.set(i, k)); this.on = on;
     [on[0], on[1], on[2], on[3], tri || moored].forEach((k, i) => { this.lens[i].material.emissiveIntensity = k * 2.5; });
   }
 }
@@ -102,7 +103,7 @@ export class Lighting {
 
   update(dt, tall) {
     const { app } = this, sky = app.sky, b = app.boat, N = app.nav, g = app.model.group, t = (this.t += dt), day = sky.bright, motoring = Math.max(...b.c.throttle.map(Math.abs)) > 0.02;
-    shared.uTall.value = tall; shared.uFogFar.value = Math.max(60, sky.is.vis * 1.1); shared.uFogK.value = Math.min(1, (sky.fogK || 0) * 2); shared.uGlare.value = 1 - 0.72 * day; N.show(this.navOn, motoring);
+    shared.uTall.value = tall; shared.uFogFar.value = Math.max(60, sky.is.vis * 1.1); shared.uFogK.value = Math.min(1, (sky.fogK || 0) * 2); shared.uGlare.value = 1 - 0.72 * day; N.down = !!b.damage.mast; N.show(this.navOn, motoring);
 
     // marks, lighthouses, towns
     const lit = sky.lampsDue, R = app.committee.lamps; R.forEach((l, i) => { if (l.on) this.marks.move(i, l.x, l.y, l.z); this.marks.set(i, !lit || !l.on ? 0 : l.white ? 1 : l.next ? (t % 1 < 0.45 ? 1 : 0) : t % 4 < 0.6 ? 0.8 : 0); });      // the signal boat shows an anchor light
@@ -113,7 +114,7 @@ export class Lighting {
     const S = app.saloonAt, me = app.player.pos, down = inside && S && Math.hypot(me.x - S[0], me.z + S[2] * -1) > 2.6; this.dim = (this.dim ?? 0) + ((down ? 1 : 0) - (this.dim ?? 0)) * Math.min(1, dt * 4); const here = [me.x, me.y + 1.85, me.z];
     if (this.below) { set(this.saloon, S, cabin ? 5 * dusk : 0); set(this.below, here, cabin ? 3 * dusk * this.dim : 0); } else set(this.saloon, down ? here : S, cabin ? 4.5 * dusk : 0);
     const on = this.navOn ? dusk * (1 - 0.6 * day) : 0, low = N.on[0]; this.glow.forEach((l, i) => { const a = [N.at.port, N.at.star, N.at.stern][i]; set(l, [a[0] + (i < 2 ? Math.sign(a[0]) * 0.16 : 0), a[1] + 0.12, a[2] + (i < 2 ? -0.1 : 0.2)], on * low * 1.1); });
-    this.spot.visible = this.flood; if (this.flood) { const M = N.at.steam; this.spot.intensity = 60; this.spot.position.set(0, M[1] * 0.92, M[2] - 0.25).applyMatrix4(g.matrixWorld); this.spot.target.position.set(0, 0, M[2] - 4.4).applyMatrix4(g.matrixWorld); this.spot.target.updateMatrixWorld(); }
+    this.spot.visible = this.flood && !N.down; if (this.spot.visible) { const M = N.at.steam; this.spot.intensity = 60; this.spot.position.set(0, M[1] * 0.92, M[2] - 0.25).applyMatrix4(g.matrixWorld); this.spot.target.position.set(0, 0, M[2] - 4.4).applyMatrix4(g.matrixWorld); this.spot.target.updateMatrixWorld(); }
     const lamp = app.materials.lamp; lamp.emissiveIntensity = cabin ? 1.2 + day : day > 0.5 ? 2.2 * day : 0.02;
     const B = Kit.blind; B.emissive.setHex(0xffb066); B.emissiveIntensity = cabin ? 0.3 * dusk : 0;   // the windows of a boat that is shut up, lit from within
     const dl = app.model.daylight; if (dl) dl.emissiveIntensity = 0.75 * Math.min(1, day);   // windows seen from below, where a boat draws the daylight in them

@@ -37,6 +37,13 @@ export class Sound {
     if (!this.ctx || !this.on || far > 900) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp((60 + 60 * big) / (60 + far), 0.05, 1) * (0.25 + 0.75 * big), s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(), T = 0.12 + 1.1 * big; s.buffer = this.buf; s.playbackRate.value = 1.6 - 0.9 * big; F.type = 'lowpass'; F.frequency.setValueAtTime(clamp(6500 - 4800 * big - far * 8, 350, 6500), at); F.frequency.exponentialRampToValueAtTime(160, at + T);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.004); g.gain.exponentialRampToValueAtTime(0.001, at + T); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + T + 0.05); if (big > 0.5) this.thump(far);
   }
+  /** A sail tearing: a rip that climbs in pitch. */
+  rip() {
+    if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = 'bandpass'; F.Q.value = 1.4; F.frequency.setValueAtTime(900, at); F.frequency.exponentialRampToValueAtTime(3600, at + 0.55);
+    g.gain.setValueAtTime(0, at); for (let k = 0; k < 14; k++) g.gain.linearRampToValueAtTime(0.5 + 0.5 * Math.random() - (k % 2) * 0.35, at + 0.02 + k * 0.04); g.gain.exponentialRampToValueAtTime(0.001, at + 0.8); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + 0.85);
+  }
+  /** Something breaking: a crack like a shot, and for a mast (big) the crash of it coming down after. */
+  crack(big) { this.gun(0, big ? 0.6 : 0.2); if (!big) return; this.thump(4); setTimeout(() => this.gun(20, 0.3), 260); setTimeout(() => { this.thump(3); this.burst('splash', 6, 1.4); }, 1700); }
   /** A bullet through glass fibre. */
   ping() {
     if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = 'bandpass'; F.Q.value = 5; F.frequency.value = 900 + 900 * Math.random(); g.gain.setValueAtTime(0.7, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.09); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 3); s.stop(at + 0.1);

@@ -1,7 +1,7 @@
 // What the person (or the crew, when asked) does with the boat's controls: pilot, tacks, sail changes.
 
 import { wrap, REEFS } from './boat.js';
-import { KINDS, bestPole } from './aero.js';
+import { KINDS, bestPole, isLight } from './aero.js';
 import { TWS, TWA, POLARS } from './polars.js';
 import { LIKE } from './specs.js';
 import { Anchor, Weigh, PickUp, canHook } from './jobs.js';
@@ -31,7 +31,7 @@ export class Crew {
 
   /** Set out with the right sails already up. */
   prepare(tws) {
-    const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null; this.swap = false;
+    const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null; this.swap = false; this.remain = false; this.again = null;
     this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, b.spec.headsails.length); b.prepare(tws);
   }
 
@@ -85,9 +85,16 @@ export class Crew {
   }
   /** Let go of the mooring. */
   letGo() { this.boat.tackle.slipBall(); }
+  /** Take down what is torn and mend it, and set it again when it is done. */
+  mendSails() {
+    const b = this.boat, D = b.damage, i = this.want; if (D.main.torn && b.c.mainUp) { this.remain = true; b.c.mainUp = 0; }
+    if (D.heads[i]?.torn) { if (!this.autoSail) this.again = i; this.want = this.spare(); }
+  }
+  /** The best sail there is that is whole: the biggest that this wind allows, or none. */
+  spare(wind = this.aws) { const J = this.boat.spec.headsails, D = this.boat.damage; return J.reduce((m, h, i) => (!D.heads[i].torn && KINDS[h.kind].strong > wind && Math.abs(this.twa) > (h.pole || isLight(h.kind) ? 80 : 0) && (m < 0 || h.area > J[m].area) ? i : m), -1); }
   stop() { if (!this.job) return; this.job = null; this.boat.c.throttle = [0, 0]; this.holdCourse(); }
   furlAll() { this.autoSail = false; this.want = -1; this.boat.c.mainUp = 0; }
-  makeSail() { const b = this.boat; this.job = null; this.autoSail = true; b.c.mainUp = 1; this.want = bestSail(b.id, this.tws ?? 10, b.out.twa, b.spec.headsails.length); }
+  makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this.want = bestSail(b.id, this.tws ?? 10, b.out.twa, b.spec.headsails.length); }
 
   update(dt) {
     const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
@@ -97,17 +104,27 @@ export class Crew {
     if (this.autoSail) {
       const J = b.spec.headsails, now = J[this.want]; let best = bestSail(b.id, this.tws, this.twa, J.length);
       if (now && this.aws > KINDS[now.kind].strong) best = J.reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
+      if (b.damage.heads[best]?.torn) best = this.spare();
       this.wish = best !== this.want && Math.abs(this.twa) > 30 ? this.wish + dt : 0;
-      if (this.wish > 9 || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }
+      if (this.wish > 9 || (this.wish > 1 && (!now || b.damage.heads[this.want]?.torn)) || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }
     }
+    this._torn(dt); if (b.damage.mast) { this.want = -1; return; }
     if (this.want !== c.headsail) { c.furl = 0; this.swap = true; if (b.unfurled <= 0.03) { c.headsail = this.want; c.furl = this.want < 0 ? 0 : FURL[c.reef]; this.swap = false; } }
     else if (this.swap) { this.swap = false; c.furl = this.want < 0 ? 0 : FURL[c.reef]; }      // thought better of it: roll the old one out again
+  }
+
+  /** With the crew on the sails, they see to a torn one themselves, and set the main again once it is patched. */
+  _torn(dt) {
+    const b = this.boat, D = b.damage; if (!D.on) return; if (D.mast) { if (this.job && D.mast.t < 1) this.job = null; this.remain = false; this.again = null; return; }
+    const bad = (D.main.torn && b.c.mainUp) || D.heads[this.want]?.torn; this.tornT = bad && this.autoSail ? (this.tornT || 0) + dt : 0; if (this.tornT > 5) { this.mendSails(); D.say('The crew are taking it down to mend it.', 1); this.tornT = 0; }
+    if (this.remain && !D.main.torn) { this.remain = false; b.c.mainUp = 1; } if (this.again != null && !D.heads[this.again].torn) { this.want = this.again; this.again = null; }
   }
 
   /** One line of advice on what matters most right now. */
   advice() {
     const b = this.boat, c = b.c, o = b.out, m = b.sails.main, j = b.sails.jib, a = Math.abs(o.twa), motoring = Math.abs(c.throttle[0]) > 0.05, set = b.unfurled > 0.3 && c.headsail >= 0;
     if (b.capsized) return ['Capsized. Choose Start again.', 2];
+    const D = b.damage; if (D.fouled) return [D.mast.cutting ? `Cutting the wreckage away, ${Math.round(D.mast.cut * 100)}%` : 'The mast is over the side. Cut it away: see the Sail page.', D.mast.cutting ? 1 : 2];
     const G = b.tackle; if (this.job && !b.aground) return [this.job.text, 0];
     if (b.wild === 'flat') return ['Knocked flat. Let the sheets go.', 2];
     if (b.wild) return [c.autoTrim ? 'Broaching! The crew is dumping the sheets.' : 'Broaching! Ease the main and headsail.', 2];
@@ -117,6 +134,12 @@ export class Crew {
     if (b.aground) return ['Aground. Back off with the engines, or start again.', 2];
     if (G.dragging) return [G.scope < 4 ? 'The anchor is dragging. Let out more chain.' : 'The anchor is dragging. Start the engines, or let out more.', 2];
     if (this.said) return this.said;
+    if (D.mast && !G.held && !motoring && !D.juryUp) return [b.spec.engine.kw > 0 ? 'No mast. Start the engines, or set up a jury rig.' : 'No mast. Set up a jury rig.', 1];
+    if (D.juryUp && D.jury < 0.3) return ['Setting up a jury rig', 0]; if (D.juryUp && a < 85 && !motoring) return ['A jury rig will not take her to windward. Bear away.', 1];
+    if (D.main.torn && b.hoisted > 0.2) return ['The mainsail is torn. Take it down before it goes to ribbons.', 2];
+    if (set && D.heads[c.headsail].torn) return [`The ${b.spec.headsails[c.headsail].name.toLowerCase()} is torn. Furl it before it goes to ribbons.`, 2];
+    if (D.main.wear > 0.35 && b.hoisted > 0.2) return [c.reef < 3 ? 'The mainsail is close to tearing. Reef it now.' : 'The mainsail is close to tearing. Take it down.', 2];
+    if (set && D.heads[c.headsail].wear > 0.35) return [`The ${b.spec.headsails[c.headsail].name.toLowerCase()} is close to tearing. Furl it, or change it.`, 2];
     if (G.held && (b.hoisted > 0.3 || set) && o.tws > 6) return ['Sail is still up. Take it down while she is held.', 1];
     if (G.anchored && G.scope < 2.8 && G.want >= G.out) return ['Short of chain: it will pull the anchor out. Let out more.', 1];
     if (G.anchored && b.depth < b.draftNow + 0.6) return ['She has swung into shallow water.', 2];

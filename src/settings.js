@@ -12,6 +12,7 @@ const DEFAULTS = {
   taleSize: 'normal',  // normal, large (easier to see in a headset), huge
   beamWidth: 'normal', // headset pointer beams: thin, normal, thick
   life: 'some',        // how often sea life turns up in the simulator: off, some, lots
+  damage: true,        // sails can tear and the mast can come down in the simulator (sail/damage.js)
   clarity: 'auto',     // how clear its water is: auto (by latitude), or one of CLARITY in sail/sea.js
   raceCard: 'W1',      // the course, starting sequence and preparatory flag of the next race (sail/race.js)
   raceBeat: 'short',
@@ -49,6 +50,7 @@ const clean = {
   tales: (v) => (Array.isArray(v) ? TALES.map(([k]) => k).filter((k) => v.includes(k)) : DEFAULTS.tales),
   beamWidth: (v) => (['thin', 'normal', 'thick'].includes(v) ? v : DEFAULTS.beamWidth),
   life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),
+  damage: (v) => v !== false,
   clarity: (v) => (['auto', 'gin', 'clear', 'coast', 'murky'].includes(v) ? v : DEFAULTS.clarity),
   raceCard: (v) => (['W1', 'W2', 'W3', 'T1', 'O1'].includes(v) ? v : DEFAULTS.raceCard),
   raceBeat: (v) => (['short', 'medium', 'long'].includes(v) ? v : DEFAULTS.raceBeat),

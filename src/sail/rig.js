@@ -9,6 +9,7 @@ import { settings } from '../settings.js';
 import { sheetingOf } from './sheeting.js';
 import { LIKE } from './specs.js';
 import { isLight } from './aero.js';
+import { Wreck } from './wreck.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -171,8 +172,18 @@ class Sail {
         P[o++] = -sl + ca * back - sa * out;
       }
     }
-    this.geometry.attributes.position.needsUpdate = true;
-    this.geometry.computeVertexNormals();
+    this._finish();
+  }
+  /** How torn it is, 0 to 1: rows of cloth are gone from somewhere back of the luff, and what is left between them streams as ribbons. */
+  rip(torn) {
+    const k = torn ? Math.max(1, Math.round(torn * 10)) : 0; if (k === (this.torn || 0)) return; this.torn = k; const { nu, nv } = this, idx = [];
+    this.rows ||= Array.from({ length: nv }, () => [Math.random(), 0.12 + 0.5 * Math.random(), Math.random()]); const gap = 0.15 + k * 0.045;
+    for (let j = 0; j < nv; j++) { const [r, from, end] = this.rows[j], lost = k && (r < gap || (j > 1 && j === Math.round(nv * 0.45))), last = k ? 1 - 0.055 * k * end : 1; for (let i = 0; i < nu; i++) { const u = i / nu; if ((lost && u > from) || u >= last) continue; const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); } }
+    this.geometry.setIndex(idx);
+  }
+  _finish() {
+    if (this.torn) { const P = this.geometry.attributes.position.array, { nu, nv } = this, k = this.torn / 10, big = 0.05 * Math.abs(this.foot || 4) * (0.5 + k); for (let j = 1; j <= nv; j++) { const from = this.rows[Math.min(nv - 1, j)][1]; for (let i = 0; i <= nu; i++) { const w = Math.max(0, i / nu - from); if (!w) continue; const o = (j * (nu + 1) + i) * 3, p = this.t * 8 - w * 11 + j * 2.4; P[o] += big * 3 * w * Math.sin(p); P[o + 1] -= big * 3.5 * w * w * (1 + 0.6 * Math.sin(p * 1.3 + j)); P[o + 2] += big * w * Math.cos(p * 0.8); } } }
+    this.geometry.attributes.position.needsUpdate = true; this.geometry.computeVertexNormals();
   }
   /** Boat-space point of the grid, u along the chord and v up the sail, both 0..1. */
   at(u, v, out) { const i = Math.round(v * this.nv) * (this.nu + 1) + Math.round(u * this.nu); return out.fromBufferAttribute(this.geometry.attributes.position, i); }
@@ -206,7 +217,7 @@ class Kite extends Sail {
         P[o++] = mix(A.z + (B.z - A.z) * f, H.z, v) + n.z * out;
       }
     }
-    this.geometry.attributes.position.needsUpdate = true; this.geometry.computeVertexNormals();
+    this._finish();
   }
 }
 
@@ -300,7 +311,7 @@ export class Rig {
     });
     this.keel = model.parts.keel || null;
     for (const o of [this.stack, this.car]) o.receiveShadow = true;
-    this.clock = 0;
+    this.clock = 0; this.wreck = new Wreck(model, this, spec);
   }
 
   _yarn(mat) {
@@ -322,17 +333,18 @@ export class Rig {
 
   update(dt, boat) {
     const c = boat.c, S = this.spec, M = S.main, parts = this.model.parts; this.clock += dt;
+    const D = boat.damage, down = !!D.mast; this.main.rip(D.main.torn); this.heads.forEach((s, i) => s.rip(D.heads[i].torn)); if (down || this.wreck.up) this.wreck.update(dt, boat);
     const up = boat.hoisted, keep = boat.reefNow, ms = boat.sails.main, js = boat.sails.jib, aws = ms.aws ?? boat.out.aws * 0.51;
     // ---- boom and mainsail
     const gather = clamp(up * 4, 0, 1), angle = boat.boom * gather, a = angle * DEG;
     for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -M.neck[1]).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -M.neck[1])); p.group.rotation.y = a; }
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
-    if (parts.mainStow) parts.mainStow.group.visible = stowed;
+    if (parts.mainStow) parts.mainStow.group.visible = stowed && !down;
     this.main.mesh.visible = up > 0.04;
     if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: boat.shape?.main.depth ?? 1, twist: boat.shape?.main.twist ?? 0, wind: aws });
     const E = M.neck[1] - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -M.neck[1] + Math.cos(a) * d);
     const bulk = (S.mono ? 0.085 : 0.2) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
-    this.stack.visible = !stowed;
+    this.stack.visible = !stowed || down;
     onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
     this.mainSheet.forEach((l, i) => {
       if (stowed) return l.hide();
@@ -348,12 +360,12 @@ export class Rig {
       if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: boat.shape?.jib.depth ?? 1, twist: boat.shape?.jib.twist ?? 0, wind: js.aws ?? aws, hold: s.h && boat.poleEnd(s.h) });
       else if (s.ends) s.ends = null;
     });
-    this._pole(set, Math.abs(boat.poleSide) > 0.9);
-    for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !(set >= 0 && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
+    this._jury(dt, boat, aws); this._pole(set, Math.abs(boat.poleSide) > 0.9);
+    for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !down && !(set >= 0 && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
     this.car.visible = this.drum.visible = false; this.fittings.set([], 0);
     const aft = (c.lead || 0) * (S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45), moved = { p: 0, s: 0 };
     this.jibSheets.forEach((l, i) => {
-      const sd = i ? 1 : -1; if (set < 0 || sd !== js.side) return l.hide();      // the slack one is left out
+      const sd = i ? 1 : -1; if (set < 0 || sd !== js.side) return this._jurySheet(l, i, sd === js.side && D.jury > 0.1);      // the slack one is left out
       const sail = this.heads[set], h = S.headsails[set], T = this.sheeting[h.id]?.track, p = new THREE.Vector3(), q = this.leads[set][i].clone(); sail.clew3(p);
       if (T) { q.x = clamp(p.x * 0.9, -T.half, T.half); q.z = -(T.s + (T.bow || 0) * q.x * q.x); } else { q.z -= aft; moved[i ? 's' : 'p'] = -aft; }
       const own = T ? parts.car_self : this.sheeting[h.id]?.fitted && parts[i ? 'car_s' : 'car_p'], route = [p, q, ...this.tails[set][i]];         // the model's own car, or one drawn here
@@ -368,7 +380,7 @@ export class Rig {
     const on = new Set(settings.tales);
     for (const w of this.tales) {
       const head = w.sail === 'head', sail = head ? this.heads[set] : this.main, st = head ? js : ms;
-      w.mesh.visible = on.has(w.set) && (head ? set >= 0 && boat.unfurled > 0.5 : this.main.mesh.visible && up * keep > w.v + 0.05); if (!w.mesh.visible) continue;
+      w.mesh.visible = on.has(w.set) && (head ? set >= 0 && boat.unfurled > 0.5 : this.main.mesh.visible && up * keep > w.v + 0.05); if ((head ? D.heads[set]?.torn : D.main.torn) > 0) w.mesh.visible = false; if (!w.mesh.visible) continue;
       const v = head ? w.v : w.v / Math.max(0.05, up * keep), row = Math.min(sail.nv, Math.round(v * sail.nv)) * (sail.nu + 1), P = sail.geometry.attributes.position, N = sail.geometry.attributes.normal;
       const calm = clamp(1.4 - (st.aws ?? 5) / 2.5, 0, 0.9), len = S.mono ? 0.16 : 0.3;
       if (w.which === 'leech') {
@@ -386,10 +398,10 @@ export class Rig {
       const trouble = w.which === 'lee' ? clamp(st.stall * 2.2, 0, 1) : clamp(st.luff * 1.6, 0, 1);
       this._blow(w.mesh, _a, _d, len, Math.max(calm, trouble * 0.45), 0.06 + trouble * 0.9, this.clock + w.ph);
     }
-    for (const y of this.yarns) y.mesh.visible = on.has('shrouds');
+    for (const y of this.yarns) y.mesh.visible = on.has('shrouds') && !down;
     const awa = (boat.out.awa || 0) * DEG, V = boat.out.aws || 0; _d.set(-Math.sin(awa), 0, Math.cos(awa));
     const dir = _d.clone(); for (const y of this.yarns) this._blow(y.mesh, y.at, dir, S.mono ? 0.22 : 0.4, clamp(1.1 - V / 9, 0, 0.95), clamp(V / 60, 0.03, 0.35), this.clock + y.ph);
-    this.vane.rotation.y = -awa;
+    this.vane.rotation.y = -awa; this.vane.visible = !down;
 
     // ---- daggerboards, swing keel
     for (const B of this.boards) {
@@ -416,6 +428,14 @@ export class Rig {
     if (this.tiller) { const g = this.tiller.group, p = this.tiller.at; g.rotation.y = boat.rudder; g.position.set(-Math.sin(boat.rudder) * p.z, 0, p.z - Math.cos(boat.rudder) * p.z); }
   }
 
+  /** The scrap of sail set on the stump of a broken mast. */
+  _jury(dt, boat, aws) {
+    const D = boat.damage, on = D.jury > 0.05; if (!on) { if (this.scrap) this.scrap.mesh.visible = false; return; }
+    if (!this.scrap) { const J = D.jurySail; this.scrap = new Sail('jib', [J.tack, J.head], J.clew, J.area, { nu: 8, nv: 10 }); this.group.add(this.scrap.mesh); }
+    const js = boat.sails.jib; this.scrap.mesh.visible = true; this.scrap.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: D.jury, wind: js.aws ?? aws });
+  }
+  _jurySheet(l, i, on) { if (!on || !this.scrap) return l.hide(); l.set([this.scrap.clew3(new THREE.Vector3()), this.leads[0][i]]); }
+
   /** The spinnaker pole and the lines that hold it, or a catamaran's tack lines to her bows. */
   _pole(set, held) {
     const k = this.kite; if (!k) return; const on = set === k.i; if (k.pole) k.pole.visible = on; if (!on) { for (const g of k.guys) g.hide(); return; }
@@ -432,7 +452,7 @@ export class Rig {
   /** Cloth, window, number and logo on the sails (look: see drawCloth). */
   restyle(look) { this.main.restyle(look); for (const s of this.heads) s.restyle(look); }
 
-  dispose() { this.main.dispose(); for (const s of this.heads) s.dispose(); }
+  dispose() { this.wreck.dispose(); this.scrap?.dispose(); this.main.dispose(); for (const s of this.heads) s.dispose(); }
 }
 const _m1 = new THREE.Matrix4();
 function inPart(m, model) { for (let p = m.parent; p && p !== model.group; p = p.parent) if (Object.values(model.parts).some((q) => q.group === p)) return true; return false; }

@@ -313,6 +313,7 @@ export class Kit {
       mesh.receiveShadow = !mat.userData.noReceive;
       if (mat.transparent) mesh.renderOrder = 2;
       mesh.name = mat.name || 'part';
+      if (Kit.split) mesh.userData.runs = geoms.map((g) => g.attributes.position.count);      // how long each piece is: see sail/wreck.js
       into.add(mesh);
       let n = 0; const ends = kinds.map((l, k) => { const c = l.reduce((a, g) => a + g.attributes.position.count, 0); small.tris[k] += c / 3; return (n += c); });
       if (ends[SHUT] < n) { small.meshes.push({ mesh, ends }); for (const g of geoms) if (g.userData.small) small.at.push(g.userData.small); }
