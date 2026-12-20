@@ -157,14 +157,15 @@ as much as you like.
 
 | | Meta Quest | Apple Vision Pro | Desktop |
 |---|---|---|---|
-| Steer | Take hold of the wheel or tiller with the grip button; or point at it, hold the trigger and move your hand sideways | Look at the wheel, pinch and move your hand sideways | A D or the left and right arrows |
+| Steer | At the helm, right stick left and right; or take hold of the wheel or tiller with the grip button; or point at it, hold the trigger and move your hand sideways | Look at the wheel, pinch and move your hand sideways | A D or the left and right arrows |
 | Tack or gybe | A | Menu | Space |
 | Pilot on or off | B | Menu | P |
-| Mainsheet | Right stick up and down | Menu | Up and down arrows |
-| Headsail sheet | Menu | Menu | Z X |
+| Mainsheet | Right stick: back eases, forward sheets in | Menu | Up and down arrows |
+| Headsail sheet | At the helm, left stick: back eases, forward sheets in | Menu | Z X |
+| Traveller | At the helm, left stick: towards the boom lets it down | Menu | G, Shift G |
 | Reef | Menu | Menu | R, Shift R |
 | Daggerboards | Take hold of the orange strap on the side deck and lift or push down; or point at it, hold the trigger and do the same; or Menu | Look at the orange strap, pinch and move your hand up or down; or Menu | B both, N port, M starboard |
-| Move about | Point and pull the trigger; left stick walks; right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
+| Move about | Point at the deck and pull the trigger; click a stick to turn 30° that way. Away from the helm the left stick walks and the right stick turns | Look at the deck and pinch | Click a deck; W S Q E; C goes outside and back |
 | Menu | X or Y, or the **Menu** pill | Pinch the **Menu** pill | The panel |
 
 The menu also has the choice of sails, wind, gusts, waves, current, engines, boards,

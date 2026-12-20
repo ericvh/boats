@@ -18,7 +18,7 @@ import { Beam, PalmMenu } from '../xrui.js';
 const DEG = Math.PI / 180, REACH = 16, GRAB = 0.17;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
-const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _h = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 export class Player {
   constructor(app) {
@@ -45,7 +45,7 @@ export class Player {
 
   boatChanged(steer) { // steer: the place to stand when steering
     const nav = this.app.model.navMesh; this.floor = new THREE.Mesh(nav.geometry, nav.material); this.floor.updateMatrixWorld(true);   // at rest, in boat coordinates
-    this.steer = steer; this.grab = null; this.goTo(steer, true);
+    this.steer = steer; this.grab = null; this.goTo(steer, true); this.steerY = this.pos.y;
   }
   groundY(x, z, y, up = 0.75, down = 1.6) { this.ray.set(_v.set(x, y + up, z), DOWN); this.ray.far = up + down; const h = this.ray.intersectObject(this.floor, false)[0]; return h ? h.point.y : null; }
   goTo(id, quiet = false) {
@@ -125,11 +125,42 @@ export class Player {
   _keys(dt) {
     const k = this.keys, has = (...c) => c.some((x) => k.has(x)), { boat, crew } = this.app, steer = (has('ArrowRight', 'KeyD') ? 1 : 0) - (has('ArrowLeft', 'KeyA') ? 1 : 0);
     if (steer) { crew.hand(); this.steering = true; this.idle = 0; boat.wheel = clamp(boat.wheel + steer * dt * (Math.sign(boat.wheel) === -steer ? 2.4 : 0.9), -1, 1); }
-    else if (this.steering) { // let go: the wheel runs back amidships, then the pilot takes over if asked to
-      this.idle += dt; boat.wheel *= Math.exp(-dt * 4); if (boat.c.helm !== 'hand') this.steering = false; else if (this.idle > 0.5 && crew.mate) { this.steering = false; crew.holdCourse(); this.app.changed(); } else if (this.idle > 1.5) this.steering = false;
-    }
+    else if (this.steering) this._letGo(dt);
     const main = (has('ArrowDown') ? 1 : 0) - (has('ArrowUp') ? 1 : 0), jib = (has('KeyX') ? 1 : 0) - (has('KeyZ') ? 1 : 0); if (main) crew.sheet('mainSheet', main * 14 * dt); if (jib) crew.sheet('jibSheet', jib * 12 * dt);
     if (this.mode === 'deck') { const f = (has('KeyW') ? 1 : 0) - (has('KeyS') ? 1 : 0), t = (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0); if (f) this._walk(f * dt * 1.6, 0); if (t) this.yaw -= t * 1.5 * dt; }
+  }
+
+  /** Standing where you could steer: by a wheel or the tiller, or on the steering spot, at its level (not under a flybridge). */
+  get atHelm() {
+    const me = this.inXR ? this._head(_h).add(this.pos) : _h.copy(this.pos), R = this.app.gear, H = this.steer;
+    const by = (at, r, up) => Math.hypot(me.x - at.x, me.z - at.z) < r && Math.abs(at.y - me.y - up) < 0.9;
+    return (!!H && by({ x: H.t, y: this.steerY ?? me.y, z: -H.s }, 1.2, 0)) || R.wheels.some((w) => by(w.at, w.r + 0.9, 0.8)) || (!!R.tiller && by(R.tiller.at, R.tiller.length + 0.9, 0.5));
+  }
+  /** Away from the helm in a headset: the left stick walks, the right turns 30° at a flick and works the mainsheet fore and aft. */
+  _walkStick(left, x, y, dt, L) {
+    if (this.steering && !this.grab) this._letGo(dt);   // walked off with the wheel over: it runs back and the pilot takes over
+    if (left) { if (Math.hypot(x, y) > 0.25) this._walk(-y * 1.5 * dt, x * 1.5 * dt); return; }
+    if (Math.abs(x) > 0.65) { if (!L.x) { this.turn(x > 0 ? 30 : -30); L.x = true; } } else if (Math.abs(x) < 0.3) L.x = false;
+    if (Math.abs(y) > 0.5 && Math.abs(x) < 0.5) this.app.crew.sheet('mainSheet', y * 14 * dt);
+  }
+  /** Let go of the helm: the wheel runs back amidships, then the pilot takes over if asked to. */
+  _letGo(dt) {
+    const { boat, crew } = this.app; this.idle += dt; boat.wheel *= Math.exp(-dt * 4);
+    if (boat.c.helm !== 'hand') this.steering = false; else if (this.idle > 0.5 && crew.mate) { this.steering = false; crew.holdCourse(); this.app.changed(); } else if (this.idle > 1.5) this.steering = false;
+  }
+  /** Right stick in a headset: across puts the wheel over as far as it is pushed, fore and aft works the mainsheet (back eases). */
+  _helmStick(x, y, dt) {
+    const { boat, crew } = this.app, ax = Math.abs(x), held = this.grab && this.grab.kind !== 'board';
+    const take = boat.c.helm === 'hand' ? 0.15 : 0.5;   // a firmer push to take over from the pilot, so a wobble while sheeting leaves it steering
+    if (ax > take && !held) { crew.hand(); this.steering = true; this.idle = 0; const want = (Math.sign(x) * (ax - 0.15)) / 0.85; boat.wheel = clamp(boat.wheel + clamp(want - boat.wheel, -2.4 * dt, 2.4 * dt), -1, 1); }
+    else if (this.steering && !held) this._letGo(dt);
+    if (Math.abs(y) > 0.35 && Math.abs(y) > ax * 0.5) crew.sheet('mainSheet', y * 14 * dt);
+  }
+  /** Left stick in a headset: fore and aft works the headsail sheet (back eases), across the traveller (towards the boom lets it down). */
+  _trimStick(x, y, dt) {
+    const { boat, crew } = this.app, ax = Math.abs(x), ay = Math.abs(y);
+    if (ay > 0.35 && ay > ax * 0.5) crew.sheet('jibSheet', y * 12 * dt);
+    if (ax > 0.35 && ax > ay * 0.5) crew.tune('car', (Math.sign(boat.boom) || 1) * x * 10 * dt);
   }
 
   // ------------------------------------------------------------- the helm
@@ -241,7 +272,7 @@ export class Player {
   _updateXR(dt, frame) {
     const s = this.session; if (!s || !frame) return; this.height.update();
     if (this.settle && this.app.camera.position.y > 0.2 && --this.settle.n <= 0) { this.goTo(this.settle.place); this.settle = null; }
-    let shown = null, n = 0, beam = 0, hover = null; for (const o of [...this.beams, ...this.hands]) o.visible = false;
+    let shown = null, n = 0, beam = 0, hover = null, helm = null; for (const o of [...this.beams, ...this.hands]) o.visible = false;
     for (const src of s.inputSources) {
       if (src.targetRayMode === 'screen') continue;
       const a = this._aim(src, frame), tracked = src.targetRayMode === 'tracked-pointer', mine = this.grab?.src === src;
@@ -252,12 +283,10 @@ export class Player {
       if (a.kind === 'ui' && !a.screen && (tracked || a.down)) hover = a.hit;
       const gp = src.gamepad; if (!gp || !gp.axes.length) continue;
       const four = gp.axes.length >= 4, x = four ? gp.axes[2] : gp.axes[0], y = four ? gp.axes[3] : gp.axes[1], left = src.handedness === 'left', L = (this.latch[src.handedness] ||= {});
-      if (left) { if (Math.hypot(x, y) > 0.25) this._walk(-y * 1.5 * dt, x * 1.5 * dt); }
-      else {
-        if (Math.abs(x) > 0.65) { if (!L.x) { this.turn(x > 0 ? 30 : -30); L.x = true; } } else if (Math.abs(x) < 0.3) L.x = false;
-        if (Math.abs(y) > 0.5 && Math.abs(x) < 0.5) this.app.crew.sheet('mainSheet', y * 14 * dt);      // pull back to ease, push forward to sheet in
-      }
+      if (helm == null) helm = this.mode === 'chase' || this.atHelm || !!(this.grab && this.grab.kind !== 'board');
+      if (!helm) this._walkStick(left, x, y, dt, L); else if (left) this._trimStick(x, y, dt); else this._helmStick(x, y, dt);   // at the helm the sticks sail the boat
       const hit = (i, f) => { const p = !!gp.buttons[i]?.pressed; if (p && !L[i]) { f(); this.app.changed(); } L[i] = p; }, { crew, boat, hud } = this.app;
+      hit(3, () => this.turn(left ? -30 : 30));                                        // click a stick to turn 30° that way
       if (left) { hit(4, () => hud.setOpen(!hud.open)); hit(5, () => hud.setOpen(!hud.open)); } else { hit(4, () => crew.turn()); hit(5, () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand())); }
     }
     this.marker.visible = !!shown && shown.kind === 'floor'; if (this.marker.visible) { this.marker.position.copy(shown.point); this.marker.position.y += 0.012; }
