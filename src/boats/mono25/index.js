@@ -1,10 +1,11 @@
-// Monohull 25 (swing keel, standard rig, pop-top, two-settee interior) - assembles the model.
+// Monohull 25 (standard rig, pop-top, two-settee interior) - assembles the model.
 // Add &layout=dinette to the address for the port dinette that some boats have instead.
+// Her keel is an option (src/options.js): the swing keel most were built with, the fixed fin, or the later wing keel.
 
 import { Kit } from '../../kit.js';
-import { SPEC, hb } from './lines.js';
+import { SPEC, KEELS, hb } from './lines.js';
 import { makeMats } from './mats.js';
-import { buildHull } from './hull.js';
+import { buildHull, buildKeels } from './hull.js';
 import { buildTrunk } from './trunk.js';
 import { buildDeck } from './deck.js';
 import { buildRig } from './rig.js';
@@ -45,5 +46,10 @@ export function build(M) {
   K.below(() => buildInterior(K, M, C, DINETTE ? 'dinette' : 'settees'));
   const out = K.build();
   out.group.name = 'mono25';
-  return { ...out, places: PLACES, spec: { ...SPEC, layout: `swing keel, standard rig, pop-top, ${DINETTE ? 'dinette' : 'two-settee'} interior`, short: 'Monohull 25', stoop: true }, dry: [dryOutline()] };
+  // her keels: built apart, one shown (src/options.js). Under sail they are parts too, so that the simulator leaves them out of
+  // its plan of the hull, and swings the swing keel's blade (parts.keel).
+  const keels = buildKeels(M);
+  for (const [id, k] of Object.entries(keels)) { out.group.add(k.group); out.tris += k.tris; if (Kit.split) Object.assign(out.parts, k.parts, { [`keel_${id}`]: { group: k.group } }); }
+  const keel = { id: 'keel', label: 'Keel', on: 'swing', choices: Object.entries(KEELS).map(([id, k]) => ({ id, label: k.label, note: k.note, group: keels[id].group })) };
+  return { ...out, places: PLACES, spec: { ...SPEC, layout: `standard rig, pop-top, ${DINETTE ? 'dinette' : 'two-settee'} interior`, short: 'Monohull 25', stoop: true }, dry: [dryOutline()], options: [keel] };
 }

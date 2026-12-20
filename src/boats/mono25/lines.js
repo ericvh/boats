@@ -1,8 +1,8 @@
 // Monohull 25 - principal dimensions and hull lines.
 //
-// Configuration: standard rig, swing keel, pop-top, two-settee interior, the deck
-// moulding used until the 1987 redesign. Sources, what is traced and what is
-// estimated: NOTES.md.
+// Configuration: standard rig, pop-top, two-settee interior, the deck moulding used
+// until the 1987 redesign, and any of the three keels she was sold with (KEELS).
+// Sources, what is traced and what is estimated: NOTES.md.
 //
 // Coordinates: t to starboard, y above the waterline, s forward of the transom.
 
@@ -12,10 +12,21 @@ const FT = 0.3048;
 
 export const SPEC = {
   name: 'Monohull 25',
-  layout: 'swing keel, standard rig, pop-top, two-settee interior',
-  loa: 7.62, beam: 2.44, draft: 1.52, draftKeelUp: 0.81, lwl: 6.76,
+  layout: 'standard rig, pop-top, two-settee interior',
+  loa: 7.62, beam: 2.44, draft: 1.52, draftKeelUp: 0.81, lwl: 6.76,          // draft, displacement and ballast: with the swing keel
   airDraft: +(33 * FT).toFixed(2), displacement: 1882, ballast: 680,
   headroom: { popTopDown: 1.69, popTopUp: 1.95, underDeckhead: 1.625 },
+};
+
+/**
+ * The keels she was sold with (drafts, displacements and ballast published: NOTES.md). The swing keel, 1,500 lb on a pin, was
+ * much the most common; the fixed fin, 1,900 lb, was the other; the wing keel, 1,750 lb, came later.
+ * hull.js builds all three and index.js offers them as her Keel option; sail/specs.js sails her by the one chosen.
+ */
+export const KEELS = {
+  swing: { label: 'Swing keel', draft: 1.52, draftUp: 0.81, displacement: 1882, ballast: 680, note: 'swing keel, draft 0.81 to 1.52 m' },
+  fin: { label: 'Fin keel', draft: 1.22, displacement: 2064, ballast: 862, note: 'fin keel, draft 1.22 m' },
+  wing: { label: 'Wing keel', draft: 0.86, displacement: 1996, ballast: 794, note: 'wing keel, draft 0.86 m' },
 };
 
 /** Key heights above the waterline. */

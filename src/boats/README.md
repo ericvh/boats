@@ -33,6 +33,14 @@ export function build(M) {            // M = shared materials from src/materials
   the bow.
 - Mark every surface a visitor may stand on with `{ walk: true }` (floors,
   decks, stair treads). Only upward-facing triangles of those parts are used.
+- Optional `options`: parts a visitor may turn on and off, or choose between
+  (`src/options.js`). `{ id, label, on, group }` is one part, built with a Kit of
+  its own and added to the boat's group (the Monohull 48's windscreen).
+  `{ id, label, on: 'swing', choices: [{ id, label, note, group }, ...] }` is a
+  choice between versions of a part, one of which is shown (the Monohull 25's
+  keels); `note` goes in the line under her name. If a choice changes how she
+  sails, list what it changes under `variants` in her entry in
+  `src/sail/specs.js`.
 - Optional `dry`: if any cabin sole lies below the waterline, return
   `dry: [polygon, ...]`, each polygon a list of `[t, s]` points just inside
   the hull at the waterline. The viewer then keeps the sea from showing inside

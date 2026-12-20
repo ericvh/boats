@@ -1,6 +1,6 @@
 // Physics checks. No dependencies: run with   tests/run.sh
 
-import { SAILING, TRIALS } from '../src/sail/specs.js';
+import { SAILING, TRIALS, fitted } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
@@ -95,6 +95,16 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   if (!SAILING[id].mono) { const lee = run(50, [1, 0]), wind = run(50, [0, 1]); check(`${id} sails with one board down, either side`, lee.lee < up.lee && wind.lee < up.lee && lee.lee > down.lee, `leeway ${lee.lee.toFixed(1)} deg on the leeward board, ${wind.lee.toFixed(1)} on the windward one`); }
   const b = bare(id); b.c.boards = [0, 0]; sail(b, calm(), 3); const mid = b.boards[0]; sail(b, calm(), 25); check(`${id} boards take a while to come up`, mid > 0.5 && mid < 1 && b.boards[0] === 0 && Math.abs(b.draftNow - SAILING[id].keel.draftUp) < 1e-6);
 }
+
+// the Monohull 25's other keels (her Keel option): the standard boat unless one is chosen; the fin stiffer, the wing shoalest and making most leeway
+{ const id = 'mono25', B = SAILING[id], F = fitted(id, { keel: 'fin' }), W = fitted(id, { keel: 'wing' }), at = (S, tws = 8) => settle(id, S, { tws, angle: 45, set: 'genoa', seconds: 90 });
+  check('a boat is fitted out as standard unless an option says otherwise', fitted(id) === B && fitted(id, { keel: 'swing' }) === B && fitted(id, { keel: 'nonsense', sprayhood: true }) === B && fitted('mono48', { keel: 'fin' }) === SAILING.mono48 && fitted('nobody', {}) === undefined);
+  check('the fin and wing keels are fixed, shallower than the swing keel down, and heavier', [F, W].every((S) => !S.keel.draftUp && S.keel.draft < B.keel.draft && S.displacement > B.displacement && S.trysail === B.trysail && S.hull === B.hull) && W.keel.draft < F.keel.draft && Math.abs(W.keel.draft - B.keel.draftUp) < 0.1);
+  const b = at(B), f = at(F), w = at(W);
+  check('the fin-keel boat stands up to her sail better', Math.abs(f.heel) < Math.abs(b.heel) - 1 && !f.capsized && !w.capsized, `heel ${Math.abs(b.heel).toFixed(1)} swing, ${Math.abs(f.heel).toFixed(1)} fin, ${Math.abs(w.heel).toFixed(1)} wing`);
+  check('the wing keel makes most leeway, the deep swing keel least', Math.abs(w.leeway) > Math.abs(f.leeway) && Math.abs(f.leeway) > Math.abs(b.leeway) && Math.abs(w.leeway) < 7, `${Math.abs(b.leeway).toFixed(1)}, ${Math.abs(f.leeway).toFixed(1)} and ${Math.abs(w.leeway).toFixed(1)} deg`);
+  check('all three sail within a few per cent of each other', [f, w].every((r) => r.bsp > b.bsp * 0.92 && r.bsp < b.bsp * 1.05 && Math.abs(r.rudder) < 6), `${b.bsp.toFixed(2)}, ${f.bsp.toFixed(2)} and ${w.bsp.toFixed(2)} kn close-hauled in 8 kn`);
+  const stiff = new Boat(id, F), up = bare(id); check('her weight follows the keel', Math.abs(stiff.mass - up.mass - (F.displacement - B.displacement)) < 1 && !new Crew(stiff).hasBoards && new Crew(up).hasBoards); }
 
 // head to wind there is no drive
 { const b = new Boat('cruisingcat48', SAILING.cruisingcat48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true });

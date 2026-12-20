@@ -5,7 +5,7 @@ import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
-import { SAILING, LIKE, fitOut } from './specs.js';
+import { SAILING, LIKE, fitOut, fitted } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { mountBackup } from '../backup-ui.js';
@@ -100,7 +100,7 @@ async function load(id) {
   if (app.model) scene.remove(app.model.group);
   const S = k.model.places.find((p) => p.id === 'saloon') || k.model.places.find((p) => p.id === 'dinette') || k.model.places.find((p) => p.id === 'galley');
   app.saloonAt = S ? [S.t * 0.5, (S.y ?? 0.6) + 1.9, -S.s] : [0, 2, -(k.model.spec.loa ?? 12) / 2];   // an open boat: over the middle of her
-  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, SAILING[id]) }); app.crew = new Crew(app.boat); seatCrew(); breakable(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
+  Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, fitted(id, settings.boatOptions[id])) }); app.crew = new Crew(app.boat); seatCrew(); breakable(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart();

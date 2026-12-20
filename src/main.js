@@ -13,7 +13,7 @@ import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 import { mountBuild } from './build.js';
 import { boatOpened, countVR, mountVisits } from './visits.js';
 import { LAYOUTS } from './berths.js';
-import { applyOptions, optionOn, setOption } from './options.js';
+import { applyOptions, optionButtons, optionNotes, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +86,7 @@ function board(boat) {
 /** Put the chosen boat's name, places and options on the page, and in the address. */
 function showBoat(boat) {
   $('title').textContent = boat.spec.name;
-  $('sub').textContent = `${boat.spec.loa} m × ${boat.spec.beam} m${boat.spec.layout ? ` · ${boat.spec.layout}` : ''}`;
+  showSub();
   $('boat').value = boat.id;
   showPlaces();
   $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
@@ -110,17 +110,24 @@ function showPlaces() {
   }));
 }
 
-/** The boat's options (a sprayhood, say), as buttons that turn them on and off. */
+/** The line under her name: her size, and the version modelled, with the choices made among her options (which keel). */
+function showSub() {
+  const boat = app.boat, says = [...optionNotes(boat), boat.spec.layout].filter(Boolean).join(', ');
+  $('sub').textContent = `${boat.spec.loa} m × ${boat.spec.beam} m${says ? ` · ${says}` : ''}`;
+}
+
+/** The boat's options (a sprayhood, say), as buttons that turn them on and off; a choice (which keel) has a button for each version. */
 function showOptions() {
-  const boat = app.boat, list = boat.options || [];
+  const boat = app.boat, list = optionButtons(boat);
   $('options').replaceChildren(...(list.length ? ['Options'] : []), ...list.map((o) => {
     const b = document.createElement('button');
     b.textContent = o.label;
-    b.classList.toggle('on', optionOn(boat.id, o));
-    b.setAttribute('aria-pressed', optionOn(boat.id, o));
-    b.onclick = () => { setOption(boat, o.id, !optionOn(boat.id, o)); app.panel?.redraw(); b.blur(); };
+    b.classList.toggle('on', o.on);
+    b.setAttribute('aria-pressed', o.on);
+    b.onclick = () => { setOption(boat, o.id, o.value); app.panel?.redraw(); b.blur(); };
     return b;
   }));
+  showSub();
 }
 
 /** How the boats lie: buttons for a line, a ring with the bows out, or a marina. */

@@ -230,6 +230,14 @@ export const SAILING = {
     },
     kg: 0.12,                                                    // est: 680 kg of ballast (pub) with its centre near -0.75 m
     keel: { kind: 'swing', draft: 1.52, draftUp: 0.81, chord: 0.78, s: 3.62 },   // draft pub; outline model
+    // The other keels she was sold with, by the model's Keel option: what each changes. Displacements pub (4,550 and 4,400 lb), with
+    // the same crew of two; kg est, from the ballast (pub: 1,900 lb of iron, 1,750 lb of lead) with its centre near -0.70 and
+    // -0.63 m and the rest of her where the swing-keel figures put it; drafts pub; chords and positions model. plate: how much the
+    // wings add to the keel's effective span, as an end plate does (est).
+    variants: { keel: {
+      fin: { displacement: 2064 + 160, kg: 0.07, keel: { kind: 'fixed', draft: 1.22, chord: 1.3, s: 3.65 } },
+      wing: { displacement: 1996 + 160, kg: 0.12, keel: { kind: 'fixed', draft: 0.86, chord: 1.5, s: 3.7, plate: 1.3 } },
+    } },
     rudder: { draft: 0.75, chord: 0.36, s: -0.22, tiller: true },
     main: { area: 118.12 * ft2, neck: [2.45, 4.34], clew: [2.45, 1.42], head: [9.95, 4.36], boomMax: 80 },   // pub: P 7.52, E 2.92
     headsails: [
@@ -406,6 +414,16 @@ SAILING.cruisingcat54 = {
 SAILING.perfcat54l = SAILING.perfcat54;
 
 for (const S of new Set(Object.values(SAILING))) fitOut(S);
+
+/**
+ * A boat's specification as she is fitted out. chosen: her options as the settings keep them ({ keel: 'fin' }); each that names
+ * one of her `variants` puts what that lists in place of the standard boat's. Without any, the standard boat herself.
+ */
+export function fitted(id, chosen) {
+  const S = SAILING[id]; let out = S;
+  for (const [option, V] of Object.entries(S?.variants || {})) { const v = Object.hasOwn(V, chosen?.[option]) && V[chosen[option]]; if (v) out = { ...out, ...v }; }
+  return out;
+}
 
 /** Boats that sail exactly alike, so that they share one set of polars. */
 export const LIKE = { perfcat54l: 'perfcat54' };

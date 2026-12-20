@@ -9,7 +9,7 @@ All geometry is procedural; no builder artwork is stored here.
 
 | Choice | Modelled | Why |
 |---|---|---|
-| Keel | Swing keel, shown lowered | Practical Sailor says well over half of production had it |
+| Keel | Swing keel, shown lowered; the fixed fin and the wing keel are options | Practical Sailor says well over half of production had the swing keel. See "Keels" below |
 | Rig | Standard rig | The builder's base rig (a tall rig was also sold) |
 | Interior | Two facing settees with a folding table, quarter berth to starboard | Much the more common in owners' photos: see below |
 | Deck | Moulding used before the 1987 redesign | Matches the brochure plans and the 1980 to 1985 owner photos |
@@ -29,6 +29,46 @@ brochure draws it. Owners' photos say otherwise. Of 23 boats for sale
 
 This is a count of adverts, read by eye, not a production figure. The default is
 now the two-settee interior; the dinette is kept as an option.
+
+## Keels
+
+She was sold with three keels, and the model has all three: choose one under
+Options in the walkthrough, or on the simulator menu's Boat page (where it also
+changes how she sails, and starts her again). The choice is kept in the
+browser, so both pages show the same boat.
+
+| Keel | Draft | Ballast | Displacement |
+|---|---|---|---|
+| Swing (the default) | 2 ft 8 in up, 5 ft 0 in down (0.81 to 1.52 m) | 1,500 lb (680 kg) | 4,150 lb (1,882 kg) |
+| Fin | 4 ft 0 in (1.22 m) | 1,900 lb (862 kg) | 4,550 lb (2,064 kg) |
+| Wing | 2 ft 10 in (0.86 m) | 1,750 lb (794 kg) | 4,400 lb (1,996 kg) |
+
+Drafts, ballast and displacements are published (the builder's figures, as
+repeated by the usual specification listings; one listing gives 2 ft 0 in for
+the swing keel up). The swing keel and the fin are taken to be cast iron and the
+wing keel lead, and the wing keel to date from 1987: that is how they are usually
+described, but it was not checked against a builder's document, and it only
+sets how thick the model's keels are. Hull, rig and interior are the
+same for all three: each boat's weight less her ballast comes to the same
+2,650 lb.
+
+**The shapes of the fin and the wing keel are drawn, not traced.** No dimensioned
+drawing of either was found. Each is drawn to its published draft, as a foil
+section with a raked leading edge and a level foot, placed so that its centre
+lies where the swing keel's does, and made as thick as its published ballast
+needs (0.12 m3 of iron, 0.07 m3 of lead). The wing keel's wings are 0.76 m
+across: an estimate. Check them against a photo of a boat on her trailer before
+relying on either outline.
+
+The wing keel belongs with the deck redesigned in 1987, which is not the deck
+modelled here; the model shows it under the earlier deck all the same. The keel
+winch behind the companionway steps is shown only with the swing keel.
+
+Under sail (`variants` in `src/sail/specs.js`): the fin-keel boat is 180 kg
+heavier with her weight lower, so she heels less (about 13 degrees against 16
+close-hauled in 8 knots) but is a little slower in light air; the wing-keel boat
+makes the most leeway (about 4 degrees against 2.5) and draws 0.86 m. Centres of
+gravity and the wings' end-plate effect are estimates.
 
 ## Headroom
 
@@ -202,7 +242,7 @@ shape follows 93667; its size is estimated.
 Pop-top raised position and its canvas, hatchboards, the folding table set up
 for use, inside of lockers and cockpit lazarettes, plumbing, batteries and fuel
 tank, lifeline gate, anchor, electronic instruments (see above).
-The swing keel cannot be raised in the model. The keel winch is simplified.
+The swing keel cannot be raised in the walkthrough (it can under sail). The keel winch is simplified.
 
 ## Checks run on the finished model
 

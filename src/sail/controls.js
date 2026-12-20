@@ -10,6 +10,7 @@ import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
+import { SAILING } from './specs.js';
 import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
 import { HAZARDS, SIZES, details } from './hazards.js';
@@ -235,7 +236,7 @@ export function rows(page, app) {
     ];
   }
   if (page === 'boat') {
-    const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
+    const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), onOff = (app.model.options || []).filter((k) => !k.choices), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
     const W = b.wet, L = W.litres, lit = (x) => `${x < 20 ? Math.round(x) : Math.round(x / 10) * 10} L`;
     const where = { windward: 'on the windward rail', hike: 'hiking out to windward', middle: 'in the middle', leeward: 'to leeward', below: 'below' }[C.at];
     return [
@@ -244,7 +245,9 @@ export function rows(page, app) {
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
       { label: `Water aboard: ${lit(L.deck)} on deck, ${lit(L.well)} in the cockpit${W.cabin ? `, ${lit(L.below)} below` : ''}`, items: W.cabin ? [{ text: W.pump ? 'Bilge pump on' : 'Bilge pump off', on: W.pump, act: go(() => { W.pump = !W.pump; }) }] : [{ text: 'She drains over the stern', act: () => {} }] },
       ...(W.cabin ? [{ label: `${S.mono ? 'Companionway' : 'Saloon door'} ${W.shut ? 'shut' : 'open'}`, items: [['Crew decides', 'crew'], ['Open', 'open'], ['Shut', 'shut']].map(([text, v]) => ({ text, on: W.hatch === v, act: go(() => { W.hatch = v; }) })) }] : []),
-      ...(app.model.options?.length ? [{ label: 'Options', items: app.model.options.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
+      ...(onOff.length ? [{ label: 'Options', items: onOff.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
+      // a choice (which keel): one that changes how she sails puts her back at the start as that boat
+      ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];

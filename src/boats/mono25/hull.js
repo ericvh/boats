@@ -1,7 +1,9 @@
-// Hull skin, rub rail, toe rail, transom, skeg, swing keel, rudder.
+// Hull skin, rub rail, toe rail, transom, skeg, rudder; and the three keels, each built apart (buildKeels).
 
-import { Do, sheer, hb, keelLine } from './lines.js';
+import { Kit } from '../../kit.js';
+import { Do, sheer, hb, keelLine, KEELS } from './lines.js';
 import { range, uniq, V, bar, plate, mix, decal, sweep, turned, studs } from './util.js';
+import { keelWinch } from './interior.js';
 
 export function buildHull(K, M, C) {
   const st = uniq([...range(0, 6.6, 0.2), ...range(6.6, 7.6, 0.08), 6.82, 6.92]);
@@ -65,9 +67,8 @@ export function buildHull(K, M, C) {
     studs(K, [-0.064, 0.064].map((t) => [t, y, -0.0062]), back, 0.006, 0.003, M.steel);
   }
 
-  // skeg aft, stub and swing keel (shown lowered)
+  // skeg aft (the keels are built apart: buildKeels)
   plate(K, [[0, -0.085], [1.1, -0.185], [1.1, -0.16], [0.5, -0.06], [0.2, 0.02], [0, 0.05]], -0.03, 0.03, M.antifoul);
-  K.as('keel', () => plate(K, [[3.47, -0.28], [2.53, -1.52], [3.28, -1.52], [3.42, -1.44], [4.06, -0.62], [4.18, -0.45], [4.23, -0.27]], -0.045, 0.045, M.antifoul), { root: -0.28 });
 
   // transom-hung rudder, pintles, tiller
   const blade = [[-0.05, 0.96], [-0.05, 0.02], [-0.373, 0.02], [-0.237, 0.93], [-0.215, 0.965]];
@@ -83,4 +84,59 @@ export function buildHull(K, M, C) {
     const til = [[-0.21, 0.975], [-0.1, 0.981], [0.03, 0.992], [0.2, 1.018], [0.45, 1.06], [0.7, 1.09], [0.95, 1.102], [1.15, 1.105], [1.19, 1.104]];
     sweep(K, til.map(([q, y]) => [0, y, q]), (f) => (f > 0.97 ? 0.014 : f > 0.75 ? 0.0195 : 0.026 - 0.011 * f), C.trim, { seg: 10, caps: true });
   }, { at: [0, 0.5, -0.04] });
+}
+
+// ---------------------------------------------------------------- keels
+
+const ROOT = -0.27;      // the keels start a little inside the canoe body, whose underside is near -0.32 there
+// A symmetric foil section (NACA 00xx): half thickness along the chord from the leading edge, as a share of the greatest.
+const U = [0, 0.006, 0.02, 0.045, 0.09, 0.16, 0.25, 0.36, 0.48, 0.6, 0.72, 0.83, 0.92, 1];
+const thick = (u) => Math.max(0, 10 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4));
+/** One section as a closed ring of points: le and te are s of its two edges, h its greatest half thickness, at(s, d) puts a point d off the section's middle. */
+const ring = (le, te, h, at) => [...U.map((u) => at(mix(le, te, u), h * thick(u))), ...U.slice(0, -1).reverse().map((u) => at(mix(le, te, u), -h * thick(u)))];
+
+/**
+ * A fin lofted between its root [y, leading edge s, trailing edge s, greatest half thickness] and its foot, with straight edges
+ * and a rounded foot. The foot's y is the draft.
+ */
+function fin(K, root, foot, mat) {
+  const rows = [];
+  for (const f of [0, 0.25, 0.5, 0.75, 0.97, 0.992, 1]) {
+    const [y, le, te, h] = root.map((r, i) => mix(r, foot[i], f)), k = f > 0.999 ? 0.02 : f > 0.98 ? 0.62 : 1;      // the last two rows round the foot off
+    rows.push(ring(le, te, h * k, (s, d) => V(d, y, s)));
+  }
+  K.grid(rows, mat, { flip: true });
+}
+
+/**
+ * One of a wing keel's two wings (sd = -1 port, 1 starboard): a swept delta lying flat on the draft, lofted from inside the fin
+ * out to a rounded tip. Stations are [how far out, leading edge s, trailing edge s, greatest half thickness].
+ */
+function wing(K, sd, draft, stations, mat) {
+  K.grid(stations.map(([t, le, te, h]) => ring(le, te, h, (s, d) => V(sd * t, -draft + h + d, s))), mat, { flip: sd > 0 });
+}
+
+/**
+ * The keels she was sold with (lines.js, KEELS), each a group of its own so that index.js can offer them as an option and show
+ * one. Shapes: the swing keel is the outline traced before, a flat iron plate, shown lowered; the fin and the wing are drawn
+ * here to their published drafts and to the builder's sail plans as remembered, with volumes near their published ballast
+ * (NOTES.md). The swing keel's group has the keel winch below the companionway too, which the other two boats do not have.
+ * Under sail (Kit.split) the swing keel's blade comes back as parts.keel, which the simulator swings up and down.
+ */
+export function buildKeels(M) {
+  const made = (id, fn) => { const K = new Kit(); fn(K); const out = K.build(); out.group.remove(out.navMesh); out.group.name = `option:keel:${id}`; return out; };
+  return {
+    swing: made('swing', (K) => {
+      K.as('keel', () => plate(K, [[3.47, -0.28], [2.53, -KEELS.swing.draft], [3.28, -KEELS.swing.draft], [3.42, -1.44], [4.06, -0.62], [4.18, -0.45], [4.23, -0.27]], -0.045, 0.045, M.antifoul), { root: -0.28 });
+      keelWinch(K, M);
+    }),
+    // a raked leading edge, a nearly upright trailing edge and a level foot; 0.12 m3 below the hull, which is 1,900 lb of iron
+    fin: made('fin', (K) => fin(K, [ROOT, 4.4, 2.74, 0.08], [-KEELS.fin.draft, 3.6, 2.6, 0.052], M.antifoul)),
+    // a long shallow fin with a swept wing each side of its foot, 0.76 m across; 0.07 m3 below the hull, which is 1,750 lb of lead
+    wing: made('wing', (K) => {
+      const d = KEELS.wing.draft;
+      fin(K, [ROOT, 4.38, 2.72, 0.04], [-d, 4.05, 2.62, 0.043], M.antifoul);
+      for (const sd of [-1, 1]) wing(K, sd, d, [[0, 3.95, 2.6, 0.036], [0.12, 3.66, 2.57, 0.029], [0.24, 3.36, 2.53, 0.021], [0.33, 3.12, 2.5, 0.013], [0.37, 2.96, 2.52, 0.0065], [0.38, 2.86, 2.56, 0.001]], M.antifoul);
+    }),
+  };
 }

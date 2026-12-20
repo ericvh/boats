@@ -58,7 +58,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `perfcat52` | Performance cat 52 | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/perfcat52/NOTES.md` |
 | `cruisingcat50` | Cruising cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat50/NOTES.md` |
 | `cruisingcat54` | Cruising cat 54 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat54/NOTES.md` |
-| `mono25` | Monohull 25 | Swing keel, standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette) | `src/boats/mono25/NOTES.md` |
+| `mono25` | Monohull 25 | Standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette); swing, fin or wing keel, chosen under Options | `src/boats/mono25/NOTES.md` |
 | `mono26` | Monohull 26, sport | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/mono26/NOTES.md` |
 | `dinghy15` | Dinghy 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/dinghy15/NOTES.md` |
 | `mono48` | Monohull 48 | Deep keel, genoa; 3 cabins, owner's suite forward, longitudinal galley | `src/boats/mono48/NOTES.md` |
@@ -296,7 +296,7 @@ people; the other boats' figures count none, so the crew adds to them.
 ### Daggerboards
 
 The Performance cat 46, Performance cat 50 and both Performance cat 54s have a board in each hull, and
-the Monohull 25 a swing keel and the Dinghy 15 a daggerboard (B, or the menu). Each board has its own setting on
+the Monohull 25 a swing keel (unless her fin or wing keel is chosen: the menu's *Boat* page) and the Dinghy 15 a daggerboard (B, or the menu). Each board has its own setting on
 the menu's *Sail* page. They take 6 to 10 seconds to move, the boards on deck rise
 and fall with them, and the two bars beside the wind dial show how deep they are.
 Down, they hold the boat against the sideways push of the sails: raising both on

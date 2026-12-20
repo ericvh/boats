@@ -109,7 +109,7 @@ function underCockpit(K, M, C) {
   K.box(0.268, 0.28, 2.06, 2.35, 0.03, 0.1, C.teak); K.box(0.28, 0.52, 2.348, 2.36, 0.03, 0.1, C.teak);
 }
 
-/** Companionway steps: two raked teak sides, three treads with ribbed pads, and the keel winch behind them (106895, 91064, 96060). */
+/** Companionway steps: two raked teak sides and three treads with ribbed pads (106895, 91064, 96060). The keel winch behind them is keelWinch. */
 function ladder(K, M, C) {
   const a = -0.17, b = 0.25, f = soleY(2);
   for (const [s0, s1, y, t] of [[2.08, 2.35, 0.66, -0.21], [2.33, 2.52, 0.365, a], [2.5, 2.67, 0.07, a]]) {
@@ -122,8 +122,14 @@ function ladder(K, M, C) {
   plate(K, side, a, a + 0.02, C.trim); plate(K, up, b, b + 0.02, C.trim);                       // the outboard side runs up to the bulkhead
   for (const [t, d] of [[a - 0.002, -1], [b + 0.022, 1]]) { K.box(t - 0.002, t + 0.002, 2.5, 2.56, f, f + 0.09, M.steel); K.box(t, t + d * 0.04, 2.5, 2.56, f, f + 0.004, M.steel); studs(K, [[t + d * 0.002, f + 0.035, 2.53], [t + d * 0.002, f + 0.07, 2.525]], [d, 0, 0], 0.006, 0.003, M.steel); }
   ground(K, [[a, 0.66, 2.06], [b, 0.66, 2.06], [b, 0.66, 2.1], [a, 0.66, 2.1]]);
-  // keel winch high under the top step: bracket on the bulkhead, toothed wheel, drum, cable down a standpipe to the keel
-  const y = 0.485, w = 2.17, t = 0.05;
+}
+
+/**
+ * Keel winch high under the top step: bracket on the bulkhead, toothed wheel, drum, cable down a standpipe to the keel
+ * (106895, 91064, 96060). Only a swing-keel boat has it, so hull.js builds it with that keel.
+ */
+export function keelWinch(K, M) {
+  const y = 0.485, w = 2.17, t = 0.05, f = soleY(2);
   K.box(-0.08, 0.13, 2.035, 2.043, 0.4, 0.6, M.steel); for (const u of [-0.055, 0.1]) plate(K, [[2.04, 0.42], [2.04, 0.58], [2.16, 0.53], [2.21, 0.5], [2.21, 0.46], [2.15, 0.43]], u - 0.003, u + 0.003, M.steel);
   K.rod([-0.075, y, w], [0.2, y, w], 0.009, M.steel); turned(K, [-0.045, y, w], [[0.034, 0], [0.02, 0.006], [0.02, 0.06], [0.034, 0.066]], M.alu, { dir: [1, 0, 0], seg: 12 });
   const wheel = Array.from({ length: 80 }, (_, i) => { const q = (i / 80) * Math.PI * 2, r = [0.086, 0.094, 0.094, 0.086][i % 4]; return [w + r * Math.cos(q), y + r * Math.sin(q)]; });

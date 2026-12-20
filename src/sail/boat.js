@@ -243,7 +243,7 @@ export class Boat {
       const vx = cs * (v[0] + w[1] * z - w[2] * y - fw[0]) + (sn && sn * (v[1] + w[2] * x - w[0] * z)), vz = v[2] + w[0] * y - w[1] * x - fw[2], V2 = vx * vx + vz * vz, V = Math.sqrt(V2);   // vx: across the blade
       if (V < 0.02) return 0;
       const a = Math.atan2(vx, Math.abs(vz)) * wash + extra * (vz < 0 ? 1 : -1);
-      const k = foil(a, (2 * wet) / chord, this._f, rud >= 0 ? this.flow.rudder[rud] : this.flow.keel[sd > 0 ? 1 : 0], (Math.max(V, 1) * dt) / chord);   // a helm thrown about gets ahead of the water
+      const k = foil(a, ((2 * wet) / chord) * ((rud < 0 && K.plate) || 1), this._f, rud >= 0 ? this.flow.rudder[rud] : this.flow.keel[sd > 0 ? 1 : 0], (Math.max(V, 1) * dt) / chord);   // a helm thrown about gets ahead of the water
       if (rud >= 0) k.cl *= 1 - TUNE.air * this._air(dt, rud, Math.abs(a), k.stall, 1 - wet / draft, V);
       const q = 0.5 * RHO * V2 * A, dx = vx / V, dz = vz / V, sg = vz < 0 ? 1 : -1;
       const fx = q * (k.cl * dz * sg - k.cd * dx), fz = q * (-k.cl * dx * sg - k.cd * dz);
