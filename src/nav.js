@@ -1,7 +1,9 @@
 // Getting around the boat.
 //
 // Desktop: "orbit" (look at the boat from outside) and "walk" (first person;
-// drag to look, WASD/arrows to move, click a floor to jump there).
+// drag to look, WASD/arrows to move, click a floor to jump there). The model
+// view is an orbit of the chosen boat alone with the sea taken away, so the
+// view can go under her as well.
 //
 // Headset: you stand at true scale and can physically walk a couple of steps.
 // To go further, point at any deck or floor and pinch / pull the trigger:
@@ -22,6 +24,7 @@ import { Beam, PalmMenu } from './xrui.js';
 const REACH = 14;        // longest teleport, metres
 const MINI_LENGTH = 0.7; // length of the table-top model, metres
 const ZOOM = [6, 140];   // nearest and farthest outside view, metres
+const TILT = [-0.05, 1.45], TILT_MODEL = [-1.45, 1.45];   // how low and how high the outside view goes, radians: over the sea, and round the model
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), _s = new THREE.Vector3();
@@ -199,23 +202,34 @@ export class Navigator {
 
   // ---------------------------------------------------------- table-top model
 
+  /**
+   * The model view: the chosen boat alone, with no sea (main.js leaves the other boats out). On the desktop
+   * it is an outside view that can go under her; in a headset she is a model on a table.
+   */
   setMini(on) {
     if (on === this.mini) return;
     this._land();
-    const { world, renderer } = this.app;
     this.mini = on;
+    this.app.env.ocean.visible = !on;
+    if (on) { this.posture.reset(); this.mode = this.inXR ? 'walk' : 'orbit'; }
+    else this.orbit.el = THREE.MathUtils.clamp(this.orbit.el, ...TILT);
+    this._table(on && this.inXR);
+    if (!this.inXR) { this.rig.position.set(0, 0, 0); this.rig.rotation.set(0, 0, 0); this._applyOrbit(); }
+    this.onChange();
+  }
+
+  /** Stand the boats on a table as a model in front of a visitor in a headset, or put them back on the water at full size. */
+  _table(on) {
+    const { world, renderer } = this.app;
     if (on) {
-      this.mode = 'walk';
-      // park the visitor on the water astern and float the model in front of them
+      // park the visitor astern and float the model in front of them
       this.rig.position.set(0, 0.02, 30);
       this.rig.rotation.y = 0;
-      this.look.yaw = 0; this.look.pitch = -0.6;
       this.rig.updateMatrixWorld(true);
       const L = this.app.boat.spec.loa, k = MINI_LENGTH / L;
       world.scale.setScalar(k);
-      // model centre (boat s = 7.8) one metre ahead at table height
+      // model centre one metre ahead at table height
       world.position.set(0, 0.95, 30 - 1.05 + (L / 2) * k);
-      if (!this.inXR) this._applyWalk();
     } else {
       world.scale.setScalar(1);
       world.position.set(0, 0, 0);
@@ -223,7 +237,6 @@ export class Navigator {
     world.updateMatrixWorld(true);
     renderer.shadowMap.needsUpdate = true;
     this.app.env.setFocus(on ? world.position : null);
-    this.onChange();
   }
 
   // ------------------------------------------------------------------ desktop
@@ -241,7 +254,7 @@ export class Navigator {
     const o = this.orbit, c = this.camera;
     c.position.set(
       o.target.x + o.dist * Math.sin(o.az) * Math.cos(o.el),
-      Math.max(0.4, o.target.y + o.dist * Math.sin(o.el)),
+      this.mini ? o.target.y + o.dist * Math.sin(o.el) : Math.max(0.4, o.target.y + o.dist * Math.sin(o.el)),   // kept out of the sea, when there is one
       o.target.z + o.dist * Math.cos(o.az) * Math.cos(o.el),
     );
     c.lookAt(o.target);
@@ -277,7 +290,7 @@ export class Navigator {
       drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
       if (this.mode === 'orbit') {
         this.orbit.az -= dx * 0.006;
-        this.orbit.el = THREE.MathUtils.clamp(this.orbit.el + dy * 0.005, -0.05, 1.45);
+        this.orbit.el = THREE.MathUtils.clamp(this.orbit.el + dy * 0.005, ...(this.mini ? TILT_MODEL : TILT));
         this._applyOrbit();
       } else {
         this.look.yaw += dx * 0.0035;
@@ -310,9 +323,9 @@ export class Navigator {
     addEventListener('keydown', (e) => {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
       this.keys.add(e.code);
-      if (e.code === 'KeyQ') this.turn(-30);
-      if (e.code === 'KeyE') this.turn(30);
       if (this.mode === 'walk' && !this.mini) {
+        if (e.code === 'KeyQ') this.turn(-30);
+        if (e.code === 'KeyE') this.turn(30);
         if (e.code === 'KeyX') this.posture.mode === 'sit' ? this.posture.stand() : this.posture.sit();
         if (e.code === 'KeyZ') this.posture.mode === 'lie' ? this.posture.stand() : this.posture.lie();
       }
@@ -375,7 +388,7 @@ export class Navigator {
       const start = this.mode === 'walk' && !this.mini ? this.rig.position.clone() : null;
       const yaw = this.look.yaw;
       this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
-      if (this.mini) { /* keep the model on its table */ }
+      if (this.mini) { this.mode = 'walk'; this._table(true); }   // the model, on its table
       else if (start) { this.rig.position.copy(start); this.rig.rotation.set(0, yaw, 0); }
       else { this.rig.rotation.set(0, 0, 0); this.goToXRStart(); }
       this.onChange();
@@ -387,7 +400,7 @@ export class Navigator {
       this.marker.visible = false;
       for (const b of this.beams) b.visible = false;
       if (this.app.panel) { this.app.panel.group.visible = false; this.app.panel.setOpen(false); }
-      if (this.mini) this.setMini(false);
+      if (this.mini) { this.setMini(false); this.setMode('orbit'); return; }
       // carry the headset position back to the desktop walk view
       this.mode = 'walk';
       this.look.pitch = 0;

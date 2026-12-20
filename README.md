@@ -72,7 +72,8 @@ their bows facing out; or in a *Marina*, stern to on both sides of a floating do
 is about 6 m of water between two catamarans (in the circle, at the sterns). Choosing a
 boat takes you over to her; from outside you can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
-chosen boat alone. The Quest browser draws only the boats on either side of the
+chosen boat alone and out of the water: there is no sea, so on the desktop the view
+turns right under her to show the bottom, the keels and the rudders. The Quest browser draws only the boats on either side of the
 chosen one, to keep the frame rate up.
 
 Each boat's notes say what is published,
@@ -669,11 +670,11 @@ A game for learning and comparing, not a tool for planning a real passage.
 | | Apple Vision Pro | Meta Quest | Desktop |
 |---|---|---|---|
 | Move | Look at a floor or deck and pinch. Hold the pinch to see the landing ring, release to go. | Point a controller (or hand) and pull the trigger / pinch. Left stick glides. | Click a floor, or W A S D |
-| Turn | Turn your body; *Turn* buttons in the menu | Right stick snap-turns | Drag, or Q / E |
+| Turn | Turn your body; *Turn* buttons in the menu | Right stick snap-turns | Drag, or Q / E when walking |
 | Places | Pinch the floating **Menu** pill low in front of you, or turn your left hand palm up and look at it | The **Menu** pill, X or Y on the left controller, or palm up with hand tracking | Buttons in the panel |
 | Go sailing | *Sail ›* at the top of the menu: the simulator opens with the same boat | Same | *Sail this boat* |
 | Boats | *Boats* in the menu | Same | The boat picker, or click another boat from *Outside* |
-| Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside* or *Model* |
+| Overview | *Model* in the menu: a table-top model; pinch a deck on it to go there | Same | *Outside*, or *Model* for the boat alone with no sea: drag to turn her over, scroll to zoom |
 | Your height | *Settings* in the menu | Same | The gear button in the panel |
 | Sit, lie down | Stand over a seat or berth, then *Sit* or *Lie down* in the menu | Same | Look at a seat or berth and press X (sit) or Z (lie down), or the buttons in the panel |
 | Boat options | The toggles at the top of the menu's places page | Same | *Options* in the panel; in the simulator, *Options* on the *Boat* page |

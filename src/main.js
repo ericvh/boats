@@ -110,7 +110,7 @@ function showLayouts() {
     b.onclick = () => changeSettings({ layout: id }); return b;
   }));
   if (fleet.layout === settings.layout) return;
-  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (app.nav?.mini) env.setFocus(world.position); fleet.fill(); app.panel?.redraw();
+  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill(); app.panel?.redraw();
 }
 
 /** In season, Christmas lights and fireworks, as buttons of their own; what they show is loaded when first asked for. */
@@ -231,7 +231,7 @@ function refresh() {
   $('p-sit').classList.toggle('on', P.mode === 'sit'); $('p-lie').classList.toggle('on', P.mode === 'lie'); $('p-stand').classList.toggle('on', P.mode === 'stand');
   $('p-clear').hidden = !P.figure; $('posture-text').textContent = walking ? P.text : '';
   $('hint').textContent = n.mini
-    ? 'Table-top model. Click any deck or cabin floor to stand there.'
+    ? 'The boat alone, out of the water. Drag to turn her over, scroll to zoom. Click a deck or cabin floor to stand there.'
     : n.mode === 'orbit'
       ? 'Drag to orbit, scroll to zoom. Click a deck to stand on it, or another boat to switch to it.'
       : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there · look at a seat or berth and press X to sit, Z to lie down.';
