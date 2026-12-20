@@ -352,8 +352,9 @@ the link is put in the water beside you, in the boat the link names until they c
   The host changes the weather, the time and the place as usual and everyone else's follow, gusts
   and wind shifts included. Anyone else who tries is told whose they are. When the host leaves,
   the next longest there takes over.
-- **What you see of the others.** Her hull paint, name and sail number, her sails as they are
-  trimmed, reefed, torn or gone over the side with the mast, her navigation lights and her wake.
+- **What you see of the others.** Her hull paint, name and sail number, her options as her sailor
+  has them (which keel, a windscreen or none), her sails as they are trimmed, reefed, torn or gone
+  over the side with the mast, her navigation lights and her wake.
   A name floats over her masthead, the Together page lists how far off each boat is and on what
   bearing, and the chart plotters show them as blue arrows. *Go alongside* starts you again just
   to leeward of one. Boats are shut up, with nothing below and blank screens. A logo of your own
@@ -374,8 +375,8 @@ is, so each of the others is sat on the sea she is drawn in, not the one she is 
 
 **The relay.** The boats find each other through a relay, which passes on what each says to the
 rest of its room and nothing more. It keeps nothing. While a room is open it sees, and the
-others in the room are sent, your name, your boat, her paint and where she is. Anyone with the
-link can join, so send it only to those you mean to sail with.
+others in the room are sent, your name, your boat, her options and paint, and where she is. Anyone
+with the link can join, so send it only to those you mean to sail with.
 
 - From `serve.py` there is nothing to set up: it is the relay too, for browsers on the same
   computer or the same Wi-Fi (headsets with `--https`).

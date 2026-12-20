@@ -10,7 +10,7 @@ import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { mountBackup } from '../backup-ui.js';
 import { settings, changeSettings, onSettings } from '../settings.js';
-import { applyOptions } from '../options.js';
+import { applyOptions, optionsChosen } from '../options.js';
 import { XR_FEATURES, carryOn } from '../xrui.js';
 import { Look } from './look.js';
 import { Feedback, mountDeveloper } from '../feedback.js';
@@ -267,8 +267,8 @@ const ran = new Map();      // how each other boat is doing in it
 app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app, net);
 app.meet.mark = (id) => { const R = app.race, r = ran.get(id), m = R.course?.legs[R.next]; return shared && R.started && !R.over && m && r?.n === shared.n && R.n === shared.n && r.next === R.next ? (R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: m === 1 } : null; };
 const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
-/** Who this is, for the others: a name, the boat and her paint (but not a logo of your own, which stays in this browser). */
-const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, look: app.look ? { ...app.look.s, mine: undefined } : null }; };
+/** Who this is, for the others: a name, the boat, her options (which keel) and her paint (but not a logo of your own, which stays in this browser). */
+const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }

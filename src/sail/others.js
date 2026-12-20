@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SHUT, LARGE } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
 import { applyOptions } from '../options.js';
-import { SAILING } from './specs.js';
+import { SAILING, fitted } from './specs.js';
 import { Boat } from './boat.js';
 import { shapeOf } from './aero.js';
 import { Rig } from './rig.js';
@@ -28,7 +28,11 @@ function write(s, text) {
   g.font = '600 46px -apple-system, "Segoe UI", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = 9; g.strokeStyle = 'rgba(8,14,20,.8)'; g.strokeText(text, 256, 50, 490); g.fillStyle = '#fff'; g.fillText(text, 256, 50, 490); tex.needsUpdate = true;
 }
-const lookKey = (me) => JSON.stringify(me.look || null);
+const lookKey = (me) => JSON.stringify(me.look || null), optsKey = (me) => JSON.stringify(me.opts || null);
+/** Her options as her sailor has them (which keel), if the boat drawn is the one she sails: a stand-in comes as from the yard. */
+const optsOf = (me, id) => (id === me.boat && me.opts) || {};
+/** Those of her options that change how boat `id` sails, and so what is built for her (specs.js, `variants`). */
+const sailsAs = (id, opts) => Object.keys(SAILING[id]?.variants || {}).map((k) => opts[k]).join();
 
 export class Others {
   constructor(app, net, small) { Object.assign(this, { app, net, small, list: new Map(), f: new Float32Array(POSE), building: false, _w: {} }); }
@@ -41,11 +45,11 @@ export class Others {
   }
 
   async _build(p) {
-    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), o = { ready: false, asked: me.boat, id, looks: lookKey(me), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
+    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), opts = optsOf(me, id), o = { ready: false, asked: me.boat, id, looks: lookKey(me), opts: optsKey(me), sails: sailsAs(id, opts), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
     try {
       await new Promise((r) => setTimeout(r, 30));
-      const mats = { ...app.materials, antifoul: app.materials.antifoul.clone() }, spec = SAILING[id], model = (await entry.load()).build(mats);
-      model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model);
+      const mats = { ...app.materials, antifoul: app.materials.antifoul.clone() }, spec = fitted(id, opts), model = (await entry.load()).build(mats);
+      model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model, opts);
       const gear = new Rig(model, spec, mats), skip = new Set(); gear.group.traverse((m) => skip.add(m)); for (const q of Object.values(model.parts)) q.group.traverse((m) => skip.add(m));
       model.group.traverse((m) => { if (m.isMesh) m.frustumCulled = m.frustumCulled && !m.material.transparent; });
       const nav = new NavLights(model, spec, skip), F = model.furnishings; model.group.add(nav.group); if (F?.meshes.length) F.show(F.shut ? SHUT : LARGE);
@@ -71,11 +75,12 @@ export class Others {
    */
   update(dt, ox, oz, world, wake) {
     const { net, app, f } = this;
-    for (const [id, o] of this.list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked) this._drop(id); }
+    for (const [id, o] of this.list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked || o.sails !== sailsAs(o.id, optsOf(p.me, o.id))) this._drop(id); }      // gone, in another boat, or the same one with another keel: she is built again
     for (const p of net.peers.values()) {
       if (!p.me) continue; const o = this.list.get(p.id);
       if (!o) { if (!this.building) this._build(p); continue; }
       if (!o.ready) continue;
+      if (o.opts !== optsKey(p.me)) { o.opts = optsKey(p.me); applyOptions(o.model, optsOf(p.me, o.id)); }
       if (o.looks !== lookKey(p.me)) { o.looks = lookKey(p.me); o.look.s = this._look(p.me); o.look.apply(); }
       const here = net.sample(p, f) && poseWorld(f) === world; o.group.visible = o.label.visible = !!here; if (!here) { o.seen = null; continue; }
       const b = wearPose(o.boat, f, dt), at = b.origin(), far = Math.hypot(b.p[0] - ox, b.p[2] - oz), lift = app.wx.water(b.p[0], b.p[2], this._w).h - poseEta(f);      // her own sea's height out, this one's in

@@ -46,8 +46,8 @@ beat([A, B, C], 6);
 ok('three in a room', [A, B, C].every((n) => n.state === 'on' && n.peers.size === 2) && A.id === 1 && B.id === 2 && C.id === 3);
 ok('the first in is host', A.isHost && B.guest && C.guest && B.host === 1);
 ok('one clock', [A, B, C].every((n) => Math.abs(n.now() - time) < 3), [A, B, C].map((n) => (n.now() - time).toFixed(1)).join(' ') + ' ms out');
-A.say({ k: 'me', name: 'Ann\u0007 with a very long name indeed', boat: 'mono26', mono: true, lwl: 7.5, look: { hull: '#112233' } }); A.say({ k: 'world', x: 1 }); beat([A, B, C], 0.3);
-ok('who she is, cleaned', B.peers.get(1).me?.name === 'Ann with a very long' && B.peers.get(1).me.boat === 'mono26' && heard.length === 1 && heard[0][0] === 1 && heard[0][1].k === 'world');
+A.say({ k: 'me', name: 'Ann\u0007 with a very long name indeed', boat: 'mono26', mono: true, lwl: 7.5, opts: { keel: 'fin', sprayhood: true, mast: 7, 'no good': 'x', hood: 'a b', deep: { a: 1 } }, look: { hull: '#112233' } }); A.say({ k: 'world', x: 1 }); beat([A, B, C], 0.3);
+ok('who she is, cleaned', B.peers.get(1).me?.name === 'Ann with a very long' && B.peers.get(1).me.boat === 'mono26' && JSON.stringify(B.peers.get(1).me.opts) === '{"keel":"fin","sprayhood":true}' && heard.length === 1 && heard[0][0] === 1 && heard[0][1].k === 'world');
 
 // ---- poses: a boat sailed in one browser, drawn in another
 const id = 'mono26', a = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 20, gust: 0.4, sea: 'bay' }), ghost = new Boat(id, SAILING[id]), tag = worldTag(worldKey(null)); wx.bed = () => -40;
