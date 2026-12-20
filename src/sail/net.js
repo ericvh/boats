@@ -8,7 +8,9 @@
 /** The published relay: 'wss://boats-relay.<account>.workers.dev'. Empty: only a working copy (serve.py) can sail together. */
 export const RELAY = '';
 export const MOST = 10;                       // boats in a room
-const EVERY = 0.1, LATE = 0.15, COAST = 0.5;  // seconds: between poses; how far behind the others are drawn; how long one runs on with no news
+export const LATE = 0.15;                     // seconds behind that the others are drawn, so there is a pose either side to draw between
+const JUMP = 40;                              // metres between two poses that no boat sails
+const EVERY = 0.1, COAST = 0.5;               // seconds: between poses; how long a boat runs on with no news
 export const AWAY = 3;                        // seconds without a pose before a boat is shown as away
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';      // none that are mistaken for another
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -30,16 +32,18 @@ export const POSE = 54;
 const BYTES = 8 + 4 * POSE, P = 1, Q = 4, V = 8, ETA = 11, MAST = 51, FLAGS = 52, LIGHTS = 53;
 const STEPS = new Set([0, 36, MAST, FLAGS, LIGHTS]);      // numbers that change at once, not by degrees
 export const LAMPS = [null, 'deck', 'tricolour', 'anchor'];
+/** How a boat stands under the racing rules (rules.js), as her own browser sees it: bits of her pose's flags, which poseState reads back. */
+export const STATE = { capsized: 4, fast: 8, port: 16, tacking: 32, turning: 64, back: 128, astern: 256, racing: 512 };
 
-/** world: which chart she is on (world.js). eta: how high the water stands under her, on the sender's sea. lights: one of LAMPS. */
-export function packPose(b, t, { world = 0, eta = 0, lights = null } = {}) {
+/** world: which chart she is on (world.js). eta: how high the water stands under her, on the sender's sea. lights: one of LAMPS. state: bits of STATE from `port` on. */
+export function packPose(b, t, { world = 0, eta = 0, lights = null, state = 0 } = {}) {
   const c = b.c, m = b.sails.main, j = b.sails.jib, o = b.out, D = b.damage, M = D.mast, buf = new ArrayBuffer(BYTES), d = new DataView(buf);
-  const f = [world, ...b.p, ...b.q, ...b.v, eta,
+  const f = [world, ...b.p, ...b.q, ...b.toWorld(...b.v), eta,      // her speed over the ground, not through her own axes: others run her on with it
     b.boom, b.jib, b.tryAng, b.tryUp, b.hoisted, b.unfurled, b.reefNow, b.rudder, b.wheel, b.pole, b.poleSide, b.boards[0], b.boards[1],
     m.side, m.luff, m.stall, m.aws ?? NaN, j.side, j.luff, j.stall, j.aws ?? NaN, o.aws || 0, o.awa || 0, o.bsp || 0,
     c.headsail, c.car, c.lead, c.poleUp, c.mainSheet, c.jibSheet, c.vang, c.outhaul, c.backstay, c.cunningham, c.throttle[0], c.throttle[1],
     D.main.torn, D.trysail.torn, D.heads[c.headsail]?.torn || 0, M ? (M.side < 0 ? -1 : 1) * (1 + clamp(M.cut, 0, 1)) : 0,
-    (M?.sail ? 1 : 0) + (c.trysail ? 2 : 0) + (b.capsized ? 4 : 0), Math.max(0, LAMPS.indexOf(lights))];
+    (M?.sail ? 1 : 0) + (c.trysail ? 2 : 0) + (b.capsized ? 4 : 0) + (b.aground || b.tackle?.held ? 8 : 0) + (state & 0xfff0), Math.max(0, LAMPS.indexOf(lights))];
   d.setFloat64(0, t); for (let i = 0; i < POSE; i++) d.setFloat32(8 + 4 * i, f[i]);
   return buf;
 }
@@ -63,15 +67,16 @@ export function blendPose(a, b, k, out) {
 /** Put a pose on a boat that is only drawn (a Boat nobody steps): everything rig.js reads. dt: seconds since the last, for a fallen mast. */
 export function wearPose(b, f, dt = 0) {
   const c = b.c, m = b.sails.main, j = b.sails.jib, D = b.damage, n = (v) => (Number.isFinite(v) ? v : undefined);
-  b.p[0] = f[P]; b.p[1] = f[P + 1]; b.p[2] = f[P + 2]; b.q[0] = f[Q]; b.q[1] = f[Q + 1]; b.q[2] = f[Q + 2]; b.q[3] = f[Q + 3]; b.v[0] = f[V]; b.v[1] = f[V + 1]; b.v[2] = f[V + 2]; b._rot();
+  b.p[0] = f[P]; b.p[1] = f[P + 1]; b.p[2] = f[P + 2]; b.q[0] = f[Q]; b.q[1] = f[Q + 1]; b.q[2] = f[Q + 2]; b.q[3] = f[Q + 3]; b._rot(); [b.v[0], b.v[1], b.v[2]] = b.toBody(f[V], f[V + 1], f[V + 2]);
   [b.boom, b.jib, b.tryAng, b.tryUp, b.hoisted, b.unfurled, b.reefNow, b.rudder, b.wheel, b.pole, b.poleSide, b.boards[0], b.boards[1]] = f.subarray(12, 25);
   m.side = f[25]; m.luff = f[26]; m.stall = f[27]; m.aws = n(f[28]); j.side = f[29]; j.luff = f[30]; j.stall = f[31]; j.aws = n(f[32]); b.out.aws = f[33]; b.out.awa = f[34]; b.out.bsp = f[35];
   c.headsail = clamp(Math.round(f[36]), -1, b.spec.headsails.length - 1); [c.car, c.lead, c.poleUp, c.mainSheet, c.jibSheet, c.vang, c.outhaul, c.backstay, c.cunningham, c.throttle[0], c.throttle[1]] = f.subarray(37, 48);
   D.main.torn = f[48]; D.trysail.torn = f[49]; D.heads.forEach((h, i) => { h.torn = i === c.headsail ? f[50] : 0; });
-  const flags = f[FLAGS] | 0, down = f[MAST]; c.trysail = !!(flags & 2); b.capsized = !!(flags & 4);
+  const flags = f[FLAGS] | 0, down = f[MAST]; c.trysail = !!(flags & 2); b.capsized = !!(flags & 4); b.fast = !!(flags & 8);      // fast: aground, anchored or on a mooring
   if (!down) D.mast = null; else { D.mast ||= { side: Math.sign(down), t: 0, cutting: false, cut: 0, gone: 0, sail: !!(flags & 1) }; D.mast.cut = Math.abs(down) - 1; D.mast.t += dt; if (D.mast.cut >= 1) D.mast.gone += dt; }
   return b;
 }
+export const poseState = (f) => f[FLAGS] | 0, poseAt = (f) => f.subarray(P, P + 3), poseTurn = (f) => f.subarray(Q, Q + 4), poseSpeed = (f) => f.subarray(V, V + 3);
 export const poseWorld = (f) => f[0], poseEta = (f) => f[ETA], poseLights = (f) => LAMPS[f[LIGHTS] | 0] || null;
 
 // ----------------------------------------------------------------------- net
@@ -144,14 +149,17 @@ export class Net {
     const L = p.poses, n = L.length; if (!n) return null;
     const now = this.now(), at = now - LATE * 1000; let i = n - 1; while (i > 0 && L[i].t > at) i--;
     const a = L[i], b = L[i + 1]; p.age = (now - L[n - 1].t) / 1000;
+    if (b && a.t <= at && Math.hypot(b.f[P] - a.f[P], b.f[P + 2] - a.f[P + 2]) > JUMP) { out.set(b.f); return out; }      // she has started again somewhere else: she did not sail there
     if (b && a.t <= at) return blendPose(a.f, b.f, (at - a.t) / (b.t - a.t), out);
     out.set(a.f); const run = clamp((at - a.t) / 1000, 0, COAST); for (let k = 0; k < 3; k++) out[P + k] += a.f[V + k] * run * (k === 1 ? 0 : 1);
     return out;
   }
 }
 
-/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, look }. The look is checked where it is used (look.js). */
+/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, hull, look }. The look is checked where it is used (look.js). */
 function cleanMe(m) {
   const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, n) : '');
-  return { name: text(m.name, 20), boat: /^[\w-]{1,40}$/.test(m.boat) ? m.boat : '', mono: !!m.mono, lwl: Number.isFinite(m.lwl) ? clamp(m.lwl, 2, 60) : 12, look: m.look && typeof m.look === 'object' ? m.look : null };
+  const num = (v, lo, hi, or) => (Number.isFinite(v) ? clamp(v, lo, hi) : or), lwl = num(m.lwl, 2, 60, 12), mono = !!m.mono, h = m.hull && typeof m.hull === 'object' ? m.hull : {};
+  const hull = { c: mono ? 0 : num(h.c, 0, 15, lwl * 0.22), b: num(h.b, 0.1, 10, mono ? lwl * 0.15 : lwl * 0.05), lcg: num(h.lcg, 0, lwl, lwl * 0.45), kg: num(h.kg, -5, 10, 0), mass: num(h.mass, 50, 2e6, 4000) };      // hull: half the gap between a catamaran's hulls, half a hull's beam, where she is measured from, her weight
+  return { name: text(m.name, 20), boat: /^[\w-]{1,40}$/.test(m.boat) ? m.boat : '', mono, lwl, hull, look: m.look && typeof m.look === 'object' ? m.look : null };
 }

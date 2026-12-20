@@ -342,6 +342,105 @@ does not carry the weather, sky or sails: at a real place, whoever opens it gets
 the live weather there. A boat you imported from git opens only for someone who
 has imported it too; anyone else is told so and gets the Cruising cat 51.
 
+### Sail together
+
+The **Together** page puts up to ten boats in the same water, each sailed by its own person in
+their own browser. *Sail together* opens a room and copies an invitation link. Whoever opens
+the link is put in the water beside you, in the boat the link names until they choose another.
+
+- **One wind, sky, clock and chart.** They are the host's: whoever has been in the room longest.
+  The host changes the weather, the time and the place as usual and everyone else's follow, gusts
+  and wind shifts included. Anyone else who tries is told whose they are. When the host leaves,
+  the next longest there takes over.
+- **What you see of the others.** Her hull paint, name and sail number, her sails as they are
+  trimmed, reefed, torn or gone over the side with the mast, her navigation lights and her wake.
+  A name floats over her masthead, the Together page lists how far off each boat is and on what
+  bearing, and the chart plotters show them as blue arrows. *Go alongside* starts you again just
+  to leeward of one. Boats are shut up, with nothing below and blank screens. A logo of your own
+  is not sent, and a boat you imported from git is shown to others as the most like it of the
+  site's boats unless they have imported it too.
+- **Hulls touch.** Boats do not pass through each other. Each is pushed off the other and takes
+  the knock, shared out by their weights, and you hear it. Hulls that close at more than about
+  three knots are damaged, and both take water for a couple of minutes. The crew tell you who
+  touched whom and who was in the wrong (see *Racing each other*).
+- **One race.** A race the host begins is everyone's: see *Racing each other*.
+- **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
+  sees them. There is no voice.
+
+Each browser sails its own boat and tells the rest how she lies ten times a second; the others
+draw her about 0.15 s late, between two reports, so she moves smoothly. The waves are not sent.
+Every browser raises its own sea from the shared wind, sheltered by the land where its own boat
+is, so each of the others is sat on the sea she is drawn in, not the one she is sailing in.
+
+**The relay.** The boats find each other through a relay, which passes on what each says to the
+rest of its room and nothing more. It keeps nothing. While a room is open it sees, and the
+others in the room are sent, your name, your boat, her paint and where she is. Anyone with the
+link can join, so send it only to those you mean to sail with.
+
+- From `serve.py` there is nothing to set up: it is the relay too, for browsers on the same
+  computer or the same Wi-Fi (headsets with `--https`).
+- The published site needs `relay/worker.js` running on Cloudflare, whose free plan is enough for
+  about five hours a day of a full room. With a Cloudflare account, `npx wrangler deploy` in `relay/`
+  prints an address; put it in `RELAY` in `src/sail/net.js` as `wss://…` and publish. Until then the
+  Together page says there is no relay. A copy of the site at another address must be named in
+  `ORIGINS` (`relay/wrangler.toml`) to be let in.
+
+### Racing each other
+
+Sailing together, the host is the race committee. *Race* on the host's Race page lays one course
+for every boat in the room and begins the start. The others are told, see the same signal boat,
+line and marks, and hear the same signals at the same moment, because the sequence runs on the
+clock the room shares. Only the host can skip a signal, postpone, abandon or take the race away.
+Anyone else can leave the race and join it again. Someone who comes late may still start.
+
+- **The line** is long enough for the fleet: seven lengths of the longest boat, or one and a half
+  times all their waterlines end to end, whichever is longer.
+- **Judging.** Each boat is judged in her own browser, as when racing alone: her start, the marks,
+  her finish, the engine.
+- **The fleet.** The Race page lists the boats in order: those who have finished, then whoever is
+  furthest round, then those yet to start, then those who are out. Boats of one kind are placed by
+  their times. A mixed fleet is placed by how near each came to what her own polars allow, so a
+  26-foot monohull can beat a 50-foot catamaran that finished ahead of her.
+- **When boats touch**, whoever was in the wrong owes **two turns**, each with a tack and a gybe
+  and both the same way round (rule 44), and cannot finish until they are done. If the touch did
+  **damage** she is **disqualified** instead. A mark touched in the same incident costs nothing
+  more (44.1(a)); touching a mark alone is still one turn (31). Before the preparatory signal
+  nobody is racing and only damage counts against a boat.
+- **Who was in the wrong** follows Part 2 of the Racing Rules of Sailing 2025-2028 as US Sailing
+  publishes them:
+  - a boat on port tack keeps clear of one on starboard (10);
+  - on the same tack, the windward boat keeps clear if they overlap (11), the boat clear astern
+    if they do not (12);
+  - a boat that is tacking keeps clear from head to wind until she is close-hauled (13);
+  - a boat that has just gained right of way by her own doing must leave the other room to keep
+    clear (15), and so must a right-of-way boat that changes course (16.1);
+  - at a mark both are rounding, the boat that was inside and overlapped when the first of them
+    came within three lengths of it, or clear ahead, is owed room (18), except between boats on
+    opposite tacks at the windward mark;
+  - a boat going back to start, taking her penalty or making sternway keeps clear (21);
+  - a boat that is capsized, anchored or aground is to be avoided (22);
+  - a boat that is not racing must not get in the way of one that is (23.1).
+
+One browser of the two makes the call and tells the room, so both boats hear the same thing. It
+judges from how the two lay over the last few seconds, as a protest committee would from the
+facts, so the rules that turn on what was reasonable are rules of thumb here. "Room to keep
+clear" is three seconds after gaining right of way, and a course change of ten degrees in two
+seconds is one there was no answering. Left out: rule 14 against a right-of-way boat that could
+have avoided the touch, proper course (17), obstructions (19, 20) and tacking inside the zone
+(18.3 only takes away the tacker's own claim to room). A boat whose sailor has gone away, her
+browser in the background, stands still, and whoever runs into her is in the wrong. Not sailing
+a race, the same rules say who was in the wrong, and nothing follows from it.
+
+`tests/run.sh meet.check.js` checks each of those rules on boats set up to break it, that two
+hulls on a collision course stop each other and both browsers hear one call, the penalty turns,
+that a fleet given the host's race has the same marks and hears the same signals, and the
+placings.
+
+`tests/run.sh net.check.js` joins three sailors whose clocks disagree through a relay kept in
+memory and checks who is host, that they agree on the time, that a boat is drawn within a few
+centimetres of where she was, and that `relay/worker.js` passes on what it should.
+`python3 tests/relay_check.py` does the same to the relay in `serve.py` over real connections.
+
 ### Real places and live weather
 
 Type a town, a latitude and longitude, or paste a Google Maps link into *Sail at*
@@ -649,6 +748,7 @@ the crew tell you what each signal means, on the page and on the instruments in 
   from the right side; each mark rounded the right way (a taut string along your track);
   a one-turn penalty, one tack and one gybe, for touching a mark or the signal boat; and
   disqualification for more than ten seconds of engine after the preparatory signal.
+  Sailing together you race the other boats: see *Racing each other*.
 - **Result**: your time from the starting signal, each leg, and how that compares with the best the
   boat's polars allow. That figure counts no tacks, waves, current or wind shifts, so 100% is out of reach.
 
@@ -953,7 +1053,7 @@ Dimensions and sources are recorded at the top of
 
 ```
 index.html              page shell and desktop panel
-serve.py                static server (http for desktop, https for headsets)
+serve.py                static server (http for desktop, https for headsets), and the relay for sailing together
 src/main.js             renderer, scene, choosing a boat, VR button
 src/fleet.js            the boats together: loading, which ones are drawn, moving between them
 src/berths.js           how they lie: line-up, circle or marina, and the marina's docks, gangplanks and lines
@@ -983,6 +1083,10 @@ src/boats/registry.js   the list of boats
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
+src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
+src/sail/others.js      the other boats, drawn
+src/sail/world.js       one wind, sky, clock and chart for everyone in a room: the host's
+relay/worker.js         the relay for the published site, on Cloudflare (serve.py is the relay for a working copy)
 src/sail/coral.js       where coral heads stand, for the keel and the picture alike
 src/sail/surf.js        what shoaling water does to the waves, likewise
   specs.js                each boat's sailing data, with where it came from
@@ -994,6 +1098,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   drag.js                 the drogue and the sea anchor
   tackle.js               how all that gear looks
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
+  bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
@@ -1009,6 +1114,9 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
 tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
 tests/hazards.check.js  how each boat takes each hazard
+tests/net.check.js      sailing together, without a browser
+tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
+tests/relay_check.py    the relay in serve.py, over real connections
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums
