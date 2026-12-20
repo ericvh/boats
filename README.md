@@ -509,6 +509,11 @@ lifting windward hull and a capsize all come out of the sums.
 - **Hulls**: buoyancy from sections of each hull cut by the actual wave surface;
   wave drag of the catamarans from Michell's thin-ship integral on the model's
   own hull lines, including the interference between the hulls; ITTC-57 friction.
+  The water a hull carries along with her, several times her own weight when she
+  heaves, is the sea's: it rises, falls and tilts with the waves and takes her with
+  it, so she follows a short steep sea and is not thrown clear of it. A sea also
+  pushes her by its slope, each wave by its own direction; what the ones she meets
+  head on cost her is counted as drag.
 - **Keels, daggerboards, rudders**: lifting foils that stall. The catamarans have a rudder under
   each hull. The Monohull 54 B and the Monohull 60 have twin rudders, splayed out on the quarters:
   heeled, the leeward one stands upright and stays under while the windward one lifts clear, so they

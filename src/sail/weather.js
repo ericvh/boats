@@ -50,7 +50,7 @@ const LEFT = { sheltered: 0.12, bay: 0.4, open: 1.2 };      // an older sea outl
 export const MIXES = {            // older seas: height against the wind's sea, length against height, degrees round from the wind
   regular: { spread: 1, old: [] },
   crossing: { spread: 1, old: [[0.8, 40, 75]] },
-  confused: { spread: 1.7, old: [[0.75, 20, 70], [0.65, 17, -115]] },
+  confused: { spread: 1.7, old: [[0.75, 28, 70], [0.65, 24, -115]] },      // about as steep as a young wind sea. Shorter (20 and 17 times their height) no sea left over from another wind is, and it slewed a keelboat round faster than her rudder could answer
 };
 export const FETCH = { sheltered: 4e3, bay: 25e3, open: 250e3 };
 
@@ -145,21 +145,24 @@ export class Weather {
     return out;
   }
 
-  /** Surface height, its rate of change and slope (sx, sz: felt by a hull, so eased for the short waves that die out above its keel), and the velocity of the water near the surface in the waves (the current not included). */
-  water(x, z, out) {
-    const x0 = x, z0 = z; x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0;
+  /** Surface height, its rate of change and slope (sx, sz: felt by a hull, so eased for the short waves that die out above its keel), and the velocity of the water near the surface in the waves (the current not included).
+   *  Given the way a boat heads (bx, bz, a unit vector), also px, pz: the slope of the seas that push her, each wave counted
+   *  less the more she meets it head on, since what a head sea costs her is counted as drag (boat.js); and qx, qz: the slope of all the waves, before anything else that moves the water. */
+  water(x, z, out, bx, bz) {
+    const x0 = x, z0 = z, push = bx != null; x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0, px = 0, pz = 0;
     for (const c of this.waves) {
       if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
       h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co; const e = s * c.felt; sx -= c.kx * e; sz -= c.kz * e;
+      if (push) { const g = (0.35 + (c.kx * bx + c.kz * bz) / c.k) / 0.7; if (g > 0) { const f = g < 1 ? e * g : e; px -= c.kx * f; pz -= c.kz * f; } }
     }
     const d = this.shore && this.hs > 0.1 ? this.shore(x0, z0) : 99;
     if (d < FEEL * this.hs) { // as the sea's shader does it
       const s = surf(d, this.hs, this._s), [rx, rz] = this.runTo, white = s.white * onshore(d, this.shore(x0 + rx * AHEAD, z0 + rz * AHEAD)), sharp = (white * 0.6) / this.hs, up = Math.max(0, h), k = s.gain * (1 + 2 * sharp * up);
       const part = clamp(h / (0.4 * this.hs), -1, 1), roll = white * part * (part > 0 ? 0.7 : 0.35) * Math.sqrt(G * Math.max(0, d));      // the white water of a breaker runs in nearly as fast as it does, and sucks back out before the next
-      h = s.gain * (h + sharp * up * up); hd *= k; sx *= k; sz *= k; u = u * s.gain + rx * roll; w = w * s.gain + rz * roll;
+      h = s.gain * (h + sharp * up * up); hd *= k; sx *= k; sz *= k; px *= k; pz *= k; u = u * s.gain + rx * roll; w = w * s.gain + rz * roll;
     }
-    out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz; this.odd?.water(x0, z0, out);
+    out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz; out.px = push ? px : undefined; out.pz = pz; out.qx = sx; out.qz = sz; this.odd?.water(x0, z0, out);
     return out;
   }
 }

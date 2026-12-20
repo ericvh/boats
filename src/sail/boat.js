@@ -123,7 +123,7 @@ export class Boat {
     this.unfurled = 1; this.hoisted = 1; this.tryUp = 0; this.tryAng = 0; this.reefNow = 1; this.boards = [1, 1];   // where the boards are now
     this.pole = 30; this.poleSide = 0;                           // where the pole is: degrees from dead ahead, and its side (-1 port .. 1 starboard; in between while it is gybed)
     this.capsized = false; this.aground = false; this.touch = { t: 0, since: 99, hit: null }; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
-    this.vent = [0, 0]; this.dipped = [1, 1]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each, and how much of each blade's span is in the water; out of control: see _control
+    this.vent = [0, 0]; this._hd = null; this.dipped = [1, 1]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each, and how much of each blade's span is in the water; out of control: see _control
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0, flow: { a: null, sep: 0 } }, jib: { side: -1, luff: 0, stall: 0, cl: 0, flow: { a: null, sep: 0 } } };
     this.flow = { keel: [{ a: null, sep: 0 }, { a: null, sep: 0 }], rudder: [{ a: null, sep: 0 }, { a: null, sep: 0 }] };      // what the air and the water have settled to, on each sail and foil: flowLag in aero.js
     this._rot(); this.out = {}; this.wet.reset(); this.tackle.reset(); this.drag.reset(); this.damage.reset(); this._mass();
@@ -171,12 +171,15 @@ export class Boat {
 
     // ---------------------------------------------------------------- hulls
     const side = {}; for (const sd of H.sides) side[sd] = { vol: 0, n: 0, u: 0, w: 0, wy: 0 };
-    let ua = 0, wa = 0;
-    const slope = wx.waveFrom == null ? 0 : TUNE.slope * clamp((0.35 - Math.cos((this.heading - wx.waveFrom) * DEG)) / 0.7, 0, 1);      // what a head sea costs her is already in `chop`
+    let ua = 0, wa = 0, ha = 0, hz = 0, hx = 0, sz = 0, szz = 0, sxx = 0;      // ha: how fast the water under her is rising. hz, hx: how much faster towards her stern, and to starboard
+    // What a head sea costs her is already in `chop`, so a sea pushes her by its slope only as far as she is not meeting it.
+    // Each wave is judged by its own direction (weather.js): in crossing seas one may be dead ahead while the main sea is abeam.
+    // Anything else that tilts the water (hazards.js) goes by the main sea, as does a sea that cannot tell its waves apart.
+    const slope = wx.waveFrom == null ? 0 : TUNE.slope * clamp((0.35 - Math.cos((this.heading - wx.waveFrom) * DEG)) / 0.7, 0, 1), bow = Math.hypot(R[2], R[8]) || 1, bx = -R[2] / bow, bz = -R[8] / bow;
     for (const q of H.stations) {
       const z = this.lcg - q.s, o = this.toWorld(q.x, -kg, z);
-      const wt = wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w), g = side[q.side];
-      g.n++; g.u += wt.u; g.w += wt.w; ua += wt.u; wa += wt.w;
+      const wt = wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w, bx, bz), g = side[q.side];
+      g.n++; g.u += wt.u; g.w += wt.w; ua += wt.u; wa += wt.w; ha += wt.hd; hz += z * wt.hd; hx += q.x * wt.hd; sz += z; szz += z * z; sxx += q.x * q.x;
       const d0 = this.p[1] + o[1] - wt.h;                        // height of the section's origin above the water
       // clip the section at the water surface: height(x, y) = d0 + ux (x - q.x) + uy y
       let area = 0, cx = 0, cy = 0, lo = 1e9; const P = q.poly, n = P.length;
@@ -195,7 +198,8 @@ export class Boat {
       cx /= 3 * area; cy /= 3 * area;
       const V = A * q.ds, B = RHO * G * V; g.vol += V;
       // pressure pushes square to the water's surface, not straight up: she runs down the face of a sea, and one that takes her quarter slews her
-      const push = slope && (wt.sx || wt.sz) ? this.toBody(-wt.sx * slope, 0, -wt.sz * slope) : FLAT;
+      const own = wx.waveFrom != null && wt.px != null, tx = own ? wt.px * TUNE.slope + (wt.sx - wt.qx) * slope : wt.sx * slope, tz = own ? wt.pz * TUNE.slope + (wt.sz - wt.qz) * slope : wt.sz * slope;
+      const push = tx || tz ? this.toBody(-tx, 0, -tz) : FLAT;
       this._apply(F, T, B * (ux + push[0]), B * (uy + push[1]), B * (uz + push[2]), cx, cy - kg, z);
       // waves made by heaving, pitching and rolling
       const vy = v[1] + w[2] * q.x - w[0] * z, rel = vy - wt.hd, wet = Math.min(1, -lo / q.T);
@@ -206,7 +210,7 @@ export class Boat {
       this._apply(F, T, -0.5 * RHO * 0.65 * depth * q.ds * Math.abs(vx) * vx, 0, 0, q.x, -depth * 0.45 - kg, z);
     }
     this._apply(F, T, this.keelBuoy * ux, this.keelBuoy * uy, this.keelBuoy * uz, 0, -0.7 * S.keel.draft - kg, this.lcg - S.keel.s);
-    const nst = H.stations.length; ua /= nst; wa /= nst;
+    const nst = H.stations.length; ua /= nst; wa /= nst; ha /= nst; hz = (hz - sz * ha) / Math.max(1e-6, szz - (sz * sz) / nst); hx = sxx > 1e-6 ? hx / sxx : 0;
     const wb = this.toBody(ua * 0.8, 0, wa * 0.8), U = -(v[2] - wb[2]), lat = v[0] - wb[0];
 
     // drag of each hull, with the weight it is carrying
@@ -310,8 +314,22 @@ export class Boat {
     // ---------------------------------------------------------------- motion
     const m = this.mass, M = this.M.map((x) => x + this.wet.kg);
     T[0] -= w[0] * this.I[0] * 0.12; T[1] -= w[1] * this.I[1] * 0.08; T[2] -= w[2] * this.I[2] * (S.mono ? 0.3 : 0.12);
-    const gx = m * (w[1] * v[2] - w[2] * v[1]), gy = m * (w[2] * v[0] - w[0] * v[2]), gz = m * (w[0] * v[1] - w[1] * v[0]);
-    v[0] += ((F[0] - gx) / M[0]) * dt; v[1] += ((F[1] - gy) / M[1]) * dt; v[2] += ((F[2] - gz) / M[2]) * dt;
+    // The water she carries with her (M is more than m, several times over in heave) is water under a level
+    // surface: it is carried up and down, athwart and fore and aft of her heading, not of her deck. Taken along
+    // her deck, a sea lifting her bow-up would shove her astern, and heeled, sideways. And it is the sea's water:
+    // as a wave lifts it, it lifts her. Left out, she is four times too heavy to follow a short sea and leaps off it.
+    // The same in pitch, and in roll for two hulls: a wave's face turns the water she carries, and her with it.
+    const was = this._hd || (this._hd = [ha, hz, hx]), lift = (M[1] - m - this.wet.kg) * clamp((ha - was[0]) / dt, -6, 6);
+    T[0] -= this._added.a33zz * clamp((hz - was[1]) / dt, -3, 3); T[2] += this._added.a33xx * clamp((hx - was[2]) / dt, -3, 3);
+    was[0] = ha; was[1] = hz; was[2] = hx;
+    const gx = w[1] * v[2] - w[2] * v[1], gy = w[2] * v[0] - w[0] * v[2], gz = w[0] * v[1] - w[1] * v[0], lvl = Math.hypot(R[2], R[8]);
+    if (lvl > 0.3) {
+      const ex = R[8] / lvl, ez = -R[2] / lvl, yaw = R[3] * w[0] + R[4] * w[1] + R[5] * w[2];        // level axes: athwart (ex, 0, ez), up, aft (-ez, 0, ex)
+      const fw = this.toWorld(F[0], F[1], F[2]), vw = this.toWorld(v[0], v[1], v[2]), va = ex * vw[0] + ez * vw[2], vf = ex * vw[2] - ez * vw[0];
+      const aa = (ex * fw[0] + ez * fw[2]) / M[0] + (1 - m / M[0]) * yaw * vf, af = (ex * fw[2] - ez * fw[0]) / M[2] - (1 - m / M[2]) * yaw * va;
+      const a = this.toBody(ex * aa - ez * af, (fw[1] + lift) / M[1], ez * aa + ex * af);
+      v[0] += (a[0] - gx) * dt; v[1] += (a[1] - gy) * dt; v[2] += (a[2] - gz) * dt;
+    } else { v[0] += ((F[0] - m * gx) / M[0]) * dt; v[1] += ((F[1] - m * gy) / M[1]) * dt; v[2] += ((F[2] - m * gz) / M[2]) * dt; }      // stood on end, there is no heading to take them from
     for (let i = 0; i < 3; i++) w[i] += (T[i] / this.I[i]) * dt;
     v[0] = clamp(v[0], -12, 12); v[1] = clamp(v[1], -12, 12); v[2] = clamp(v[2], -30, 30); for (let i = 0; i < 3; i++) w[i] = clamp(w[i], -5, 5);      // far beyond sailing. Thrown about faster, as hazards.js can, a light boat's drag would overshoot within a step and grow without end
     const d = this.toWorld(v[0], v[1], v[2]); for (let i = 0; i < 3; i++) this.p[i] += d[i] * dt; this.p[0] += flow[0] * dt; this.p[2] += flow[1] * dt;
