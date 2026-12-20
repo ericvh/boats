@@ -266,13 +266,16 @@ export function buildHulls(K, M) {
   // ---- bridgedeck: underside, forward face, aft face
   const us = [0.8, 4, 8.8, 9.25, 12.2];
   K.band(us.map((s) => [-wingU(s), Y.under, s]), us.map((s) => [wingU(s), Y.under, s]), M.gel, { face: [0, -1, 0] });
-  for (const sd of [-1, 1]) for (let i = 0; i < FRONT.length - 1; i++) {   // raked front, from the structure up to the overhanging deck
-    const [[t0, s0], [t1, s1]] = [FRONT[i], FRONT[i + 1]], a = LIP[i], b = LIP[i + 1];
-    const y0 = i < 2 ? Y.wing : 1.5;
-    K.quad([[sd * t0, y0, s0], [sd * t1, y0, s1], [sd * b[0], sheer(b[1]) - 0.1, b[1]], [sd * a[0], sheer(a[1]) - 0.1, a[1]]], M.gel2);
+  // raked front, up to the overhanging deck. Between the hulls it starts at the underside, so the tunnel mouth is open
+  // (photos 4, 9 and 10), and from there its foot climbs the side of each hull.
+  const lipS = pl(LIP), [uF, yF] = inboard(12.32, 1);
+  const foot = [[0, Y.under, 12.2], [0.43, Y.under, 12.2], [wingU(12.2), Y.under, 12.2], [C + uF, yF, 12.32], ...FRONT.slice(2).map(([t, s]) => [t, 1.5, s])];
+  const head = foot.map(([t]) => [t, lipS(t)]);
+  for (const sd of [-1, 1]) for (let i = 0; i < foot.length - 1; i++) {
+    const [p, q] = [foot[i], foot[i + 1]], a = head[i], b = head[i + 1];
+    K.quad([[sd * p[0], p[1], p[2]], [sd * q[0], q[1], q[2]], [sd * b[0], sheer(b[1]) - 0.1, b[1]], [sd * a[0], sheer(a[1]) - 0.1, a[1]]], M.gel2);
     K.quad([[sd * a[0], sheer(a[1]) - 0.1, a[1]], [sd * b[0], sheer(b[1]) - 0.1, b[1]], [sd * b[0], sheer(b[1]), b[1]], [sd * a[0], sheer(a[1]), a[1]]], M.gel2);
   }
-  for (const sd of [-1, 1]) { const [t, s] = FRONT[2], [, e] = LIP[2], tip = [sd * t, sheer(e) - 0.1, e]; K.quad([[sd * t, Y.wing, s], [sd * t, 1.5, s], tip, tip], M.gel2); }   // closes the step between the two kinds of panel
   K.sheet(0.8, [[-2.15, 0.3], [-1.1, Y.wing], [-1.1, Y.under], [1.1, Y.under], [1.1, Y.wing], [2.15, 0.3], [2.15, Y.sole - 0.02], [-2.15, Y.sole - 0.02]], M.gel2);
 
   // ---- foredeck forward of the footwell
