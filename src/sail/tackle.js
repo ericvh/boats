@@ -1,4 +1,4 @@
-// What you see of moor.js: the chain or line from the bow, a catamaran's bridle, the anchor on its way up or down,
+// What you see of moor.js and drag.js: the chain or line from the bow, a catamaran's bridle, the anchor on its way up or down,
 // the mooring balls, and the black ball hoisted by day. Under water nothing is drawn: the sea hides it.
 
 import * as THREE from 'three';
@@ -33,9 +33,31 @@ function anchor(mat) {
   add(new THREE.TorusGeometry(0.24, 0.014, 6, 20, Math.PI)).position.set(0, -0.86, 0.06); return g;
 }
 
+/** What you see of drag.js: the bridle and the line until it goes under, the first few cones of a drogue, and the float that marks a sea anchor. */
+export class DragView {
+  constructor(app) {
+    this.app = app; this.group = new THREE.Group(); this.group.name = 'drag'; app.scene.add(this.group); this._w = { h: 0, hd: 0, u: 0, w: 0 };
+    const nylon = new THREE.MeshStandardMaterial({ color: 0xf0ede2, roughness: 0.85 }), cloth = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide }), orange = new THREE.MeshStandardMaterial({ color: 0xf26a1b, roughness: 0.5 });
+    this.legs = [new Cord(nylon), new Cord(nylon)]; this.rope = new Cord(nylon); this.trip = new Cord(nylon);
+    this.cones = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.075, 0.16, 12, 1, true), cloth); m.castShadow = true; return m; });
+    this.float = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 14), orange); this.float.castShadow = true; this.group.add(this.float, ...this.cones, ...[...this.legs, this.rope, this.trip].map((c) => c.mesh));
+  }
+  update() {
+    const { app } = this, b = app.boat, D = b.drag; this.group.visible = !D.stowed; if (D.stowed) return;
+    const wx = app.wx, ox = b.p[0], oz = b.p[2], rel = (p) => [p[0] - ox, p[1], p[2] - oz], sea = (x, z) => wx.water(ox + x, oz + z, this._w).h, r = b.spec.displacement > 10000 ? 0.011 : b.spec.displacement > 4000 ? 0.008 : 0.006;
+    const ends = D.at[D.kind].map((q) => rel(D.point(...q))), m = rel(D.mid()), to = [D.p[0] - ox, D.p[1] - oz], dx = to[0] - m[0], dz = to[1] - m[2], far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far;
+    // the legs of the bridle meet a few metres off, and from there one line runs into the water: far off when it is taut, close by when it hangs
+    const wide = ends.length > 1 ? Math.hypot(ends[0][0] - ends[1][0], ends[0][2] - ends[1][2]) : 0, arm = Math.min(1.15 * wide, far * 0.5), run = Math.min(far * 0.95, arm + 4 + 26 * D.taut), ex = m[0] + ux * run, ez = m[2] + uz * run, under = [ex, sea(ex, ez) - 0.35, ez];
+    const join = [m[0] + ux * arm, Math.max(m[1] + (under[1] - m[1]) * (arm / run), sea(m[0] + ux * arm, m[2] + uz * arm) - 0.3), m[2] + uz * arm], sag = 0.5 * (1 - D.taut);
+    this.legs.forEach((l, i) => { if (wide) l.span(ends[i], join, sag * 0.4, r); else l.mesh.visible = false; }); this.rope.span(wide ? join : ends[0], under, sag, r);
+    const drogue = D.kind === 'drogue'; this.cones.forEach((c, i) => { c.visible = drogue && D.hauling; if (!c.visible) return; const f = ((i + (D.out / 0.5) % 1) / 5) * 0.95, p = (wide ? join : ends[0]).map((v, k) => v + (under[k] - v) * f); c.position.set(...p); c.quaternion.setFromUnitVectors(UP, _a.set(p[0] - under[0], p[1] - under[1], p[2] - under[2]).normalize()); });      // coming aboard
+    this.float.visible = this.trip.mesh.visible = !drogue; if (!drogue) { const x = to[0] + ux * 3, z = to[1] + uz * 3, h = sea(x, z); this.float.position.set(x, h + 0.12, z); this.trip.span([x, h, z], [to[0], sea(...to) - 0.6, to[1]], 0, r * 0.6); }
+  }
+}
+
 export class TackleView {
   constructor(app, small) {
-    this.app = app; this.group = new THREE.Group(); this.group.name = 'ground-tackle'; app.scene.add(this.group);
+    this.app = app; this.group = new THREE.Group(); this.group.name = 'ground-tackle'; app.scene.add(this.group); this.drag = new DragView(app);
     const zinc = (this.zinc = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.55, roughness: 0.5, side: THREE.DoubleSide })), nylon = new THREE.MeshStandardMaterial({ color: 0xe8e6dc, roughness: 0.85 });
     const link = new THREE.TorusGeometry(0.5, 0.21, 5, small ? 8 : 12); link.scale(0.95, 1.3, 1);                         // one link, about a unit wide
     this.links = new THREE.InstancedMesh(link, zinc, LINKS); this.links.frustumCulled = false; this.links.castShadow = true; this.links.count = 0;
@@ -65,7 +87,7 @@ export class TackleView {
   }
 
   update() {
-    const { app } = this, b = app.boat, k = b.tackle, wx = app.wx, ox = b.p[0], oz = b.p[2], rel = (p) => [p[0] - ox, p[1], p[2] - oz], sea = (x, z) => wx.water(x, z, this._w).h, S = b.spec, M = app.model.parts.anchor, small = S.displacement < 4000;
+    this.drag.update(); const { app } = this, b = app.boat, k = b.tackle, wx = app.wx, ox = b.p[0], oz = b.p[2], rel = (p) => [p[0] - ox, p[1], p[2] - oz], sea = (x, z) => wx.water(x, z, this._w).h, S = b.spec, M = app.model.parts.anchor, small = S.displacement < 4000;
     for (const m of [this.core, this.rope, this.loop, this.halyard, ...this.legs]) m.mesh.visible = false; this.links.count = 0; this.anchor.visible = false;
     if (M) M.group.visible = k.stowed;
     if (this.moorings) for (const q of this.moorings.list) { const far = Math.hypot(q.at[0] - ox, q.at[1] - oz); q.mesh.visible = far < 2500; if (!q.mesh.visible) continue; const tug = q.boat ? k.end.taut : 0, w = wx.water(q.at[0], q.at[1], this._w); q.mesh.position.set(q.at[0], w.h + app.tide.level + 0.1 - 0.12 * tug, q.at[1]); q.mesh.rotation.set(w.u * 0.15, 0, -w.w * 0.15); }

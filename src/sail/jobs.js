@@ -25,9 +25,9 @@ class Job {
   twist(err) { const b = this.b, c = b.c; if (b.spec.engine.n < 2) return; const k = clamp(err / 45, -1, 1) * clamp(1.5 - Math.abs(b.out.bsp || 0) / 5, 0, 1) * 0.45, t = this.mean || 0; c.throttle[0] = clamp(t + k, -0.8, 0.9); c.throttle[1] = clamp(t - k, -0.8, 0.9); }
   idle() { this.mean = 0; this.b.c.throttle[0] = this.b.c.throttle[1] = 0; }
   stow() { const { crew, b } = this; crew.autoSail = false; crew.want = -1; b.c.mainUp = 0; b.c.reef = 0; }
-  get bare() { return this.b.hoisted < 0.15 && this.b.unfurled < 0.1; }
+  get bare() { return this.b.aftUp < 0.15 && this.b.unfurled < 0.1; }
   /** The job is over: the wheel amidships and nobody at it. */
-  end(said, level = 0) { const b = this.b; this.idle(); if (b.tackle.held) { b.c.helm = 'hand'; b.wheel = 0; } this.done = true; this.crew.job = null; this.crew.said = [said, level]; this.crew.saidT = 12; }
+  end(said, level = 0) { const b = this.b; this.idle(); if (b.tackle.held || b.drag.held) { b.c.helm = 'hand'; b.wheel = 0; } this.done = true; this.crew.job = null; this.crew.said = [said, level]; this.crew.saidT = 12; }
 }
 
 /** Sails down, head to wind, let go, fall back on the chain, then dig the anchor in with the engines. */
@@ -89,4 +89,36 @@ export class PickUp extends Job {
 /** Near enough to a ball, and slow enough over the ground, to catch its line with a boathook at the bow. */
 export function canHook(b, ball) {
   if (!b.tackle.stowed) return false; const p = b.tackle.bow, s = b.out.sog ?? 9; return Math.hypot(ball.at[0] - p[0], ball.at[1] - p[2]) < 2.6 + 0.12 * b.spec.lwl && s < 2.2;
+}
+
+/** Put out a drogue, running before the wind, or a sea anchor, stopped head to wind. Bare poles for both. */
+export class Stream extends Job {
+  constructor(crew, wx, kind) { super(crew, wx); this.kind = kind; if (kind === 'drogue') { const b = this.b; b.c.helm = 'wind'; b.c.target = (b.out.twa < 0 ? -1 : 1) * 165; } }
+  update(dt) {
+    const { b, wx } = this, D = b.drag, c = b.c; this.t += dt; this.stow();
+    if (this.kind === 'drogue') {
+      if (this.step === 0) { this.text = 'Sails down, running off to stream the drogue'; if ((Math.abs(b.out.twa) > 135 && this.bare) || this.t > 90) { const no = D.stream('drogue'); if (no) return this.end(no, 1); this.next(); } } else {
+        if (D.stowed) return this.end('The drogue is aboard.'); this.text = `Streaming the drogue, ${Math.round(D.out)} of ${Math.round(D.want)} m of line out`; if (D.set || (D.out >= D.want - 0.1 && this.t > 120)) this.end(`The drogue has taken hold: ${b.out.bsp.toFixed(1)} kn.`);
+      }
+      return;
+    }
+    c.helm = 'heading'; c.target = liesTo(b, wx); const off = Math.abs(wrap(c.target - b.heading));
+    if (this.step === 0) {
+      this.text = 'Sails down, rounding up to set the sea anchor'; if (this.motor) { this.drive(off > 25 ? 1.4 : this.way > 0.6 ? 0 : 0.2, 1); if (off > 8) this.twist(wrap(c.target - b.heading)); }
+      if ((this.t > 5 && off < 30 && this.way < 0.6 && this.bare) || (this.t > 60 && this.bare)) { const no = D.stream('chute'); if (no) return this.end(no, 1); this.idle(); this.next(); }
+    } else {
+      if (D.stowed) return this.end('The sea anchor is aboard.'); this.text = `Falling back on the sea anchor, ${Math.round(D.out)} of ${Math.round(D.want)} m of line out`; this.drive(D.taut > 0.2 ? 0 : -1.1, 0.4, -0.7);
+      if (D.set || this.t > 240) this.end('The sea anchor has filled, and holds her head to the seas.');
+    }
+  }
+}
+
+/** Get it in again: the drogue on the winches, the sea anchor by its trip line, motoring gently up to it. */
+export class Recover extends Job {
+  constructor(crew, wx) { super(crew, wx); const b = this.b; this.kind = 'recover'; this.bow = b.drag.held; b.drag.recover(); if (!this.bow) { b.c.helm = 'wind'; b.c.target = (b.out.twa < 0 ? -1 : 1) * 165; } }
+  update(dt) {
+    const { b, wx } = this, D = b.drag; this.t += dt; if (D.stowed) return this.end(`The ${this.bow ? 'sea anchor' : 'drogue'} is aboard.`); D.recover();
+    this.text = D.stalled ? 'It is pulling too hard to winch in. Waiting for a lull' : `Getting the ${this.bow ? 'sea anchor' : 'drogue'} in, ${Math.round(D.out)} m to come`;
+    if (this.bow) { b.c.helm = 'heading'; b.c.target = liesTo(b, wx); this.drive(0.5, 0.6); }
+  }
 }

@@ -5,7 +5,7 @@ import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
-import { SAILING, LIKE } from './specs.js';
+import { SAILING, LIKE, fitOut } from './specs.js';
 import { POLARS } from './polars.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { mountBackup } from '../backup-ui.js';
@@ -331,7 +331,7 @@ function tell(text, seconds = 6, level = 0) { say(text, seconds); if (app.crew) 
 function refresh() { if (!app.player) return; for (const b of $('views').children) b.classList.toggle('on', b.dataset.mode === app.player.mode); }
 /** An imported boat sails on its own SAILING spec, and its own polars if it brought them; if not, those of the most like it of the site's boats. */
 for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
-  SAILING[b.id] = b.sailing;
+  SAILING[b.id] = fitOut({ ...b.sailing });
   if (b.polars?.speed && b.polars?.sail) POLARS[b.id] = b.polars;
   else LIKE[b.id] = Object.keys(POLARS).filter((id) => !!SAILING[id]?.mono === !!b.sailing.mono).sort((x, y) => Math.abs(SAILING[x].lwl - b.sailing.lwl) - Math.abs(SAILING[y].lwl - b.sailing.lwl))[0];
 }

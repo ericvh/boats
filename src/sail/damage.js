@@ -8,7 +8,7 @@
 const KN = 0.514444, G = 9.81, RHO = 1025;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 /** Apparent wind, knots, that each kind of sail will stand for as long as you like. */
-export const STAND = { main: 41, jib: 54, genoa: 42, code0: 31, gennaker: 29, spinnaker: 27, symmetric: 29 };
+export const STAND = { storm: 85, trysail: 80, main: 41, jib: 54, genoa: 42, code0: 31, gennaker: 29, spinnaker: 27, symmetric: 29 };
 const MEND = 60, CUT = 20, RIG = 30;       // seconds to mend a sail, to cut the wreckage away, to set up a jury rig
 
 const whole = () => ({ wear: 0, torn: 0, patched: false, mend: 0 });
@@ -18,12 +18,12 @@ export class Damage {
 
   /** Good as new. */
   reset() {
-    this._mending = null; this.main = whole(); this.heads = this.b.spec.headsails.map(whole); this.rig = 0; this.events = []; this.count = 0; this.fell = 0;
+    this._mending = null; this.main = whole(); this.trysail = whole(); this.heads = this.b.spec.headsails.map(whole); this.rig = 0; this.events = []; this.count = 0; this.fell = 0;
     this.mast = null;                      // once it is down: { side, t, cutting, cut 0..1, gone (seconds since), sail: the main was up }
     this.jury = 0; this.juryUp = false; this.juryT = 0; this.boom = 0; this.warned = {}; this.bang = 0; this.leak = 0;
   }
   say(text, level = 1) { this.events.push({ is: 'say', text, level }); }
-  get any() { return !!this.mast || this.main.torn > 0 || this.heads.some((h) => h.torn > 0); }
+  get any() { return !!this.mast || this.main.torn > 0 || this.trysail.torn > 0 || this.heads.some((h) => h.torn > 0); }
   /** Rope and wire in the water beside her: the propellers must not turn. */
   get fouled() { return !!this.mast && this.mast.cut < 1; }
   /** Where the mast breaks, metres above the waterline: near the lowest spreaders. */
@@ -34,21 +34,23 @@ export class Damage {
   get headsail() { const b = this.b, i = b.c.headsail; return !this.mast && i >= 0 && b.unfurled > 0.1 ? i : -1; }
   _mainShare() { const b = this.b, k = b.reefNow; return b.hoisted * (0.25 * k + 0.75 * k * k); }
 
-  /** Tear a sail: 'main' or the number of a headsail. */
+  sailOf(which) { return which === 'main' || which === 'trysail' ? this[which] : this.heads[which]; }
+  nameOf(which) { return which === 'main' ? 'mainsail' : which === 'trysail' ? 'trysail' : this.b.spec.headsails[which].name.toLowerCase(); }
+  /** Tear a sail: 'main', 'trysail' or the number of a headsail. */
   tear(which, how = 0.4) {
-    const k = which === 'main' ? this.main : this.heads[which]; if (!this.on || !k || this.mast) return; const first = !k.torn; k.torn = clamp(k.torn + how, 0, 1); k.mend = 0; k.wear = 0; if (!first) return;
-    this.count++; this.events.push({ is: 'tear', which }); this.say(`The ${which === 'main' ? 'mainsail' : this.b.spec.headsails[which].name.toLowerCase()} has torn!`, 2);
+    const k = this.sailOf(which); if (!this.on || !k || this.mast) return; const first = !k.torn; k.torn = clamp(k.torn + how, 0, 1); k.mend = 0; k.wear = 0; if (!first) return;
+    this.count++; this.events.push({ is: 'tear', which }); this.say(`The ${this.nameOf(which)} has torn!`, 2);
   }
   /** A blow to the rig, as a share of what it can take. */
   blow(x) { if (!this.on || this.mast) return; this.rig += x; if (this.rig >= 1) this.dismast(); else if (x > 0.15) this.events.push({ is: 'creak' }); }
   dismast() {
-    if (!this.on || this.mast) return; const b = this.b, c = b.c; this.mast = { side: -Math.sign(b.out.awa || 1), t: 0, cutting: false, cut: 0, gone: 0, sail: b.hoisted > 0.15 }; this.fell++;
+    if (!this.on || this.mast) return; const b = this.b, c = b.c; this.mast = { side: -Math.sign(b.out.awa || 1), t: 0, cutting: false, cut: 0, gone: 0, sail: b.hoisted > 0.15 }; this.fell++; b.tryUp = 0; c.trysail = false;
     c.mainUp = 0; b.hoisted = 0; b.unfurled = 0; c.headsail = -1; c.furl = 0; c.throttle = [0, 0]; this.events.push({ is: 'mast' }); this.say('The mast has come down! Cut it away before it holes her.', 2); b._mass();
   }
   /** Something has come her way: a cannonball (big), or a bullet. True if it went through the rig, and so missed the hull. */
   shot(big) {
-    if (!this.on || this.mast) return false; const up = []; if (this.b.hoisted > 0.2) up.push('main'); if (this.headsail >= 0) up.push(this.headsail);
-    if (!big) { if (up.length) { const k = up[Math.floor(this.rnd() * up.length)]; (k === 'main' ? this.main : this.heads[k]).wear += 0.05; } return up.length > 0; }
+    if (!this.on || this.mast) return false; const up = []; if (this.b.hoisted > 0.2) up.push('main'); else if (this.b.tryUp > 0.2) up.push('trysail'); if (this.headsail >= 0) up.push(this.headsail);
+    if (!big) { if (up.length) { const k = up[Math.floor(this.rnd() * up.length)]; this.sailOf(k).wear += 0.05; } return up.length > 0; }
     const x = this.rnd(); if (x > 0.4) return false; if (x < 0.11) { this.say('That hit the rigging!', 2); this.blow(0.45); return true; } if (!up.length) return false; this.tear(up[Math.floor(this.rnd() * up.length)], 0.4); return true;
   }
 
@@ -69,14 +71,14 @@ export class Damage {
     if (!this.on) return; const b = this.b, c = b.c, S = b.spec, m = b.sails.main, j = b.sails.jib;
     if (this.mast) return this._wreck(dt);
     const i = this.headsail, mV = b.hoisted > 0.15 ? (m.aws || 0) / KN : 0, share = this._mainShare(), lim = this.limit('main', share, this.main);
-    this._wear(dt, this.main, mV, lim, m.luff, 'main');
+    this._wear(dt, this.main, mV, lim, m.luff, 'main'); if (S.trysail) this._wear(dt, this.trysail, b.tryUp > 0.15 ? (m.aws || 0) / KN : 0, this.limit('trysail', 1, this.trysail), m.luff, 'trysail');
     this.heads.forEach((k, n) => { const on = n === i; this._wear(dt, k, on ? (j.aws || 0) / KN : 0, this.limit(S.headsails[n].kind, b.unfurled, k), j.luff, n); });
 
     // the boom coming across with the sheet well out: with a crew on the sheet it is hauled in first, and lands softly
     if (mV && Math.sign(b.boom) !== Math.sign(this.boom) && this.boom && Math.abs(m.awa) > 110) { const hit = (mV / (0.6 * lim)) ** 2 * clamp(c.mainSheet / 60, 0, 1) * (c.autoTrim ? 0.25 : 1); if (hit > 0.15) { this.main.wear += 0.5 * hit; this.events.push({ is: 'slam', size: hit }); if (hit > 0.3) this.say('A crash gybe! Haul the main in before you gybe.', 1); this.blow(0.45 * hit); } }
     if (b.boom) this.boom = b.boom;
     // laid flat with sail up, or turned right over. A boat that stays over has worse to think about
-    const sail = b.hoisted > 0.15 || i >= 0; if (S.mono && !S.unballasted) { if (b.R[4] < -0.35) this.blow(1); else if (b.R[4] < 0.26 && sail) this.rig += dt * 0.1; }
+    const sail = b.aftUp > 0.15 || i >= 0; if (S.mono && !S.unballasted) { if (b.R[4] < -0.35) this.blow(1); else if (b.R[4] < 0.26 && sail) this.rig += dt * 0.1; }
     const V = b.out.aws || 0; if (V > 75) this.rig += dt * 0.05 * (V / 75) ** 2 * (sail ? 1 : 0.25);
     if (this.rig >= 1) return this.dismast();
     if (this.rig > 0.5 && !this.warned.rig) { this.warned.rig = true; this.say('The rigging is badly strained. Another blow like that and the mast will go.', 2); }
@@ -86,14 +88,14 @@ export class Damage {
   _wear(dt, k, V, lim, luff, which) {
     if (k.torn) {
       if (V > 4) { k.torn = Math.min(1, k.torn + dt * 0.03 * Math.min(2, V / 18)); k.mend = 0; }                                     // left up, it goes to ribbons
-      else if (!this._mending || this._mending === k) { this._mending = k; if ((k.mend += dt / MEND) >= 1) { Object.assign(k, whole(), { patched: true }); this._mending = null; this.say(`The ${which === 'main' ? 'mainsail' : this.b.spec.headsails[which].name.toLowerCase()} is patched, and good to use again.`, 0); } }
+      else if (!this._mending || this._mending === k) { this._mending = k; if ((k.mend += dt / MEND) >= 1) { Object.assign(k, whole(), { patched: true }); this._mending = null; this.say(`The ${this.nameOf(which)} is patched, and good to use again.`, 0); } }
       return;
     }
     const q = (V / lim) ** 2, x = Math.max(0, q - 1), over = x / 14 + (x * x) / 4 + (luff > 0.45 && q > 0.5 ? 0.04 * q : 0); k.wear = Math.max(0, k.wear + dt * (over || -1 / 90)); if (k.wear > 1) this.tear(which);
   }
 
   _wreck(dt) {
-    const M = this.mast, b = this.b, c = b.c; M.t += dt; c.mainUp = 0; c.headsail = -1; c.furl = 0; b.hoisted = b.unfurled = 0;
+    const M = this.mast, b = this.b, c = b.c; M.t += dt; c.mainUp = 0; c.headsail = -1; c.furl = 0; b.hoisted = b.unfurled = b.tryUp = 0;
     if (M.cut < 1) {
       if (M.cutting && (M.cut += dt / CUT) >= 1) { M.cut = 1; this.events.push({ is: 'gone' }); this.say(b.spec.engine.kw > 0 ? 'The wreckage is clear. You can start the engines, or set up a jury rig.' : 'The wreckage is clear. Set up a jury rig to sail home.', 0); }
       if (c.throttle.some((t) => t)) { c.throttle = [0, 0]; this.say('Not yet! There are lines in the water that would foul the propeller. Cut it away first.', 2); }

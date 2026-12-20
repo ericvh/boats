@@ -72,5 +72,8 @@ export const SHEETING = {
   },
 };
 
+/** The edge of the coachroof or deck that the storm jib's sheet bears on when it is pulled in hard (see `over` above). */
+for (const [id, t, y] of [['cruisingcat51', 2.84, 2.45], ['cruisingcat51fly', 2.84, 2.45], ['cruisingcat48', 2.1, 3.26], ['cruisingcat50', 2.28, 3.06], ['cruisingcat54', 2.28, 3.06], ['perfcat46', 2.69, 2.07], ['mono25', 1.09, 1.18]]) SHEETING[id] = { ...SHEETING[id], storm: { over: { t, y } } };
+
 /** The sheeting of a boat: from this file, from the boat's own spec (imported boats: spec.sheeting), or none. */
 export const sheetingOf = (id, spec, like = {}) => spec.sheeting || SHEETING[id] || SHEETING[like[id]] || {};

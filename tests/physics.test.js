@@ -6,6 +6,7 @@ import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
 import { Tide } from '../src/sail/tide.js';
 import { Crew } from '../src/sail/crew.js';
+import { POLARS } from '../src/sail/polars.js';
 import { SeaLife, KINDS, whereabouts } from '../src/sail/life.js';
 import { Hazards, HAZARDS, RINGS } from '../src/sail/hazards.js';
 import { Race, signals } from '../src/sail/race.js';
@@ -129,7 +130,27 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   check('and pulled too far aft the luff curls', aft.sails.jib.luff > good.sails.jib.luff + 0.1, `luff ${good.sails.jib.luff.toFixed(2)} to ${aft.sails.jib.luff.toFixed(2)}`);
   for (const id of ['mono25', 'cruisingcat48']) { const [b, wx] = ride(id), from = b.poleSide; b.c.target = -150; let passed = false; sail(b, wx, 60, () => { if (Math.abs(b.poleSide) < 0.1) passed = true; }); check(`${id} gybes her spinnaker on to the other side`, from === 1 && b.poleSide === -1 && passed && Math.abs(b.out.twa + 150) < 6 && !b.wild, `${b.out.twa.toFixed(0)} deg`); }
   check('only the two sprit boats go without', Object.keys(SAILING).filter((k) => !SAILING[k].headsails.some((h) => h.pole)).join() === 'mono26,dinghy15');
-  const K = SAILING.mono25.headsails.at(-1), T = (h) => checkSailing({ ...TEMPLATE, headsails: [TEMPLATE.headsails[0], h] }); check('an imported boat may bring one, if its pole is described', T(K) === null && T({ ...K, pole: undefined }) !== null); }
+  const K = SAILING.mono25.headsails.find((h) => h.pole), T = (h) => checkSailing({ ...TEMPLATE, headsails: [TEMPLATE.headsails[0], h] }); check('an imported boat may bring one, if its pole is described', T(K) === null && T({ ...K, pole: undefined }) !== null); }
+
+// heavy weather: storm sails, a drogue and a sea anchor
+{ const tri = (a, b, c) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2, flat = (h) => tri(h.tack, h.head, h.clew), all = Object.keys(SAILING).filter((k) => !SAILING[k].unballasted), J = (S) => S.headsails.at(-1);
+  check('every boat but the dinghy has storm sails, once each', all.every((k) => SAILING[k].trysail && SAILING[k].headsails.filter((h) => h.kind === 'storm').length === 1 && J(SAILING[k]).kind === 'storm') && !SAILING.dinghy15.trysail && !SAILING.dinghy15.headsails.some((h) => h.kind === 'storm'));
+  check('storm jibs are within the racing rules, and cut to their area', all.every((k) => { const S = SAILING[k], h = J(S), I = S.headsails[0].head[0] - S.hull.deck; return h.area <= 0.05 * I * I + 0.06 && Math.hypot(h.head[0] - h.tack[0], h.head[1] - h.tack[1]) <= 0.65 * I && Math.abs(flat(h) - h.area) < 0.1; }));
+  check('and so are the trysails', all.every((k) => { const S = SAILING[k], M = S.main, Y = S.trysail; return Y.area <= 0.175 * (M.head[0] - M.neck[0]) * (M.neck[1] - M.clew[1]) + 0.06 && Math.abs(flat(Y) - Y.area) < 0.1 && Y.head[0] < M.head[0]; }), all.filter((k) => Math.abs(flat(SAILING[k].trysail) - SAILING[k].trysail.area) >= 0.1).join(' '));
+  check('no polar sends the crew for the storm jib', Object.entries(POLARS).every(([k, P]) => P.sail.flat().every((i) => SAILING[k].headsails[i].kind !== 'storm')));
+  const gale = (id, tws, twa = 110) => { const wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }), b = new Boat(id, SAILING[id]), crew = new Crew(b); b.reset({ heading: 360 - twa, speed: 3 }); b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.prepare(tws); crew.holdWind(twa); return { b, wx, crew, run: (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); crew.update(1 / 60); b.step(1 / 60, wx); } } }; };
+  for (const id of ['mono48', 'cruisingcat48']) {
+    const R = gale(id, 25), { b, wx, crew } = R, up = () => `${b.tryUp > 0.9 ? 'trysail' : b.hoisted > 0.9 ? 'main' : 'nothing'} + ${b.unfurled > 0.4 ? SAILING[id].headsails[b.c.headsail]?.id : 'nothing'}`, seen = []; R.run(20); seen.push(up()); wx.tws = 41 * KN; R.run(70); seen.push(up()); wx.tws = 52 * KN; R.run(90); seen.push(up()); wx.tws = 38 * KN; R.run(90); seen.push(up()); wx.tws = 20 * KN; R.run(90); seen.push(up());
+    check(`${id}: the crew set storm sails as it blows up, and put them away after`, /^main \+ (?!storm)/.test(seen[0]) && seen[1] === 'main + storm' && seen[2] === 'trysail + storm' && seen[3] === 'main + storm' && /^main \+ (?!storm)/.test(seen[4]), seen.join(', '));
+    const Q = gale(id, 45), E = Q.b.drag; Q.crew.furlAll(); Q.run(60); const free = Q.b.out.bsp; check(`${id}: nothing streamed at anchor`, (Q.b.tackle.state = 'down', Q.crew.stream(Q.wx, 'drogue') !== null) && (Q.b.tackle.state = 'stowed', true));
+    Q.crew.stream(Q.wx, 'drogue'); Q.run(120); const slow = Q.b.out.bsp; check(`${id}: a drogue slows her by a third or more under bare poles, and she still answers the helm`, E.set && slow < 0.68 * free && slow > 1 && Math.abs(Math.abs(Q.b.out.twa) - 165) < 8, `${free.toFixed(1)} to ${slow.toFixed(1)} kn, ${(E.mean / 1000).toFixed(1)} kN`);
+    check(`${id}: no anchor while it is out`, /drogue/.test(Q.crew.anchor(Q.wx) || '')); Q.crew.recover(Q.wx); Q.run(200); check(`${id}: and it comes in again`, E.stowed && !Q.crew.job);
+    Q.crew.stream(Q.wx, 'chute'); Q.run(330); check(`${id}: a sea anchor holds her head to the wind, drifting about a knot`, E.set && !Q.crew.job && Math.abs(Q.b.out.twa) < 25 && Q.b.out.sog < 2 && Q.b.out.sog > 0.3, `${Q.b.out.twa.toFixed(0)} deg, ${Q.b.out.sog.toFixed(1)} kn, ${(E.mean / 1000).toFixed(1)} kN`);
+    Q.crew.holdWind(90); check(`${id}: nothing to steer while she lies to it`, Q.b.c.helm === 'hand'); Q.crew.recover(Q.wx); Q.run(300); check(`${id}: which comes in by its trip line`, E.stowed && !Q.crew.job);
+  }
+  { const R = gale('mono48', 50); R.b.damage.on = true; R.run(120); check('storm sails stand 50 knots', !R.b.damage.any); R.b.damage.tear('trysail', 0.4); R.run(100); check('and a torn trysail is taken down and patched', R.b.damage.trysail.patched); R.b.damage.dismast(); R.run(2); check('with the mast down there is no trysail', R.b.tryUp === 0 && !R.b.c.trysail); }
+  { const R = gale('dinghy15', 45); check('the dinghy has neither drogue nor storm jib to set', R.crew.stream(R.wx, 'drogue') !== null && R.crew.storm === -1 && !R.crew.gale); R.run(5); }
+}
 
 // seas that cross, seas as reported, and currents
 { const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });

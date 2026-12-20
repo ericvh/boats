@@ -18,6 +18,7 @@ for (const [id, spec] of Object.entries(SAILING)) {
     for (const angle of TWA) {
       let best = 0, which = 0;
       spec.headsails.forEach((h, i) => {
+        if (h.kind === 'storm') return;                            // the crew sets that by the wind alone
         if (h.kind === 'symmetric') return;                       // set only when asked for
         if (angle < 52 && !['jib', 'genoa'].includes(h.kind)) return;
         const r = settle(id, spec, { tws, angle, set: h.id, seconds: 70 });

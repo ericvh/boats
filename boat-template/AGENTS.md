@@ -154,6 +154,8 @@ compare with the boat there most like yours (`mono25` is the monohull;
   monohull (length, position of the mast's front, degrees it can be squared) or
   `{ beam, max }` on a catamaran (bow off the centreline). `symmetric(spec)` in
   `src/sail/specs.js` works one out from the rig.
+- Storm sails, a drogue and a sea anchor are worked out from the rest (`fitOut` in
+  `src/sail/specs.js`): do not list them. An `unballasted` boat gets none.
 - `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
   with nothing to flood, seconds for the cockpit to drain, the sill's height as a
   share of the cockpit's depth, and the pump in litres a second. Estimated if left out.

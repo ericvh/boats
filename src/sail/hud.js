@@ -64,7 +64,7 @@ export class Hud {
     g.fillStyle = C.dim; g.font = `600 24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const a of [30, 60, 90, 120, 150]) for (const s of [-1, 1]) g.fillText(a, cx + s * Math.sin(a * DEG) * (R - 44), cy - Math.cos(a * DEG) * (R - 44));
     g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy - 95); g.quadraticCurveTo(cx + 46, cy - 10, cx + 28, cy + 82); g.lineTo(cx - 28, cy + 82); g.quadraticCurveTo(cx - 46, cy - 10, cx, cy - 95); g.stroke();
-    if (b.hoisted > 0.1) { const a = b.boom * DEG; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + Math.sin(a) * 92, cy - 30 + Math.cos(a) * 92); g.stroke(); }
+    if (b.aftUp > 0.1) { const a = (b.tryUp > 0.1 ? b.tryAng : b.boom) * DEG; g.strokeStyle = b.tryUp > 0.1 ? '#f26a1b' : '#fff'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + Math.sin(a) * 92, cy - 30 + Math.cos(a) * 92); g.stroke(); }
     const hand = (a, col, label, len) => { g.save(); g.translate(cx, cy); g.rotate(a * DEG); g.fillStyle = col; g.beginPath(); g.moveTo(0, -len + 62); g.lineTo(-21, -len); g.lineTo(21, -len); g.closePath(); g.fill(); g.fillStyle = '#0b1218'; g.font = `800 20px ${FONT}`; g.fillText(label, 0, -len + 17); g.restore(); };
     hand(v.twa, C.tw, 'T', R + 16); hand(v.awa, C.aw, 'A', R + 16);
     const K = app.race.view;
@@ -87,7 +87,7 @@ export class Hud {
       g.fillStyle = C.dim; g.font = `500 22px ${FONT}`; g.fillText(name, x, y + 24); g.fillStyle = col; g.font = `700 62px ${FONT}`; g.fillText(val, x, y + 88); const wd = g.measureText(val).width; g.font = `600 24px ${FONT}`; g.fillText(unit, x + wd + 5, y + 88);
     });
     // status line
-    const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = b.damage.mast ? `Mast down${b.damage.jury > 0.5 ? ', jury sail' : ''}` : `${b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}` : ''}`;
+    const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = b.damage.mast ? `Mast down${b.damage.jury > 0.5 ? ', jury sail' : ''}` : `${b.tryUp > 0.1 ? 'Trysail' : b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}` : ''}${b.drag.stowed ? '' : b.drag.held ? '. Sea anchor out' : '. Drogue out'}`;
     const helm = c.helm === 'hand' ? 'You have the helm' : c.helm === 'heading' ? `Pilot: ${String(Math.round(c.target)).padStart(3, '0')}°` : `Pilot: ${Math.round(Math.abs(c.target))}° to the wind`;
     g.fillStyle = tip ? [C.accent, C.warn, C.bad][tip[1]] : C.ink; g.font = `600 27px ${FONT}`; g.textAlign = 'left'; const note = tip ? tip[0] : helm; if (g.measureText(note).width < 560) g.fillText(note, 484, 446, 520);
     else { let size = 25, out; do { g.font = `600 ${--size}px ${FONT}`; out = ['']; for (const w of note.split(' ')) { const t = `${out.at(-1)} ${w}`.trim(); if (g.measureText(t).width <= 524) out[out.length - 1] = t; else out.push(w); } } while (out.length > 2 && size > 17); out.slice(0, 3).forEach((l, i) => g.fillText(l, 484, (out.length > 2 ? 420 : 428) + i * (size + 3), 526)); }      // a long one goes on two lines

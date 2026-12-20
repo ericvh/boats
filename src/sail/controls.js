@@ -4,6 +4,7 @@
 import { REEFS, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { bestPole } from './aero.js';
+import { GALE } from './crew.js';
 import { goVR } from '../xrui.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
@@ -16,7 +17,7 @@ import { CARD, BEATS, STARTS, PREPS, PREP_MEANS } from './race.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -24,7 +25,7 @@ export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings
 function damageRows(b, crew, go) {
   const D = b.damage, M = D.mast, S = b.spec, fix = { text: 'Mend everything', act: go(() => { const down = !!D.mast; D.mend(); if (down) crew.makeSail(); }) }; if (!D.any) return [];
   if (M) return [{ label: D.fouled ? (M.cutting ? `Cutting the wreckage away, ${Math.floor(M.cut * 10) * 10}%` : 'The mast is over the side. Until it is cut away it drags, pounds the hull and keeps the engines off') : 'She has lost her mast', items: [D.fouled ? { text: 'Cut it away', big: true, on: M.cutting, act: go(() => D.cutAway()) } : { text: D.juryUp ? 'Jury sail down' : 'Jury rig', on: D.juryUp, act: go(() => { D.juryRig(); if (D.juryUp) { b.c.autoTrim = true; crew.holdWind(125); } }) }, ...(!D.fouled && S.engine.kw > 0 ? [{ text: 'Motor', on: b.c.throttle[0] > 0, act: go(() => { b.c.throttle[0] = b.c.throttle[1] = b.c.throttle[0] > 0 ? 0 : 0.6; }) }] : []), fix] }];
-  const torn = [...(D.main.torn ? [['Mainsail', D.main]] : []), ...D.heads.map((k, i) => [S.headsails[i].name, k]).filter(([, k]) => k.torn)], up = (D.main.torn && b.c.mainUp > 0) || D.heads[crew.want]?.torn;
+  const torn = [...(D.main.torn ? [['Mainsail', D.main]] : []), ...(D.trysail.torn ? [['Trysail', D.trysail]] : []), ...D.heads.map((k, i) => [S.headsails[i].name, k]).filter(([, k]) => k.torn)], up = (D.main.torn && b.c.mainUp > 0 && !b.c.trysail) || (D.trysail.torn && b.c.trysail) || D.heads[crew.want]?.torn;
   return [{ label: `Torn: ${torn.map(([n, k]) => `${n.toLowerCase()}${k.mend ? `, ${Math.floor(k.mend * 10) * 10}% mended` : ''}`).join('; ')}`, items: [{ text: 'Take it down and mend it', on: !up, act: go(() => crew.mendSails()) }, fix] }];
 }
 
@@ -88,6 +89,20 @@ export function rows(page, app) {
       ...H.past.slice(0, N ? 1 : 3).map((r) => ({ label: `${HAZARDS[r.kind].name}, ${SIZES[r.size][0].toLowerCase()}: the ${name(r.id)} ${r.verdict}. ${cap(details(r))}`, items: [] })),
     ];
   }
+  if (page === 'storm') {
+    const D = b.drag, ask = (f) => go(() => { const no = f(); if (no) app.say(no, 7); }), kN = (x) => `${(x / 1000).toFixed(1)} kN`, tws = Math.round(wx.tws / 0.514444), Y = S.trysail, i = crew.storm, jib = crew.want === i && i >= 0, aft = !!c.trysail && c.mainUp > 0;
+    const wind = { label: `Wind ${tws} knots, seas ${wx.hs.toFixed(1)} m`, items: [[20, 'Breeze'], [32, 'Near gale'], [40, 'Gale'], [50, 'Storm']].map(([k, text]) => ({ text: `${text}, ${k}`, on: near(wx.tws / 0.514444, k, 0.5), act: go(() => app.setWind(k)) })) };
+    if (!Y) return [{ label: 'An open dinghy carries no storm sails and no drogue. In weather like this she belongs ashore', items: [] }, wind];
+    const job = crew.job && ['drogue', 'chute', 'recover'].includes(crew.job.kind), out = D.kind === 'chute' ? `Sea anchor, ${Math.round(D.gear.chute.across * 10) / 10} m across, on ${Math.round(D.out)} m of line` : `Drogue of ${D.gear.drogue.cones} cones on ${Math.round(D.out)} m of line`;
+    return [
+      ...damageRows(b, crew, go),
+      { label: `Storm sails: the crew sets the jib over about ${GALE.jib} knots, and the trysail over ${GALE.trysail}`, items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => crew.makeSail()) }, { text: 'Bare poles', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }] },
+      { label: '', items: [{ text: `Storm jib ${Math.round(S.headsails[i].area)} m²`, on: jib, act: go(() => crew.stormJib(!jib)) }, { text: `Trysail ${Math.round(Y.area)} m²`, on: aft, act: go(() => { if (aft) { c.mainUp = 0; crew.autoSail = false; } else crew.trysail(); }) }] },
+      { label: D.stowed ? 'To slow her down: a drogue from the stern, to run on safely, or a sea anchor from the bow, to stop' : `${out}${D.set || D.hauling ? `, pulling ${kN(D.mean)}` : ''}`, items: D.stowed && !job ? [{ text: 'Stream the drogue', act: ask(() => crew.stream(wx, 'drogue')) }, { text: 'Set the sea anchor', act: ask(() => crew.stream(wx, 'chute')) }]
+        : job ? [{ text: 'Crew is at it', on: true, act: () => {} }, { text: 'Break off', act: go(() => crew.stop()) }] : [{ text: 'Get it in', big: true, act: ask(() => crew.recover(wx)) }] },
+      wind,
+    ];
+  }
   if (page === 'anchor') {
     const k = b.tackle, g = k.gear, line = g.rope ? 'line' : 'chain', ask = (f) => go(() => { const no = f(); if (no) app.say(no, 7); }), near = k.held ? null : app.mooring?.nearest(b.p[0], b.p[2]), kN = (x) => (x < 995 ? `${Math.round(x / 10) * 10} N` : `${(x / 1000).toFixed(1)} kN`);
     const where = k.state === 'ball' ? `On a mooring in ${k.depth.toFixed(1)} m, pulling ${kN(k.load)}` : k.anchored ? `${k.dragging ? 'Dragging! ' : ''}${Math.round(k.out)} m of ${line} in ${k.depth.toFixed(1)} m: ${k.scope.toFixed(1)} to 1. Pulling ${kN(k.load)}, set to hold ${kN(k.most)}` : k.state === 'falling' ? `The anchor is ${k.out.toFixed(0)} m below the roller` : `${k.depth > 39.5 && !app.place ? 'More than 40' : k.depth.toFixed(1)} m of water at the bow. She carries ${g.length} m of ${line}, anchor ${g.kg < 10 ? g.kg.toFixed(1) : Math.round(g.kg)} kg`;
@@ -112,7 +127,7 @@ export function rows(page, app) {
         { label: `${S.mono ? 'Pole' : 'Tack, out to the windward bow'}: ${Math.round(b.pole)}°. Square to the wind: ${Math.round(bestPole(Math.abs(o.awa), crew.kite.pole.max))}°`, items: [['Forward', -10], ['Forward a little', -2], ['Aft a little', 2], ['Aft', 10]].map(([text, d]) => ({ text, act: go(() => crew.tune('pole', d)) })) },
         { label: `${S.mono ? 'Pole end' : 'Tack'} ${near(c.poleUp, 0.5, 0.04) ? 'level with the clew' : c.poleUp > 0.5 ? 'high: the luff opens' : 'low: the luff closes'}`, items: [['Lower', -0.1], ['Level', null], ['Raise', 0.1]].map(([text, d]) => ({ text, on: d == null && near(c.poleUp, 0.5, 0.04), act: go(() => crew.tune('poleUp', d ?? 0.5 - c.poleUp)) })) },
       ] : []),
-      { label: 'Mainsail', items: [{ text: c.mainUp ? 'Lower' : 'Hoist', act: go(() => { c.mainUp = c.mainUp ? 0 : 1; }) }, ...REEFS.map((_, i) => ({ text: i ? `Reef ${i}` : 'Full', on: c.reef === i, act: go(() => crew.reef(i)) }))] },
+      { label: c.trysail ? 'Trysail, in place of the mainsail' : 'Mainsail', items: [{ text: c.mainUp ? 'Lower' : 'Hoist', act: go(() => { c.mainUp = c.mainUp ? 0 : 1; }) }, ...REEFS.map((_, i) => ({ text: i ? `Reef ${i}` : 'Full', on: !c.trysail && c.reef === i, act: go(() => { if (c.trysail) crew.trysail(false); crew.reef(i); }) })), ...(S.trysail ? [{ text: 'Trysail', on: !!c.trysail, act: go(() => crew.trysail(!c.trysail)) }] : [])] },
       { label: 'Headsail', items: [{ text: 'Crew picks', on: crew.autoSail, act: go(() => { crew.autoSail = true; }) }, { text: 'None', on: crew.want < 0, act: go(() => crew.set(-1)) }] },
       { items: S.headsails.map((h, i) => ({ text: `${h.name} ${Math.round(h.area)} m²`, on: crew.want === i, act: go(() => crew.set(i)) })) },
     ];
@@ -133,7 +148,7 @@ export function rows(page, app) {
   }
   if (page === 'weather') return [
     ...(live ? [live] : []),
-    { label: 'Wind, knots', items: [5, 8, 12, 16, 20, 25, 32].map((k) => ({ text: `${k}`, on: near(wx.tws / 0.514444, k, 0.5), act: go(() => app.setWind(k)) })) },
+    { label: 'Wind, knots', items: [5, 8, 12, 16, 20, 25, 32, 40, 50].map((k) => ({ text: `${k}`, on: near(wx.tws / 0.514444, k, 0.5), act: go(() => app.setWind(k)) })) },
     { label: `From ${Math.round((wx.from + 360) % 360)}°`, items: [['N', 0], ['E', 90], ['S', 180], ['W', 270], ['−15°', null, -15], ['+15°', null, 15]].map(([text, a, d]) => ({ text, on: a != null && near(wrap(wx.from - a), 0, 1), act: go(() => app.setWind(null, a ?? (wx.from + d + 360) % 360)) })) },
     { label: 'Gusts', items: [['None', 0], ['Some', 0.5], ['Squally', 1.1]].map(([text, g]) => ({ text, on: near(wx.gust, g, 0.01), act: go(() => { wx.gust = g; }) })) },
     { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && wx.sea === s : wx.flat, act: go(() => { if (app.live) app.setLive(false); wx.flat = !s; if (s) wx.sea = s; }) })) },

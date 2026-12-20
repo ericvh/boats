@@ -29,6 +29,23 @@ export function symmetric(S) {
   return { ...sail('symmetric', 'Symmetric spinnaker', 'symmetric', +area.toFixed(area < 50 ? 1 : 0), [y, bow], head, [y + (S.mono ? 0 : 0.4), bow - foot], 'est'), foot, pole: S.mono ? { len, s: mast, max: 75 } : { beam: S.hull.c, max: 60 } };
 }
 
+/**
+ * Storm sails for a boat, as large as the World Sailing Offshore Special Regulations 2026-2027 allow (4.27): a storm jib of 5% of the
+ * foretriangle's height squared, its luff at most 65% of that height; a trysail of 17.5% of the mainsail's hoist times its foot,
+ * half the leech times the distance from it to the tack. How each is cut within that is est: the jib's luff is half the height, set
+ * on the forestay over the furled headsail; the trysail's 0.42 of the hoist, its tack above the mainsail stowed on the boom.
+ * Returns { jib, trysail }, the first like any headsail.
+ */
+export function stormSails(S) {
+  const J = S.headsails[0], M = S.main, I = J.head[0] - S.hull.deck, L = 0.5 * I, up = 0.06 * I, rake = (J.head[1] - J.tack[1]) / (J.head[0] - J.tack[0]), off = S.mono ? 0.07 : 0.13, on = (y) => [y, J.tack[1] + rake * (y - J.tack[0]) - off];
+  const tack = on(J.tack[0] + up), head = on(tack[0] + L * Math.cos(Math.atan(rake))), area = 0.05 * I * I, rise = 0.12 * L, foot = (2 * area - (head[1] - tack[1]) * rise) / (head[0] - tack[0]);
+  const P = M.head[0] - M.neck[0], E = M.neck[1] - M.clew[1], lean = (M.head[1] - M.neck[1]) / P, y = M.neck[0] + Math.max(0.35, 0.055 * P), at = (h) => [h, M.neck[1] + lean * (h - M.neck[0]) - (S.mono ? 0.06 : 0.1)], A = 0.175 * P * E, hoist = 0.42 * P, low = 0.1 * hoist;
+  return { jib: sail('storm', 'Storm jib', 'storm', +area.toFixed(1), tack, head, [tack[0] + rise, tack[1] - foot], 'OSR 4.27.4'),
+    trysail: sail('trysail', 'Trysail', 'trysail', +A.toFixed(1), at(y), at(y + hoist), [y + low, at(y)[1] - (2 * A - lean * hoist * low) / hoist], 'OSR 4.27.2') };
+}
+/** Give a boat her storm sails: the jib last of her headsails, the trysail beside the main. An open dinghy goes home instead. */
+export function fitOut(S) { if (S.unballasted || S.trysail) return S; const W = stormSails(S); S.headsails = [...S.headsails, W.jib]; S.trysail = W.trysail; return S; }
+
 export const SAILING = {
   cruisingcat51: {
     displacement: 18100,                                         // pub: builder; SAIL 39,904 lb
@@ -387,6 +404,8 @@ SAILING.cruisingcat54 = {
 
 // The Performance cat 54 with the L-shaped galley is the same boat with another interior.
 SAILING.perfcat54l = SAILING.perfcat54;
+
+for (const S of new Set(Object.values(SAILING))) fitOut(S);
 
 /** Boats that sail exactly alike, so that they share one set of polars. */
 export const LIKE = { perfcat54l: 'perfcat54' };

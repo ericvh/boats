@@ -471,6 +471,28 @@ The crew can miss a ball in 30 knots, or when wind and stream oppose; they go ro
 again, and say so if they give up. The Dinghy 15 has no engine, so sail up to
 the ball and press *Pick one up* when you are on it.
 
+### Heavy weather
+
+The **Storm** page has what a boat carries for a gale, and winds up to 50 knots to try it in (the **Weather** page has them too).
+
+- **Storm sails**: a storm jib, set on the forestay over the furled headsail, and a trysail, hoisted in place of the mainsail and sheeted
+  to the quarters instead of the boom. Both are orange, so that a boat can be seen. With the sails on automatic the crew deep-reef and set
+  the jib over about 36 knots and the trysail over 46, and change back when it eases. Or set either yourself, or run under bare poles.
+- **A drogue**, streamed from the stern: a hundred or so small cones on a long line, with a bridle to both quarters. She runs on
+  before the seas, at 2 to 4 knots instead of 6 to 9, and still steers.
+- **A sea anchor**, a parachute on a long line from the bow, or from both bows of a catamaran: it stops her and holds her head
+  to the seas, drifting at about a knot. An orange float marks it.
+
+The crew take the sails down, turn her the right way and put either of them out, and get it in again: the drogue on the winches, the sea
+anchor by its trip line. She cannot anchor while one is out. The Dinghy 15 has none of this: she belongs ashore.
+
+The sails are the largest that the World Sailing Offshore Special Regulations 2026-2027 allow (4.27): the jib 5% of the
+foretriangle's height squared, the trysail 17.5% of the mainsail's hoist times its foot. The number of cones follows published figures for
+the Jordan series drogue, and the sea anchor is a third of the boat's length across, as US Sailing advises. Its line is
+shorter than the makers ask for, so that it is set sooner. How the sails are cut, what they pull, the winds the crew change in, the stretch
+of the line and what the winches can pull are estimates. Not modelled: chafe, a line that parts, and setting storm sails by hand on a wet
+foredeck. `tests/run.sh storm.check.js [boat or all] [knots]` prints how each boat rides it out.
+
 ### Sea life and clear water
 
 The **Sea life** page sets how often animals turn up (*Now and then* to start with, or
@@ -909,7 +931,8 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
   polars.js               target speeds, made by tests/make-polars.js
   wet.js, spray.js        water over the decks and below; how it and the spray look
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
-  tackle.js               how that gear looks
+  drag.js                 the drogue and the sea anchor
+  tackle.js               how all that gear looks
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls

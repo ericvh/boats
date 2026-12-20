@@ -4,10 +4,13 @@ import { wrap, REEFS } from './boat.js';
 import { KINDS, bestPole, isLight } from './aero.js';
 import { TWS, TWA, POLARS } from './polars.js';
 import { LIKE } from './specs.js';
-import { Anchor, Weigh, PickUp, canHook } from './jobs.js';
+import { Anchor, Weigh, PickUp, Stream, Recover, canHook } from './jobs.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const FURL = [1, 0.85, 0.65, 0.45];        // headsail rolled away with each reef, as in boat.js
+/** True wind, knots, over which the crew sets the storm jib, and the trysail too; and how far under that it goes before they change back (est). */
+export const GALE = { jib: 36, trysail: 46, back: 6 };
+const working = (S) => S.headsails.filter((h) => h.kind !== 'storm').length;       // the storm jib is the last of them, and no polar knows it
 
 const polars = (id) => POLARS[LIKE[id] || id];
 function cell(xs, x) { const v = clamp(x, xs[0], xs[xs.length - 1]); let i = 0; while (i < xs.length - 2 && v > xs[i + 1]) i++; return [i, (v - xs[i]) / (xs[i + 1] - xs[i])]; }
@@ -32,12 +35,15 @@ export class Crew {
   /** Set out with the right sails already up. */
   prepare(tws) {
     const b = this.boat; this.tws = tws; this.twa = b.out.twa; this.job = null; this.said = null; this.swap = false; this.remain = false; this.again = null;
-    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, b.spec.headsails.length); b.prepare(tws);
+    this.want = b.c.headsail = bestSail(b.id, tws, b.out.twa, working(b.spec)); this._gale(tws); if (this.gale) this.want = b.c.headsail = this.storm; b.c.trysail = this.gale > 1; b.prepare(tws);
+    if (this.gale) { b._reef(3); b.reefNow = REEFS[3]; b.unfurled = 1; } if (this.gale > 1) { b.hoisted = 0; b.tryUp = 1; }
   }
 
+  /** Held by the bow: an anchor, a mooring or a sea anchor. */
+  get held() { const b = this.boat; return b.tackle.held || b.drag.held; }
   hand() { this.job = null; this.boat.c.helm = 'hand'; }
-  holdCourse() { const b = this.boat; this.job = null; if (b.tackle.held) return this.hand(); b.c.helm = 'heading'; b.c.target = (Math.round(b.heading + clamp(b.out.rate, -12, 12) * 1.2) + 360) % 360; b.auto.i = 0; }
-  holdWind(a) { const b = this.boat, t = b.out.twa; this.job = null; if (b.tackle.held) return this.hand(); b.c.helm = 'wind'; b.c.target = (t < 0 ? -1 : 1) * (a ?? clamp(Math.round(Math.abs(t)), 34, 178)); b.auto.i = 0; }
+  holdCourse() { const b = this.boat; this.job = null; if (this.held) return this.hand(); b.c.helm = 'heading'; b.c.target = (Math.round(b.heading + clamp(b.out.rate, -12, 12) * 1.2) + 360) % 360; b.auto.i = 0; }
+  holdWind(a) { const b = this.boat, t = b.out.twa; this.job = null; if (this.held) return this.hand(); b.c.helm = 'wind'; b.c.target = (t < 0 ? -1 : 1) * (a ?? clamp(Math.round(Math.abs(t)), 34, 178)); b.auto.i = 0; }
   /** Alter course by d degrees, + to starboard. */
   nudge(d) {
     const c = this.boat.c; if (c.helm === 'hand') this.holdCourse();
@@ -46,7 +52,7 @@ export class Crew {
   }
   /** Tack or gybe on to the same angle the other side. */
   turn() {
-    const b = this.boat, c = b.c, twa = c.helm === 'wind' ? c.target : b.out.twa; if (this.job || b.tackle.held) return;
+    const b = this.boat, c = b.c, twa = c.helm === 'wind' ? c.target : b.out.twa; if (this.job || this.held) return;
     if (c.helm === 'heading') c.target = (b.out.twd + twa + 360) % 360;
     else { c.helm = 'wind'; c.target = -Math.sign(twa || 1) * clamp(Math.abs(twa), 38, 170); }
     b.auto.i = 0;
@@ -69,7 +75,7 @@ export class Crew {
 
   /** Anchor here, with chain for this much scope. Returns why not, if not. */
   anchor(wx, scope = 5) {
-    const b = this.boat, k = b.tackle; if (!k.stowed) return 'The anchor is already down.';
+    const b = this.boat, k = b.tackle; if (!k.stowed) return 'The anchor is already down.'; if (!b.drag.stowed) return `Get the ${b.drag.held ? 'sea anchor' : 'drogue'} in first.`;
     const need = b.draftNow + 0.6 + (this.ebb || 0); if (k.depth < need) return `Too shallow to anchor: ${k.depth.toFixed(1)} m${this.ebb > 0.3 ? `, and the tide will take ${this.ebb.toFixed(1)} m more` : ''}.`;
     if (k.forScope(3) >= k.gear.length) return `Too deep to anchor: ${k.depth.toFixed(0)} m, and she carries ${k.gear.length} m of ${k.gear.rope ? 'line' : 'chain'}.`;
     this.job = new Anchor(this, wx, scope); return null;
@@ -77,33 +83,50 @@ export class Crew {
   weigh(wx) { const k = this.boat.tackle; if (k.state === 'ball' || k.stowed) return 'The anchor is not down.'; this.job = new Weigh(this, wx); return null; }
   /** Motor to a ball and make fast. depth(x, z): the water there, to see that nothing lies in the way. */
   pickUp(wx, ball, depth) {
-    const b = this.boat, k = b.tackle; if (!k.stowed) return 'Get the anchor up first.'; if (!ball) return 'There are no moorings here.';
+    const b = this.boat, k = b.tackle; if (!k.stowed) return 'Get the anchor up first.'; if (!b.drag.stowed) return `Get the ${b.drag.held ? 'sea anchor' : 'drogue'} in first.`; if (!ball) return 'There are no moorings here.';
     if (canHook(b, ball)) { k.hook(ball); this.furlAll(); this.job = null; b.c.helm = 'hand'; b.wheel = 0; b.c.throttle = [0, 0]; return null; }
     if (b.spec.engine.kw < 2) return 'She has no engine. Sail up to the ball yourself.';
     const [x, , z] = b.p, n = Math.ceil(Math.hypot(ball.x - x, ball.z - z) / 10); for (let i = 1; i < n; i++) if (depth(x + ((ball.x - x) * i) / n, z + ((ball.z - z) * i) / n) < b.draftNow + 0.5) return 'Land or shoals lie in the way. Sail round first.';
     this.job = new PickUp(this, wx, ball); return null;
   }
+  // ------------------------------------------------------------- heavy weather
+
+  /** Which of her headsails is the storm jib, or -1. */
+  get storm() { return this.boat.spec.headsails.findIndex((h) => h.kind === 'storm'); }
+  /** What the wind calls for: 0 the usual sails, 1 the storm jib, 2 the trysail as well. */
+  _gale(tws) { const g = this.gale || 0, over = (n, at) => tws > at - (g >= n ? GALE.back : 0); return (this.gale = this.storm < 0 ? 0 : over(2, GALE.trysail) ? 2 : over(1, GALE.jib) ? 1 : 0); }
+  /** The same, once it has blown like that for a while. */
+  _watch(dt) { const was = this.gale || 0, now = this._gale(this.tws); if (now === was) this.galeT = 0; else if ((this.galeT = (this.galeT || 0) + dt) < 9) this.gale = was; else this.galeT = 0; }
+  /** Set the storm jib, the trysail or both, or go back to the mainsail. */
+  stormJib(on = true) { this.autoSail = false; this.want = on ? this.storm : -1; }
+  trysail(on = true) { const c = this.boat.c; if (!this.boat.spec.trysail) return; this.autoSail = false; c.trysail = on; c.mainUp = 1; }
+  /** Put out a drogue or a sea anchor ('drogue', 'chute'), or get it in again. Returns why not, if not. */
+  stream(wx, kind) { const b = this.boat, D = b.drag; if (!D.gear) return 'A dinghy carries neither. Sail her ashore.'; if (!D.stowed) return `The ${D.held ? 'sea anchor' : 'drogue'} is already out.`; if (!b.tackle.stowed) return 'She is made fast to the bottom already.'; this.job = new Stream(this, wx, kind); return null; }
+  recover(wx) { if (this.boat.drag.stowed) return 'There is nothing out.'; this.job = new Recover(this, wx); return null; }
+
   /** Let go of the mooring. */
   letGo() { this.boat.tackle.slipBall(); }
   /** Take down what is torn and mend it, and set it again when it is done. */
   mendSails() {
-    const b = this.boat, D = b.damage, i = this.want; if (D.main.torn && b.c.mainUp) { this.remain = true; b.c.mainUp = 0; }
+    const b = this.boat, D = b.damage, i = this.want; if (D.main.torn && b.c.mainUp && !b.c.trysail) { this.remain = true; b.c.mainUp = 0; } if (D.trysail.torn && b.c.trysail) { b.c.trysail = false; b.c.mainUp = 0; }
     if (D.heads[i]?.torn) { if (!this.autoSail) this.again = i; this.want = this.spare(); }
   }
   /** The best sail there is that is whole: the biggest that this wind allows, or none. */
   spare(wind = this.aws) { const J = this.boat.spec.headsails, D = this.boat.damage; return J.reduce((m, h, i) => (!D.heads[i].torn && KINDS[h.kind].strong > wind && Math.abs(this.twa) > (h.pole || isLight(h.kind) ? 80 : 0) && (m < 0 || h.area > J[m].area) ? i : m), -1); }
   stop() { if (!this.job) return; this.job = null; this.boat.c.throttle = [0, 0]; this.holdCourse(); }
   furlAll() { this.autoSail = false; this.want = -1; this.boat.c.mainUp = 0; }
-  makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this.want = bestSail(b.id, this.tws ?? 10, b.out.twa, b.spec.headsails.length); }
+  makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this._gale(this.tws ?? 10); b.c.trysail = this.gale > 1; this.want = this.gale ? this.storm : bestSail(b.id, this.tws ?? 10, b.out.twa, working(b.spec)); }
 
   update(dt) {
     const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
     if (b.capsized) this.job = null; this.job?.update(dt); if (this.said && (this.saidT -= dt) < 0) this.said = null;
     if (this.tws == null) { this.tws = o.tws; this.twa = o.twa; this.aws = o.aws; }
     this.tws += (o.tws - this.tws) * k; this.twa = wrap(this.twa + wrap(o.twa - this.twa) * k); this.aws += (o.aws - this.aws) * Math.min(1, dt / 4);
+    b.auto.least = this.autoSail && this.gale ? 3 : 0; if (b.auto.least && c.autoTrim && c.reef < 3) b._reef(3);      // in a gale the main stays deep reefed, however easily she runs
     if (this.autoSail) {
-      const J = b.spec.headsails, now = J[this.want]; let best = bestSail(b.id, this.tws, this.twa, J.length);
-      if (now && this.aws > KINDS[now.kind].strong) best = J.reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
+      const J = b.spec.headsails, now = J[this.want], n = working(b.spec); let best = bestSail(b.id, this.tws, this.twa, n); this._watch(dt);
+      if (now && this.aws > KINDS[now.kind].strong) best = J.slice(0, n).reduce((m, h, i) => (KINDS[h.kind].strong > KINDS[J[m].kind].strong ? i : m), 0);
+      if (this.gale) best = this.storm; if (b.spec.trysail && !b.damage.mast && !b.damage.trysail.torn && !this.remain) c.trysail = this.gale > 1;
       if (b.damage.heads[best]?.torn) best = this.spare();
       this.wish = best !== this.want && Math.abs(this.twa) > 30 ? this.wish + dt : 0;
       if (this.wish > 9 || (this.wish > 1 && (!now || b.damage.heads[this.want]?.torn)) || (this.wish > 1 && now && this.aws > KINDS[now.kind].strong)) { this.want = best; this.wish = 0; }
@@ -116,7 +139,7 @@ export class Crew {
   /** With the crew on the sails, they see to a torn one themselves, and set the main again once it is patched. */
   _torn(dt) {
     const b = this.boat, D = b.damage; if (!D.on) return; if (D.mast) { if (this.job && D.mast.t < 1) this.job = null; this.remain = false; this.again = null; return; }
-    const bad = (D.main.torn && b.c.mainUp) || D.heads[this.want]?.torn; this.tornT = bad && this.autoSail ? (this.tornT || 0) + dt : 0; if (this.tornT > 5) { this.mendSails(); D.say('The crew are taking it down to mend it.', 1); this.tornT = 0; }
+    const bad = (D.main.torn && b.c.mainUp && !b.c.trysail) || (D.trysail.torn && b.c.trysail) || D.heads[this.want]?.torn; this.tornT = bad && this.autoSail ? (this.tornT || 0) + dt : 0; if (this.tornT > 5) { this.mendSails(); D.say('The crew are taking it down to mend it.', 1); this.tornT = 0; }
     if (this.remain && !D.main.torn) { this.remain = false; b.c.mainUp = 1; } if (this.again != null && !D.heads[this.again].torn) { this.want = this.again; this.again = null; }
   }
 
@@ -126,6 +149,7 @@ export class Crew {
     if (b.capsized) return ['Capsized. Choose Start again.', 2];
     const D = b.damage; if (D.fouled) return [D.mast.cutting ? `Cutting the wreckage away, ${Math.round(D.mast.cut * 100)}%` : 'The mast is over the side. Cut it away: see the Sail page.', D.mast.cutting ? 1 : 2];
     const G = b.tackle; if (this.job && !b.aground) return [this.job.text, 0];
+    const E = b.drag, gale = o.tws > GALE.jib + 2;
     if (b.wild === 'flat') return ['Knocked flat. Let the sheets go.', 2];
     if (b.wild) return [c.autoTrim ? 'Broaching! The crew is dumping the sheets.' : 'Broaching! Ease the main and headsail.', 2];
     if (a > 70 && o.grip < 0.6 && Math.abs(o.heel) > 20 && Math.abs(o.rudder) > 10) return ['Rudder losing its grip. Ease now, or bear away.', 2];
@@ -138,17 +162,25 @@ export class Crew {
     if (D.juryUp && D.jury < 0.3) return ['Setting up a jury rig', 0]; if (D.juryUp && a < 85 && !motoring) return ['A jury rig will not take her to windward. Bear away.', 1];
     if (D.main.torn && b.hoisted > 0.2) return ['The mainsail is torn. Take it down before it goes to ribbons.', 2];
     if (set && D.heads[c.headsail].torn) return [`The ${b.spec.headsails[c.headsail].name.toLowerCase()} is torn. Furl it before it goes to ribbons.`, 2];
+    if (D.trysail.torn && b.tryUp > 0.2) return ['The trysail is torn. Take it down before it goes to ribbons.', 2];
     if (D.main.wear > 0.35 && b.hoisted > 0.2) return [c.reef < 3 ? 'The mainsail is close to tearing. Reef it now.' : 'The mainsail is close to tearing. Take it down.', 2];
     if (set && D.heads[c.headsail].wear > 0.35) return [`The ${b.spec.headsails[c.headsail].name.toLowerCase()} is close to tearing. Furl it, or change it.`, 2];
-    if (G.held && (b.hoisted > 0.3 || set) && o.tws > 6) return ['Sail is still up. Take it down while she is held.', 1];
+    if ((G.held || E.held) && (b.aftUp > 0.3 || set) && o.tws > 6) return ['Sail is still up. Take it down while she is held.', 1];
     if (G.anchored && G.scope < 2.8 && G.want >= G.out) return ['Short of chain: it will pull the anchor out. Let out more.', 1];
     if (G.anchored && b.depth < b.draftNow + 0.6) return ['She has swung into shallow water.', 2];
     if (G.held) return [G.anchored ? `At anchor, ${Math.round(G.out)} m of ${G.gear.rope ? 'line' : 'chain'} out` : 'On the mooring', 0];
     if (!G.stowed) return ['The anchor is hanging from the bow.', 1];
+    if (E.held) return [E.hauling ? `Getting the sea anchor in, ${Math.round(E.out)} m to come` : E.set ? `Lying to the sea anchor, making ${Math.abs(o.sog).toFixed(1)} kn` : `Falling back on the sea anchor, ${Math.round(E.out)} m of line out`, 0];
+    if (E.hauling) return [E.stalled ? 'The drogue is pulling too hard to winch in. Wait for a lull.' : `Getting the drogue in, ${Math.round(E.out)} m to come`, E.stalled ? 1 : 0];
+    if (!E.stowed && a < 100) return ['The drogue holds her stern up to the wind. Bear away, or get it in.', 1];
+    const big = b.spec.trysail && gale && E.stowed && a > 110 && o.bsp > (b.spec.mono ? 1.45 : 2) * 2.43 * Math.sqrt(b.spec.lwl); this.fast = clamp((this.fast || 0) + (big ? 0.2 : -0.02), 0, 3);
+    if (this.fast > 1) return ['Running too fast for these seas. Stream the drogue: see the Storm page.', 2];
+    if (!E.stowed && E.set) return [`Running to the drogue at ${o.bsp.toFixed(1)} kn`, 0];
     if (c.helm === 'wind' && Math.sign(o.twa) !== Math.sign(c.target) && Math.abs(c.target) < 170) return [a < 80 ? 'Tacking' : 'Gybing', 0];
+    if (b.spec.trysail && !this.autoSail && gale && ((set && b.spec.headsails[c.headsail].kind !== 'storm') || (b.hoisted > 0.3 && c.reef < 3))) return ['Blowing a gale. Time for the storm sails: see the Storm page.', 1];
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
     if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
-    if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [b.spec.mono ? 'Heeling hard. Ease the main or reef.' : 'Windward hull is light. Ease the main and reef.', 2];
+    if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [`${b.spec.mono ? 'Heeling hard' : 'Windward hull is light'}. ${b.tryUp > 0.1 ? 'Ease the sheets, or run off.' : b.spec.mono ? 'Ease the main or reef.' : 'Ease the main and reef.'}`, 2];
     const W = b.wet, L = W.litres.below;
     if (W.cabin && L > 60 && W.came > W.pumps && !W.shut) return ['Water is getting below. Shut the companionway.', 2];
     if (W.cabin && W.below > 0.25 * W.most) return [`${Math.round(L / 10) * 10} litres below. ${W.pump ? 'Pumping. Ease off until it is out.' : 'Turn the bilge pump on.'}`, 2];
@@ -160,9 +192,9 @@ export class Crew {
     if (!c.autoTrim) {
       const off = K && set ? b.pole - bestPole(Math.abs(o.awa), K.pole.max) : 0, it = b.spec.mono ? 'pole' : 'tack';
       if (Math.abs(off) > 15) return [off > 0 ? `The ${it} is too far aft. Ease the guy.` : `The ${it} is too far forward. Pull the guy.`, 1];
-      if (m.luff > 0.35 && b.hoisted > 0.5) return ['Mainsail is luffing. Sheet in or bear away.', 1];
+      if (m.luff > 0.35 && b.aftUp > 0.5) return [`${b.tryUp > 0.1 ? 'Trysail' : 'Mainsail'} is luffing. Sheet in or bear away.`, 1];
       if (set && j.luff > 0.35) return ['Headsail is luffing. Sheet in or bear away.', 1];
-      if (m.stall > 0.35 && a < 120 && b.hoisted > 0.5) return ['Mainsail is stalled. Ease the sheet.', 1];
+      if (m.stall > 0.35 && a < 120 && b.aftUp > 0.5) return [`${b.tryUp > 0.1 ? 'Trysail' : 'Mainsail'} is stalled. Ease the sheet.`, 1];
       if (set && j.stall > 0.35 && a < 120) return ['Headsail is stalled. Ease the sheet.', 1];
     }
     return null;

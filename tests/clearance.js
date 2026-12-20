@@ -52,7 +52,7 @@ function gap(S, p) {
 /** Every place a sail or line cuts the boat on screen, over the poses; like hits (same thing, same material, same half metre) share a row. */
 export function boat(app, { wind = 14 } = {}) {
   const b = app.boat, g = app.gear, S = b.spec, rows = new Map(), loose = new Map(); app.ready = false;                       // the page's own clock stands still meanwhile
-  const keep = { sheet: b.c.mainSheet, jib: b.c.jibSheet, car: b.c.car, head: b.c.headsail, boomNow: b.boom, jibNow: b.jib, up: b.hoisted, un: b.unfurled, reef: b.reefNow };
+  const keep = { sheet: b.c.mainSheet, jib: b.c.jibSheet, car: b.c.car, head: b.c.headsail, boomNow: b.boom, jibNow: b.jib, up: b.hoisted, un: b.unfurled, reef: b.reefNow, tryUp: b.tryUp, tryAng: b.tryAng };
   app.model.group.updateMatrixWorld(true); const M = solids(app);
   const note = (what, h, pose) => { const s = -h.at.z, k = `${what}|${h.mat}|${Math.round(h.at.x * 2)}|${Math.round(s * 2)}`, r = rows.get(k); if (r) { r.n++; if (!r.poses.includes(pose)) r.poses += `, ${pose}`; } else rows.set(k, { what, mat: h.mat, t: +h.at.x.toFixed(2), y: +h.at.y.toFixed(2), s: +s.toFixed(2), n: 1, poses: pose }); };
   const A = new THREE.Vector3(), B = new THREE.Vector3();
@@ -68,6 +68,13 @@ export function boat(app, { wind = 14 } = {}) {
       const L = p.distanceTo(q); if (L < 0.14) return; const r = cut(M, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); if (r) note(name === 'mainSheet' ? 'main sheet' : name === 'guy' ? 'guy' : `${h.id} ${n ? 'tail' : 'sheet'}`, r, pose);
     });
   } });
+  // the trysail, with the mainsail stowed under it, and its sheets to the quarters
+  if (g.trysail) for (const awa of ANGLES.white) for (const side of [-1, 1]) {
+    b.hoisted = b.unfurled = 0; b.boom = 0; b.tryUp = 1; b.tryAng = side * bestTrim('trysail', awa); Object.assign(b.sails.main, { side, luff: 0, stall: 0, aws: 20 }); g.update(0, b); const pose = `trysail ${side * awa}`, sail = g.trysail, P = sail.geometry.attributes.position, nu = sail.nu, at = (j, k) => j * (nu + 1) + k;
+    for (let j = 0; j <= sail.nv; j++) for (let k = 1; k <= nu; k++) for (const [dj, dk] of [[0, 1], [1, 0]]) { if (j + dj > sail.nv || k + dk > nu) continue; const r = cut(M, A.fromBufferAttribute(P, at(j, k)), B.fromBufferAttribute(P, at(j + dj, k + dk))); if (r && r.at.distanceTo(A.fromBufferAttribute(P, at(j, 0))) > 0.3 && !(r.at.distanceTo(A.fromBufferAttribute(P, at(sail.nv, 0))) < 1.2 && Math.abs(r.at.x) < 0.5)) note('trysail', r, pose); }
+    for (const rope of g.trySheets) rope.points.forEach((p, n, all) => { if (n === all.length - 1) { const d = gap(M, p); if (d > 0.12) loose.set('trysail sheet', +d.toFixed(2)); return; } const q = all[n + 1], L = p.distanceTo(q); if (L < 0.14) return; const r = cut(M, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); if (r) note('trysail sheet', r, pose); });
+  }
+  b.tryUp = keep.tryUp; b.tryAng = keep.tryAng;
   Object.assign(b.c, { mainSheet: keep.sheet, jibSheet: keep.jib, car: keep.car, headsail: keep.head }); Object.assign(b, { boom: keep.boomNow, jib: keep.jibNow, hoisted: keep.up, unfurled: keep.un, reefNow: keep.reef }); app.ready = true;
   return Object.assign([...rows.values()].sort((x, y) => y.n - x.n), { loose: Object.fromEntries(loose) });
 }
