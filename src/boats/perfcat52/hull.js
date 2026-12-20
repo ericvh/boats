@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lerp } from '../../kit.js';
 import { range, uniq, poly, shell, fan, fence, frame, plate, trace, turned, decal, rect, roundPoly, tube } from './util.js';
 import { handle, cleat, padeye, screws } from './gear.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 import {
   C, Y, Do, Di, wl, yBase, yk, sheer, BAND, OPEN, win0, win1, tOut, innerRows, inEdge, inTop, footU, pitU, SF, bowIn, ledge, letIn,
 } from './lines.js';
@@ -87,10 +88,8 @@ export function buildHulls(K, M) {
     }
 
     // ---- mini-keel, rudder
-    const c = C(6.6);
-    K.prism([[sd * c - 0.13, 6.6], [sd * c, 5.2], [sd * c + 0.13, 6.6], [sd * c + 0.07, 7.9], [sd * c, 8.1], [sd * c - 0.07, 7.9]], -1.56, -0.5, M.boot);
-    const r = C(1.1);
-    K.prism([[sd * r - 0.04, 1.2], [sd * r, 0.8], [sd * r + 0.04, 1.2], [sd * r, 1.35]], -1.35, -0.02, M.boot);
+    fin(K, sd * C(7.8), { root: [6.4, 9.5], tip: [6.6, 8.9], y0: -0.5, y1: -1.56, thick: 0.25 }, M.boot);
+    fin(K, sd * C(1.1), { root: [0.81, 1.38], tip: [0.9, 1.36], y0: -0.02, y1: -1.35, thick: 0.07, corners: RUDDER }, M.boot);
 
     // ---- side deck, foredeck and bow decks
     const ds = uniq([...range(3.15, 14.8, 0.3), 4.96, 4.961, 5.9, 6.8, 7.75, 8.15, 8.54, 8.8, 9.03, 9.2, 9.33, 9.43, 9.5, 9.501, SF, SF + 0.001, 14.98, 15.12, 15.29, 15.42, 15.55, 15.7, S1]);

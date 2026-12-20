@@ -104,7 +104,7 @@ the photos show near-white ceilings. The warm light under the cabin lockers is a
 
 ## Left out or simplified
 
-- Keels, rudders, propellers, engine rooms. The hulls stop at the canoe body.
+- Propellers, engine rooms. The keels reach the published draft; their outline, section and position, and the whole of the rudders, are estimated.
 - The owner's private steps to the cockpit are shown, but the hatch is shut and they cannot be walked.
 - Cabin doors: open doorways, no door leaves. The saloon door stands open.
 - Sails are stowed. No second headstay. Running rigging is only hinted at.

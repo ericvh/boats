@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
 import { ROPE, line, rr, tube } from './parts.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 import { C, S, Y, Do, Di, Si, A, Dr, wl, yk, sheer, ridge, STEP, stepY, flare, uOut, tOut, tLin } from './lines.js';
 
 const KI = 8;             // rows on the inboard side above the waterline
@@ -97,6 +98,8 @@ export function buildHulls(K, M, X) {
     K.grid(P, M.hullGlass, { flip, only: glazed }); K.grid(P, X.film, { flip, only: glazed });
     K.grid(P, M.darkGlass, { flip, only: (i, j) => band(i, j) && !glazed(i, j) });
     fan(K, P[0], M.gel, 1);
+    // rudder (depth and place as in the simulator; outline estimated)
+    fin(K, sd * C, { root: [0.58, 1.12], tip: [0.66, 1.1], y0: -0.2, y1: -1.14, thick: 0.065, corners: RUDDER }, M.antifoul);
     // slanted ends of the window band
     const skin = (s, y) => [tOut(s, y) + 0.004, y, s];
     for (const [a, b] of [[3.2, BAND[0]], [11.35, BAND[1]]]) {

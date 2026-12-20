@@ -3,8 +3,9 @@
 
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
-import { C, Y, Do, Di, wl, yk, sheer, scoopTop, stepY, uOut, tOut, tLin } from './lines.js';
+import { SPEC, C, Y, Do, Di, wl, yk, sheer, scoopTop, stepY, uOut, tOut, tLin } from './lines.js';
 import { tube, disc, slab, rr, stanchion, cleat, block } from './fittings.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 
 const KI = 7;  // rows on the inboard side above the waterline
 const NB = 5;  // rows per side below the waterline
@@ -128,6 +129,8 @@ export function buildHulls(K, M) {
     K.grid(P, M.stripe, { flip, only: (i, j) => boot(j) });
     K.grid(P, M.winGlass, { flip, only: win });
     fan(K, P[0], M.gel, 1); fan(K, P[P.length - 1], M.gel, -1);
+    fin(K, sd * C, { root: [6.1, 9.9], tip: [6.3, 9.3], y0: -0.6, y1: -SPEC.draft, thick: 0.3 }, M.antifoul);
+    fin(K, sd * C, { root: [0.78, 1.4], tip: [0.88, 1.38], y0: -0.2, y1: -1.05, thick: 0.075, corners: RUDDER }, M.antifoul);
     // the stripe comes round the inboard side of the bow only
     const bowIn = (s, y) => { const f = (y / sheer(s)) * KI, k = Math.floor(f), a = inboard(s, k / KI), b = inboard(s, (k + 1) / KI); return sd * (C + lerp(a[0], b[0], f - k) - 0.004); };
     const bs0 = st.filter((s) => s >= 12.85 && s <= 15.46);

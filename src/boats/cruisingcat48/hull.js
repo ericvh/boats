@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
 import {
-  C, Y, Do, Di, wl, yk, sheer, scoopTop, STEPS, stepY, wingU, uOut, tOut, tLin, houseFoot, COAM, PIT,
+  SPEC, C, Y, Do, Di, wl, yk, sheer, scoopTop, STEPS, stepY, wingU, uOut, tOut, tLin, houseFoot, COAM, PIT,
 } from './lines.js';
 import { tube, plate, rounded, cleat, block, decal } from './parts.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 
 const KI = 9;  // rows on the inboard side above the waterline
 const NB = 5;  // rows per side below the waterline
@@ -137,6 +138,8 @@ export function buildHulls(K, M) {
     K.grid(P, M.gel, { flip, only: (i, j) => !wet(j) && !win(i, j) && !stripe(i, j) && !lineIn(i, j) });
     K.grid(P, M.hullGlassOut, { flip, only: win });
     fan(K, P[0], M.gel, 1);
+    fin(K, sd * C, { root: [5.9, 9.25], tip: [6.1, 8.65], y0: -0.5, y1: -SPEC.draft, thick: 0.27 }, M.antifoul);
+    fin(K, sd * C, { root: [0.68, 1.3], tip: [0.78, 1.28], y0: -0.2, y1: -1.1, thick: 0.075, corners: RUDDER }, M.antifoul);
     topsides(K, M, sd);
 
     // ---- interior lining (outboard side of the accommodation): wainscot, panes, liner above

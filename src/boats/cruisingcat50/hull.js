@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { C, Y, Do, Di, Ei, NOSE, TAIL, WINDOWS, DECK_HATCHES, hatchOutline, wl, yk, sheer, deckhead, uOut, tOut, tLin, tBase, smooth, lerp } from './lines.js';
-import { range, uniq, mirror, roundPoly, rectOutline, panel, reveal, skin, fence } from './util.js';
+import { range, uniq, mirror, roundPoly, rectOutline, panel, reveal, skin, fence, fin, RUDDER } from './util.js';
 import { fittings } from './parts.js';
 
 const KI = 7;                    // rows on the inboard side above the waterline
@@ -231,9 +231,9 @@ export function buildHulls(K, M, F, variant = {}) {
     H.box(2.155, 2.2, tr[0], tr[1], Y.tread - 0.01, sheer(tr[1]), M.gel);               // keeps the cabin's side panel and its knobs out of sight
 
     V.rails(K, M, F, H, V, X);
-    // keel and rudder (simple fins; depth from the published draft)
-    H.prism(fin(C, 6.0, 9.6, 0.16), -1.35, -0.4, M.antifoul);
-    H.prism(fin(C, 0.55, 1.15, 0.05), -1.15, -0.1, M.antifoul);
+    // keel (depth from the published draft) and rudder; outlines estimated
+    fin(K, sd * C, { root: [6.2, 10.0], tip: [6.4, 9.4], y0: -0.4, y1: -1.35, thick: 0.3 }, M.antifoul);
+    fin(K, sd * C, { root: [0.63, 1.25], tip: [0.73, 1.23], y0: -0.05, y1: -1.15, thick: 0.075, corners: RUDDER }, M.antifoul);
   }
 
   // ---- cockpit sole: one slab from the aft beam to the saloon door, its underside is the bridgedeck
@@ -291,5 +291,3 @@ function bow(K, M, spar, X) {
   const tip = [0, 1.28, 15.36], back = [0, 1.5, 15.92]; for (const sd of [-1, 1]) for (const d of [0, -0.012]) { const p = [tip, [sd * 0.17, 1.46, 15.7], [sd * 0.13, 1.5, 15.96], back].map(([t, y, s]) => [t, y + d, s]); K.quad(p, M.steel, { face: [0, d ? -1 : 1, 0] }); }
   });
 }
-
-const fin = (c, s0, s1, w) => [[c, s0], [c + w / 2, lerp(s0, s1, 0.35)], [c + w / 2, lerp(s0, s1, 0.7)], [c, s1], [c - w / 2, lerp(s0, s1, 0.7)], [c - w / 2, lerp(s0, s1, 0.35)]];

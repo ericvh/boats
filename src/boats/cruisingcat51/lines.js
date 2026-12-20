@@ -80,7 +80,7 @@ export const wl = spline([
   [13.0, 0.4], [14.5, 0.18], [15.2, 0.05], [15.47, 0],
 ]);
 
-/** Canoe-body depth (the stub keels that reach 1.30 m are not modelled). */
+/** Canoe-body depth (the stub keels below it, down to 1.30 m, are in hull.js). */
 export const yk = spline([
   [0.05, -0.12], [1.0, -0.35], [3.0, -0.62], [6.0, -0.75], [9.0, -0.74], [12.0, -0.6],
   [14.0, -0.42], [15.0, -0.3], [15.47, -0.25],

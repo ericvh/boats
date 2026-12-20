@@ -141,7 +141,7 @@ top of `mats.js`; every texture is drawn procedurally and no photograph is in th
 
 ## Left out
 
-Keels, rudders and the boards below the water; interior doors (openings left clear for walking);
+The boards below the water (the rudders are estimated); interior doors (openings left clear for walking);
 screecher; washer/dryer; thermostats, towel rails and most small fittings in the heads; opening
 ports in the bridgedeck front. Solar panels and the upper helm pod are placed from aerial photos.
 

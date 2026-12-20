@@ -8,6 +8,7 @@ import {
 } from './lines.js';
 import { range, uniq, flat, walk, walkRect } from './util.js';
 import { catchFrame, loft, oval, rrect, tube, facing } from './bits.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 
 const KI = 7;   // rows on the inboard side above the waterline
 const NB = 5;   // rows per side below the waterline
@@ -226,7 +227,7 @@ export function buildHulls(K, M, W) {
 
     // ---- daggerboard (part lowered, as in the builder's side view) and rudder
     K.as(sd < 0 ? 'board0' : 'board1', () => K.add(foil(0.75, 0.1, 4.45).translate(sd * 2.95, 0.72, -7.93), M.gel), { at: [sd * 2.95, sheer(7.9) + 0.03, 7.93], top: 2.945, tip: -1.505 });
-    K.add(foil(0.4, 0.07, 1.0).translate(sd * C, -0.55, -0.8), M.antifoul);
+    fin(K, sd * C, { root: [0.54, 1.05], tip: [0.63, 1.03], y0: -0.05, y1: -1.05, thick: 0.065, corners: RUDDER }, M.antifoul);
   }
 
   // ---- cockpit floor, one level with the saloon; the aft platform continues it

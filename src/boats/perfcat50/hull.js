@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
 import { C, Y, Do, Di, Si, A, Dr, wl, yk, sheer, ridge, stepY, flare, uOut, tOut, tLin, tIn } from './lines.js';
 import { cbox, beam, lathe, tube, round, rect, slab, paint, cleat, line, winch, hatch, seam } from './parts.js';
+import { fin, RUDDER } from '../cruisingcat50/util.js';
 
 const KI = 8;             // rows on the inboard side above the waterline
 const NB = 4;             // rows per side below the waterline
@@ -90,6 +91,8 @@ export function buildHulls(K, M, X) {
     K.grid(P, M.hullGlass, { flip, only: glazed });
     K.grid(P, M.darkGlass, { flip, only: (i, j) => band(i, j) && !glazed(i, j) });
     fan(K, P[0], M.gel, 1);
+    // rudder (depth and place as in the simulator; outline estimated)
+    fin(K, sd * C, { root: [0.61, 1.18], tip: [0.7, 1.16], y0: -0.2, y1: -1.16, thick: 0.07, corners: RUDDER }, M.antifoul);
     // smoked film over the whole band, so that glass and filler read as one dark strip; its slanted ends, and the
     // shallow recess that runs on forward of it to a point (launch photo). All a few millimetres proud of the skin.
     const on = (s, y, d) => [sd * (tOut(s, y) + d), y, s], [w0, w1] = WIN_Y, [b0, b1] = BAND, side = { face: [sd, 0, 0] }, bs0 = range(b0, b1, 0.5);

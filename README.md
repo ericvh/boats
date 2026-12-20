@@ -921,7 +921,7 @@ not the builder's CAD.
   somewhat narrower than the plans suggest); the height of the cabin sole
   relative to the waterline; how deep the berth-head alcoves are under the
   saloon and cockpit seating; headroom in the hull passages beside the saloon.
-- **Not modelled**: keels, rudders and anything below the waterline; inside
+- **Not modelled**: propellers (the stub keels reach the published draft; their shape and position, and the rudders, are estimated); inside
   doors (doorways are left open); the aft-cabin hatches are shown closed; davits, helm bimini, electronics
   other than the screens, instrument pod and radar dome; soft furnishings
   beyond cushions, curtains and bedding; engine rooms and forepeak lockers.

@@ -24,6 +24,26 @@ export function pillow(K, c, a, b, th, mat) {
   return [1, -1].map((d) => K.grid(k.map((i) => k.map((j) => at(i, j, d))), mat, { face: [N.x * d, N.y * d, N.z * d] }));
 }
 
+/** How far the lower corners of a rudder are rounded off, after and forward: `corners` of fin(). */
+export const RUDDER = [0.06, 0.12];
+/**
+ * Keel or rudder under one hull, lofted from a root buried in the hull down to a rounded tip.
+ * root, tip: [after end, forward end] along s, before the lower corners are rounded off by `corners` (after, forward); thick: greatest thickness.
+ */
+export function fin(K, t, { root, tip, y0, y1, thick, corners = [0.2, 0.45] }, mat) {
+  const N = 12, lerp = THREE.MathUtils.lerp, half = (x) => 5 * thick * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);  // NACA four-digit section
+  const round = (f, from) => Math.sqrt(Math.max(0, 1 - (Math.max(0, f - from) / (1 - from)) ** 2));     // 1 down to `from`, then a quarter ellipse to 0 at the tip
+  const rows = range(0, 1, 1 / 16).map((g) => {
+    const f = Math.min(1, Math.sin((Math.PI * g) / 2)), k = round(f, 0.8), y = lerp(y0, y1, f);          // rows crowd together towards the tip
+    const a = lerp(root[0], tip[0], f) + corners[0] * (1 - round(f, 0.6)), b = lerp(root[1], tip[1], f) - corners[1] * (1 - round(f, 0.45));
+    return Array.from({ length: 2 * N + 1 }, (_, j) => {      // from the trailing edge round the nose and back
+      const x = (1 + Math.cos((Math.PI * j) / N)) / 2;
+      return new THREE.Vector3(t + (j <= N ? 1 : -1) * half(x) * k, y, -lerp(b, a, x));
+    });
+  });
+  K.grid(rows, mat, { face: [0, 0, -1] });
+}
+
 /** Round the corners of a closed outline. */
 export function roundPoly(pts, r, n = 3) {
   const out = [], N = pts.length;
