@@ -66,9 +66,11 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `mono54b` | Monohull 54, B | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/mono54b/NOTES.md` |
 | `mono60` | Monohull 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/mono60/NOTES.md` |
 
-All seventeen lie side by side in one row, sterns level, with about 6 m of water
-between them. Choosing a boat moves the focus along the row; from outside you
-can also click a boat. A boat that would block the outside view of the chosen
+*Moored* (*Boats* in the headset menu) sets how all seventeen lie, and is remembered in
+this browser: in a *Line-up*, side by side with their sterns level; in a *Circle* with
+their bows facing out; or in a *Marina*, stern to on both sides of a floating dock. There
+is about 6 m of water between two catamarans (in the circle, at the sterns). Choosing a
+boat takes you over to her; from outside you can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
 chosen boat alone. The Quest browser draws only the boats on either side of the
 chosen one, to keep the frame rate up.
@@ -305,6 +307,14 @@ wheel. From the cockpit and from an inside wheel, the small things in the hull
 cabins, which you cannot see from there, are left out. The islands' trees are
 drawn only for islands in view, and with simpler shapes from afar.
 
+### Share a link
+
+**Share**, at the top of the panel, copies a link to the boat you are sailing and
+the place you are sailing her (on a phone or tablet it opens the share sheet). It
+does not carry the weather, sky or sails: at a real place, whoever opens it gets
+the live weather there. A boat you imported from git opens only for someone who
+has imported it too; anyone else is told so and gets the Cruising cat 51.
+
 ### Real places and live weather
 
 Type a town, a latitude and longitude, or paste a Google Maps link into *Sail at*
@@ -313,7 +323,7 @@ a 26 km square of the real coast, with its hills, and puts the boat afloat in it
 It also fetches the wind, waves, swell, tide and current there now, and looks again
 every 15 minutes. Change the wind or waves by hand and it stops following them;
 *Live weather* starts it again. The chart plotters show the real chart. The
-address bar keeps the place, so a bookmark or a shared link goes straight there.
+address bar keeps the place, so a bookmark goes straight there.
 
 It needs the internet, but no account or key:
 
@@ -507,15 +517,29 @@ never) and brings some at once. The crew call out what they see.
   this one is for fun.
 
 The bottom shows through the water where it is shallow enough, with light playing on it, and
-coral heads grow in 2 to 19 m within 32° of the equator. *Crystal*, *Clear*, *Coastal* and *Murky*
+coral heads grow here and there, in loose groups, in 2 to 19 m of sea (never in lakes or rivers) within 32° of the equator. *Crystal*, *Clear*, *Coastal* and *Murky*
 set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in the tropics and
 coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
 shallows* goes to the mooring balls, which is the place to look for fish and coral.
 
 Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
-they behave, are estimates. None of these animals touches the boat: no collisions, and coral heads do not count as
-shoals. You cannot go under water to look.
+they behave, are estimates. None of these animals touches the boat, and each keeps to water deep enough for it; if you
+run aground they leave. You cannot go under water to look.
+
+**Coral heads are solid.** Most stand about a metre off the bottom, one in five 2 to 3 m, so they matter in water up to
+about 6 m deep. Charts and plotters do not show them: keep a lookout, raise the boards or keep off. There are none where
+you start or round the mooring balls.
+
+**Breakers.** Seas stand up as the water shoals and break where it is nearly twice as deep as they are high, then run in to the
+beach as white water; small ones just lap in. The boat rides the same water: crests throw her in, and between them it sucks
+back out. Off a beach the wind blows away from, they only die down. They are not bent round to face the shore, and those more
+than about 500 m from the boat are not drawn.
+
+**Touching.** Whatever touches, the bottom or a coral head, pushes back where it is touched: a keel, either daggerboard, a
+rudder or a hull. Catch one daggerboard and she slows and slews round it; clip a head and it shoulders her off her
+course; ride up on a bank and she stops. The crew say what touched. It does no damage, and how hard the ground holds is
+an estimate.
 
 ### Hazards
 
@@ -524,6 +548,7 @@ City builders have disasters; the **Hazards** page has these. Bring one on, choo
 
 - **Waterspout.** Comes for you with storm-force winds that turn right round as it passes over.
 - **Tidal wave.** A single steep wave, 11 m high when *Bad*. At its *Worst* it is 18 m, and breaks as it reaches you.
+  The sea sinks ahead of it and runs back to meet it.
   Meet it bow or stern first.
 - **Whirlpool.** A hole in the sea with a current round it that draws you in.
 - **Rapids.** Fast, broken water with rocks in it, and she can strike them.
@@ -899,7 +924,8 @@ Dimensions and sources are recorded at the top of
 index.html              page shell and desktop panel
 serve.py                static server (http for desktop, https for headsets)
 src/main.js             renderer, scene, choosing a boat, VR button
-src/fleet.js            the row of boats: berths, loading, which ones are drawn
+src/fleet.js            the boats together: loading, which ones are drawn, moving between them
+src/berths.js           how they lie: line-up, circle or marina, and the marina's docks
 src/env.js              sky, sea, sun and shadows
 src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu
@@ -925,6 +951,9 @@ src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
+src/sail/share.js       the link to a boat in a place
+src/sail/coral.js       where coral heads stand, for the keel and the picture alike
+src/sail/surf.js        what shoaling water does to the waves, likewise
   specs.js                each boat's sailing data, with where it came from
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
   sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches

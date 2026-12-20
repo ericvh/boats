@@ -34,12 +34,15 @@ export const RINGS = 4, ROCKS = 7, SHALLOW = 20;
 export const gunAt = (sd, i, n) => [sd * 4.7, 2.75, -7.5 + (14 * (i + 0.5)) / n];
 
 /** The same water for the sea's shader: field(place from the scene's origin) gives height and slope; froth(place) the white water on it. */
+/** The water a great wave draws back into itself: how deep the hollow ahead of it is against its height, and how far ahead and how wide against its width. Estimates. */
+const DRAW = { deep: 0.22, ahead: 1.9, wide: 0.75 };
 export const FIELD = /* glsl */ `
   uniform int uOdd;                       // which is running: 0 none, 1 rings only, 2 wave, 3 whirlpool, 4 rapids
   uniform vec4 uBore, uWhirl, uRun, uRunIs, uRing[${RINGS}]; uniform vec2 uRingIs[${RINGS}]; uniform float uOddT;
   vec3 field(vec2 p) {
     vec3 o = vec3(0.0);
-    if (uOdd == 2) { float d = dot(uBore.xy, p) - uBore.z, w = uBoreW(d), k = 1.0 / cosh(min(20.0, abs(d / w))), h = uRunIs.z * k * k; o = vec3(h, uBore.xy * (-2.0 * h / w * tanh(d / w))); }
+    if (uOdd == 2) { float d = dot(uBore.xy, p) - uBore.z, w = uBoreW(d), k = 1.0 / cosh(min(20.0, abs(d / w))), h = uRunIs.z * k * k; o = vec3(h, uBore.xy * (-2.0 * h / w * tanh(d / w)));
+      float v = ${DRAW.wide} * uBore.w, e = (d - ${DRAW.ahead} * uBore.w) / v, j = 1.0 / cosh(min(20.0, abs(e))), q = -${DRAW.deep} * uRunIs.z * j * j; o += vec3(q, uBore.xy * (-2.0 * q / v * tanh(e))); }
     if (uOdd == 3) { vec2 e = p - uWhirl.xy; float q = dot(e, e) / (uWhirl.z * uWhirl.z), s = 1.0 + q; o = vec3(-uWhirl.w / s, e * (2.0 * uWhirl.w / (uWhirl.z * uWhirl.z * s * s))); }
     if (uOdd == 4) { vec2 e = p - uRun.xy, n = vec2(-uRun.w, uRun.z); float a = dot(e, uRun.zw), b = dot(e, n), m = runMask(a, b) * uRunIs.z, f = uRunIs.w, p1 = f * a + 2.0 * sin(b * 0.13), p2 = 1.7 * f * a - 0.35 * b;
       o = vec3(m * (0.6 * cos(p1) + 0.4 * cos(p2)), uRun.zw * (-m * f * (0.6 * sin(p1) + 0.68 * sin(p2))) + n * (m * (-0.156 * cos(b * 0.13) * sin(p1) + 0.14 * sin(p2)))); }
@@ -299,7 +302,8 @@ export class Hazards {
   water(x, z, out) {
     if (this.quiet) return;
     const N = this.now, put = (h, sx, sz, hd, u, w) => { out.h += h; out.sx += sx; out.sz += sz; out.hd += hd; out.u += u; out.w += w; };
-    if (N?.kind === 'wave' && N.h > 0.01) { const d = N.dir[0] * (x - N.x) + N.dir[1] * (z - N.z) - N.s, w = N.w * (d > 0 ? N.front : 1.6); if (Math.abs(d / w) < 9) { const c = 1 / Math.cosh(d / w), h = N.h * c * c, g = ((-2 * h) / w) * Math.tanh(d / w), u = (N.c * h) / (12 + h); put(h, N.dir[0] * g, N.dir[1] * g, -N.c * g, N.dir[0] * u, N.dir[1] * u); } }
+    if (N?.kind === 'wave' && N.h > 0.01) { const d = N.dir[0] * (x - N.x) + N.dir[1] * (z - N.z) - N.s, w = N.w * (d > 0 ? N.front : 1.6); if (Math.abs(d / w) < 9) { const c = 1 / Math.cosh(d / w), h = N.h * c * c, g = ((-2 * h) / w) * Math.tanh(d / w), u = (N.c * h) / (12 + h); put(h, N.dir[0] * g, N.dir[1] * g, -N.c * g, N.dir[0] * u, N.dir[1] * u); }
+      const v = DRAW.wide * N.w, e = (d - DRAW.ahead * N.w) / v; if (Math.abs(e) < 9) { const j = 1 / Math.cosh(e), q = -DRAW.deep * N.h * j * j, g = ((-2 * q) / v) * Math.tanh(e), u = (N.c * q) / 12; put(q, N.dir[0] * g, N.dir[1] * g, -N.c * g, N.dir[0] * u, N.dir[1] * u); } }      // ahead of it the sea sinks and runs back to meet it
     else if (N?.kind === 'whirlpool' && N.on > 0) { const on = ease(N.on), dx = x - N.x, dz = z - N.z, q = (dx * dx + dz * dz) / (N.r * N.r), s = 1 + q, g = (2 * N.deep * on) / (N.r * N.r * s * s), t = ((2 * N.v * on) / (N.r * s)) * N.way, i = ((0.5 * N.v * on) / (N.r * s)) * Math.min(1, 3 * q); put((-N.deep * on) / s, dx * g, dz * g, 0, -dz * t - dx * i, dx * t - dz * i); }
     else if (N?.kind === 'rapids' && N.on > 0) {
       const dx = x - N.x, dz = z - N.z, [p, q] = N.dir, a = dx * p + dz * q, b = -dx * q + dz * p, m = this._mask(a, b) * ease(N.on); if (m > 0) { const h = m * N.h, f = N.f, p1 = f * a + 2 * Math.sin(b * 0.13), p2 = 1.7 * f * a - 0.35 * b, ga = -h * f * (0.6 * Math.sin(p1) + 0.68 * Math.sin(p2)), gb = h * (-0.156 * Math.cos(b * 0.13) * Math.sin(p1) + 0.14 * Math.sin(p2)); put(h * (0.6 * Math.cos(p1) + 0.4 * Math.cos(p2)), p * ga - q * gb, q * ga + p * gb, 0, p * N.v * m, q * N.v * m); }

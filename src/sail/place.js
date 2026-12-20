@@ -81,9 +81,9 @@ export async function loadPlace(lat, lon, name, { light = false, progress, high 
   let done = 0; const jobs = [], job = (f, need) => jobs.push(async () => { try { await f(); } catch (e) { if (need) throw e; console.warn('place:', e.message); } progress?.(++done / jobs.length); });
 
   for (const t of over(zoom(3, 13))) job(async () => {
-    const b = await get(at(tiles, t), 'arrayBuffer'); if (!b || !b.byteLength) return fill(sea, t, [[0, 0, 1, 0, 1, 1, 0, 1]]);
+    const b = await get(at(tiles, t), 'arrayBuffer'); sea.fillStyle = '#fff'; if (!b || !b.byteLength) return fill(sea, t, [[0, 0, 1, 0, 1, 1, 0, 1]]);
     for (const f of features(new Uint8Array(b), ['water', 'place', 'water_name'])) {
-      if (f.layer === 'water') { if (f.type === 3 && f.p.class !== 'swimming_pool' && f.p.brunnel !== 'tunnel' && !f.p.intermittent) fill(sea, t, f.rings); continue; }
+      if (f.layer === 'water') { if (f.type === 3 && f.p.class !== 'swimming_pool' && f.p.brunnel !== 'tunnel' && !f.p.intermittent) { sea.fillStyle = f.p.class === 'ocean' ? '#fff' : '#000'; fill(sea, t, f.rings); } continue; }      // white: the sea; black: lakes and rivers
       const [x, y] = f.rings[0] || [], text = f.p['name:latin'] || f.p.name_en || f.p.name; if (f.type !== 1 || !text || x < 0 || x >= 1 || y < 0 || y >= 1) continue;
       const u = t.u + x * t.s, v = t.v + y * t.s; if (u > 0 && u < 1 && v > 0 && v < 1 && !names.some((q) => q.text === text)) names.push({ text, x: (u * 2 - 1) * HALF, z: (v * 2 - 1) * HALF, water: f.layer === 'water_name', rank: ({ city: 0, town: 2, island: 3, village: 5, suburb: 6, islet: 8 }[f.p.class] ?? (f.layer === 'water_name' ? 4 : 9)) + (f.p.rank || 0) * 0.05 });
     }
@@ -119,7 +119,7 @@ export class Place {
     Object.assign(this, { lat, lon, name, k, X0, Y0, names, light, high }); this.level = 0; this.half = HALF;
     const wet = (i) => sea[i * 4 + 3] > 127, offshore = (this.off = away((i) => !wet(i))), inland = away(wet), f = (this.field = new Float32Array(G * G));   // + height of the land, - depth of the water
     const to25 = bed[0]?.d === 25 ? away((i) => bed[0].a[i * 4 + 3] > 127) : null, deep = bed.map((b, j) => ({ d: b.d, a: b.a, next: bed[j + 1] ? away((i) => bed[j + 1].a[i * 4 + 3] > 127) : null, back: away((i) => b.a[i * 4 + 3] <= 127), to: bed[j + 1]?.d }));
-    const base = (this.surface = surface(land, wet));
+    const base = (this.surface = surface(land, wet)); this.brine = Uint8Array.from({ length: G * G }, (_, i) => (!base && wet(i) && sea[i * 4] > 127 ? 1 : 0));
     for (let i = 0; i < f.length; i++) {
       const w = sea[i * 4 + 3] / 255, o = offshore[i];
       if (w > 0.03 && w < 0.97) { f[i] = high + 0.1 + (0.5 - w) * 0.8; continue; }
@@ -154,6 +154,8 @@ export class Place {
     return (F[o] * (1 - f) + F[o + 1] * f) * (1 - g) + (F[o + G] * (1 - f) + F[o + G + 1] * f) * g;
   }
   offshore(x, z) { return this.off[clamp(Math.floor((z + HALF) / CELL), 0, G - 1) * G + clamp(Math.floor((x + HALF) / CELL), 0, G - 1)]; }
+  /** Is this the sea, and not a lake or a river? */
+  salt(x, z) { return this.brine[clamp(Math.floor((z + HALF) / CELL), 0, G - 1) * G + clamp(Math.floor((x + HALF) / CELL), 0, G - 1)] > 0; }
   toLatLon(x, z) { return [(2 * Math.atan(Math.exp((this.Y0 - z / this.k) / EARTH)) - Math.PI / 2) / DEG, (this.X0 + x / this.k) / EARTH / DEG]; }
   inside(x, z, margin = 0) { return Math.max(Math.abs(x), Math.abs(z)) < HALF - margin; }
 

@@ -162,9 +162,9 @@ export class Holiday {
       if (!this.strung.has(b)) {
         const S = SAILING[b.id] || b.sailing, list = bulbs(S, S && railOf(b.group, S)), g = new THREE.BufferGeometry(), put = (k, n, f) => g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(f), n));
         put('position', 3, (l) => l.at); put('tint', 3, (l) => l.col); put('bulb', 2, (l) => [l.size, Math.random()]);
-        const m = new THREE.Points(g, this.bulb); m.frustumCulled = false; m.renderOrder = 6; m.position.copy(b.group.position); this.lights.add(m); this.strung.set(b, m);
+        const m = new THREE.Points(g, this.bulb); m.frustumCulled = false; m.renderOrder = 6; this.lights.add(m); this.strung.set(b, m);
       }
-      this.strung.get(b).visible = b.group.visible;
+      const s = this.strung.get(b); s.visible = b.group.visible; s.position.copy(b.group.position); s.quaternion.copy(b.group.quaternion);
       if (!b.dusk) { b.dusk = []; b.group.traverse((m) => { if (/daylight/.test(m.material?.name)) b.dusk.push(m.material); }); }
       for (const m of b.dusk) if (!this.glass.has(m)) { this.glass.set(m, m.emissiveIntensity); m.emissiveIntensity = 0.02; }
     }

@@ -12,6 +12,7 @@ import { XR_FEATURES, carryOn } from './xrui.js';
 import { Feedback, mountDeveloper, mountFeedback } from './feedback.js';
 import { mountBuild } from './build.js';
 import { boatOpened, countVR, mountVisits } from './visits.js';
+import { LAYOUTS } from './berths.js';
 import { applyOptions, optionOn, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 
@@ -44,13 +45,16 @@ const env = makeEnvironment(renderer, scene, { shadowSize: mobileGPU ? [4096, 20
 const world = new THREE.Group(); // holds the boats; scaled down for the table-top model
 scene.add(world);
 
-// Standalone headsets draw only the boats on either side of the selected one; everything else the whole row.
-const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity);
+// Standalone headsets draw only the boats on either side of the selected one; everything else the whole fleet.
+const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity, settings.layout);
 world.add(fleet.group);
-const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat };
+const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat, travel };
 window.app = app;
 
 // ------------------------------------------------------------------- boats
+
+/** Bring the selected boat f (0 to 1) of the way to the origin, and the sea and the shadows with her. */
+function travel(f) { fleet.travel(f); env.setFleet(fleet.corners(), fleet.group, f >= 1); }
 
 let asked = 0;
 /** Make a boat the one in focus, building it first if need be. Resolves false if it is not available. */
@@ -61,9 +65,9 @@ async function selectBoat(id) {
   if (turn !== asked || boat === app.boat) return true;   // overtaken by a later choice, or already there
   if (app.nav && app.nav.mini) app.nav.setMini(false);
   const previous = app.boat;
-  const shift = fleet.select(boat);
+  const far = fleet.select(boat);
   app.boat = boat;
-  env.setRow(...fleet.extent, fleet.group.position.x);
+  if (!app.nav) travel(1);      // otherwise nav.js takes us there
 
   $('title').textContent = boat.spec.name;
   $('sub').textContent = `${boat.spec.loa} m × ${boat.spec.beam} m${boat.spec.layout ? ` · ${boat.spec.layout}` : ''}`;
@@ -77,7 +81,7 @@ async function selectBoat(id) {
   }));
   $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
   showOptions();
-  if (app.nav) { app.nav.boatChanged(shift, previous); fleet.fill(); }
+  if (app.nav) { app.nav.boatChanged(far, previous); fleet.fill(); }
   const url = new URL(location.href);
   url.searchParams.set('boat', id);
   url.searchParams.delete('place');
@@ -99,6 +103,16 @@ function showOptions() {
   }));
 }
 
+/** How the boats lie: buttons for a line, a ring with the bows out, or a marina. */
+function showLayouts() {
+  $('layouts').replaceChildren('Moored', ...Object.entries(LAYOUTS).map(([id, L]) => {
+    const b = document.createElement('button'); b.textContent = L.name; b.classList.toggle('on', settings.layout === id); b.setAttribute('aria-pressed', settings.layout === id);
+    b.onclick = () => changeSettings({ layout: id }); return b;
+  }));
+  if (fleet.layout === settings.layout) return;
+  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (app.nav?.mini) env.setFocus(world.position); fleet.fill(); app.panel?.redraw();
+}
+
 /** In season, Christmas lights and fireworks, as buttons of their own; what they show is loaded when first asked for. */
 let festive = null;
 async function showHolidays() {
@@ -116,7 +130,7 @@ async function showHolidays() {
 }
 
 // the headset menu changes them too: follow the settings, and draw the shadows again
-onSettings(() => { if (!app.boat) return; showOptions(); showHolidays(); renderer.shadowMap.needsUpdate = true; });
+onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); renderer.shadowMap.needsUpdate = true; });
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
@@ -130,6 +144,7 @@ $('boat').onchange = async () => {
 };
 
 const wanted = params.get('boat') || BOATS[0].id;
+showLayouts();
 if (!(await selectBoat(wanted)) && !(await selectBoat(BOATS[0].id))) throw new Error('No boat could be loaded');
 
 app.feedback = new Feedback(scene, 'walkthrough', () => ({

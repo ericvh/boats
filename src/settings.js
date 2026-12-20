@@ -26,7 +26,9 @@ const DEFAULTS = {
   saveToken: '',       // a token for that repository alone; kept in this browser only
   christmas: false,    // Christmas lights and snow in the walkthrough, in season (season.js)
   fireworks: null,     // New Year fireworks there; null = with the lights on New Year's Eve and Day
+  layout: 'line',      // how the walkthrough's boats lie: line, circle or marina (berths.js)
   boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true } }
+  sailor: '',          // your name, as other boats see it when sailing together (sail/net.js); empty = your boat's name
 };
 /** The sets of telltales on offer. */
 export const TALES = [['headLuff', 'Headsail luff'], ['headLeech', 'Headsail leech'], ['mainLuff', 'Main luff'], ['mainLeech', 'Main leech'], ['shrouds', 'Shrouds']];
@@ -66,6 +68,8 @@ const clean = {
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
   christmas: (v) => v === true,
   fireworks: (v) => (typeof v === 'boolean' ? v : null),
+  layout: (v) => (['line', 'circle', 'marina'].includes(v) ? v : DEFAULTS.layout),
+  sailor: (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) : ''),
   boatOptions: (v) => {   // { boat id: { option id: true | false } }, ids of letters, digits, - and _ only
     const ok = (k) => /^[\w-]{1,40}$/.test(k), out = {};
     if (v && typeof v === 'object') for (const [b, opts] of Object.entries(v)) {

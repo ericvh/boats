@@ -83,20 +83,19 @@ export class Navigator {
   }
 
   /**
-   * Called after another boat has been selected and the row has slid `shift` metres to bring it to
-   * the origin. In a headset you are simply aboard; on the desktop the outside view glides over to
-   * it, keeping the angle, and the zoom relative to the boat's length.
+   * Called after another boat, `far` metres off, has been selected. In a headset you are simply aboard;
+   * on the desktop the fleet glides and turns until she is at the origin, under an outside view that
+   * keeps its angle, and its zoom relative to the boat's length.
    */
-  boatChanged(shift, previous) {
+  boatChanged(far, previous) {
     this.place = null;
     this.posture.reset(); this.posture.clear();
-    if (this.inXR) { this.goToXRStart(); this.onChange(); return; }
+    if (this.inXR) { this.flight = null; this.app.travel(1); this.goToXRStart(); this.onChange(); return; }
     const o = this.orbit, from = o.target.clone(), dist = o.dist;
-    from.x += shift;
     this._frameBoat();
     const zoom = dist / (1.75 * previous.spec.loa);
     this.flight = {
-      f: 0, time: Math.min(1.8, 0.8 + Math.abs(shift) * 0.012),
+      f: 0, time: Math.min(2.2, 0.8 + far * 0.012),
       from, to: o.target.clone(), dist0: dist, dist1: THREE.MathUtils.clamp(o.dist * zoom, ...ZOOM),
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.flight.f = 1;
@@ -113,6 +112,7 @@ export class Navigator {
     const e = k.f * k.f * (3 - 2 * k.f);
     this.orbit.target.lerpVectors(k.from, k.to, e);
     this.orbit.dist = THREE.MathUtils.lerp(k.dist0, k.dist1, e);
+    this.app.travel(e);
     if (k.f === 1) this.flight = null;
     this._applyOrbit();
   }
@@ -289,6 +289,7 @@ export class Navigator {
       const click = drag && drag.moved < 5;
       drag = null;
       if (!click || this.inXR) return;
+      this._land();
       const r = el.getBoundingClientRect();
       this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
       // from outside, clicking another boat selects it

@@ -35,6 +35,7 @@
   #feedback .fb-text, #feedback .kept p { margin: 4px 2px; font-size: 12px; color: var(--dim); } #feedback .fb-text:empty { display: none; }
   #feedback .kept div { display: flex; gap: 6px; align-items: center; font-size: 12px; } #feedback .kept a { color: var(--accent); flex: 1; }
   .dev .token { display: block; margin-top: 6px; font-size: 12px; } .dev .token input { width: 100%; margin-top: 3px; font: inherit; color: var(--ink); background: rgba(255,255,255,.09); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+  #layouts { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 12px; color: var(--dim); } #layouts button { flex: 1; padding: 4px 9px; font-size: 12px; }
   #posture { display: flex; gap: 6px; margin-top: 8px; } #posture button { flex: 1; padding: 5px 9px; font-size: 12.5px; }
   #posture-text { margin: 6px 2px 0; font-size: 12px; } #posture-text:empty { display: none; }
   #hint { margin: 12px 2px 2px; color: var(--dim); font-size: 12px; }
@@ -78,6 +79,7 @@
     <div id="imports"></div>
   </section>
   <select id="boat" title="Choose a boat" aria-label="Boat"></select>
+  <div id="layouts" role="group" aria-label="How the boats are moored"></div>
   <button id="vr" disabled>Enter VR</button>
   <p id="vr-note">Checking for a headset&hellip;</p>
   <div class="seg">

@@ -8,23 +8,32 @@ import * as THREE from 'three';
 import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
 import { AIR } from './sky.js';
 import { FIELD, RINGS } from './hazards.js';
+import { SURF, AHEAD } from './surf.js';
+import { HEADS, CELL as CORAL, CELLS, TALLEST, LEAVE, grows } from './coral.js';
 
 const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
 const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
 export const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
 export const LAMPS = 6;                    // lights that show on the water
-const BED = 160, BED_CELL = 8, CORAL = 9;  // the bottom: a map this many cells across, metres a cell; one coral head to each patch this wide, at most
+const BED = 160, BED_CELL = 8;             // the bottom: a map this many cells across, metres a cell
 /** How clear the water is: what is lost a metre (red, green, blue) and the water's own tint. Roughly Jerlov's water types (est); see: how far down you can see, about. */
 export const CLARITY = { gin: { name: 'Crystal', k: [0.28, 0.032, 0.02], tint: [0.8, 1.06, 1.12], see: 35 }, clear: { name: 'Clear', k: [0.31, 0.052, 0.038], tint: [1, 1, 1], see: 20 }, coast: { name: 'Coastal', k: [0.42, 0.15, 0.19], tint: [1.25, 1.02, 0.72], see: 9 }, murky: { name: 'Murky', k: [0.75, 0.48, 0.65], tint: [2.1, 1.1, 0.5], see: 3 } };
 export const GROUND = { sand: [0.78, 0.7, 0.52], mud: [0.3, 0.26, 0.18], weed: [0.16, 0.23, 0.1], rock: [0.3, 0.29, 0.26] };
 export const DRY = 4;                     // hull map value where there is nothing overhead
+
+const BOTTOM = /* glsl */ `
+  uniform sampler2D uBed; uniform vec2 uBedAt; uniform float uBedOn, uBedTide;
+  vec2 bedAt(vec2 q) { return texture2D(uBed, q / ${(BED * BED_CELL).toFixed(1)} + uBedAt).rg; }      // how far the bottom is below mean sea level, and how far coral may grow there
+  float bedSeen(vec2 p) { return uBedOn * (1.0 - smoothstep(430.0, 600.0, max(abs(p.x), abs(p.y)))); }      // it is known only so far from the boat`;
 
 const VERT = /* glsl */ `
   precision highp float;
   uniform vec4 uWaves[${N}];      // kx, kz, amplitude, phase here and now
   uniform float uSpacing;
   ${FIELD}
+  ${BOTTOM}
+  ${SURF}
   varying vec3 vPos;
   varying vec3 vWave;             // height, slope x, slope z
   void main() {
@@ -38,6 +47,11 @@ const VERT = /* glsl */ `
       float p = dot(c.xy, w.xz) + c.w, a = c.z * f;
       h += a * cos(p);
       g -= c.xy * (a * sin(p));
+    }
+    float known = bedSeen(w.xz);
+    if (known > 0.0) { // in the shallows: higher, sharper crests, then breaking and lower. As Weather.water does it
+      float d = bedAt(w.xz).x + uBedTide; vec2 s = surf(d); float sharp = s.y * onshore(d, bedAt(w.xz + uRunTo * ${AHEAD.toFixed(1)}).x + uBedTide) * 0.6 / max(uHs, 0.05), up = max(h, 0.0), k = mix(1.0, s.x, known);
+      g *= k * (1.0 + 2.0 * sharp * up * known); h = k * (h + sharp * up * up * known);
     }
     if (uOdd > 0) { vec3 odd = field(w.xz); w.y += odd.x; g += odd.yz; }
     w.y += h;
@@ -56,22 +70,22 @@ const FRAG = /* glsl */ `
   uniform mat4 uToBoat;
   uniform sampler2D uRipple, uNoise, uWake, uHull;
   uniform vec3 uK, uMurk, uBedCol;
-  uniform vec2 uBedAt, uCellI, uCellF;
-  uniform float uBedOn, uCoral, uBedTide;
-  uniform sampler2D uBed;
+  uniform vec2 uCellI, uCellF;
+  uniform sampler2D uHeads;
   ${FIELD}
   varying vec3 vPos;
   varying vec3 vWave;
-  float bedAt(vec2 q) { return texture2D(uBed, q / ${(BED * BED_CELL).toFixed(1)} + uBedAt).r + uBedTide; }      // depth of the water
-  vec3 hash3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
-  /** Coral at a place on the bottom: its colour, and how high it stands. */
-  vec4 coral(vec2 q, float d) {
-    float live = smoothstep(1.6, 3.2, d) * (1.0 - smoothstep(13.0, 19.0, d)) * uCoral; if (live <= 0.0) return vec4(0.0);
-    vec2 g = uCellF + q / ${CORAL.toFixed(1)}, i = mod(floor(g) + uCellI, 512.0), f = fract(g); vec3 h = hash3(i), k = hash3(i + 37.0);
-    float patch_ = texture2D(uNoise, (i + 0.5) / 47.0).r; if (h.x > (0.34 + 0.5 * patch_) * live) return vec4(0.0);
-    vec2 e = (f - 0.36 - 0.28 * h.yz) * vec2(1.0, 0.75 + 0.5 * k.x); float r = 0.13 + 0.2 * k.y, lump = texture2D(uRipple, f * 0.9 + h.xy).z, o = length(e) / (r * (0.86 + 0.14 * sin(atan(e.y, e.x) * 3.0 + h.y * 6.0) + 0.1 * lump)); if (o >= 1.0) return vec4(0.0);
+  ${BOTTOM}
+  ${SURF}
+  /** Coral at a place on the bottom: its colour, and how high it stands. The same sums as coralAt in coral.js, which the keel feels. */
+  vec4 coral(vec2 q, vec2 bed) {
+    float d = bed.x;
+    float live = smoothstep(1.6, 3.2, d) * (1.0 - smoothstep(13.0, 19.0, d)) * bed.y; if (live <= 0.0) return vec4(0.0);
+    vec2 g = uCellF + q / ${CORAL.toFixed(1)}, f = fract(g); ivec2 i = ivec2(mod(floor(g) + uCellI, ${CELLS}.0)); vec4 h = texelFetch(uHeads, ivec2(i.x * 2, i.y), 0), k = texelFetch(uHeads, ivec2(i.x * 2 + 1, i.y), 0);
+    if (h.x > 0.998 || live <= h.x) return vec4(0.0);
+    vec2 e = (f - 0.36 - 0.28 * h.yz) * vec2(1.0, 0.75 + 0.5 * k.x); float r = 0.13 + 0.2 * h.w, o = length(e) / (r * (0.88 + 0.12 * sin(atan(e.y, e.x) * 3.0 + 6.2832 * k.y))), lump = texture2D(uRipple, f * 0.9 + h.yz).z; if (o >= 1.0) return vec4(0.0);
     vec3 c = k.z < 0.4 ? vec3(0.3, 0.22, 0.1) : k.z < 0.65 ? vec3(0.24, 0.26, 0.11) : k.z < 0.85 ? vec3(0.4, 0.28, 0.16) : vec3(0.33, 0.17, 0.26);
-    return vec4(c * (0.55 + 0.75 * lump) * (0.6 + 0.4 * sqrt(1.0 - o)), r * 4.2 * sqrt(1.0 - o * o));
+    return vec4(c * (0.55 + 0.75 * lump) * (0.6 + 0.4 * sqrt(1.0 - o)), min(k.w * ${TALLEST.toFixed(2)}, ${LEAVE.toFixed(2)} * d) * sqrt(1.0 - o * o));
   }
   void main() {
     // inside a hull or a cabin? then there is no water here
@@ -100,6 +114,11 @@ const FRAG = /* glsl */ `
     float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
     float caps = uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);
     if (uOdd > 0) caps += froth(vPos.xz, uRipple) + ringFroth(vPos.xz);
+    float known = bedSeen(vPos.xz), deep = known > 0.0 ? bedAt(vPos.xz).x + uBedTide : 99.0;
+    if (known > 0.0 && deep < uHs * 3.0 + 0.5) { // breakers: white down the front of each crest, lace left behind it, and a line along the beach
+      vec2 s = surf(deep); float in_ = onshore(deep, bedAt(vPos.xz + uRunTo * ${AHEAD.toFixed(1)}).x + uBedTide), top = vWave.x / max(0.03, uHs * 0.25 * max(s.x, 0.15)), front = smoothstep(0.02, 0.2, -dot(vWave.yz, uRunTo)), tatter = (r1.z - 0.5) * 1.2 + (r2.z - 0.5);
+      caps += known * (s.y * mix(0.15, 1.0, in_) * (smoothstep(0.2, 1.3, top + front * 0.8 + tatter) * 1.1 + 0.34) + 0.5 * smoothstep(0.4, 0.05, deep + tatter * 0.1) * min(1.0, uHs * 2.0));
+    }
     float cover = clamp(wake + caps, 0.0, 1.0);
     float lace = r0.z * 0.62 + texture2D(uRipple, vPos.zx / 2.3 + uRip[0].yx).z * 0.38;
     float foam = cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12);
@@ -114,13 +133,14 @@ const FRAG = /* glsl */ `
     float sd = max(dot(r, uLight), 0.0);
     float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
     vec3 body = uLit * uDeep * uMurk * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
-    float seen = uBedOn * (1.0 - smoothstep(430.0, 600.0, max(abs(vPos.x), abs(vPos.z)))), deep = seen > 0.0 ? bedAt(vPos.xz) : 99.0;
+    float seen = known;
     if (deep * uK.b < 2.6 && deep < 60.0) { // the bottom shows: follow the line of sight down to it, bent by the surface
       vec3 rd = refract(-v, normalize(vec3(-(vWave.y + rip.x * 0.45), 1.0, -(vWave.z + rip.y * 0.45))), 0.75); vec2 run = rd.xz / max(-rd.y, 0.3); float top = vPos.y;
-      deep = clamp(bedAt(vPos.xz + run * max(deep, 0.0)) + top, 0.02, 80.0); vec2 at = vPos.xz + run * deep; vec4 reef = coral(at, deep);
-      if (reef.a > 0.0) { at = vPos.xz + run * max(0.02, deep - reef.a); vec4 near = coral(at, deep); reef = near.a > 0.0 ? near : vec4(reef.rgb * 0.6, 0.0); }
+      vec2 bed = bedAt(vPos.xz + run * max(deep, 0.0)); deep = clamp(bed.x + uBedTide + top, 0.02, 80.0); vec2 at = vPos.xz + run * deep; vec4 reef = coral(at, bed), tall = coral(vPos.xz + run * max(0.02, deep - 1.3), bed);
+      if (tall.a >= 1.3) reef = tall;       // the line of sight meets a tall head before it gets to the bottom
+      if (reef.a > 0.0) { at = vPos.xz + run * max(0.02, deep - reef.a); vec4 near = coral(at, bed); reef = near.a > 0.0 ? near : vec4(reef.rgb * 0.6, 0.0); }
       float grain = texture2D(uNoise, at / 37.0 + uCellI / 512.0).r, down = max(0.02, deep - reef.a), net = pow(texture2D(uRipple, at / 3.4 + uRip[0] * 0.4).z * 0.6 + texture2D(uRipple, at.yx / 4.7 - uRip[0].yx * 0.3).z * 0.4, 4.0) * 1.6 * exp(-down * 0.16);
-      vec3 ground = (reef.r + reef.g > 0.0 ? reef.rgb : mix(uBedCol, uBedCol * vec3(0.5, 0.62, 0.45), smoothstep(0.35, 0.8, grain) * uCoral) * (0.9 + 0.16 * grain)) * (uLit * 0.72 + uLightCol * (0.1 + net));
+      vec3 ground = (reef.r + reef.g > 0.0 ? reef.rgb : mix(uBedCol, uBedCol * vec3(0.5, 0.62, 0.45), smoothstep(0.35, 0.8, grain) * bed.y) * (0.9 + 0.16 * grain)) * (uLit * 0.72 + uLightCol * (0.1 + net));
       vec3 T = exp(-uK * down * (1.0 + length(vec3(run.x, 1.0, run.y)))) * seen; body = mix(body, ground, T);
     }
     vec3 col = mix(body * shade, sky, fres) + shade * (pow(sd, 420.0) * 4.0 + pow(sd, 50.0) * 0.16) * uLightCol;
@@ -179,6 +199,9 @@ function gustTexture() {
   return t;
 }
 
+/** The table of coral heads (coral.js), two texels to a patch. */
+function headTexture() { const t = new THREE.DataTexture(HEADS, CELLS * 2, CELLS); t.needsUpdate = true; return t; }
+
 /** Disc whose rings widen in step with their distance, so triangles look the same size everywhere. */
 function disc(around, inner, outer) {
   const step = TAU / around, ratio = 1 + step * 0.95, pos = [0, 0, 0], idx = []; let r = inner, rings = 0;
@@ -236,7 +259,7 @@ export class Sea {
       uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
       uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
       uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
-      uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uCoral: { value: 1 }, uBedTide: { value: 0 }, uBed: { value: none },
+      uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uHs: { value: 0 }, uRunTo: { value: new THREE.Vector2() }, uHeads: { value: headTexture() }, uBedTide: { value: 0 }, uBed: { value: none },
       uOdd: { value: 0 }, uOddT: { value: 0 }, uBore: { value: new THREE.Vector4() }, uWhirl: { value: new THREE.Vector4(0, 0, 1, 0) }, uRun: { value: new THREE.Vector4() }, uRunIs: { value: new THREE.Vector4(1, 1, 0, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uRingIs: { value: Array.from({ length: RINGS }, () => new THREE.Vector2()) },
       uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none },
     };
@@ -282,18 +305,18 @@ export class Sea {
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.autoClear = clear;
   }
 
-  /** clarity: a CLARITY; ground: a GROUND; coral: 1 where it grows, 0 where the water is too cold or the bottom wrong. */
-  look(clarity, ground, coral) { const C = CLARITY[clarity]; this.u.uK.value.set(...C.k); this.u.uMurk.value.set(...C.tint); this.u.uBedCol.value.set(...GROUND[ground]); this.u.uCoral.value = coral; }
+  /** clarity: a CLARITY; ground: a GROUND. Where coral grows is in coral.js. */
+  look(clarity, ground) { const C = CLARITY[clarity]; this.u.uK.value.set(...C.k); this.u.uMurk.value.set(...C.tint); this.u.uBedCol.value.set(...GROUND[ground]); }
   /** The bottom round the boat, for drawing: measured again when she has moved on. depthAt gives depth at the tide's level now. */
   bottom(depthAt, level, ox, oz, again) {
     const u = this.u, size = BED * BED_CELL; let B = this.bed;
     if (!B || again || Math.max(Math.abs(ox - B.x), Math.abs(oz - B.z)) > 72) {
-      if (!B) { const data = new Uint16Array(BED * BED), tex = new THREE.DataTexture(data, BED, BED, THREE.RedFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; B = this.bed = { data, tex }; u.uBed.value = tex; }
+      if (!B) { const data = new Uint16Array(BED * BED * 2), tex = new THREE.DataTexture(data, BED, BED, THREE.RGFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; B = this.bed = { data, tex }; u.uBed.value = tex; }
       B.x = Math.round(ox / BED_CELL) * BED_CELL; B.z = Math.round(oz / BED_CELL) * BED_CELL; let least = 99;
-      for (let j = 0; j < BED; j++) for (let i = 0; i < BED; i++) { const d = depthAt(B.x + (i + 0.5 - BED / 2) * BED_CELL, B.z + (j + 0.5 - BED / 2) * BED_CELL) - level; if (d < least) least = d; B.data[j * BED + i] = THREE.DataUtils.toHalfFloat(Math.max(-60, Math.min(200, d))); }
+      for (let j = 0; j < BED; j++) for (let i = 0; i < BED; i++) { const x = B.x + (i + 0.5 - BED / 2) * BED_CELL, z = B.z + (j + 0.5 - BED / 2) * BED_CELL, d = depthAt(x, z) - level, o = (j * BED + i) * 2; if (d < least) least = d; B.data[o] = THREE.DataUtils.toHalfFloat(Math.max(-60, Math.min(200, d))); B.data[o + 1] = THREE.DataUtils.toHalfFloat(d < 25 ? grows(x, z) : 0); }
       B.tex.needsUpdate = true; u.uBedOn.value = least < 38 ? 1 : 0;
     }
-    const part = (v) => { const c = v / CORAL, i = Math.floor(c); return [((i % 512) + 512) % 512, c - i]; }, [ix, fx] = part(ox), [iz, fz] = part(oz);
+    const part = (v) => { const c = v / CORAL, i = Math.floor(c); return [((i % CELLS) + CELLS) % CELLS, c - i]; }, [ix, fx] = part(ox), [iz, fz] = part(oz);
     u.uBedAt.value.set((ox - B.x) / size + 0.5, (oz - B.z) / size + 0.5); u.uCellI.value.set(ix, iz); u.uCellF.value.set(fx, fz); u.uBedTide.value = level;
   }
   setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
@@ -312,7 +335,7 @@ export class Sea {
     u.uGustAt.value[0].set(mod(gx + half), mod(gz + half)); u.uGustAt.value[1].set(mod(gx * 3.1 + 0.37 + half), mod(gz * 3.1 + 0.71 + half));
     u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE));
     const U = wx.tws;
-    u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust;
+    u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust; u.uHs.value = wx.hs; u.uRunTo.value.set(...wx.runTo);
     u.uCaps.value = wx.flat ? 0 : Math.max(0, Math.min(1, (U / KN - 10) / 20 + (wx.mix === 'confused' ? 0.2 * Math.min(1, wx.hs / 0.6) : 0)));   // crossing crests heap up and break
     u.uToBoat.value.copy(toBoat);
   }

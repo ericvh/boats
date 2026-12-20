@@ -175,8 +175,8 @@ export class Photos {
     }
     for (const m of hidden) m.visible = false;
     this.boat.group.visible = true;
-    const where = this.boat.group.position.clone();
-    black.add(this.boat.group); this.boat.group.position.set(0, 0, 0);
+    const where = this.boat.group.position.clone(), way = this.boat.group.quaternion.clone();
+    black.add(this.boat.group); this.boat.group.position.set(0, 0, 0); this.boat.group.quaternion.identity();
     shot.dist?.dispose();
     const wide = new THREE.WebGLCubeRenderTarget(DIST, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const small = new THREE.WebGLCubeRenderTarget(PEEK, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -185,7 +185,7 @@ export class Photos {
     shot.peek = Array.from({ length: 6 }, (_, f) => { const b = new Float32Array(PEEK * PEEK * 4); renderer.readRenderTargetPixels(small, 0, 0, PEEK, PEEK, b, f); return b; });
     shot.share = 0;
     small.dispose();
-    parent.add(this.boat.group); this.boat.group.position.copy(where); this.boat.group.visible = shown;
+    parent.add(this.boat.group); this.boat.group.position.copy(where); this.boat.group.quaternion.copy(way); this.boat.group.visible = shown;
     this.boat.group.updateMatrixWorld(true);
     for (const m of this.solid) { m.material = m.userData.own; delete m.userData.own; }
     hidden.forEach((m, i) => { m.visible = was[i]; });

@@ -14,14 +14,14 @@ const OCEAN_VERT = /* glsl */ `
 const OCEAN_FRAG = /* glsl */ `
   uniform float uTime, uGlint;
   uniform vec3 uSun, uDeep, uSky, uHorizon;
-  uniform vec2 uOrigin;
+  uniform vec2 uOrigin, uTurn;
   varying vec3 vWorld;
 
   vec2 wave(vec2 p, vec2 d, float k, float speed, float amp) {
     return d * (amp * k * cos(dot(p, d) * k + uTime * speed));
   }
   void main() {
-    vec2 p = vWorld.xz + uOrigin;   // the waves stay put when the row of boats slides along
+    vec2 p = vWorld.xz - uOrigin; p = vec2(uTurn.x * p.x - uTurn.y * p.y, uTurn.y * p.x + uTurn.x * p.y);   // the waves stay put when the fleet slides along and turns
     float dist = length(cameraPosition - vWorld);
     vec2 g = wave(p, normalize(vec2(1.0, 0.3)), 0.21, 0.7, 0.11);
     g += wave(p, normalize(vec2(0.45, 1.0)), 0.47, 0.95, 0.05);
@@ -31,6 +31,7 @@ const OCEAN_FRAG = /* glsl */ `
     g += detail * wave(p, normalize(vec2(-0.7, 0.5)), 2.3, 1.7, 0.012);
     g += detail * wave(p, normalize(vec2(0.2, -1.0)), 5.1, 2.3, 0.006);
     g += detail * detail * wave(p, normalize(vec2(-0.9, -0.4)), 11.0, 3.1, 0.003);
+    g = vec2(uTurn.x * g.x + uTurn.y * g.y, uTurn.x * g.y - uTurn.y * g.x);
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
     vec3 v = normalize(cameraPosition - vWorld);
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -103,7 +104,7 @@ export function makeEnvironment(renderer, scene, { shadowSize = [8192, 2048] } =
       vertexShader: OCEAN_VERT, fragmentShader: OCEAN_FRAG,
       uniforms: {
         uTime: { value: 0 }, uGlint: { value: 1 }, uSun: { value: sun }, uDeep: { value: deep }, uSky: { value: zenith }, uHorizon: { value: horizon },
-        uOrigin: { value: new THREE.Vector2() },
+        uOrigin: { value: new THREE.Vector2() }, uTurn: { value: new THREE.Vector2(1, 0) },
       },
     }),
   );
@@ -111,21 +112,27 @@ export function makeEnvironment(renderer, scene, { shadowSize = [8192, 2048] } =
   ocean.name = 'ocean';
   scene.add(ocean);
 
-  const row = [-4, 4];
+  let around = [new THREE.Vector3(-4, 0, 2), new THREE.Vector3(4, 5, -18)], aspect = null;
+  const right = along.clone(), upward = c.up.clone(), _p = new THREE.Vector3();
   return {
     sun, light, hemi, ocean, sky,
     update(t) { ocean.material.uniforms.uTime.value = t; },
-    /** Tell the sea and the sun where the row of boats lies: from x0 to x1, having slid by `shift` in all. */
-    setRow(x0, x1, shift) {
-      row[0] = x0; row[1] = x1;
-      ocean.material.uniforms.uOrigin.value.x = -shift;
-      this.setFocus(null);
+    /** Tell the sea and the sun how the boats lie: points round them all, and the fleet's group, with which the sea moves. `settled`: not on the way. */
+    setFleet(points, group, settled = true) {
+      around = points; const o = ocean.material.uniforms; o.uOrigin.value.set(group.position.x, group.position.z); o.uTurn.value.set(Math.cos(group.rotation.y), Math.sin(group.rotation.y));
+      if (settled) aspect = null; this.setFocus(null);
     },
     /** Re-aim the shadow light: at the table-top model when given a point, else at the full-size boats. */
     setFocus(p) {
       if (p) return aimLight(p, 1.2, 1.2, 20, 20);
-      const half = (row[1] - row[0]) / 2;
-      aimLight(new THREE.Vector3((row[0] + row[1]) / 2, 1.5, -7.7), half * along.x + 4, 10, half * sun.x + 20, half * sun.x + 10);
+      const b = new THREE.Box3(); for (const q of around) b.expandByPoint(_p.set(q.dot(right), q.dot(upward), q.dot(sun)));
+      const w = (b.max.x - b.min.x) / 2 + 1, h = (b.max.y - b.min.y) / 2 + 1, m = b.getCenter(new THREE.Vector3());
+      if (aspect == null) { // a map as wide and low as the line-up, or square for a ring: the same number of texels
+        aspect = w / h; const n = shadowSize[0] * shadowSize[1], k = aspect < 2.5 && shadowSize[0] > 4096 ? Math.sqrt(n) : 0, size = k ? [k, k] : shadowSize, S = light.shadow;
+        if (S.mapSize.x !== size[0]) { S.mapSize.set(...size); S.map?.dispose(); S.map = null; }
+      }
+      const at = new THREE.Vector3().addScaledVector(right, m.x).addScaledVector(upward, m.y).addScaledVector(sun, m.z), deep = (b.max.z - b.min.z) / 2;
+      aimLight(at, w, h, deep + 24, deep + 4);      // 24: up to the mastheads, which shade what lies beyond them
     },
   };
 }

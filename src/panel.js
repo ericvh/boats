@@ -7,6 +7,7 @@ import { settings, heightText, changeSettings } from './settings.js';
 import { goVR } from './xrui.js';
 import { KINDS } from './feedback.js';
 import { optionOn, setOption } from './options.js';
+import { LAYOUTS } from './berths.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 import { buildText, newerText, loadNewer, onBuild } from './build.js';
 
@@ -93,8 +94,9 @@ export class Panel {
     btn(W - 56 - 230 - 24 - 190, 40, 190, 76, 'Sail \u203a', 'sail', false, true);   // straight to the simulator with this boat
     if (settings.developer) btn(W - 56 - 230 - 24 - 190 - 24 - 170, 40, 170, 76, 'Report', 'page:feedback', this.page === 'feedback', true);
     if (this.page === 'boats') {
-      const n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - top) / n); // shrink the rows to stay clear of the buttons below
-      this.app.boats.forEach((b, i) => btn(56, top + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+      const t3 = (W - 56 * 2 - 24 * 2) / 3; Object.entries(LAYOUTS).forEach(([id, L], i) => btn(56 + i * (t3 + 24), top, t3, 68, L.name, `layout:${id}`, settings.layout === id, true));
+      const from = top + 86, n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - from) / n); // shrink the rows to stay clear of the buttons below
+      this.app.boats.forEach((b, i) => btn(56, from + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
     } else if (this.page === 'feedback') {
       const fb = this.app.feedback, t2 = (W - 56 * 2 - 24) / 2;
       btn(56, top, t2, bh, fb.armed ? 'Now pinch the spot\u2026' : 'Mark a spot', 'fb:mark', fb.armed, true);
@@ -193,6 +195,7 @@ export class Panel {
     else if (a === 'fb:mark') { this.app.feedback.arm(); this.setOpen(false); }
     else if (a === 'fb:cancel') { this.app.feedback.cancel(); this.redraw(); }
     else if (a.startsWith('fb:')) { if (this.app.feedback.spot) this.app.feedback.send(a.slice(3)); this.redraw(); }
+    else if (a.startsWith('layout:')) { changeSettings({ layout: a.slice(7) }); this.redraw(); }
     else if (a.startsWith('beam:')) { changeSettings({ beamWidth: a.slice(5) }); this.redraw(); }
     else if (a.startsWith('palm:')) { changeSettings({ palmMenu: a === 'palm:on' }); this.redraw(); }
     else if (a === 'sail') { this.note = 'Going to the sailing simulator\u2026'; this.redraw(); goVR(`./sail.html?boat=${encodeURIComponent(this.app.boat.id)}`); }

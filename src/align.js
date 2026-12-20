@@ -33,7 +33,7 @@ const scene = new THREE.Scene(), env = makeEnvironment(renderer, scene, { shadow
 const fleet = new Fleet([entry], makeMaterials(), 0);
 scene.add(fleet.group);
 const boat = await fleet.moor(entry.id);
-fleet.select(boat); env.setRow(...fleet.extent, 0);
+fleet.select(boat); fleet.travel(); env.setFleet(fleet.corners(), fleet.group);
 const app = { renderer, scene, env, fleet, boat };
 const solid = boat.group.children.filter((m) => m !== boat.navMesh && !m.material.transparent);
 const lens = (p) => [p.t, (p.y ?? 1.2) + LENS, -p.s];

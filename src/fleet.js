@@ -1,22 +1,21 @@
-// The row of boats.
+// The boats, each in its own berth: in a line, a ring or a marina (berths.js).
 //
-// Every boat in the registry lies in one line, sterns level, each in its own
-// berth. The selected boat always sits at the world origin: selecting another
-// one slides the whole row along, so that for nav.js and the places the
+// The selected boat always sits at the world origin with her bow to -z: selecting
+// another one moves and turns the whole fleet, so that for nav.js and the places the
 // selected boat's own coordinates are still world coordinates.
 
 import * as THREE from 'three';
 import { addSeaMask } from './seamask.js';
 import { applyOptions } from './options.js';
+import { LAYOUTS, apart, between, journey } from './berths.js';
 
-const BERTH = 14;     // metres between centrelines: about 6 m of water between two catamarans
 const HOUSE_TOP = 5;  // boats block the view up to about here; above it there is only rigging
 
-const _ray = new THREE.Ray(), _aim = new THREE.Vector3(), _hit = new THREE.Vector3(), _box = new THREE.Box3();
+const _ray = new THREE.Ray(), _aim = new THREE.Vector3(), _hit = new THREE.Vector3(), _inv = new THREE.Matrix4(), _eye = new THREE.Vector3();
 
 export class Fleet {
   /** `reach`: how many berths either side of the selected boat are built and drawn. */
-  constructor(boats, materials, reach = Infinity) {
+  constructor(boats, materials, reach = Infinity, layout = 'line') {
     this.entries = boats;
     this.materials = materials;
     this.reach = reach;
@@ -25,10 +24,12 @@ export class Fleet {
     this.boats = [];           // those built so far
     this.selected = null;
     this._pending = new Map(); // id -> promise of a boat
+    this.arrange(layout);
   }
 
   _berth(id) { return this.entries.findIndex((b) => b.id === id); }
-  _inReach(id) { return Math.abs(this._berth(id) - this._berth(this.selected.id)) <= this.reach; }
+  _apart(a, b) { return apart(this.layout, this._berth(a), this._berth(b), this.entries.length); }
+  _inReach(id) { return this._apart(id, this.selected.id) <= this.reach; }
 
   /** Build a boat (once) and put it in its berth. Resolves null if it is not available. */
   moor(id) {
@@ -56,39 +57,57 @@ export class Fleet {
       boat.bulk.union(m.geometry.boundingBox);
     }
     boat.bulk.max.y = Math.min(boat.bulk.max.y, HOUSE_TOP);
-    boat.group.position.x = -BERTH * this._berth(id);
+    this._place(boat);
     boat.group.visible = false;     // until show() has looked at it
     this.boats.push(boat);
     this.group.add(boat.group);
     return boat;
   }
 
-  /** Build the rest of the row, nearest first, letting the page draw in between. */
+  /** Build the rest of the fleet, nearest first, letting the page draw in between. */
   async fill() {
-    const from = this.selected, at = this._berth(from.id);
+    const from = this.selected;
     const order = this.entries.map((b) => b.id).filter((id) => this._inReach(id))
-      .sort((a, b) => Math.abs(this._berth(a) - at) - Math.abs(this._berth(b) - at));
+      .sort((a, b) => this._apart(a, from.id) - this._apart(b, from.id));
     for (const id of order) {
-      if (this.selected !== from) return;   // another boat was chosen: that call fills the row
+      if (this.selected !== from) return;   // another boat was chosen: that call fills it
       await this.moor(id);
       await new Promise((done) => setTimeout(done, 30));
     }
   }
 
-  /** Bring a boat to the origin. Returns how far the row moved, in metres along x. */
+  /** Choose a boat. travel() then brings it to the origin. Returns how far away it is, in metres. */
   select(boat) {
-    const before = this.group.position.x;
-    this.selected = boat;
-    this.group.position.x = -boat.group.position.x;
-    this.group.updateMatrixWorld(true);
-    return this.group.position.x - before;
+    const n = this.entries.length, to = this._at(boat.id);
+    this.selected = boat; this.trip = { from: this.at || to, to };
+    return journey(this.layout, this.trip.from, to, n);
   }
 
-  /** The stretch of x that the row takes up, as seen from the selected boat. */
-  get extent() {
-    const at = this._berth(this.selected.id), last = this.entries.length - 1;
-    const lo = Math.max(0, at - this.reach), hi = Math.min(last, at + this.reach);
-    return [(at - hi) * BERTH - 4, (at - lo) * BERTH + 4];
+  /** Move the whole fleet so that the place f (0 to 1) of the way to the selected boat is at the origin, bow to -z. */
+  travel(f = 1) {
+    const { from, to } = this.trip, p = (this.at = f >= 1 ? to : between(this.layout, from, to, f, this.entries.length)), c = Math.cos(p.a), s = Math.sin(p.a), g = this.group;
+    g.rotation.y = -p.a; g.position.set(-(c * p.x - s * p.z), 0, -(s * p.x + c * p.z)); g.updateMatrixWorld(true);
+  }
+
+  /** Lay the boats out another way: 'line', 'circle' or 'marina'. The selected one stays where it is. */
+  arrange(layout) {
+    this.layout = layout; this.at = null;
+    if (this.dock) { this.group.remove(this.dock); this.dock.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); this.dock = null; }
+    if (this.entries.length > 1 && LAYOUTS[layout].dock) this.group.add((this.dock = LAYOUTS[layout].dock(this.entries.length)));
+    for (const b of this.boats) this._place(b);
+    if (this.selected) { this.select(this.selected); this.travel(); }
+  }
+  _at(id) { return LAYOUTS[this.layout].berth(this._berth(id), this.entries.length); }
+  _place(boat) { const p = this._at(boat.id); boat.group.position.set(p.x, 0, p.z); boat.group.rotation.y = p.a; }
+
+  /** Points round everything the sun's shadows are wanted on, as things lie now. */
+  corners() {
+    const out = [];
+    for (const e of this.entries) {
+      if (!this._inReach(e.id)) continue; const p = this._at(e.id), c = Math.cos(p.a), s = Math.sin(p.a);
+      for (const x of [-4.5, 4.5]) for (const z of [1.5, -19]) for (const y of [0, HOUSE_TOP]) out.push(new THREE.Vector3(p.x + c * x + s * z, y, p.z - s * x + c * z).applyMatrix4(this.group.matrix));
+    }
+    return out;
   }
 
   /**
@@ -103,19 +122,20 @@ export class Fleet {
       const on = b === this.selected || (!alone && this._inReach(b.id) && !(eye && this._inTheWay(b, eye, passing)));
       if (on !== b.group.visible) { b.group.visible = on; changed = true; }
     }
+    if (this.dock && this.dock.visible === alone) { this.dock.visible = !alone; changed = true; }
     return changed;
   }
 
   _inTheWay(boat, eye, passing) {
-    _box.copy(boat.bulk).translate(_hit.set(this.group.position.x + boat.group.position.x, 0, 0));
-    if (_box.containsPoint(eye)) return true;
+    _inv.copy(boat.group.matrixWorld).invert(); _eye.copy(eye).applyMatrix4(_inv);      // looked at from that boat's own place
+    if (boat.bulk.containsPoint(_eye)) return true;
     if (passing) return false;
     const L = this.selected.spec.loa;
     for (const f of [0.15, 0.5, 0.85]) {     // can the stern, the middle and the bow be seen?
-      _aim.set(0, 2, -f * L);
-      _ray.origin.copy(eye);
-      _ray.direction.subVectors(_aim, eye).normalize();
-      if (_ray.intersectBox(_box, _hit) && _hit.distanceTo(eye) < _aim.distanceTo(eye)) return true;
+      _aim.set(0, 2, -f * L).applyMatrix4(_inv);
+      _ray.origin.copy(_eye);
+      _ray.direction.subVectors(_aim, _eye).normalize();
+      if (_ray.intersectBox(boat.bulk, _hit) && _hit.distanceTo(_eye) < _aim.distanceTo(_eye)) return true;
     }
     return false;
   }

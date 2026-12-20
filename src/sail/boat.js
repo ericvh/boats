@@ -122,7 +122,7 @@ export class Boat {
     };
     this.unfurled = 1; this.hoisted = 1; this.tryUp = 0; this.tryAng = 0; this.reefNow = 1; this.boards = [1, 1];   // where the boards are now
     this.pole = 30; this.poleSide = 0;                           // where the pole is: degrees from dead ahead, and its side (-1 port .. 1 starboard; in between while it is gybed)
-    this.capsized = false; this.aground = false; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
+    this.capsized = false; this.aground = false; this.touch = { t: 0, since: 99, hit: null }; this.load = 0; this.auto = { reefT: 0, i: 0 }; this.press = 0.5; this.strain = 0.6;
     this.vent = [0, 0]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each; out of control: see _control
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0 }, jib: { side: -1, luff: 0, stall: 0, cl: 0 } };
     this._rot(); this.out = {}; this.wet.reset(); this.tackle.reset(); this.drag.reset(); this.damage.reset(); this._mass();
@@ -277,20 +277,29 @@ export class Boat {
 
     // all the speeds here are through the water; the current carries boat and water along together
     const flow = wx.flow || [0, 0];
-    if (this.aground) { const fb = this.toBody(flow[0], 0, flow[1]); for (const i of [0, 2]) F[i] -= (v[i] + fb[i]) * this.mass * 0.3; T[1] -= w[1] * this.I[1] * 2; }
 
     // ---------------------------------------------------------------- the bottom
-    // keels, rudders and the ends of the hulls rest on the ground when the water is too thin; wx.bed gives its height against the sea's surface
-    if (wx.bed && wx.bed(this.p[0], this.p[2]) > -(this.draftNow + 2.5)) {
-      const fb = this.toBody(flow[0], 0, flow[1]), share = H.sides.length * 2, k = (this.mass * G) / 0.12 / share, damp = 0.8 * Math.sqrt((k * this.mass) / share);
-      const rest = (x, y, s) => {
-        const z = this.lcg - s, o = this.toWorld(x, y - kg, z), pen = Math.min(0.3, wx.bed(this.p[0] + o[0], this.p[2] + o[2]) - this.p[1] - o[1]); if (pen <= 0) return;
-        const vx = v[0] + w[1] * z - w[2] * (y - kg), vy = v[1] + w[2] * x - w[0] * z, vz = v[2] + w[0] * (y - kg) - w[1] * x, N = Math.max(0, k * pen - damp * (vx * ux + vy * uy + vz * uz));
-        const gx = vx + fb[0], gz = vz + fb[2], rub = (0.3 * N) / Math.max(0.3, Math.hypot(gx, gz));
-        this._apply(F, T, N * ux - rub * gx, N * uy, N * uz - rub * gz, x, y - kg, z);
+    // keels, rudders and the ends of the hulls rest on the ground when the water is too thin; wx.bed gives its height against the sea's surface.
+    // Each pushes back square to the slope it meets, where it meets it: a bank lifts her, the side of a coral head stops that keel or rudder
+    // and slews her round it, or shoulders her off if it was a glancing blow.
+    const touch = this.touch; touch.t = Math.max(0, touch.t - dt); touch.since += dt;
+    if (wx.bed && wx.bed(this.p[0], this.p[2]) > -(this.draftNow + 6)) {
+      const fb = this.toBody(flow[0], 0, flow[1]), n = H.sides.length, share = n * 2, k0 = (this.mass * G) / 0.12 / share, damp0 = 0.8 * Math.sqrt((k0 * this.mass) / share);
+      /** part: the share of one point's stiffness; plough: of the drag of what is dug in. */
+      const rest = (x, y, s, what, sd, part = 1, plough = 0.4) => {
+        const z = this.lcg - s, o = this.toWorld(x, y - kg, z), X = this.p[0] + o[0], Z = this.p[2] + o[2], deep = wx.bed(X, Z) - this.p[1] - o[1]; if (deep <= 0) return;
+        const e = 0.15, sx = (wx.bed(X + e, Z) - wx.bed(X - e, Z)) / (2 * e), sz = (wx.bed(X, Z + e) - wx.bed(X, Z - e)) / (2 * e), l = Math.hypot(sx, 1, sz), u = this.toBody(-sx / l, 1 / l, -sz / l), pen = Math.min(0.3, deep / l), k = k0 * part, damp = damp0 * part;
+        const vx = v[0] + w[1] * z - w[2] * (y - kg), vy = v[1] + w[2] * x - w[0] * z, vz = v[2] + w[0] * (y - kg) - w[1] * x, gx = vx + fb[0], gz = vz + fb[2], N = Math.max(0, k * pen - damp * (gx * u[0] + vy * u[1] + gz * u[2]));
+        const speed = Math.hypot(gx, gz), rub = (0.3 * N) / Math.max(0.3, speed) + ((0.3 * this.mass * plough * part) / n) * Math.min(1, pen / 0.1);
+        this._apply(F, T, N * u[0] - rub * gx, N * u[1], N * u[2] - rub * gz, x, y - kg, z);
+        if (touch.since > 5 && speed > 0.3) touch.hit = { what: n > 1 && sd ? `${sd > 0 ? 'starboard' : 'port'} ${what}` : what, at: [X, Z], speed }; touch.t = 1; touch.since = 0;
       };
-      for (const sd of H.sides) { const x = sd * S.hull.c; rest(x, -this.draft(sd > 0 ? 1 : 0), S.keel.s); rest(x, -S.rudder.draft, S.rudder.s); for (const s of [0.1, 0.5, 0.88]) rest(x, -H.tMax * (s === 0.5 ? 1 : 0.6), s * S.lwl); }
-      if (S.mono) for (const e of [-1, 1]) for (const s of [0.3, 0.65]) rest(e * H.bMax * 0.85, 0, s * S.lwl);   // she lies over on her bilge
+      const K = S.keel, fin = K.kind === 'board' ? 'daggerboard' : 'keel';
+      for (const sd of H.sides) {
+        const x = sd * S.hull.c, i = sd > 0 ? 1 : 0; for (const e of [-0.45, 0.45]) rest(x, -this.draft(i), K.s + e * K.chord, fin, sd, 0.5, 1);      // both ends of its foot
+        rest(x, -S.rudder.draft, S.rudder.s, 'rudder', sd); for (const s of [0.1, 0.5, 0.88]) rest(x, -H.tMax * (s === 0.5 ? 1 : 0.6), s * S.lwl, 'hull', sd);
+      }
+      if (S.mono) for (const e of [-1, 1]) for (const s of [0.3, 0.65]) rest(e * H.bMax * 0.85, 0, s * S.lwl, 'hull', 0);   // she lies over on her bilge
     }
 
     // ---------------------------------------------------------------- motion

@@ -1,8 +1,10 @@
 // Wind and waves. Pure functions of position and time, so the physics and the sea
 // shader see exactly the same water. World axes: x east, y up, z south. Metres, seconds.
 
+import { surf, onshore, FEEL, AHEAD } from './surf.js';
+
 export const G = 9.81, KN = 0.514444;
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function rng(seed) { // mulberry32: the same sea every time
   let a = seed >>> 0;
@@ -56,7 +58,7 @@ export class Weather {
   /** tws in m/s at 10 m; from = direction the wind blows from, degrees clockwise from north. */
   constructor({ tws = 12 * KN, from = 0, gust = 0.5, sea = 'bay', mix = 'regular', seed = 5, flat = false } = {}) {
     this.tws = tws; this.from = from; this.gust = gust; this.sea = sea; this.mix = mix; this.flat = flat;
-    this.t = 0; this.drift = [0, 0]; this.shift = 0;
+    this.t = 0; this.drift = [0, 0]; this.shift = 0; this._s = { gain: 1, white: 0 };
     const r = rng(seed);
     this.waves = [];
     const N = OWN;
@@ -70,6 +72,7 @@ export class Weather {
     this.old = [{ hs: 0, len: 30, from: 0 }, { hs: 0, len: 30, from: 0 }];
     this.live = null;                                            // the sea as reported: { own, swell }, each { hs, period, from } or null
     this.lee = null;                                             // shelter from the land: { own, swell, other }, each { open, length }
+    this.shore = null;                                           // depth of the water at a place, where waves come in to a beach: surf.js
     this.odd = null;                                             // what else moves the water and the air: hazards.js
     this.flow = [0, 0]; this.carried = [0, 0];                   // the current, and how far it has carried the water (and its waves) so far
     this.seas = [];                                              // what is running now: { hs, len, from }, the wind's own sea first
@@ -106,7 +109,7 @@ export class Weather {
       });
       const now = height(four); if (now > 0.01) this.seas.push({ hs: now, len: o.len, from: o.from });
     });
-    this.hs = height(this.waves);
+    this.hs = height(this.waves); const big = this.seas.reduce((a, b) => (b.hs > a.hs ? b : a)), to = (big.from + 180) * DEG; this.runTo = [Math.sin(to), -Math.cos(to)];      // the way the biggest are going
   }
 
   /** Give a wave its length and the direction it travels, leaving the water where the boat is as it was. */
@@ -149,6 +152,12 @@ export class Weather {
       if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
       h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co; const e = s * c.felt; sx -= c.kx * e; sz -= c.kz * e;
+    }
+    const d = this.shore && this.hs > 0.1 ? this.shore(x0, z0) : 99;
+    if (d < FEEL * this.hs) { // as the sea's shader does it
+      const s = surf(d, this.hs, this._s), [rx, rz] = this.runTo, white = s.white * onshore(d, this.shore(x0 + rx * AHEAD, z0 + rz * AHEAD)), sharp = (white * 0.6) / this.hs, up = Math.max(0, h), k = s.gain * (1 + 2 * sharp * up);
+      const part = clamp(h / (0.4 * this.hs), -1, 1), roll = white * part * (part > 0 ? 0.7 : 0.35) * Math.sqrt(G * Math.max(0, d));      // the white water of a breaker runs in nearly as fast as it does, and sucks back out before the next
+      h = s.gain * (h + sharp * up * up); hd *= k; sx *= k; sz *= k; u = u * s.gain + rx * roll; w = w * s.gain + rz * roll;
     }
     out.h = h; out.hd = hd; out.u = u; out.w = w; out.sx = sx; out.sz = sz; this.odd?.water(x0, z0, out);
     return out;

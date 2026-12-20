@@ -74,19 +74,28 @@ export class SeaLife {
     this.groups = this.groups.filter((g) => { const far = Math.hypot(g.x - b.p[0], g.z - b.p[2]); return g.kind === 'fish' ? far < 95 : far < 420 && !(g.gone && far > 130) && !g.sunk; });
   }
 
+  /** A step for an animal or a school that needs `need` metres of water: round the shallows or back to deeper water, never further up a beach. Returns the velocity it may have. */
+  _wet(x, z, vx, vz, need, dt) {
+    const look = 0.4, ahead = this.depthAt(x + vx * look, z + vz * look), here = this.depthAt(x, z); if (Math.min(ahead, here) >= need) return [vx, vz];
+    const e = 2, gx = this.depthAt(x + e, z) - this.depthAt(x - e, z), gz = this.depthAt(x, z + e) - this.depthAt(x, z - e), l = Math.hypot(gx, gz) || 1, ux = gx / l, uz = gz / l, out = vx * ux + vz * uz, least = here < need ? 1.5 : 0;      // u: towards deeper water
+    if (out < least) { vx += ux * (least - out); vz += uz * (least - out); }
+    const then = this.depthAt(x + vx * dt, z + vz * dt); return then >= need || then >= here ? [vx, vz] : [0, 0];
+  }
+
   _fish(g, dt, B, flow) {
     const dx = g.x - B.x, dz = g.z - B.z, far = Math.hypot(dx, dz), near = B.L * 0.5 + 4; g.flee = Math.max(g.flee - dt * 0.5, far < near && B.v > 0.4 ? 1 : 0);
     if (g.flee > 0.5) g.hd += wrap(Math.atan2(dx, -dz) / DEG - g.hd) * Math.min(1, dt * 3); else g.hd += Math.sin(g.t * 0.23 + g.look) * 14 * dt;
     const v = 0.5 + 3 * g.flee, s = Math.sin(g.hd * DEG), c = -Math.cos(g.hd * DEG), d = this.depthAt(g.x + s * 8, g.z + c * 8); if (d < 2 || d > 26) g.hd += 70 * dt;
-    g.x += (s * v + flow[0]) * dt; g.z += (c * v + flow[1]) * dt; const here = this.depthAt(g.x, g.z), want = -clamp(here * 0.55, 0.9, 3 + 2 * g.flee); g.y += (want - g.y) * Math.min(1, dt);
+    const [mx, mz] = this._wet(g.x, g.z, s * v + flow[0], c * v + flow[1], KINDS.fish.least, dt); g.x += mx * dt; g.z += mz * dt; const here = this.depthAt(g.x, g.z), want = -clamp(here * 0.55, 0.9, 3 + 2 * g.flee); g.y += (want - g.y) * Math.min(1, dt);
     for (const a of g.a) { // each goes round the middle of the school, which makes it mill about
-      a.th += a.w * dt * (1 + g.flee * 2); const co = Math.cos(a.th), si = Math.sin(a.th), r = a.r * (1 + 0.5 * g.flee); a.x = g.x + co * r; a.z = g.z + si * r; a.y = Math.min(-0.25, g.y + a.up + 0.12 * Math.sin(g.t + a.phase));
+      a.th += a.w * dt * (1 + g.flee * 2); const co = Math.cos(a.th), si = Math.sin(a.th), r = a.r * (1 + 0.5 * g.flee); a.near ??= 1; const deep = this.depthAt(g.x + co * r, g.z + si * r); a.near += ((deep < 1 ? 0.2 : 1) - a.near) * Math.min(1, dt * 4);      // those on the side of the beach keep in to the middle
+      a.x = g.x + co * r * a.near; a.z = g.z + si * r * a.near; a.y = Math.min(-0.25, Math.max(g.y + a.up + 0.12 * Math.sin(g.t + a.phase), 0.15 - this.depthAt(a.x, a.z)));
       const tx = -si * a.w * r + s * v, tz = co * a.w * r + c * v; a.hd = Math.atan2(tx, -tz) / DEG; a.phase += dt * (7 + 9 * g.flee);
     }
   }
 
   _pod(g, dt, B, flow, b, wx) {
-    const K = g.K; if (g.t > g.stay) g.gone = true; const dx = g.x - B.x, dz = g.z - B.z, far = Math.hypot(dx, dz), ride = g.kind === 'dolphins' && !g.gone && B.v > 1.6 && B.v < 10.5;
+    const K = g.K; g.dry = b.aground ? (g.dry || 0) + dt : 0; if (g.t > g.stay || g.dry > 4) g.gone = true; const dx = g.x - B.x, dz = g.z - B.z, far = Math.hypot(dx, dz), ride = g.kind === 'dolphins' && !g.gone && B.v > 1.6 && B.v < 10.5 && this.depthAt(...B.bow) > K.least && this.depthAt(B.bow[0] + B.go[0] * 3, B.bow[1] + B.go[1] * 3) > K.least;
     // where the whole pod is heading: alongside, in a lane off one side, or away
     if (!ride) {
       const lane = K.keep + B.half + (g.kind === 'dolphins' ? 8 : 0), tx = B.x + B.r[0] * g.side * lane + B.f[0] * (g.kind === 'squid' ? -1 : 6) + B.go[0] * 3 - g.x, tz = B.z + B.r[1] * g.side * lane + B.f[1] * (g.kind === 'squid' ? -1 : 6) + B.go[1] * 3 - g.z, off = Math.hypot(tx, tz); let want;
@@ -94,7 +103,7 @@ export class SeaLife {
       for (const o of [0, 35, -35, 70, -70, 110, -110, 160]) { const h = (want + o) * DEG, r = 12 + K.long * 2; if (this.depthAt(g.x + Math.sin(h) * r, g.z - Math.cos(h) * r) > K.least * 0.8) { want += o; break; } }      // round the shallows
       const turn = { dolphins: 50, orcas: 22, whales: 9, squid: 40 }[g.kind]; g.hd += clamp(wrap(want - g.hd), -turn * dt, turn * dt);
       const v = g.gone ? K.fast * 0.5 : clamp(B.v + (off - 10) * 0.12, K.fast * 0.25, K.fast * 0.8); g.v += clamp(v - g.v, -0.6 * dt, 0.6 * dt);
-      const x1 = g.x + (Math.sin(g.hd * DEG) * g.v + flow[0]) * dt, z1 = g.z + (-Math.cos(g.hd * DEG) * g.v + flow[1]) * dt; if (this.depthAt(x1, z1) > K.least * 0.5) { g.x = x1; g.z = z1; } else g.hd += 60 * dt;
+      const x1 = g.x + (Math.sin(g.hd * DEG) * g.v + flow[0]) * dt, z1 = g.z + (-Math.cos(g.hd * DEG) * g.v + flow[1]) * dt; const then = this.depthAt(x1, z1); if (then > K.least * 0.5 || then > this.depthAt(g.x, g.z)) { g.x = x1; g.z = z1; } else g.hd += 60 * dt;
     } else { g.x = B.bow[0]; g.z = B.bow[1]; g.hd = Math.atan2(B.go[0], -B.go[1]) / DEG; }
     const h = g.hd * DEG, F = [Math.sin(h), -Math.cos(h)], R = [-F[1], F[0]];
     for (const a of g.a) {
@@ -106,7 +115,7 @@ export class SeaLife {
       let vx = ux + (tx - a.x) * 0.5, vz = uz + (tz - a.z) * 0.5, v = Math.hypot(vx, vz); const most = K.fast * (a.act?.leap ? 0.8 : 1); if (v > most) { vx *= most / v; vz *= most / v; }
       const qx = a.x - B.x, qz = a.z - B.z, on = qx * B.f[0] + qz * B.f[1], ac = qx * B.r[0] + qz * B.r[1], clear = B.half + 0.35 * K.long * (g.kind === 'dolphins' ? 0.6 : 1) + 0.4;            // never through the hull
       if (Math.abs(on) < B.L * 0.62 && Math.abs(ac) < clear) { const push = (clear - Math.abs(ac)) * 2.5 * (Math.sign(ac) || 1); vx += B.r[0] * push; vz += B.r[1] * push; }
-      const k = Math.min(1, dt * (g.kind === 'whales' ? 0.5 : 1.6)); a.vx += (vx - a.vx) * k; a.vz += (vz - a.vz) * k; a.x += a.vx * dt; a.z += a.vz * dt; a.v = Math.hypot(a.vx - flow[0], a.vz - flow[1]);
+      const k = Math.min(1, dt * (g.kind === 'whales' ? 0.5 : 1.6)); a.vx += (vx - a.vx) * k; a.vz += (vz - a.vz) * k; [a.vx, a.vz] = this._wet(a.x, a.z, a.vx, a.vz, K.least * 0.5, dt); a.x += a.vx * dt; a.z += a.vz * dt; a.v = Math.hypot(a.vx - flow[0], a.vz - flow[1]);
       if (a.v > 0.4) a.hd += clamp(wrap(Math.atan2(a.vx - flow[0], -(a.vz - flow[1])) / DEG - a.hd), -160 * dt, 160 * dt);
       const was = a.y; this[`_${g.kind}`](g, a, dt, far); const floor = 0.35 * K.long * 0.5 - this.depthAt(a.x, a.z); if (a.y < floor) a.y = Math.min(floor, -0.5);
       if (was > 0.3 * a.size && a.y <= 0.3 * a.size) this._event(g, 'splash', a, a.act?.breach ? 1 : K.long / 14);
