@@ -17,7 +17,9 @@ export const CARD = {
   T1: { name: 'Triangle', legs: [1, 2] }, O1: { name: 'Triangle, then up and down', legs: [1, 2, 3, 1] },
 };
 export const BEATS = { short: ['Short', 0.3], medium: ['Medium', 0.5], long: ['Long', 1] };                // length of the beat, nautical miles
-const S = 0.45, L = 1.5, row = (n, l, gap = 0.45, at = 0) => Array.from({ length: n }, (_, i) => [at + i * (l + gap), l]);      // sounds: [when, how long]
+const S = 0.8, L = 2.5, row = (n, l, gap = 0.45, at = 0) => Array.from({ length: n }, (_, i) => [at + i * (l + gap), l]);      // sounds: [when, how long]; short and long as committee boats blow them
+/** The sound for each boat as she finishes, hers or another's. */
+export const FINISH = row(1, S);
 /** Starting sequences: seconds before the start. warn: warning signal; prep: from when she is racing. */
 export const STARTS = {
   five: { name: '5 minutes, flags', warn: 300, prep: 240, flags: true }, three: { name: '3 minutes, sounds', warn: 180, prep: 120, flags: false }, one: { name: '1 minute, practice', warn: 70, prep: 60, flags: true },
@@ -32,7 +34,7 @@ const SAME = 15;      // seconds within which two touches are one incident
 export function signals(start, prep) {
   if (start === 'three') return [
     { t: -190, sounds: row(6, 0.2, 0.2), say: 'Attention. The three minute sequence is about to begin.' }, { t: -180, sounds: row(3, L), say: 'Warning. 3 minutes.' }, { t: -120, sounds: row(2, L), say: 'Preparatory. 2 minutes. You are racing now: engine off.' },
-    { t: -90, sounds: [...row(1, L), ...row(3, S, 0.35, 2)], say: '1 minute 30.' }, { t: -60, sounds: row(1, L), say: 'One minute.' }, { t: -30, sounds: row(3, S), say: '30 seconds.' }, { t: -20, sounds: row(2, S), say: '20 seconds.' }, { t: -10, sounds: row(1, S), say: '10 seconds.' },
+    { t: -90, sounds: [...row(1, L), ...row(3, S, 0.35, L + 0.6)], say: '1 minute 30.' }, { t: -60, sounds: row(1, L), say: 'One minute.' }, { t: -30, sounds: row(3, S), say: '30 seconds.' }, { t: -20, sounds: row(2, S), say: '20 seconds.' }, { t: -10, sounds: row(1, S), say: '10 seconds.' },
     ...[5, 4, 3, 2, 1].map((k) => ({ t: -k, sounds: row(1, 0.3), say: `${k}` })), { t: 0, sounds: row(1, L), start: true },
   ];
   const one = row(1, S), up = `${PREPS[prep]} flag up: ${PREP_MEANS[prep]}`;
@@ -162,7 +164,7 @@ export class Race {
   }
   _finish() {
     if (this.penalty) { this._tell(`Not finished: take your ${this.penalty.left > 1 ? 'turns' : 'turn'} first, then come back to the course side and finish again (44.2).`, 8, 1); return; }
-    this.splits.push(this.t); this.time = this.t; this.over = true; this._note('finished'); this._sound(row(1, S)); this._tell(`${this.result}.`, 14, this.code ? 1 : 0); this.past.unshift({ card: this.how.card, beat: this.course.beat, boat: this.id, tws: this.course.tws, time: this.time, code: this.code, of: this.ofPar }); this.past.length = Math.min(this.past.length, 4);
+    this.splits.push(this.t); this.time = this.t; this.over = true; this._note('finished'); this._sound(FINISH); this._tell(`${this.result}.`, 14, this.code ? 1 : 0); this.past.unshift({ card: this.how.card, beat: this.course.beat, boat: this.id, tws: this.course.tws, time: this.time, code: this.code, of: this.ofPar }); this.past.length = Math.min(this.past.length, 4);
   }
   _out(code, why) { if (this.code) return; this.code = code; this.why = why; this._note(`${code}: ${why}`); this._tell(`${code}: ${why}. Sail on for practice, or begin another race.`, 9, 2); }
   get ofPar() { return this.time / this.course.par.reduce((a, b) => a + b, 0); }

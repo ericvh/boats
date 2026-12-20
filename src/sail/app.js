@@ -27,7 +27,7 @@ import { SeaLife, KINDS, whereabouts } from './life.js';
 import { Creatures } from './creatures.js';
 import { Hazards } from './hazards.js';
 import { HazardView } from './hazards-view.js';
-import { Race, STARTS, cleanShared, cleanRan, standings } from './race.js';
+import { Race, STARTS, FINISH, cleanShared, cleanRan, standings } from './race.js';
 import { Meet } from './meet.js';
 import { WHY } from './rules.js';
 import { Committee } from './committee.js';
@@ -187,9 +187,9 @@ function startRace() {
   referee();
 }
 /** Pass on what the committee signals and says. */
-function referee() {
-  const R = app.race, at = R.course?.boat; for (const e of R.events.splice(0)) { if (e.sounds) sound.signal?.(e.sounds, at ? Math.hypot(at[0] - app.boat.p[0], at[1] - app.boat.p[2]) : 0); else tell(e.text, e.secs, e.level); }
-}
+function referee() { for (const e of app.race.events.splice(0)) { if (e.sounds) horn(e.sounds); else tell(e.text, e.secs, e.level); } }
+/** The committee's horn, heard from the signal boat: sounds as race.js gives them. */
+function horn(sounds) { const at = app.race.course?.boat; sound.signal(sounds, at ? Math.hypot(at[0] - app.boat.p[0], at[1] - app.boat.p[2]) : 0); }
 function setWind(knots, from) {
   if (knots != null) wx.tws = knots * KN;
   if (from != null) { wx.from = from; wx.waveFrom = from; }
@@ -282,7 +282,7 @@ net.on.left = (id, p) => tell(`${p?.me?.name || `Boat ${id}`} has left.`, 5);
 net.on.text = (id, m) => {
   if (m.k === 'world') { if (id === net.host && net.guest) { const w = cleanWorld(m); if (w) follow(w); } }
   else if (m.k === 'race') { if (id === net.host && net.guest) raceFrom(m); }
-  else if (m.k === 'ran') { const r = cleanRan(m), was = ran.get(id), who = net.peers.get(id)?.me?.name || `Boat ${id}`; if (!r) return; ran.set(id, r); if (!shared || r.n !== shared.n || was?.n !== r.n) return; if (r.time != null && was.time == null && !r.code) tell(`${who} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') tell(`${who} is out of the race (${r.code}).`, 6); app.changed(); }
+  else if (m.k === 'ran') { const r = cleanRan(m), was = ran.get(id), who = net.peers.get(id)?.me?.name || `Boat ${id}`; if (!r) return; ran.set(id, r); if (!shared || r.n !== shared.n || was?.n !== r.n) return; if (r.time != null && was.time == null) horn(FINISH); if (r.time != null && was.time == null && !r.code) tell(`${who} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') tell(`${who} is out of the race (${r.code}).`, 6); app.changed(); }
   else app.meet.hear(id, m);
 };
 
@@ -515,7 +515,7 @@ $('share').onclick = async () => {
 };
 $('hide').onclick = () => document.body.classList.toggle('compact');
 $('keys-toggle').onclick = () => { $('keys').hidden = !$('keys').hidden; $('keys-toggle').setAttribute('aria-expanded', String(!$('keys').hidden)); };
-addEventListener('pointerdown', () => sound.start());
+addEventListener('pointerdown', () => sound.start()); addEventListener('keydown', () => sound.start());      // either lets a page make sound
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's WebXR emulator from a CDN

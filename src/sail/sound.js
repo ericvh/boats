@@ -60,11 +60,20 @@ export class Sound {
     for (const len of sailing ? [4.2, 1, 1] : [4.2]) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.06); g.gain.setValueAtTime(0.4, t + len - 0.08); g.gain.linearRampToValueAtTime(0, t + len); t += len + 1; }
     for (const f of [311, 370]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t); }
   }
-  /** The committee's horn: sounds as [when, how long] in seconds, metres off. */
+  /**
+   * The committee's air horn: sounds as [when, how long] in seconds, metres off. It is meant to carry across the
+   * whole course over the wind, so it fades slowly with distance, losing its top rather than its weight. Each blast
+   * comes in a little flat as the reeds catch, and sags as the air runs out.
+   */
   signal(sounds, far) {
-    if (!this.ctx || !this.on) return; const A = this.ctx, t0 = A.currentTime + 0.03 + far / 340, loud = clamp(60 / (60 + far), 0.08, 1) * 0.4, g = A.createGain(), F = A.createBiquadFilter(), end = Math.max(...sounds.map(([a, l]) => a + l)); F.type = 'lowpass'; F.frequency.value = clamp(2600 - far * 3, 700, 2600); g.gain.setValueAtTime(0, t0); F.connect(g).connect(this.out);
-    for (const [a, l] of sounds) { g.gain.setValueAtTime(0, t0 + a); g.gain.linearRampToValueAtTime(loud, t0 + a + 0.03); g.gain.setValueAtTime(loud, t0 + a + l - 0.05); g.gain.linearRampToValueAtTime(0, t0 + a + l); }
-    for (const f of [466, 554]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(F); o.start(t0); o.stop(t0 + end + 0.1); }
+    if (!this.ctx || !this.on || !sounds?.length) return; const A = this.ctx, t0 = A.currentTime + 0.03 + far / 340, loud = clamp(500 / (500 + far), 0.25, 1) * 0.8, end = Math.max(...sounds.map(([a, l]) => a + l));
+    const g = A.createGain(), F = A.createBiquadFilter(), P = A.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = clamp(4200 - far * 2.2, 1100, 4200); P.type = 'peaking'; P.frequency.value = 1150; P.Q.value = 1.2; P.gain.value = 5;      // the bell's brassy ring
+    g.gain.setValueAtTime(0, t0); P.connect(F).connect(g).connect(this.out);
+    for (const [f, k] of [[440, 0.3], [442.5, 0.17], [554, 0.23]]) {      // two reeds a third apart, one doubled a shade sharp so it beats
+      const o = A.createOscillator(), m = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t0); m.gain.value = k; o.connect(m).connect(P); o.start(t0); o.stop(t0 + end + 0.2);
+      for (const [a, l] of sounds) { const on = t0 + a, off = on + l; o.frequency.setValueAtTime(f * 0.93, on); o.frequency.exponentialRampToValueAtTime(f, on + 0.09); o.frequency.setValueAtTime(f, off - 0.04); o.frequency.linearRampToValueAtTime(f * 0.96, off + 0.08); }
+    }
+    for (const [a, l] of sounds) { const on = t0 + a, off = on + l; g.gain.setValueAtTime(0, on); g.gain.linearRampToValueAtTime(loud, on + 0.04); g.gain.setValueAtTime(loud, off - 0.04); g.gain.linearRampToValueAtTime(0, off + 0.08); }
   }
   /** inside: 0 on deck, 1 down below. rain: mm an hour. */
   update(dt, boat, inside, rain = 0) {
