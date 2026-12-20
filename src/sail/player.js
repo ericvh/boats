@@ -119,12 +119,15 @@ export class Player {
       const act = { Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1), KeyO: () => crew.tune('outhaul', e.shiftKey ? -0.1 : 0.1), KeyK: () => crew.tune('backstay', e.shiftKey ? -0.1 : 0.1), KeyU: () => crew.tune('cunningham', e.shiftKey ? -0.1 : 0.1), KeyV: () => crew.tune('vang', e.shiftKey ? -0.1 : 0.1), KeyG: () => crew.tune('car', e.shiftKey ? -2 : 2), KeyJ: () => crew.tune('lead', e.shiftKey ? -0.1 : 0.1), KeyI: () => crew.kite && crew.tune('pole', e.shiftKey ? -4 : 4), KeyY: () => crew.kite && crew.tune('poleUp', e.shiftKey ? -0.1 : 0.1), KeyH: () => this.app.sound.horn(this.app.boat.hoisted > 0.1 || this.app.boat.unfurled > 0.1), KeyL: () => { const L = this.app.lights, o = ['auto', 'deck', 'tricolour', 'off']; L.nav = o[(o.indexOf(L.nav) + 1) % 4]; } }[e.code];
       if (act && !e.repeat) { act(); this.app.changed(); } if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
     });
+    addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard' && !this.inXR) this.app.say?.('Controller connected. At the helm the right stick steers and trims the main, the left the headsail and traveller; elsewhere the left stick walks.', 8); });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
   }
 
   _keys(dt) {
     const k = this.keys, has = (...c) => c.some((x) => k.has(x)), { boat, crew } = this.app, steer = (has('ArrowRight', 'KeyD') ? 1 : 0) - (has('ArrowLeft', 'KeyA') ? 1 : 0);
-    if (steer) { crew.hand(); this.steering = true; this.idle = 0; boat.wheel = clamp(boat.wheel + steer * dt * (Math.sign(boat.wheel) === -steer ? 2.4 : 0.9), -1, 1); }
+    const padSteers = this._pad(dt, !!steer);
+    if (padSteers) { /* the stick has the wheel */ }
+    else if (steer) { crew.hand(); this.steering = true; this.idle = 0; boat.wheel = clamp(boat.wheel + steer * dt * (Math.sign(boat.wheel) === -steer ? 2.4 : 0.9), -1, 1); }
     else if (this.steering) this._letGo(dt);
     const main = (has('ArrowDown') ? 1 : 0) - (has('ArrowUp') ? 1 : 0), jib = (has('KeyX') ? 1 : 0) - (has('KeyZ') ? 1 : 0); if (main) crew.sheet('mainSheet', main * 14 * dt); if (jib) crew.sheet('jibSheet', jib * 12 * dt);
     if (this.mode === 'deck') { const f = (has('KeyW') ? 1 : 0) - (has('KeyS') ? 1 : 0), t = (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0); if (f) this._walk(f * dt * 1.6, 0); if (t) this.yaw -= t * 1.5 * dt; }
@@ -149,18 +152,41 @@ export class Player {
     if (boat.c.helm !== 'hand') this.steering = false; else if (this.idle > 0.5 && crew.mate) { this.steering = false; crew.holdCourse(); this.app.changed(); } else if (this.idle > 1.5) this.steering = false;
   }
   /** Right stick in a headset: across puts the wheel over as far as it is pushed, fore and aft works the mainsheet (back eases). */
-  _helmStick(x, y, dt) {
+  _helmStick(x, y, dt, release = true) { // returns whether it is steering
     const { boat, crew } = this.app, ax = Math.abs(x), held = this.grab && this.grab.kind !== 'board';
     const take = boat.c.helm === 'hand' ? 0.15 : 0.5;   // a firmer push to take over from the pilot, so a wobble while sheeting leaves it steering
-    if (ax > take && !held) { crew.hand(); this.steering = true; this.idle = 0; const want = (Math.sign(x) * (ax - 0.15)) / 0.85; boat.wheel = clamp(boat.wheel + clamp(want - boat.wheel, -2.4 * dt, 2.4 * dt), -1, 1); }
-    else if (this.steering && !held) this._letGo(dt);
+    let on = false; if (ax > take && !held) { on = true; crew.hand(); this.steering = true; this.idle = 0; const want = (Math.sign(x) * (ax - 0.15)) / 0.85; boat.wheel = clamp(boat.wheel + clamp(want - boat.wheel, -2.4 * dt, 2.4 * dt), -1, 1); }
+    else if (release && this.steering && !held) this._letGo(dt);
     if (Math.abs(y) > 0.35 && Math.abs(y) > ax * 0.5) crew.sheet('mainSheet', y * 14 * dt);
+    return on;
   }
   /** Left stick in a headset: fore and aft works the headsail sheet (back eases), across the traveller (towards the boom lets it down). */
   _trimStick(x, y, dt) {
     const { boat, crew } = this.app, ax = Math.abs(x), ay = Math.abs(y);
     if (ay > 0.35 && ay > ax * 0.5) crew.sheet('jibSheet', y * 12 * dt);
     if (ax > 0.35 && ax > ay * 0.5) crew.tune('car', (Math.sign(boat.boom) || 1) * x * 10 * dt);
+  }
+
+  /**
+   * A gamepad on the desktop (a DualSense, an Xbox pad: the browser's standard layout), as the controllers in a headset.
+   * At the helm or from outside, the right stick steers and works the mainsheet, the left the headsail sheet and traveller;
+   * elsewhere on board the left stick walks and the right looks about. Cross/A tacks, Circle/B the pilot, Triangle/Y goes
+   * outside and back, Options/Menu the panel. Returns whether the stick is steering, so the keys leave the wheel to it.
+   */
+  _pad(dt, keysSteer) {
+    const gp = [...(navigator.getGamepads?.() || [])].find((g) => g?.connected && g.mapping === 'standard'); if (!gp) return false;
+    const dz = (v) => (Math.abs(v) > 0.12 ? v : 0), [lx, ly, rx, ry] = [0, 1, 2, 3].map((i) => dz(gp.axes[i] || 0)), { boat, crew } = this.app, L = (this.padLatch ||= {});
+    const hit = (i, f) => { const p = !!gp.buttons[i]?.pressed; if (p && !L[i]) { f(); this.app.changed(); } L[i] = p; };
+    hit(0, () => crew.turn()); hit(1, () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()));
+    hit(3, () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase')); hit(9, () => document.body.classList.toggle('compact'));
+    if (this.mode === 'chase' || this.atHelm) {
+      const was = boat.wheel, on = !keysSteer && this._helmStick(rx, ry, dt, false); this._trimStick(lx, ly, dt);
+      if (on && Math.abs(boat.wheel) === 1 && Math.abs(was) < 1) gp.vibrationActuator?.playEffect?.('dual-rumble', { duration: 60, strongMagnitude: 0.6, weakMagnitude: 0.3 }).catch?.(() => {});
+      return on;
+    }
+    if (lx || ly) this._walk(-ly * 1.6 * dt, lx * 1.6 * dt);
+    if (rx || ry) { this.yaw -= rx * 2 * dt; this.pitch = clamp(this.pitch - ry * 1.5 * dt, -1.4, 1.4); }
+    return false;
   }
 
   // ------------------------------------------------------------- the helm

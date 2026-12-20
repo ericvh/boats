@@ -170,6 +170,13 @@ as much as you like.
 
 The menu also has the choice of sails, wind, gusts, waves, current, engines, boards,
 racing and the horizon: *Steady* keeps you upright while the deck heels
+On the desktop a gamepad (a DualSense or Xbox controller, paired with the computer) works like
+the headset's controllers: at the helm or from outside, the right stick steers and works the
+mainsheet and the left stick the headsail sheet and traveller; elsewhere on board the left stick
+walks and the right looks about. Cross / A tacks, Circle / B turns the pilot on or off,
+Triangle / Y goes outside and back, and Options / Menu shows or hides the panel. Press a button
+once after the page opens: browsers hide a controller until then.
+
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
 `&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
