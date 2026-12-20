@@ -1,4 +1,5 @@
-// The boats, each in its own berth: in a line, a ring or a marina (berths.js).
+// The boats, each in its own berth: in a line, a ring or a marina (berths.js), where they are made fast
+// to docks that can be walked on.
 //
 // The selected boat always sits at the world origin with her bow to -z: selecting
 // another one moves and turns the whole fleet, so that for nav.js and the places the
@@ -57,10 +58,12 @@ export class Fleet {
       boat.bulk.union(m.geometry.boundingBox);
     }
     boat.bulk.max.y = Math.min(boat.bulk.max.y, HOUSE_TOP);
-    this._place(boat);
-    boat.group.visible = false;     // until show() has looked at it
     this.boats.push(boat);
     this.group.add(boat.group);
+    this._moor(boat);
+    this._place(boat);
+    boat.group.visible = false;     // until show() has looked at it
+    if (boat.moor) boat.moor.visible = false;
     return boat;
   }
 
@@ -79,7 +82,7 @@ export class Fleet {
   /** Choose a boat. travel() then brings it to the origin. Returns how far away it is, in metres. */
   select(boat) {
     const n = this.entries.length, to = this._at(boat.id);
-    this.selected = boat; this.trip = { from: this.at || to, to };
+    this.selected = boat; this._floors = null; this.trip = { from: this.at || to, to };
     return journey(this.layout, this.trip.from, to, n);
   }
 
@@ -91,14 +94,37 @@ export class Fleet {
 
   /** Lay the boats out another way: 'line', 'circle' or 'marina'. The selected one stays where it is. */
   arrange(layout) {
-    this.layout = layout; this.at = null;
+    this.layout = layout; this.at = null; this._floors = null;
     if (this.dock) { this.group.remove(this.dock); this.dock.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); this.dock = null; }
     if (this.entries.length > 1 && LAYOUTS[layout].dock) this.group.add((this.dock = LAYOUTS[layout].dock(this.entries.length)));
-    for (const b of this.boats) this._place(b);
+    for (const b of this.boats) { this._moor(b); this._place(b); }
     if (this.selected) { this.select(this.selected); this.travel(); }
   }
-  _at(id) { return LAYOUTS[this.layout].berth(this._berth(id), this.entries.length); }
-  _place(boat) { const p = this._at(boat.id); boat.group.position.set(p.x, 0, p.z); boat.group.rotation.y = p.a; }
+  /** A boat's berth. Once she is built her beam is known, which the marina uses (a narrow boat lies alongside a finger). */
+  _at(id, boat = this.boats.find((b) => b.id === id)) { return LAYOUTS[this.layout].berth(this._berth(id), this.entries.length, boat?.bulk ? boat.bulk.max.x - boat.bulk.min.x : undefined); }
+  _place(boat) { const p = this._at(boat.id, boat); for (const g of [boat.group, boat.moor]) if (g) { g.position.set(p.x, 0, p.z); g.rotation.y = p.a; } }
+
+  /** Make a boat fast to the docks, where there are any: a gangplank and her lines (berths.js), kept apart from the boat herself. */
+  _moor(boat) {
+    if (boat.moor) { this.group.remove(boat.moor); boat.moor.traverse((m) => m.geometry?.dispose()); boat.moor = null; }
+    this._floors = null;
+    if (!this.dock) return;
+    boat.moor = LAYOUTS[this.layout].moor(boat, boat.bulk.max.x - boat.bulk.min.x); boat.moor.visible = boat.group.visible && this.dock.visible; this.group.add(boat.moor);
+  }
+
+  /** Everything that can be walked on: the selected boat's floors and, where there are docks, those, the gangplanks and the other boats that are drawn. */
+  floors() {
+    if (this._floors) return this._floors;
+    const out = (this._floors = [this.selected.navMesh]);
+    if (!this.dock?.visible) return out;
+    out.push(this.dock.nav);
+    for (const b of this.boats) if (b === this.selected || b.group.visible) { if (b.moor?.nav) out.push(b.moor.nav); if (b !== this.selected) out.push(b.navMesh); }
+    return out;
+  }
+  /** The boat that a walkable mesh belongs to: her own floors or her gangplank. Null for the docks. */
+  owner(mesh) { return (mesh && this.boats.find((b) => b.navMesh === mesh || b.moor?.nav === mesh)) || null; }
+  /** Where a visitor stands on the dock astern of a boat, at the foot of her gangplank, as one of her places; null where there is no dock. */
+  ashore(boat) { return this.dock ? LAYOUTS[this.layout].ashore(boat.moor?.t) : null; }
 
   /** Points round everything the sun's shadows are wanted on, as things lie now. */
   corners() {
@@ -121,8 +147,10 @@ export class Fleet {
     for (const b of this.boats) {
       const on = b === this.selected || (!alone && this._inReach(b.id) && !(eye && this._inTheWay(b, eye, passing)));
       if (on !== b.group.visible) { b.group.visible = on; changed = true; }
+      if (b.moor) b.moor.visible = on && !alone;
     }
     if (this.dock && this.dock.visible === alone) { this.dock.visible = !alone; changed = true; }
+    if (changed) this._floors = null;
     return changed;
   }
 

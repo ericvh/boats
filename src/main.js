@@ -48,7 +48,7 @@ scene.add(world);
 // Standalone headsets draw only the boats on either side of the selected one; everything else the whole fleet.
 const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity, settings.layout);
 world.add(fleet.group);
-const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat, travel };
+const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat, travel, board, places };
 window.app = app;
 
 // ------------------------------------------------------------------- boats
@@ -68,26 +68,46 @@ async function selectBoat(id) {
   const far = fleet.select(boat);
   app.boat = boat;
   if (!app.nav) travel(1);      // otherwise nav.js takes us there
+  showBoat(boat);
+  if (app.nav) { app.nav.boatChanged(far, previous); fleet.fill(); }
+  return true;
+}
 
+/** A visitor has walked from the dock on to another boat or her gangplank: she is now the chosen one, and nothing is seen to move. */
+function board(boat) {
+  asked++;
+  const g = fleet.group, was = g.matrix.clone().invert(), turn = g.rotation.y;
+  fleet.select(boat); app.boat = boat; travel(1);
+  showBoat(boat);
+  app.nav.carried(g.matrix.clone().multiply(was), g.rotation.y - turn);
+  fleet.fill();
+}
+
+/** Put the chosen boat's name, places and options on the page, and in the address. */
+function showBoat(boat) {
   $('title').textContent = boat.spec.name;
   $('sub').textContent = `${boat.spec.loa} m × ${boat.spec.beam} m${boat.spec.layout ? ` · ${boat.spec.layout}` : ''}`;
-  $('boat').value = id;
-  $('places').replaceChildren(...boat.places.map((p) => {
+  $('boat').value = boat.id;
+  showPlaces();
+  $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
+  showOptions();
+  const url = new URL(location.href);
+  url.searchParams.set('boat', boat.id);
+  url.searchParams.delete('place');
+  history.replaceState(null, '', url);
+  boatOpened(BOATS.find((b) => b.id === boat.id), 'walkthrough');
+}
+
+/** The places to go to: the chosen boat's own and, in a marina, the dock astern of her first. */
+function places() { const dock = !app.photos && fleet.ashore(app.boat); return dock ? [dock, ...app.boat.places] : app.boat.places; }
+function showPlaces() {
+  $('places').replaceChildren(...places().map((p) => {
     const b = document.createElement('button');
     b.textContent = p.label;
     b.dataset.place = p.id;
     b.onclick = () => app.nav.goTo(p.id);
     return b;
   }));
-  $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
-  showOptions();
-  if (app.nav) { app.nav.boatChanged(far, previous); fleet.fill(); }
-  const url = new URL(location.href);
-  url.searchParams.set('boat', id);
-  url.searchParams.delete('place');
-  history.replaceState(null, '', url);
-  boatOpened(BOATS.find((b) => b.id === id), 'walkthrough');
-  return true;
 }
 
 /** The boat's options (a sprayhood, say), as buttons that turn them on and off. */
@@ -110,7 +130,8 @@ function showLayouts() {
     b.onclick = () => changeSettings({ layout: id }); return b;
   }));
   if (fleet.layout === settings.layout) return;
-  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill(); app.panel?.redraw();
+  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill();
+  if (app.boat) { showPlaces(); app.nav?.relaid(); app.nav?.onChange(); app.panel?.redraw(); }
 }
 
 /** In season, Christmas lights and fireworks, as buttons of their own; what they show is loaded when first asked for. */

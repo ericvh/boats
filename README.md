@@ -69,7 +69,12 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 *Moored* (*Boats* in the headset menu) sets how all seventeen lie, and is remembered in
 this browser: in a *Line-up*, side by side with their sterns level; in a *Circle* with
 their bows facing out; or in a *Marina*, stern to on both sides of a floating dock. There
-is about 6 m of water between two catamarans (in the circle, at the sterns). Choosing a
+is about 6 m of water between two catamarans (in the circle, at the sterns). In the marina
+each boat is made fast with stern and bow lines and has a gangplank to the dock, and the
+docks can be walked on: *Walk* (or a headset) starts you on the dock astern of the chosen
+boat, *Dock* takes you back there, and walking up another boat's gangplank makes her the
+chosen boat. Where a plank lands and where the lines are made fast are worked out from
+each boat's decks, not taken from her drawings. Choosing a
 boat takes you over to her; from outside you can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
 chosen boat alone and out of the water: there is no sea, so on the desktop the view
@@ -951,7 +956,7 @@ index.html              page shell and desktop panel
 serve.py                static server (http for desktop, https for headsets)
 src/main.js             renderer, scene, choosing a boat, VR button
 src/fleet.js            the boats together: loading, which ones are drawn, moving between them
-src/berths.js           how they lie: line-up, circle or marina, and the marina's docks
+src/berths.js           how they lie: line-up, circle or marina, and the marina's docks, gangplanks and lines
 src/env.js              sky, sea, sun and shadows
 src/nav.js              desktop controls and headset locomotion
 src/panel.js            the in-headset menu

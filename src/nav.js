@@ -1,7 +1,9 @@
 // Getting around the boat.
 //
 // Desktop: "orbit" (look at the boat from outside) and "walk" (first person;
-// drag to look, WASD/arrows to move, click a floor to jump there). The model
+// drag to look, WASD/arrows to move, click a floor to jump there). In a marina
+// the docks and the gangplanks are floors too: a walk starts on the dock, and
+// walking up another boat's gangplank makes her the chosen boat. The model
 // view is an orbit of the chosen boat alone with the sea taken away, so the
 // view can go under her as well.
 //
@@ -124,6 +126,8 @@ export class Navigator {
   _land() { if (this.flight) { this.flight.f = 1; this._fly(0); } }
 
   get home() { return this.app.boat.places[0].id; }
+  /** Where a walk starts: on the dock astern of the boat where there is one, else at her first place. */
+  get start() { return this.app.places()[0].id; }
   get rig() { return this.app.rig; }
   get camera() { return this.app.camera; }
   get inXR() { return this.app.renderer.xr.isPresenting; }
@@ -134,14 +138,39 @@ export class Navigator {
   groundY(x, z, yRef, up = 0.75, down = 1.6) {
     this.ray.set(_v.set(x, yRef + up, z), DOWN);
     this.ray.far = up + down;
-    const h = this.ray.intersectObject(this.app.boat.navMesh, false)[0];
+    const h = this.ray.intersectObjects(this._floors(), false)[0];
+    this._under = h ? h.object : null;
     return h ? h.point.y : null;
+  }
+
+  /** What can be walked on: the boat's own floors and, in a marina, the docks, the gangplanks and the other boats. */
+  _floors() { return this.mini ? [this.app.boat.navMesh] : this.app.fleet.floors(); }
+
+  /** Stepping on to another boat, or on to her gangplank, makes her the chosen one. `mesh`: what the visitor now stands on. */
+  _step(mesh) { const b = mesh && this.app.fleet.owner(mesh); if (b && b !== this.app.boat) this.app.board(b); }
+
+  /** The chosen boat has changed under a visitor who walked aboard: the fleet moved by `m` and turned by `turn`, and the visitor with it. */
+  carried(m, turn) {
+    this.place = null; this.posture.reset(); this.posture.clear(); this._frameBoat();
+    this.rig.position.applyMatrix4(m);
+    if (this.inXR) this.rig.rotation.y += turn; else { this.look.yaw += turn; this._applyWalk(); }
+    this.rig.updateMatrixWorld(true);
+    this.onChange();
+  }
+
+  /** The boats have been moored another way: a visitor left standing over the water goes back to where a walk starts. */
+  relaid() {
+    if (!this.app.places().some((q) => q.id === this.place)) this.place = null;
+    if (this.mini || this.posture.mode !== 'stand' || (!this.inXR && this.mode !== 'walk')) return;
+    const p = this.inXR ? this.camera.getWorldPosition(_v) : this.rig.position;
+    if (this.groundY(p.x, p.z, this.rig.position.y, 0.5, 0.6) != null) return;
+    if (this.inXR) this.goToXRStart(); else this.goTo(this.start);
   }
 
   /** First walkable surface along a world-space ray. Returns a boat-space point. */
   floorHit(ray, far) {
     ray.far = far;
-    const h = ray.intersectObject(this.app.boat.navMesh, false)[0];
+    const h = ray.intersectObjects(this._floors(), false)[0];
     if (!h) return null;
     return { world: h.point.clone(), local: this.app.world.worldToLocal(h.point.clone()), distance: h.distance };
   }
@@ -172,15 +201,16 @@ export class Navigator {
       this._applyWalk();
     }
     this.rig.updateMatrixWorld(true);
+    if (this.groundY(x, z, y, 0.3, 0.6) != null) this._step(this._under);
     this.onChange();
   }
 
   goTo(place) {
-    const p = typeof place === 'string' ? this.app.boat.places.find((q) => q.id === place) : place;
+    const p = typeof place === 'string' ? this.app.places().find((q) => q.id === place) : place;
     if (!p) return;
     const y = this.groundY(p.t, -p.s, p.y ?? 1.2, 1.2, 2.5);
+    this.place = p.id;      // before standAt, which tells the page: the place's button lights up at once
     this.standAt(p.t, y ?? p.y ?? 0, -p.s, p.heading ?? 0);
-    this.place = p.id;
   }
 
   /** Horizontal offset of the headset from the play-space origin, in world space. */
@@ -244,7 +274,7 @@ export class Navigator {
   setMode(mode) {
     if (this.mini) this.setMini(false);
     if (mode === 'orbit') this.posture.reset();
-    if (mode === 'walk' && this.mode !== 'walk') { this.goTo(this.place || this.home); return; }
+    if (mode === 'walk' && this.mode !== 'walk') { this.goTo(this.app.places().some((q) => q.id === this.place) ? this.place : this.start); return; }
     this.mode = mode;
     if (mode === 'orbit') { this.rig.position.set(0, 0, 0); this.rig.rotation.set(0, 0, 0); this._applyOrbit(); }
     this.onChange();
@@ -363,6 +393,7 @@ export class Navigator {
     if (y == null) return false;
     rigPos.x += dx; rigPos.z += dz;
     rigPos.y = THREE.MathUtils.lerp(feetY, y, 0.45);
+    this._step(this._under);
     return true;
   }
 
@@ -411,7 +442,7 @@ export class Navigator {
   }
 
   goToXRStart() {
-    const p = this.app.boat.places.find((q) => q.id === this.place) || this.app.boat.places[0];
+    const all = this.app.places(), p = all.find((q) => q.id === this.place) || all[0];
     this.rig.position.set(p.t, this.groundY(p.t, -p.s, p.y ?? 1.2, 1.2, 2.5) ?? 0, -p.s);
     this.rig.rotation.set(0, -THREE.MathUtils.degToRad(p.heading ?? 0), 0);
     this.rig.updateMatrixWorld(true);

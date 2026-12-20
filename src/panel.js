@@ -53,7 +53,7 @@ export class Panel {
   }
 
   redraw() {
-    const nav = this.app.nav, places = this.app.boat.places;
+    const nav = this.app.nav, places = this.app.places();
     // --- pill
     {
       const { g, canvas, tex } = this.pill;
