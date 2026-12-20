@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { Y, sheer } from './lines.js';
 import { ENTRY } from './hull.js';
 import { pillow, mattress, backrest } from './soft.js';
-import { tube, lathe, disc, ring, slab, rr, block, bar, loft, winch, hatch, cushion, roundLight, drape } from './fittings.js';
+import { tube, lathe, disc, ring, slab, rr, block, bar, loft, winch, hatch, cushion, cushionCut, roundLight, drape } from './fittings.js';
 
 const lerpT = (t, f) => t + (0.3 * Math.sign(t) - t) * (1 - f) * 0.6;
 const mirror = (half) => [...half.slice().reverse().map(([t, s]) => [-t, s]), ...half.filter(([t]) => t !== 0)];
@@ -284,17 +284,20 @@ export function buildExterior(K, M, V = {}) {
 
   // ---------------------------------------------------------- foredeck lounge
   {
-    const y = sheer(11.7) - 0.04, seat = y + 0.3;
-    K.box(-1.75, 1.75, 10.72, 11.8, y, seat, M.gel);
+    // One U of cushions on a moulded base (the builder's deck plan and aerial render): a sunbed across the boat with its backs against
+    // the windscreen, and at each end an arm running on forward. The outer edge is one straight line from the windscreen corner out to
+    // the arm's tip, and the arm's inboard edge is a diagonal, so each arm tapers from 0.7 m at the sunbed to 0.5 m at its tip.
+    const y = sheer(11.7) - 0.04, seat = y + 0.3, s0 = 10.72, s1 = 11.8, s2 = 12.7;
+    const out = (s) => 1.75 + (0.33 * (s - s0)) / (s2 - s0), ROOT = 1.23, TIP = 1.57;     // half-breadths: outer edge, and the arm's inboard edge at each end
+    const cut = (poly, y0, y1) => cushionCut(K, poly, y0, y1, M.cushionOut, M.welt, 0.045);
+    K.prism([[-out(s0), s0], [out(s0), s0], [out(s2), s2], [TIP, s2], [ROOT, s1], [-ROOT, s1], [-TIP, s2], [-out(s2), s2]], y, seat, M.gel);
     for (let i = 0; i < 4; i++) {                                         // four mattresses side by side, backs against the windscreen
-      const a = -1.73 + i * 0.868;
-      cush(a, a + 0.85, 10.92, 11.78, seat, seat + 0.11);
-      cush(a, a + 0.85, 10.72, 10.92, seat + 0.05, seat + 0.5);
+      const a = -1.73 + i * 0.868, b = a + 0.85, sd = i === 0 ? -1 : 1, inner = i === 0 ? b : a;
+      if (i === 1 || i === 2) cush(a, b, 10.92, 11.78, seat, seat + 0.11);
+      else cut([[inner, 10.92], [sd * (out(10.92) - 0.02), 10.92], [sd * (out(11.78) - 0.02), 11.78], [inner, 11.78]], seat, seat + 0.11);   // the end ones widen forward
+      cush(a, b, s0, 10.92, seat + 0.05, seat + 0.5);
     }
-    for (const sd of [-1, 1]) {
-      K.box(sd * 1.25, sd * 2.0, 11.8, 12.7, y, seat, M.gel);
-      cush(sd * 1.27, sd * 1.98, 11.8, 12.68, seat, seat + 0.11);
-    }
+    for (const sd of [-1, 1]) cut([[sd * (ROOT + 0.025), s1], [sd * (out(s1) - 0.02), s1], [sd * (out(s2) - 0.02), s2 - 0.02], [sd * (TIP + 0.02), s2 - 0.02]], seat, seat + 0.11);   // the arms
     K.box(-0.42, 0.42, 11.85, 12.72, y, y + 0.34, M.gel);                  // anchor-locker lid doubles as a table
     K.box(-0.44, 0.44, 11.83, 12.74, y + 0.34, y + 0.37, M.teak);
   }

@@ -232,6 +232,22 @@ export function cushion(K, t0, t1, s0, s1, y0, y1, mat, pipe, r = 0.04, both = f
   for (const y of both ? [y1 - 0.3 * r, y0 + 0.3 * r] : [y1 - 0.3 * r]) tube(K, q.map(([t, s]) => [t, y, s]), 0.0055, pipe, { closed: true, seg: 4 });
 }
 
+/** The same cushion cut to a convex plan outline [[t, s], ...], for pieces that are not square (the tapered ends of the foredeck lounge). */
+export function cushionCut(K, poly, y0, y1, mat, pipe, r = 0.04) {
+  const m = poly.length, turn = Math.sign(poly.reduce((a, p, i) => { const q = poly[(i + 1) % m]; return a + p[0] * q[1] - q[0] * p[1]; }, 0));
+  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const inset = (d) => poly.map((b, i) => {                                   // each corner moved in along its bisector
+    const u = unit(poly[(i + m - 1) % m], b), v = unit(b, poly[(i + 1) % m]), n = [-(u[1] + v[1]) * turn, (u[0] + v[0]) * turn], l = Math.hypot(n[0], n[1]) || 1, k = d / Math.max(0.3, (l * l) / 2);
+    return [b[0] + n[0] * k, b[1] + n[1] * k];
+  });
+  const round = (P, R, n = 3) => P.flatMap((b, i) => {                        // corners eased like the rounded box's
+    const a = P[(i + m - 1) % m], c = P[(i + 1) % m], d = Math.min(R, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.45, Math.hypot(c[0] - b[0], c[1] - b[1]) * 0.45), u = unit(b, a), v = unit(b, c);
+    return Array.from({ length: n + 1 }, (_, k) => { const f = k / n, g = 1 - f; return [b[0] + g * g * u[0] * d + f * f * v[0] * d, b[1] + g * g * u[1] * d + f * f * v[1] * d]; });
+  });
+  slab(K, round(poly, r), y0, y1, mat, r * 0.75, { seg: 3 });
+  if (pipe) tube(K, round(inset(0.29 * r - 0.003), r).map(([t, s]) => [t, y1 - 0.3 * r, s]), 0.0055, pipe, { closed: true, seg: 4 });
+}
+
 /** Flush deck hatch: thin aluminium frame, smoked acrylic lid and two black catches on its after edge. */
 export function hatch(K, P, [t, y, s], w, l, pitch = 0) {
   const gs = [

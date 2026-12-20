@@ -3,7 +3,7 @@
 
 import { lerp } from '../../kit.js';
 import { Y, sheer, Do, PIT } from './lines.js';
-import { filletAll, shrink, tube, lathe, plate, rounded, decal, pads, block, hatch, soft, solid, leaning, loft } from './parts.js';
+import { filletAll, shrink, tube, lathe, plate, rounded, decal, block, hatch, soft, solid, leaning, loft } from './parts.js';
 import { tableTop } from './exterior.js';
 
 export function buildDeck(K, M) {
@@ -13,25 +13,44 @@ export function buildDeck(K, M) {
 }
 
 function foredeck(K, M) {
-  const yD = sheer(11) + 0.02, f = Y.foot, w = PIT.half, C = M.cushionOut;
+  const yD = sheer(11) + 0.02, f = Y.foot, w = PIT.half, C = M.cushionOut, s0 = PIT.s0, s1 = PIT.s1;
+  // The lounger's outer edge runs straight from the windscreen corner out to the tip of the end cushion (the builder's deck plan).
+  const ROOT = 1.95, TIP = [2.07, 12.15], edge = (s) => w + ((ROOT - w) * (s - 10.12)) / (s0 - 10.12);
+  // Each end cushion is a wedge lying across an after corner of the footwell: its inboard edge runs diagonally from the row out to the
+  // side deck, and the riser beneath follows it (deck plan, photos 17 and 18, design photo 13). Starboard outline; port is its mirror.
+  const DIAG = [[0.78, s0], [1.05, 11.79], [1.4, 12.01]], SIDE = [1.2, s1];                // the diagonal, then the well's side on to its forward wall
+  const tilt = (s) => yD + (sheer(TIP[1]) + 0.004 - yD) * Math.min(1, Math.max(0, (s - s0) / (TIP[1] - s0)));   // the wedge comes down to the deck at its tip
+  const top = (s) => (s < TIP[1] ? tilt(s) - 0.004 : sheer(s));
   // platform under the pads, and the sunken footwell ahead of it
-  K.box(-w, w, 9.9, PIT.s0, yD - 0.06, yD, M.gel, { walk: true });
-  K.box(-w, w, PIT.s0 - 0.01, PIT.s1, f - 0.04, f, M.nonskid, { walk: true });
-  K.quad([[-w, f, PIT.s0], [w, f, PIT.s0], [w, yD, PIT.s0], [-w, yD, PIT.s0]], M.gel, { face: [0, 0, -1] });
-  K.quad([[-w, f, PIT.s1], [w, f, PIT.s1], [w, sheer(PIT.s1), PIT.s1], [-w, sheer(PIT.s1), PIT.s1]], M.gel, { face: [0, 0, 1] });
+  K.box(-w, w, 9.9, s0, yD - 0.06, yD, M.gel, { walk: true });
+  K.box(-w, w, s0 - 0.01, s1, f - 0.04, f, M.nonskid, { walk: true });
+  K.quad([[-DIAG[0][0], f, s0], [DIAG[0][0], f, s0], [DIAG[0][0], yD, s0], [-DIAG[0][0], yD, s0]], M.gel, { face: [0, 0, -1] });
+  K.quad([[-SIDE[0], f, s1], [SIDE[0], f, s1], [SIDE[0], sheer(s1), s1], [-SIDE[0], sheer(s1), s1]], M.gel, { face: [0, 0, 1] });
   for (const sd of [-1, 1]) {
-    K.quad([[sd * w, f, PIT.s0], [sd * w, f, PIT.s1], [sd * w, sheer(PIT.s1), PIT.s1], [sd * w, sheer(PIT.s0), PIT.s0]], M.gel, { face: [-sd, 0, 0] });
-    pads(K, C, [sd * (w + 0.01), sd * 2.07].sort((a, b) => a - b), [11.2, 12.1], [yD - 0.02, yD + 0.1]);      // pads carried round the sides
-    // locker lids in the well floor with their hinges, and the speaker in the riser (YACHT foredeck photo)
-    K.box(sd * 0.47, sd * 1.05, 11.72, 12.27, f, f + 0.016, M.gel); for (const s of [11.84, 12.15]) K.box(sd * 1.04, sd * 1.075, s - 0.03, s + 0.03, f, f + 0.022, M.black);
-    const t = sd * 1.3; decal(K, M, 'grille', [[t - 0.085, f + 0.09, PIT.s0 + 0.004], [t + 0.085, f + 0.09, PIT.s0 + 0.004], [t + 0.085, f + 0.26, PIT.s0 + 0.004], [t - 0.085, f + 0.26, PIT.s0 + 0.004]], [0, 0, -1]);
-    K.rod([sd * 1.6, f, 12.27], [sd * 1.6, f + 0.004, 12.27], 0.03, M.steel, { seg: 10 });
+    // moulded corner of the well: the diagonal riser set back a little under the cushion's edge, and the deck carried in to the well's side
+    const wall = [[DIAG[0][0] + 0.035, s0], [DIAG[1][0] + 0.03, DIAG[1][1] - 0.02], DIAG[2], SIDE].map(([t, s]) => [sd * t, s]);
+    K.band(wall.map(([t, s]) => [t, f, s]), wall.map(([t, s]) => [t, top(s), s]), M.gel, { face: [-sd, 0, -1] });
+    K.band(wall.map(([t, s]) => [t, top(s), s]), wall.map(([, s]) => [sd * w, top(s), s]), M.gel, { walk: true, face: [0, 1, 0] });
+    // skirt under the outer edge of the pads, where they lie out over the side deck
+    const rim = [[w - 0.02, 10.14], [ROOT - 0.03, s0], [TIP[0] - 0.035, TIP[1] - 0.03]].map(([t, s]) => [sd * t, s]);
+    K.band(rim.map(([t, s]) => [t, sheer(s) - 0.03, s]), rim.map(([t, s]) => [t, tilt(s) + 0.01, s]), M.gel, { face: [sd, 0, 0] });
+    // the wedge itself
+    const wedge = filletAll([DIAG[0], [ROOT, s0], TIP, DIAG[2], DIAG[1]].map(([t, s]) => [sd * t, s === s0 ? s0 + 0.005 : s]), 0.03, 2);
+    loft(K, PAD.map(([d, y]) => shrink(wedge, d).map(([t, s]) => [t, tilt(s) + y, s])), C, [0, 1], { walk: true });
+    // locker lids in the well floor with their hinges, a drain, and the two speakers in the diagonal riser (YACHT foredeck photo, design photo 13)
+    K.box(sd * 0.47, sd * 1.05, 11.81, 12.3, f, f + 0.016, M.gel); for (const s of [11.93, 12.2]) K.box(sd * 1.04, sd * 1.075, s - 0.03, s + 0.03, f, f + 0.022, M.black);
+    K.rod([sd * 1.15, f, 12.29], [sd * 1.15, f + 0.004, 12.29], 0.03, M.steel, { seg: 10 });
+    const [a, b] = wall, L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-sd * u[1], sd * u[0]];   // n: out of the riser, into the well
+    for (const k of [0.3, 0.7]) {
+      const c = [a[0] + u[0] * L * k + n[0] * 0.004, a[1] + u[1] * L * k + n[1] * 0.004], at = (h, y) => [c[0] + u[0] * h * sd, f + y, c[1] + u[1] * h * sd];
+      decal(K, M, 'grille', [at(0.07, 0.1), at(-0.07, 0.1), at(-0.07, 0.24), at(0.07, 0.24)], [n[0], 0, -n[1]]);
+    }
   }
-  // the lounger is one shape with rounded front corners, cut into four pads, each with its raised back (photo 11)
+  // the lounger is one shape cut into four pads, each with its raised back (photo 11); the outer two widen forward along the deck edge
   for (let i = 0; i < 4; i++) {
-    const a = -w + (i * w) / 2 + 0.005, b = a + w / 2 - 0.01, r = [0.03, 0.03, i === 3 ? 0.3 : 0.03, i === 0 ? 0.3 : 0.03];
-    const q = [[a, 10.12], [b, 10.12], [b, PIT.s0 - 0.005], [a, PIT.s0 - 0.005]], cr = filletCorners(q, r);
-    solid(K, cr, [[0.02, yD], [0, yD + 0.03], [0, yD + 0.075], [0.014, yD + 0.1], [0.04, yD + 0.112]], C, [0, 1], { walk: true });
+    const a = -w + (i * w) / 2 + 0.005, b = a + w / 2 - 0.01, e = (s) => edge(s) - 0.005;
+    const q = [[i === 0 ? -e(10.12) : a, 10.12], [i === 3 ? e(10.12) : b, 10.12], [i === 3 ? e(s0) : b, s0 - 0.005], [i === 0 ? -e(s0) : a, s0 - 0.005]], cr = filletAll(q, 0.03, 2);
+    solid(K, cr, PAD.map(([d, y]) => [d, yD + y]), C, [0, 1], { walk: true });
     leaning(K, (a + b) / 2, yD + 0.28, 10.2, b - a - 0.02, 0.11, 0.56, 0.84, C);
   }
   for (const t of [-1.1, 1.1]) { K.rod([t - 0.26, yD + 0.44, 10.3], [t + 0.26, yD + 0.44, 10.3], 0.075, M.pillowTan, { seg: 12 }); }                  // tan bolsters
@@ -40,13 +59,8 @@ function foredeck(K, M) {
   tableTop(K, M, filletAll([[-0.38, 11.72], [0.38, 11.72], [0.38, 12.5], [0.2, 12.7], [-0.2, 12.7], [-0.38, 12.5]], 0.03), yD + 0.065, [[-0.26, 11.84], [0.26, 11.84]]);
   for (const t of [-0.2, 0.2]) K.box(t - 0.03, t + 0.03, 12.66, 12.72, yD + 0.05, yD + 0.075, M.steel);
 }
-/** Four-cornered outline with a radius for each corner. */
-function filletCorners(q, r) {
-  const out = []; q.forEach((p, i) => {
-    const a = q[(i + 3) % 4], b = q[(i + 1) % 4], R = r[i], n = R > 0.1 ? 6 : 2, to = (c) => { const l = Math.hypot(c[0] - p[0], c[1] - p[1]); return [p[0] + ((c[0] - p[0]) / l) * R, p[1] + ((c[1] - p[1]) / l) * R]; }, u = to(a), v = to(b);
-    for (let k = 0; k <= n; k++) { const f = k / n, g = 1 - f; out.push([g * g * u[0] + 2 * g * f * p[0] + f * f * v[0], g * g * u[1] + 2 * g * f * p[1] + f * f * v[1]]); }
-  }); return out;
-}
+/** A lounger pad in section: [inset, height above its base] from the bottom edge up to the crown. */
+const PAD = [[0.02, 0], [0, 0.03], [0, 0.075], [0.014, 0.1], [0.04, 0.112]];
 
 // ------------------------------------------------------------- deck hatches
 
