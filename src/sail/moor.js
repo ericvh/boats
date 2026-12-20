@@ -175,6 +175,42 @@ export function findField(depth, near, { least = 6, deepest = 13, n = 6, far = 6
   return [];
 }
 
+const FLOAT = { r: 0.38, kg: 30, chain: 2.5, ease: 0.5, bounce: 0.15 };      // the ball as tackle.js draws it; what it and each metre of the riser it drags weigh (est); share of an overlap undone each step; how much of the closing speed comes back
+const RINGS = new WeakMap();
+
+/** A boat's hulls where they cut the water, each a ring of [t, s]: t metres to starboard, s from the stern. A ball passes between a catamaran's two. */
+export function waterlines(b) {
+  const H = b.hull; if (RINGS.has(H)) return RINGS.get(H);
+  const rings = H.sides.map((sd) => { const st = H.stations.filter((q) => q.side === sd && q.b > 0.01), c = sd ? st[0].x : 0, aft = st[0], s0 = aft.s - aft.ds / 2, s1 = st.at(-1).s + aft.ds / 2;
+    return [[c - 0.8 * aft.b, s0], [c + 0.8 * aft.b, s0], ...st.map((q) => [c + q.b, q.s]), [c, s1], ...st.map((q) => [c - q.b, q.s]).reverse()]; });
+  RINGS.set(H, rings); return rings;
+}
+
+/** How a float of radius r at [t, s] lies against such a ring: null if clear of it, else { t, s: the way out of it, a unit vector; depth: how far that is }. */
+export function against(ring, t, s, r) {
+  let best = 1e9, bt = 0, bs = 0, inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [at, as] = ring[j], [ct, cs] = ring[i], et = ct - at, es = cs - as, k = clamp(((t - at) * et + (s - as) * es) / (et * et + es * es || 1), 0, 1), qt = at + et * k - t, qs = as + es * k - s, d = qt * qt + qs * qs;
+    if (d < best) { best = d; bt = qt; bs = qs; }
+    if (as > s !== cs > s && t < at + ((s - as) / (cs - as)) * et) inside = !inside;
+  }
+  const d = Math.sqrt(best); if (!inside && d >= r) return null;
+  if (d < 1e-6) return { t: t < (ring[0][0] + ring[1][0]) / 2 ? -1 : 1, s: 0, depth: r };
+  return inside ? { t: bt / d, s: bs / d, depth: d + r } : { t: -bt / d, s: -bs / d, depth: r - d };
+}
+
+/**
+ * The knock a boat takes from something of `kg` (Infinity: it will not give) that she has run into at [cx, cz] in the world, which
+ * pushes her the way of [nx, nz]. Her turning comes into it, and the stream. Returns how fast they were closing, m/s.
+ */
+function knock(b, nx, nz, cx, cz, flow, kg) {
+  const n = b.toBody(nx, 0, nz), r = b.toBody(cx - b.p[0], 0, cz - b.p[2]), f = b.toBody(flow[0], 0, flow[1]), arm = r[2] * n[0] - r[0] * n[2];
+  const closing = -((b.v[0] + b.w[1] * r[2] + f[0]) * n[0] + (b.v[2] - b.w[1] * r[0] + f[2]) * n[2]); if (closing <= 0) return 0;
+  const j = ((1 + FLOAT.bounce) * closing) / ((n[0] * n[0]) / b.M[0] + (n[2] * n[2]) / b.M[2] + (arm * arm) / b.I[1] + 1 / kg);
+  b.v[0] += (j * n[0]) / b.M[0]; b.v[2] += (j * n[2]) / b.M[2]; b.w[1] += (j * arm) / b.I[1];
+  return closing;
+}
+
 /** The balls themselves: where each floats, downwind or down tide of the block that holds it. */
 export class Moorings {
   constructor(list = [], depth = () => 10, rise = 0) { this.list = list.map(([x, z]) => ({ x, z, riser: Math.max(4, 1.25 * (depth(x, z) + rise)), depth: depth(x, z), at: [x, z], boat: false })); this._w = [0, 0, 0]; }
@@ -182,6 +218,30 @@ export class Moorings {
     for (const b of this.list) { if (b.boat) continue;
       const w = wx.wind(b.x, b.z, 2, this._w), f = wx.flow || [0, 0], px = w[0] * 0.03 + f[0], pz = w[2] * 0.03 + f[1], l = Math.hypot(px, pz) || 1, d = wx.bed ? Math.max(0.5, -wx.bed(b.x, b.z)) : b.depth, r = 0.75 * Math.sqrt(Math.max(0, b.riser ** 2 - d ** 2)) * Math.min(1, l / 0.25), k = Math.min(1, dt / 12);
       b.at[0] += (b.x + (px / l) * r - b.at[0]) * k; b.at[1] += (b.z + (pz / l) * r - b.at[1]) * k; }
+  }
+  /**
+   * Keep the balls out of a boat's hulls. A ball is light and is shoved aside, as far as its chain lets it go: she hardly feels it
+   * until the chain comes taut, and then it is she who is turned away. Call it after she has been stepped. Returns the hardest she
+   * struck one, m/s.
+   */
+  bump(b, wx) {
+    const rings = waterlines(b), o = b.origin(), R = b.R, l = Math.hypot(R[2], R[8]) || 1, fx = -R[2] / l, fz = -R[8] / l, near = b.spec.lwl + 2, flow = wx.flow || [0, 0]; let hardest = 0;
+    const meet = (q, ring) => { const dx = q.at[0] - o[0], dz = q.at[1] - o[2], h = against(ring, dz * fx - dx * fz, dx * fx + dz * fz, FLOAT.r); if (h) { h.x = h.s * fx - h.t * fz; h.z = h.s * fz + h.t * fx; } return h; };      // x, z: the way out, in the world
+    for (const q of this.list) {
+      if (Math.abs(q.at[0] - o[0]) > near || Math.abs(q.at[1] - o[2]) > near) continue;
+      for (const ring of rings) {
+        let h = meet(q, ring); if (!h) continue;
+        const cx = q.at[0] - h.x * (FLOAT.r - h.depth), cz = q.at[1] - h.z * (FLOAT.r - h.depth); q.at[0] += h.x * h.depth; q.at[1] += h.z * h.depth;
+        if (q.boat) continue;                                     // the one she lies to: her own line holds her off it
+        const d = wx.bed ? Math.max(0.5, -wx.bed(q.x, q.z)) : q.depth, most = Math.sqrt(Math.max(0, q.riser ** 2 - d ** 2)), ax = q.at[0] - q.x, az = q.at[1] - q.z, far = Math.hypot(ax, az); let kg = FLOAT.kg + FLOAT.chain * q.riser;
+        if (far > most) { // the chain is taut: the ball stays, and she gives way
+          q.at[0] = q.x + (ax / far) * most; q.at[1] = q.z + (az / far) * most; const again = meet(q, ring);
+          if (again) { h = again; kg = Infinity; b.p[0] -= h.x * h.depth * FLOAT.ease; b.p[2] -= h.z * h.depth * FLOAT.ease; o[0] -= h.x * h.depth * FLOAT.ease; o[2] -= h.z * h.depth * FLOAT.ease; }
+        }
+        hardest = Math.max(hardest, knock(b, -h.x, -h.z, cx, cz, flow, kg));
+      }
+    }
+    return hardest;
   }
   /** The nearest free ball to a place: { ball, far }. */
   nearest(x, z) { let best = null, far = 1e9; for (const b of this.list) { const d = Math.hypot(b.at[0] - x, b.at[1] - z); if (!b.boat && d < far) { far = d; best = b; } } return best && { ball: best, far }; }
