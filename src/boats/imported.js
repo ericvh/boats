@@ -128,6 +128,7 @@ export function checkSailing(S) {
   if (!['fixed', 'swing', 'board'].includes(K.kind) || !num(K.draft, 0.1, 8) || !num(K.chord, 0.05, 10) || !Number.isFinite(K.s)) return 'keel needs kind (fixed, swing or board), draft, chord and s';
   const R = S.rudder || {};
   if (!num(R.draft, 0.1, 6) || !num(R.chord, 0.05, 3) || !Number.isFinite(R.s)) return 'rudder needs draft, chord and s';
+  if (R.twin && (!S.mono || !num(R.twin.x, 0.1, 5) || !num(R.twin.cant, 0, 30))) return 'rudder.twin is for a monohull, and needs x (m off the centreline) and cant (degrees, 0 to 30)';
   const M = S.main || {};
   if (!num(M.area, 1, 1000) || !pt(M.neck) || !pt(M.clew) || !pt(M.head) || !num(M.boomMax, 30, 95)) return 'main needs area, neck, clew, head ([y, s] each) and boomMax';
   if (!Array.isArray(S.headsails) || !S.headsails.length) return 'headsails must list at least one sail';

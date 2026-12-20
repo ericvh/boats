@@ -1,6 +1,7 @@
 // Hull hydrodynamics: sections for buoyancy, skin friction, wave drag, and lifting foils.
 
 import { G } from './weather.js';
+import { flowLag, FLOW } from './aero.js';
 
 export const RHO = 1025, RHO_AIR = 1.225, NU = 1.19e-6;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -139,14 +140,18 @@ export const frictionORC = (u, L) => { const re = Math.max(1e5, (Math.abs(u) * 0
 /**
  * Lift and drag coefficients of a keel, daggerboard or rudder. ar = effective aspect ratio (hull as mirror).
  * Lift slope after Helmbold; past the stall angle the foil behaves as a plate across the flow.
+ * flow, travel: what the water has settled to and how far it has come this step (flowLag in aero.js). Without them it is taken
+ * as settled; with them, water that has let go and is not back yet costs lift. It never helps.
  */
-export function foil(alpha, ar, out) {
+export function foil(alpha, ar, out, flow = null, travel = 0) {
   const slope = (2 * Math.PI * ar) / (2 + Math.sqrt(ar * ar + 4)), a = Math.abs(alpha), stall = 0.2 + 0.22 / (0.6 + ar);
   const s = clamp((a - stall) / 0.2, 0, 1), mix = s * s * (3 - 2 * s), sa = Math.sin(a);
-  const att = slope * Math.min(a, stall + 0.06), sep = 1.1 * Math.sin(2 * a) * 0.85;
-  const cl = att * (1 - mix) + sep * mix;
+  const att = slope * Math.min(a, stall + 0.06), sep = 1.1 * Math.sin(2 * a) * 0.85, plate = 1.25 * sa * sa;
+  let cl = att * (1 - mix) + sep * mix, cd = 0.0085 + (att * att) / (Math.PI * ar * 0.9) * (1 - mix) + plate * mix;
+  const held = flow ? flowLag(flow, alpha * 57.29578, travel, mix, FLOW.foil) : 0;
+  if (held > mix) { const x = (held - mix) / (1 - mix); cl += (Math.min(cl, sep) - cl) * x; cd += (Math.max(cd, 0.0085 + plate) - cd) * x; }
   out.cl = Math.sign(alpha) * cl;
-  out.cd = 0.0085 + (att * att) / (Math.PI * ar * 0.9) * (1 - mix) + 1.25 * sa * sa * mix;
-  out.stall = mix;
+  out.cd = cd;
+  out.stall = Math.max(mix, held);
   return out;
 }

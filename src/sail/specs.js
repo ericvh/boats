@@ -353,7 +353,7 @@ export const SAILING = {
     },
     kg: -0.2,                                                    // est: 4.5 t cast-iron keel (pub) with its centre near -2.0 m
     keel: { kind: 'fixed', draft: 2.5, chord: 1.3, s: 8.6 },     // draft pub (deep keel); outline model
-    rudder: { draft: 1.9, chord: 0.63, s: 1.6 },                 // model (est)
+    rudder: { draft: 1.55, chord: 0.5, s: 1.6, twin: { x: 1.25, cant: 15 } },   // twin rudders (Yachting World); their size, spacing and splay est
     main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75 },    // area pub: in-mast furling main (YACHT); rig model
     tackle: { roller: [1.64, 16.9] },                        // model: bow roller
     headsails: [
@@ -378,7 +378,7 @@ export const SAILING = {
     },
     kg: -0.22,                                                   // est: 5.0 t ballast (pub)
     keel: { kind: 'fixed', draft: 2.65, chord: 1.4, s: 9.6 },    // draft pub (standard keel); outline model
-    rudder: { draft: 2.05, chord: 0.68, s: 1.75 },               // model (est)
+    rudder: { draft: 1.7, chord: 0.54, s: 1.75, twin: { x: 1.35, cant: 15 } },  // twin rudders; their size, spacing and splay est
     main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75 },   // area pub: in-mast furling main (SAIL-WORLD); rig model
     tackle: { roller: [1.75, 18.67] },                       // model: bow roller
     headsails: [

@@ -45,7 +45,7 @@ export const L = makeLines({
   wheel: { s: 1.75, t: 1.2, r: 0.55 },
   helmSeat: { s0: 0.3, s1: 0.85 },
   keelFin: { root: [7.9, 9.45], tip: [8.05, 9.1], y: -2.22, bulb: [0.22, 0.2, 1.3] },   // deep keel, draft 2.50 m (pub)
-  rudder: { s: 1.55, y: -1.9 }, prop: 4.6,
+  rudder: { s: 1.55, y: -1.5, x: 1.25, cant: 15 }, prop: 4.6,   // two of them: how deep their feet are, how far out, and their splay in degrees (est)
   roofHatches: [[6.9, 7.5, -0.3, 0.3], [8.5, 9.1, -0.3, 0.3], [6.9, 7.35, 0.85, 1.25], [6.9, 7.35, -1.25, -0.85]],
   jibTrack: { s: 10.75, w: 0.85 },
   stanchions: [1.7, 3.7, 5.7, 7.7, 9.7, 11.7, 13.4],

@@ -90,11 +90,13 @@ export function shapeOf(c) {
  * Coefficients of one sail.
  * awa: apparent wind angle 0..180. delta: sail angle off the centreline, positive to leeward, negative if held aback.
   * flat: 1 = full sail, 0.6 = as flat as it goes. twist: degrees more (or, below 0, less) than the right twist. entry: draft forward, 0..1.
+ * flow, travel: what the air has settled to and how far it has come this step (flowLag). Without them the air is taken as settled;
+ * with them, air that has let go and is not back yet costs lift and adds drag. It never helps.
  * Returns cl, cd (without induced drag), how the sail is drawing, and lift: how high its force acts, against the usual.
  * An open leech loses lift but lowers the force, which helps when overpowered; one too closed stalls at the top.
  * Pulling the draft forward costs a little power but lets the sail fill at a smaller angle of attack.
  */
-export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0) {
+export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0, flow = null, travel = 0) {
   const K = KINDS[kind], a = awa - delta;                      // angle of attack
   const aBest = Math.max(3, awa - K.trim(awa)) * (1 - 0.22 * entry);
   const CL = K.cl(awa), CD = K.cd(awa);
@@ -112,12 +114,37 @@ export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0) {
     out.luff = 0;
     out.stall = s;
   }
+  if (flow) {                                                    // air that has let go and is not back yet (flowLag): that share of the sail is a plate too
+    const now = a <= aBest ? FLOW.sail.most * out.luff : out.stall, sep = flowLag(flow, a, travel, Math.max(out.luff, out.stall), FLOW.sail);
+    if (sep > now) {
+      const x = (sep - now) / (1 - now), sa = Math.sin(a * DEG);
+      cl += (Math.min(cl, Math.max(0, 1.35 * sa * Math.cos(a * DEG))) - cl) * x;
+      cd += (Math.max(cd, 1.3 * sa * sa) - cd) * x;
+    }
+  }
   const open = Math.max(0, twist), shut = Math.max(0, -twist);
   out.cl = cl * flat * (1 - 0.07 * entry) * (1 - Math.min(0.4, 0.011 * open)) * (1 + 0.004 * shut);
   out.cd = cd + K.kp * out.cl * out.cl + 0.0009 * shut * shut * Math.min(1, Math.abs(cl));
   out.lift = clamp(1 - 0.01 * twist, 0.75, 1.08);
   out.alpha = a;
   return out;
+}
+
+/**
+ * Flow that has to catch up (this project's own estimate). The tables are for air, or water, that has settled round the sail or
+ * foil. It follows a change of angle only as fast as the stream carries it past, a few chord lengths, and a change quicker than
+ * that shakes it off: a sheet worked hard in and out, a helm thrown over at a crawl, sails slatting in a left-over sea. Flow that
+ * was off anyway, from a sail that flogged or stalled or a rudder held past its stall, is not back the moment the angle is right
+ * again either. Coming back takes chord lengths too, so seconds in light air and a moment in a breeze.
+ * m: { a, sep } the angle of attack the flow has settled to (degrees) and the share of it that is off, 0..1.
+ * a: the angle of attack now. travel: chord lengths of stream gone past in this step, V dt / chord. off: the share that is off
+ * anyway at this angle. lo, hi: the difference it forgives, and the one that shakes off as much as will go (degrees). Returns sep.
+ */
+export const FLOW = { sail: { follow: 1, mend: 4, most: 0.6, lo: 4, hi: 18 }, foil: { follow: 2, mend: 4, most: 0.6, lo: 8, hi: 24 } };   // chord lengths to follow and to come back; the most that history holds off; a thin sail forgives less than a foil with a round nose
+export function flowLag(m, a, travel, off, K) {
+  if (m.a == null) m.a = a;
+  m.a += (a - m.a) * Math.min(1, travel / K.follow);
+  return (m.sep = Math.max(K.most * Math.max(off, step(K.lo, K.hi, Math.abs(a - m.a))), m.sep * (1 - Math.min(1, travel / K.mend))));
 }
 
 /** Effective rig height factor (ORC 5.43, figure 5.14): the sails work against the deck close-hauled, and less so when eased. */

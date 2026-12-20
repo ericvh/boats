@@ -3,7 +3,7 @@
 
 import { Kit } from '../../kit.js';
 import { range, uniq, mix } from './shape.js';
-import { V, plate, sheet, blob, spar, turned } from './util.js';
+import { V, plate, leaning, sheet, blob, spar, turned } from './util.js';
 import { tube, slab, rr, lathe } from '../cruisingcat51/fittings.js';
 
 export function buildHull(K, M, C, L) {
@@ -58,9 +58,12 @@ export function buildHull(K, M, C, L) {
   plate(K, [[kc.root[0], L.keel(kc.root[0]) + 0.1], [kc.root[1], L.keel(kc.root[1]) + 0.1], [kc.tip[1], kc.y], [kc.tip[0], kc.y]], -0.075, 0.075, M.antifoul);
   blob(K, [0, kc.y - kc.bulb[1] * 0.4, (kc.tip[0] + kc.tip[1]) / 2], [kc.bulb[0], kc.bulb[1], kc.bulb[2]], M.antifoul, 20);
 
-  // spade rudder
-  const ru = L.rudder;
-  plate(K, [[ru.s - 0.32, L.keel(ru.s) + 0.08], [ru.s + 0.42, L.keel(ru.s) + 0.08], [ru.s + 0.3, ru.y], [ru.s - 0.22, ru.y + 0.04]], -0.05, 0.05, M.antifoul);
+  // twin spade rudders, out on the quarters and splayed so that the leeward one stands upright when she heels (Yachting World mentions
+  // two; their size, spacing and splay are estimates, the same as the physics sails with: rudder.twin in src/sail/specs.js)
+  const ru = L.rudder, lean = (ru.cant * Math.PI) / 180;
+  let top = L.keel(ru.s), over = 0.3; for (let i = 0; i < 24; i++) { const m = (top + over) / 2; if (L.hb(ru.s, m) < ru.x) top = m; else over = m; }   // the hull's bottom, that far out
+  const head = top + 0.1, foot = head - (head - ru.y) / Math.cos(lean);
+  for (const e of [-1, 1]) leaning(K, [[ru.s - 0.26, head], [ru.s + 0.34, head], [ru.s + 0.24, foot], [ru.s - 0.18, foot + 0.04]], e * ru.x - 0.045, e * ru.x + 0.045, M.antifoul, e * lean, [e * ru.x, head]);
 
   // saildrive leg and propeller
   const sd0 = L.prop;

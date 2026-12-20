@@ -16,7 +16,10 @@ cast-iron fin with a bulb (2.50 m).
 
 Not modelled: the 3-cabin / 3-head plan (a third head aft to port, which shortens the galley),
 the crew cabin that can replace the forward sail locker, the shoal keel (1.85 to 1.95 m), the
-performance (classic) rig, the twin rudders (one is modelled; Yachting World mentions two).
+performance (classic) rig.
+
+Twin rudders (Yachting World mentions two): both are modelled, here and in the sailing physics.
+Their size, spacing (1.25 m off the centreline) and splay (15°) are estimates.
 
 ## Sources
 

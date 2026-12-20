@@ -13,6 +13,14 @@ export function plate(K, poly, t0, t1, mat, o) {
   return K.add(g, mat, o);
 }
 
+/** As plate, then leaned over by `lean` radians about the fore-and-aft line through [t, y]: + swings its foot to starboard. */
+export function leaning(K, poly, t0, t1, mat, lean, [t, y]) {
+  const sh = new THREE.Shape(poly.map(([s, yy]) => new THREE.Vector2(s, yy)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: Math.abs(t1 - t0), bevelEnabled: false, curveSegments: 6 });
+  g.rotateY(Math.PI / 2); g.translate(Math.min(t0, t1) - t, -y, 0); g.rotateZ(lean); g.translate(t, y, 0);
+  return K.add(g, mat);
+}
+
 /** Flat panel in the plane s = const from an outline [[t, y], ...]; dir +1 faces forward, -1 aft. */
 export function sheet(K, s, outline, mat, dir = -1, o = {}) {
   if (outline.length < 3) return null;

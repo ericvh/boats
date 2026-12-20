@@ -24,7 +24,7 @@ export const SAILING = {
   },
   kg: -0.2,                                                    // est: centre of gravity above the waterline (negative: below)
   keel: { kind: 'fixed', draft: 1.8, chord: 1.0, s: 4.4 },     // fixed | swing (with draftUp) | board (catamaran daggerboards)
-  rudder: { draft: 1.45, chord: 0.32, s: 0.9 },                // spade rudder; add tiller: true for a tiller
+  rudder: { draft: 1.45, chord: 0.32, s: 0.9 },                // spade rudder; add tiller: true for a tiller, or twin: { x: 1.2, cant: 15 } for two, each that far off the centreline and splayed that many degrees
   main: { area: 22.2, neck: [2.55, 5.0], clew: [2.55, 1.4], head: [13.55, 5.0], boomMax: 80 },   // est: P 11.0, E 3.6, some roach
   headsails: [                                                 // kinds: jib, genoa, code0, gennaker, spinnaker
     sail('genoa', '135% genoa', 'genoa', 28, [1.35, 9.0], [12.0, 5.05], [1.6, 3.6]),

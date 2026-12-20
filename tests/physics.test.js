@@ -13,7 +13,7 @@ import { reef, coralAt } from '../src/sail/coral.js';
 import { surf } from '../src/sail/surf.js';
 import { Race, signals } from '../src/sail/race.js';
 import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
-import { shapeOf, sailForce } from '../src/sail/aero.js';
+import { shapeOf, sailForce, flowLag, FLOW } from '../src/sail/aero.js';
 import { rawBase, atCommit, checkSailing } from '../src/boats/imported.js';
 import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
 import { POLARS as TEMPLATE_POLARS } from '../boat-template/polars.js';
@@ -195,6 +195,41 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const r = settle('example30', TEMPLATE, { tws: 12, angle: 45, set: 'genoa', seconds: 70 });
   check('the template boat sails to windward like a 30-footer', r.bsp > 5 && r.bsp < 6.8 && Math.abs(r.heel) > 8 && Math.abs(r.heel) < 25, `${r.bsp.toFixed(2)} kn, heel ${Math.abs(r.heel).toFixed(0)} deg`);
   check('and her polars agree with her physics', Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25, `${TEMPLATE_POLARS.speed[3][1]} against ${r.bsp.toFixed(2)} kn` + (Math.abs(TEMPLATE_POLARS.speed[3][1] - r.bsp) < 0.25 ? '' : ': make them again (boat-template/AGENTS.md)'));
+}
+
+// air and water that have to catch up with a sail or a foil: flowLag in aero.js
+{ const on = sailForce('jib', 27, 11, 1, {}), off = sailForce('jib', 27, 11, 1, {}, 0, 0, { a: 16, sep: 0.6 }); check('a sail the air has been shaken off lifts less and drags more', off.cl < 0.7 * on.cl && off.cd > on.cd, `lift ${on.cl.toFixed(2)} to ${off.cl.toFixed(2)}, drag ${on.cd.toFixed(3)} to ${off.cd.toFixed(3)}`);
+  const run = sailForce('main', 170, 87, 1, {}), run1 = sailForce('main', 170, 87, 1, {}, 0, 0, { a: 83, sep: 1 }); check('but square to the wind there was nothing to lose', run1.cl === run.cl && run1.cd === run.cd);
+  // a sail of 3 m chord; wind in m/s. Returns how much lets go and how long it takes to come back
+  const shake = (V, by, over) => { const m = { a: null, sep: 0 }, dt = 1 / 60, tr = (V * dt) / 3; let a = 16, most = 0, t = 0; for (let i = 0; i < 300; i++) flowLag(m, a, tr, 0, FLOW.sail); for (let i = 0; i < over * 60; i++) { a += by / (over * 60); most = Math.max(most, flowLag(m, a, tr, 0, FLOW.sail)); } while (m.sep > 0.1 && t < 99) { flowLag(m, a, tr, 0, FLOW.sail); t += dt; } return { most, t }; };
+  const slow = shake(10, 20, 10), quick = shake(10, 20, 0.2), light = shake(3, 20, 0.2);
+  check('the air keeps up with a sail moved slowly, and lets go of one thrown about', slow.most === 0 && quick.most > 0.4, `${slow.most.toFixed(2)} of it off after 20 deg in 10 s, ${quick.most.toFixed(2)} in a fifth of a second`);
+  check('it is back in a moment in a breeze, and takes seconds in light air', quick.t < 2.5 && light.t > 2.5 * quick.t, `${quick.t.toFixed(1)} s at 10 m/s, ${light.t.toFixed(1)} s at 3`);
+  const most = FLOW.sail.most, mk = () => { const b = new Boat('mono48', SAILING.mono48), wx = new Weather({ tws: 6 * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 300, speed: 3 }); b.c.helm = 'wind'; b.c.target = 60; sail(b, wx, 80); return [b, wx]; };
+  // sheets worked in and out by so many degrees every two seconds, for a minute
+  const pump = (by, lag) => { FLOW.sail.most = lag ? most : 0; const [b, wx] = mk(); b.c.autoTrim = false; const m0 = b.c.mainSheet, j0 = b.c.jibSheet; let v = 0, n = 0; for (let i = 0; i < 3600; i++) { const d = by * Math.sin((Math.PI * i) / 60); b.c.mainSheet = m0 + d; b.c.car = Math.min(b.c.mainSheet, b.carMax); b.c.jibSheet = j0 + d; wx.step(1 / 60); b.step(1 / 60, wx); v += b.out.bsp; n++; } FLOW.sail.most = most; return v / n; };
+  { const [b] = mk(), f = b.flow; check('left alone in flat water, air and water stay on every sail and foil', Math.max(b.sails.main.flow.sep, b.sails.jib.flow.sep, f.keel[0].sep, f.rudder[0].sep) < 0.005 && Math.abs(pump(0, true) - pump(0, false)) < 0.005); }
+  const still = pump(0, true), nudge = pump(3, true), work = pump(10, true), table = pump(10, false);
+  check('small changes of trim cost next to nothing', nudge > still - 0.05, `${still.toFixed(2)} to ${nudge.toFixed(2)} kn`);
+  check('sheets worked hard in and out cost more than the bad trim alone', work < table - 0.1 && table < still, `${still.toFixed(2)} kn steady, ${table.toFixed(2)} by the tables, ${work.toFixed(2)} with the air shaken off`);
+  // coasting at so many m/s, the helm thrown hard over until the rudder stalls, then most of it taken off again
+  const helm = (v) => { const b = bare('mono48'), wx = calm(); b.v = [0, 0, -v]; sail(b, wx, 1); b.wheel = 1; sail(b, wx, 1.2); const off = b.flow.rudder[0].sep; b.wheel = 0.25; let t = 0; sail(b, wx, 12, () => { if (b.flow.rudder[0].sep > 0.1) t += 1 / 60; }); return { off, t }; };
+  const crawl = helm(1), fast = helm(4.5); check('a rudder that stalled takes hold again in a moment at speed, and slowly at a crawl', fast.off > 0.5 && fast.t < 1.5 && crawl.t > 2.5 * fast.t, `${fast.t.toFixed(1)} s at 9 kn, ${crawl.t.toFixed(1)} s at 2`);
+  const tack = (tws) => { const b = new Boat('mono48', SAILING.mono48), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 315, speed: 3 }); b.c.helm = 'wind'; b.c.target = 45; sail(b, wx, 60); b.c.target = -45; let off = 0, t = 0; sail(b, wx, 60, () => { const s = b.sails.jib.flow.sep; if (s > 0.1) t += 1 / 60; off = Math.max(off, s); }); return { off, t }; };
+  const breeze = tack(16), airs = tack(6); check('a tack shakes the air off the headsail, for longer in light air', breeze.off > 0.5 && airs.off > 0.5 && airs.t > 1.4 * breeze.t, `${breeze.t.toFixed(1)} s in 16 kn, ${airs.t.toFixed(1)} s in 6`);
+}
+
+// two rudders, splayed, on the beamy monohulls
+{ const two = Object.keys(SAILING).filter((k) => SAILING[k].mono && SAILING[k].rudder.twin), sides = (id) => new Boat(id, SAILING[id]).rudderSides.length;
+  check('the Monohull 54 B and the Monohull 60 steer with two rudders, the other monohulls with one', two.join() === 'mono54b,mono60' && sides('mono60') === 2 && sides('mono48') === 1 && sides('mono54a') === 1 && sides('cruisingcat48') === 2);
+  const lean = (deg) => { const b = bare('mono54b'), a = (deg * Math.PI) / 360; b.q = [0, 0, Math.sin(a), Math.cos(a)]; b._rot(); b.v = [0, 0, -4]; sail(b, calm(), 0.02); const lee = b.out.heel > 0 ? 1 : 0; return [b.dipped[lee], b.dipped[1 - lee], b.out.heel]; };
+  const level = lean(0), over = lean(22); check('upright both are under; heeled, the leeward one goes deeper and the windward one lifts out', Math.min(level[0], level[1]) > 0.9 && over[0] > 1.1 && over[1] < 0.75 && Math.abs(Math.abs(over[2]) - 22) < 2, `at 22 deg, ${over[0].toFixed(2)} of the leeward blade's span under and ${over[1].toFixed(2)} of the windward one's`);
+  const lone = { ...SAILING.mono54b, rudder: { draft: 1.9, chord: 0.63, s: 1.6 } };
+  // reaching under a Code 0 in 14 kn, then 28 kn with the sheets held
+  const blow = (S) => { const b = new Boat('mono54b', S), wx = new Weather({ tws: 14 * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 260, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: 100, headsail: S.headsails.findIndex((h) => h.kind === 'code0') }); sail(b, wx, 40, () => { b.auto.reefT = 0; }); const v = b.out.bsp; b.c.autoTrim = false; wx.tws = 28 * KN; let grip = 1, heel = 0, up = 180; sail(b, wx, 14, () => { grip = Math.min(grip, b.out.grip); heel = Math.max(heel, Math.abs(b.out.heel)); up = Math.min(up, Math.abs(b.out.twa)); }); return { v, grip, heel, up }; };
+  const A = blow(SAILING.mono54b), B = blow(lone); check('pressed hard, two rudders keep their grip where a single one of the same boat would lose it', A.grip > B.grip + 0.15 && A.up >= B.up - 1, `grip down to ${(A.grip * 100).toFixed(0)}% against ${(B.grip * 100).toFixed(0)}%, rounds up to ${A.up.toFixed(0)} against ${B.up.toFixed(0)} deg, heel ${A.heel.toFixed(0)} and ${B.heel.toFixed(0)} deg`);
+  check('and cost her next to nothing when she is not', Math.abs(A.v - B.v) < 0.15, `${A.v.toFixed(2)} against ${B.v.toFixed(2)} kn`);
+  check('a boat brought in may have twin rudders, if they are described', checkSailing({ ...TEMPLATE, rudder: { ...TEMPLATE.rudder, twin: { x: 1, cant: 15 } } }) === null && checkSailing({ ...TEMPLATE, rudder: { ...TEMPLATE.rudder, twin: { x: 1 } } }) !== null);
 }
 
 // a crew caught with everything up in 25 kn reefs, rather than broaching for ever

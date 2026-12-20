@@ -247,6 +247,27 @@ The racing cloths keep their shape better: laminate gives 3% more lift than
 Dacron, carbon 5%. Light cloth flutters more when it luffs; that is all the
 weight changes.
 
+### Air and water that have to catch up
+
+The sail tables are for air that has settled round the sail. It follows a change
+only as fast as the wind carries it past, a few sail-widths, so:
+
+- **A sail that flogged or stalled** does not draw fully the moment it is trimmed
+  right again. In a breeze that is a second or two. In light air it is several,
+  which is why a tack costs more there and why it pays to sit still.
+- **Sheets worked hard in and out** shake the air off, and cost more than the bad
+  trim alone. A small change of trim is free. Trim, then leave it.
+- **In a left-over sea in light air** the rig swings through the wind and the sails
+  never quite settle.
+- **A rudder held past its stall** takes a moment to grip again once the helm is
+  eased: about a second at 9 knots, four at 2. At sailing speed the water keeps
+  up with any hand on the helm, so steering from side to side costs what the
+  rudder's own drag and the boat's swerving cost, and no more.
+
+The leeward telltales lift while the air is off that side of the sail, whether it
+is stalled or has not come back yet. Steady conditions, and so the polars, are
+unchanged. The sizes of all this are the project's own estimate.
+
 ### Telltales
 
 Wool on the luffs (red to windward, green to leeward) and orange ribbons on the
@@ -383,7 +404,11 @@ lifting windward hull and a capsize all come out of the sums.
 - **Hulls**: buoyancy from sections of each hull cut by the actual wave surface;
   wave drag of the catamarans from Michell's thin-ship integral on the model's
   own hull lines, including the interference between the hulls; ITTC-57 friction.
-- **Keels, daggerboards, rudders**: lifting foils that stall.
+- **Keels, daggerboards, rudders**: lifting foils that stall. The catamarans have a rudder under
+  each hull. The Monohull 54 B and the Monohull 60 have twin rudders, splayed out on the quarters:
+  heeled, the leeward one stands upright and stays under while the windward one lifts clear, so they
+  keep their grip where a single rudder would be sucking air. The other monohulls have one.
+- **Flow that has to catch up**: see below.
 - **Broaching**: see below.
 - **Sails**: the lift and drag tables of the Offshore Racing Congress velocity
   prediction program (2023), with a trim response of this project's own: ease too

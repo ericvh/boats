@@ -397,7 +397,7 @@ export class Rig {
         // off the leech: streams straight aft while the flow leaves the sail cleanly; when the leech is too closed (sheeted too hard,
         // too little twist) or the sail is stalled, the upper ones curl round behind it to leeward; when luffing they flap
         const j = row + sail.nu; _a.fromBufferAttribute(P, j); _d.copy(_a).sub(_b.fromBufferAttribute(P, j - 2)).normalize(); _b.fromBufferAttribute(N, j); if (_b.x * st.side < 0) _b.negate();
-        const twist = boat.shape?.[head ? 'jib' : 'main'].twist ?? 0, closed = clamp((w.v - 0.35) * Math.max(0, 5 - twist) / 6, 0, 0.8), stall = clamp(st.stall * 2 + closed, 0, 1);
+        const twist = boat.shape?.[head ? 'jib' : 'main'].twist ?? 0, closed = clamp((w.v - 0.35) * Math.max(0, 5 - twist) / 6, 0, 0.8), stall = clamp(Math.max(st.stall, st.flow?.sep ?? 0) * 2 + closed, 0, 1);
         _d.addScaledVector(_b, 1.6 * stall).normalize();
         this._blow(w.mesh, _a, _d, len * 1.3, Math.max(calm, stall * 0.5), 0.05 + clamp(st.luff * 1.4, 0, 1) * 0.8 + stall * 0.25, this.clock + w.ph);
         continue;
@@ -405,7 +405,7 @@ export class Rig {
       const j = row + 2; _a.fromBufferAttribute(P, j); _b.fromBufferAttribute(N, j); if (_b.x * st.side < 0) _b.negate();
       _d.fromBufferAttribute(P, j + 4).sub(_a).normalize();
       const out = w.which === 'lee' ? 1 : -1; _a.addScaledVector(_b, 0.02 * out); _d.addScaledVector(_b, 0.06 * out).normalize();
-      const trouble = w.which === 'lee' ? clamp(st.stall * 2.2, 0, 1) : clamp(st.luff * 1.6, 0, 1);
+      const trouble = w.which === 'lee' ? clamp(Math.max(st.stall, st.flow?.sep ?? 0) * 2.2, 0, 1) : clamp(st.luff * 1.6, 0, 1);      // the leeward ones lift while the air is off that side: stalled, or shaken off and not back yet
       this._blow(w.mesh, _a, _d, len, Math.max(calm, trouble * 0.45), 0.06 + trouble * 0.9, this.clock + w.ph);
     }
     for (const y of this.yarns) y.mesh.visible = on.has('shrouds') && !down;
