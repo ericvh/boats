@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
 import {
-  C, Y, Do, Di, wl, yk, sheer, rake, uOut, uIn, tOut, tLin, tLinIn, STEPS, ROW, OPENINGS, SIDE, FRONT,
+  C, Y, Do, Di, wl, yk, sheer, rake, uOut, uIn, tOut, tLin, tLinIn, STEPS, ROW, OPENINGS, WRAP, wrap, SIDE, FRONT,
 } from './lines.js';
 import { range, uniq, flat, walk, walkRect } from './util.js';
 import { catchFrame, loft, oval, rrect, tube, facing } from './bits.js';
@@ -120,8 +120,7 @@ export function buildHulls(K, M, W) {
         if (mat) strip(tf, s0, s1, o.lo, o.hi, mat, dir);
       };
       part(O.bulwark, null);
-      if (from < O.aft.s[0]) strip(tf, Math.max(from, O.bulwark.s[1]), O.aft.s[0], lo, hi, skin, dir);
-      part(O.aft, null); window(O.aft, from, dir > 0);
+      part(O.aft, null);                                                    // its glass: see wrapWindow
       const b = O.band, p = O.port;
       part({ ...b, s: [b.s[0], p.s[0]] }, band); part({ ...b, s: [p.s[1], b.s[1]] }, band);
       part({ ...b, s: p.s }, null);
@@ -131,11 +130,12 @@ export function buildHulls(K, M, W) {
       if (to > O.fwd.s[1]) strip(tf, O.fwd.s[1], to, lo, hi, skin, dir);
     };
     row(tOut, 1, M.gel, M.black, 1.35, 12.05);
+    wrapWindow(K, M, W, sd);
     // a small opening port in the after and the forward window: frame on both sides of the pane
-    for (const s of [3.72, 11.2]) for (const dir of [-1, 1]) catchFrame(K, M, W, [sd * (tOut(s, 1.42) + (dir > 0 ? 0.004 : -0.012)), 1.42, s], facing(sd, dir), 0.5, 0.26);
+    for (const [s, y, w, h] of [[3.85, 1.5, 0.36, 0.2], [11.2, 1.42, 0.5, 0.26]]) for (const dir of [-1, 1]) catchFrame(K, M, W, [sd * (tOut(s, y) + (dir > 0 ? 0.004 : -0.012)), y, s], facing(sd, dir), w, h);
     // narrow strips behind the seams, so no daylight shows where the subdivisions differ
     const seam = (off, dir, mat, s0, s1) => { for (const y of ROW) strip((s, h) => tOut(s, h) - off, s0, s1, () => y - 0.012, () => y + 0.012, mat, dir); };
-    seam(0.012, 1, M.gel, 1.36, 12.04); seam(0.038, -1, W.trim, CABIN_AFT + 0.03, 12.53);
+    seam(0.012, 1, M.gel, 1.36, 12.04); seam(0.038, -1, W.trim, OPENINGS.aft.s[0], 12.53);
 
     // ---- interior lining, outboard side: woven cloth, a dark joint below the windows and paler ribbed lining above it;
     // walnut up to the mattress beside the berths
@@ -189,12 +189,13 @@ export function buildHulls(K, M, W) {
     inner(bs.filter((s) => s <= 1.35), (s) => floorAt(s) - 0.04, sheer);
     const mid = bs.filter((s) => s >= 1.35 && s <= 2.72);
     inner(mid, OPENINGS.bulwark.hi, sheer);
-    inner([2.72, 2.8, 2.85], () => Y.sole - 0.04, sheer); inner([2.85, 3.05], () => 1.8, sheer);
+    inner([2.72, 2.8, 2.85], OPENINGS.bulwark.hi, sheer); inner([2.85, 3.05], () => 1.8, sheer);
     K.band(bs.map((s) => [sd * tb(s), sheer(s), s]), bs.map((s) => [sd * Do(s), sheer(s), s]), M.gel, { face: [0, 1, 0] });
-    // reveals of the opening: sill, head and forward end
+    // reveals of the opening: sill and head, carried on to the bent pane that closes its forward end
     const across = (f, up) => K.band(mid.map((s) => [sd * tb(s), f(s), s]), mid.map((s) => [sd * tOut(s, f(s)), f(s), s]), M.gel, { face: [0, up, 0] });
     across(() => Y.sole, 1); across(OPENINGS.bulwark.hi, -1);
-    H.quad([[BULWARK, Y.sole, 2.72], [tOut(2.72, 1.2), Y.sole, 2.72], [tOut(2.72, 1.65), 1.65, 2.72], [BULWARK, 1.65, 2.72]], M.gel, { face: [0, 0, 1] });
+    const corner = [[BULWARK, 2.72], ...[2.72, 2.85, 3.0, OPENINGS.aft.s[0]].map((s) => [Do(s), s]), ...wrap(0, 0).reverse().slice(1)];
+    H.prism(corner, Y.sole - 0.005, Y.sole + 0.005, M.gel); H.prism(corner, 1.65, 1.665, M.gel);
 
     // ---- transom platform and step
     STEPS.forEach(([sa, sb, y], k) => {
@@ -279,6 +280,26 @@ export function buildHulls(K, M, W) {
     K.rod([0, 0.95, 15.5], [sd * 2.8, 0.75, 16.05], 0.006, M.steel);
   }
   tube(K, M.gel, [[-0.5, yB, 15.25], [-0.36, 2.55, 15.28], [-0.2, 3.0, 15.33], [-0.09, 3.17, 15.35], [0.09, 3.17, 15.35], [0.2, 3.0, 15.33], [0.36, 2.55, 15.28], [0.5, yB, 15.25]], 0.05, { n: 26, seg: 10 }); // striker over the beam
+}
+
+/**
+ * The after cabins' window, one bent pane without a frame: across the transom wall, round the corner and along the topsides
+ * to its pointed end. With the bent wall above and below it, outside and in, and a small opening port beside the berth.
+ */
+function wrapWindow(K, M, W, sd) {
+  const O = OPENINGS.aft, side = uniq([...range(O.s[0], O.s[1], 0.25), 4.35, 4.85]).slice(1);
+  const at = (f) => ([u, s]) => [sd * u, f(s), s];
+  const bent = (p, lo, hi, mat, dir) => K.grid(p.map((q) => [lo, hi].map((f) => { const [t, y, s] = at(f)(q); return new THREE.Vector3(t, y, -s); })), mat, { flip: (dir < 0) !== (sd < 0) });
+  const pane = (a, b) => [[WRAP.u0, WRAP.s + b], [(WRAP.u0 + WRAP.u1) / 2, WRAP.s + b], ...wrap(a, b), ...side.map((s) => [Do(s) - a, s])];
+  const skin = pane(0, 0), lining = pane(0.05, 0.06);
+  bent(skin, O.lo, O.hi, W.paneOut, 1); bent(pane(0.004, 0.004), O.lo, O.hi, W.paneIn, -1);
+  for (const [f, up] of [[O.lo, 1], [O.hi, -1]]) K.band(lining.map(at(f)), skin.map(at(f)), W.lining, { face: [0, up, 0] });
+  K.quad([[0, O.lo], [0.06, O.lo], [0.06, O.hi], [0, O.hi]].map(([d, f]) => [sd * WRAP.u0, f(WRAP.s), WRAP.s + d]), W.lining, { face: [sd, 0, 0] });
+  // the wall round the corner: gelcoat outside, lining inside, up to the ceiling under the side-deck step
+  const out = wrap(0, 0), inn = wrap(0.05, 0.06);
+  bent(out, () => Y.sole, O.lo, M.gel, 1); bent(out, O.hi, () => 1.655, M.gel, 1);
+  bent(inn, () => 0.68, O.lo, W.cabin, -1); bent(inn, O.hi, () => 1.762, W.cabin, -1);
+  for (const [s, way] of [[WRAP.s - 0.004, 'aft'], [WRAP.s + 0.012, 'fwd']]) catchFrame(K, M, W, [sd * 3.15, 1.46, s], way, 0.32, 0.2);
 }
 
 /** Vertical foil: chord along s, centred on the origin. */

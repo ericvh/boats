@@ -113,7 +113,12 @@ Sources also disagree on sail areas and fuel (500 or 550 l). The model uses neit
   cabin floor width. No lines plan is published.
 - Air draft 23.9 m, scaled from the side view.
 - Berth platform heights, counter and seat heights, cupboard fronts, taps and lights.
-- Deck hatch positions, rigging details, size of the aft cabin windows.
+- Deck hatch positions, rigging details.
+- The after cabins' window is one bent pane without a frame, across the transom wall, round the corner and along the
+  topsides, with small opening ports set in it: its form is from two cabin photos (https://www.katamarans.com/windelo-54/),
+  its corner radius (32 cm) and the size of the ports are estimated.
+- The walls beside the daggerboard cases. The cases stand where the plans show the boards; the passage walls are brought
+  out flush with them, as an owner's description has it. To port the wardrobe's front slants from the case to the bathroom door.
 - Stair risers (four of 29 cm, from the estimated floor heights).
 
 ## Finishes

@@ -107,12 +107,22 @@ export const STEPS = [[0.05, 0.6, 0.47], [0.6, 0.93, 0.82]];
 const ramp = (s, a, b, ya, yb) => ya + (yb - ya) * clamp((s - a) / (b - a), 0, 1);
 export const ROW = [1.17, 1.72];    // the band of the topsides that holds every opening
 export const OPENINGS = {
-  bulwark: { s: [1.35, 2.72], lo: () => 1.171, hi: (s) => ramp(s, 1.35, 1.8, 1.171, 1.65) },
-  aft: { s: [2.82, 5.05], lo: (s) => ramp(s, 4.35, 5.05, 1.2, 1.62), hi: (s) => ramp(s, 4.85, 5.05, 1.71, 1.62) },
+  bulwark: { s: [1.35, 3.13], lo: () => 1.171, hi: (s) => ramp(s, 1.35, 1.8, 1.171, 1.65) },
+  aft: { s: [3.13, 5.05], lo: (s) => ramp(s, 4.35, 5.05, 1.2, 1.62), hi: (s) => (s < 4.85 ? ramp(s, 2.81, 4.85, 1.64, 1.71) : ramp(s, 4.85, 5.05, 1.71, 1.62)) }, // and on round the corner: see wrap
   band: { s: [5.05, 9.8], lo: () => 1.2, hi: () => 1.6 },
   port: { s: [7.45, 7.95], lo: () => 1.3, hi: () => 1.5 },
   fwd: { s: [9.8, 12.05], lo: (s) => ramp(s, 9.8, 10.4, 1.6, 1.18), hi: () => 1.6 },
 };
+
+/**
+ * The after cabins' window is one bent pane: across the transom wall from u0, round the corner, then along the topsides.
+ * Plan [[|t|, s], ...] of that wall as far as the topsides, `a` inboard of the outer skin and `b` forward of the wall's after face.
+ */
+export const WRAP = { u0: 2.95, s: 2.81, r: OPENINGS.aft.s[0] - 2.81, u1: Do(OPENINGS.aft.s[0]) - (OPENINGS.aft.s[0] - 2.81) };
+export const wrap = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => {
+  const q = (Math.PI / 2) * (i / n);
+  return [WRAP.u1 + (WRAP.r - a) * Math.sin(q), WRAP.s + WRAP.r - (WRAP.r - b) * Math.cos(q)];
+});
 
 /** Coachroof: crown height, half-width, height of the outer edge, and the ceiling under it. */
 export const roofY = spline([[1.3, 3.53], [2.2, 3.6], [3.6, 3.66], [5.0, 3.57], [7.0, 3.42], [8.5, 3.25], [9.2, 3.2]]);

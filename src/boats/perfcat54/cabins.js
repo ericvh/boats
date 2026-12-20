@@ -8,7 +8,7 @@
 // below the pilot berth, the guest berth runs under the galley or the settee, and the separate WC's
 // basin is in a niche below the forward cockpit seat.
 
-import { Y, tLin, tLinIn, tWing } from './lines.js';
+import { Y, OPENINGS, WRAP, tLin, tLinIn, tWing } from './lines.js';
 import { CABIN_AFT } from './hull.js';
 import { range, uniq, flat, walkRect, walk, plank, rect } from './util.js';
 import { tint, decal, rectOn, rrect, facing, frame, slab, plate, stub, tube, soft, pad, downlight, ceilHatch, reader, fan, portlight, extinguisher, bottle, cup, basin, trough, wallTap, tap, showerSet, rainHead, toilet, towel, skin, ring, disc } from './bits.js';
@@ -18,6 +18,7 @@ export const F = Y.hull, BED = Y.bed, LOW = Y.low, MID = Y.mid, FWD = 2.1;
 export const A0 = CABIN_AFT + 0.03;   // after end of the cabins
 export const S1 = 6.25, S2 = 6.97;    // bulkheads either side of the port companionway (S2 to starboard too)
 const S3 = 9.35;                      // bulkhead forward of the hull passage
+const CASE = [2.893, 3.007];          // daggerboard cases, inner and outer face (|t|): the passage walls are flush with them
 const TREADS = [1.65, 1.92, 2.17];    // where the companionway treads start (|t|)
 
 /** `V` describes the version: see assemble.js. */
@@ -78,8 +79,8 @@ function tools(K, M, W, sd, stair) {
     spots(ss, y = 1.815) { for (const s of ss) { const t = sd * (tLin(s, y) - 0.001); stub(K, M.alu, [t, y, s], facing(sd, -1), 0.032, 0.008, { seg: 14 }); stub(K, M.lamp, [t - sd * 0.008, y, s], facing(sd, -1), 0.02, 0.0015, { seg: 10 }); } },
     /** Square floor drain with its slotted cover. */
     drain(u, s) { const y = F + 0.013; H.box(u - 0.15, u + 0.15, s - 0.15, s + 0.15, y - 0.005, y + 0.002, M.alu); H.box(u - 0.138, u + 0.138, s - 0.138, s + 0.138, y, y + 0.004, M.black); },
-    /** Daggerboard case, through from sole to deck. */
-    trunk(u0, u1, top) { H.box(u0, u1, 7.55, 8.35, F, top, W.cabin); for (const u of [u0, u1]) for (const s of [7.55, 8.35]) H.box(u - 0.006, u + 0.006, s - 0.006, s + 0.006, F, top, W.joint); },
+    /** Daggerboard case, through from sole to deck, with strips on its corners except those [u, s] where a wall runs on flush. */
+    trunk(u0, u1, top, flush) { H.box(u0, u1, 7.55, 8.35, F, top, W.cabin); for (const u of [u0, u1]) for (const s of [7.55, 8.35]) if (!flush.some(([a, b]) => a === u && b === s)) H.box(u - 0.006, u + 0.006, s - 0.006, s + 0.006, F, top, W.joint); },
   };
 
   // ---- companionway: three treads between the saloon sole and the hull sole
@@ -170,10 +171,14 @@ function port(K, M, W, T) {
   H.rod([3.18, 0.03, 7.3], [3.18, 0.41, 7.3], 0.185, W.cream, { seg: 24 }); H.rod([3.18, F, 7.3], [3.18, 0.03, 7.3], 0.16, W.trim, { seg: 20 }); H.rod([3.18, 0.415, 7.3], [3.18, 0.49, 7.3], 0.2, W.cream, { seg: 24 }); for (const y of [0.42, 0.485]) tint(ring(K, W.print, at(3.18, y, 7.3), 'up', 0.199, 0.0045, 28, 4), 'cream');
   decal(K, W, 'page', [[-0.14, -0.1], [0.14, -0.1], [0.14, 0.1], [-0.14, 0.1]].map(([a, b]) => at(3.56 + a * sd, 0.7415, 7.28 + b))); cup(K, W, sd * 3.62, 0.74, 7.54, 'orange'); books(K, W, sd, 3.5, 7.98, 8.28, 0.74, 0.22, 'aft');
   reader(K, M, at(3.45, 1.28, S2 + 0.03), 'fwd', sd, 0.28); sockets(K, W, at(3.55, 0.9, S2 + 0.005), 'fwd');
-  T.trunk(2.893, 3.007, MID);
+  T.trunk(...CASE, MID, [[CASE[0], 8.35]]);
   // wardrobe outboard, its after side fitted with framed shelves over the desk
-  T.H.wallU(3.18, 8.32, S3, F, MID, -1, W.trim); T.frontU(W.walnut, 3.178, 8.335, S3 - 0.03, 0.05, MID - 0.07, -1, [[0, 0.49, 0, MID - 0.07, 'r'], [0.49, 0.985, 0, MID - 0.07, 'l']]);
-  T.bulk(8.32, [[3.18, F], [3.18, MID]]);
+  // (its front runs on from the face of the daggerboard case, slanting out to the bathroom door, so that the case does not stand out into the passage)
+  const wa = [CASE[0], 8.35], wl = Math.hypot(3.16 - wa[0], S3 - wa[1]), turn = sd * Math.atan2(3.16 - wa[0], S3 - wa[1]), add = K.add;
+  K.add = (g, mat, o) => add.call(K, g.translate(-sd * wa[0], 0, wa[1]).rotateY(-turn).translate(sd * wa[0], 0, -wa[1]), mat, o);
+  H.wallU(wa[0] + 0.002, wa[1], wa[1] + wl, F, MID, -1, W.trim); T.frontU(W.walnut, wa[0], wa[1] + 0.01, wa[1] + wl - 0.03, 0.05, MID - 0.07, -1, [[0, wl / 2 - 0.02, 0, MID - 0.07, 'r'], [wl / 2 - 0.02, wl - 0.04, 0, MID - 0.07, 'l']]);
+  delete K.add;
+  T.bulk(8.32, [[CASE[1] - 0.01, F], [CASE[1] - 0.01, MID]]);
   for (const y of [1.15, 1.45, 1.75]) { H.box(3.2, 3.8, 8.16, 8.32, y - 0.03, y, W.walnut); H.box(3.2, 3.8, 8.15, 8.162, y - 0.034, y + 0.006, W.trim); }
   for (const u of [3.195, 3.81]) H.box(u - 0.01, u + 0.01, 8.15, 8.32, 1.1, MID, W.trim);
   books(K, W, sd, 3.24, 3.52, 8.2, 1.15, 0.22, 'aft', 1); books(K, W, sd, 3.45, 3.78, 8.2, 1.45, 0.2, 'aft', 1); bottle(K, M, W, sd * 3.3, 1.45, 8.24, 'teal', 0.04, 0.13); folded(K, W.throw, sd * 3.42 - 0.12, sd * 3.42 + 0.12, 8.18, 8.31, 1.75, 3, 0.03);
@@ -231,17 +236,17 @@ function starboard(K, M, W, T, V) {
   V.afterCabin(K, M, W, T);                                              // and the landing, forward to S2
   T.bulk(S2, [[2.27, F], [2.27, MID]], W.cabin, [[2.64, 3.34, 1.86]]);
 
-  // --- passage outboard of the daggerboard case, s 6.97 .. 9.35
+  // --- passage outboard of the daggerboard case, its inner wall one flush face from the WC's corner to the forward cabin, s 6.97 .. 9.35
   T.floor(2.2, S2, S3); T.ceil(2.2, S2, S3, MID); T.seamU(3.36, S2, S3, MID);
   K.band([S2, 8.2, S3].map((s) => [sd * 3.65, 0.88, s]), [S2, 8.2, S3].map((s) => [sd * (tLin(s, 0.88) + 0.01), 0.88, s]), W.walnutF, { face: [0, 1, 0] }); plank(H, W, rect(3.64, 3.67, S2 + 0.02, S3 - 0.02), 0.78, 0.9);
   for (const s of [7.3, 7.6, 7.9]) { stub(K, M.black, at(2.915 + 0.095, 1.62, s), OUT, 0.016, 0.006, { seg: 10 }); K.rod(at(3.015, 1.62, s), at(3.05, 1.605, s), 0.006, M.black, { seg: 6 }); K.rod(at(3.05, 1.605, s), at(3.052, 1.635, s), 0.007, M.black, { seg: 6 }); } // coat hooks on the case
   extinguisher(K, M, W, sd * 3.57, 0.18, 9.2); plate(K, W, 'twin', at(3.43, 1.15, S2 + 0.004), 'fwd', 0.075, 0.075, 0.008); folded(K, W.throw, sd * 3.73 - 0.06, sd * 3.73 + 0.06, 8.6, 8.95, 0.9);
-  T.trunk(2.893, 3.007, MID); T.spots([7.2, 8.2, 9.1]);
+  T.trunk(...CASE, MID, [[CASE[1], 7.55], [CASE[1], 8.35]]); T.spots([7.2, 8.2, 9.1]);
   T.lamp(3.2, 7.4, MID); T.lamp(3.2, 8.8, MID);
   walk(K, [[2.72, 7.04], [3.5, 7.04], [3.5, 9.2], [3.12, 9.2], [3.12, 7.5], [2.98, 7.42], [2.72, 7.1]], F);
 
   // --- separate WC, s 6.97 .. 8.1, entered through the angled corner
-  const [p, q] = [[2.5, S2 + 0.02], [2.9, 7.56]], on = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  const [p, q] = [[2.5, S2 + 0.02], [CASE[1], 7.56]], on = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
   const panel = (f0, f1, y0, y1, mat = W.cabin) => { const [a, b] = [on(f0), on(f1)]; H.quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], mat); };
   panel(0, 0.06, F, MID); panel(0.94, 1, F, MID); panel(0.06, 0.94, 1.86, MID);
   for (const f of [0.06, 0.94]) { const a = on(f); H.rod([a[0], F, a[1]], [a[0], 1.88, a[1]], 0.026, W.trim); }
@@ -265,10 +270,10 @@ function starboard(K, M, W, T, V) {
   T.H.wallS(8.11, 2.22, 2.9, F, MID, 1, W.gloss); T.H.wallS(S3 - 0.01, 2.265, 2.9, F, MID, -1, W.gloss);
   T.face(2.27, 8.1, S3, F, MID, W.gloss);
   const dr = [8.52, 9.2];
-  for (const [u, dir, mat] of [[2.885, -1, W.gloss], [2.915, 1, W.cabin]]) {
-    H.wallU(u, 8.34, dr[0], F, MID, dir, mat); H.wallU(u, dr[1], S3, F, MID, dir, mat); H.wallU(u, dr[0], dr[1], 1.86, MID, dir, mat);
+  for (const [u, dir, mat] of [[2.885, -1, W.gloss], [CASE[1], 1, W.cabin]]) {
+    H.wallU(u, dir > 0 ? 8.35 : 8.34, dr[0], F, MID, dir, mat); H.wallU(u, dr[1], S3, F, MID, dir, mat); H.wallU(u, dr[0], dr[1], 1.86, MID, dir, mat);
   }
-  for (const s of dr) H.box(2.87, 2.93, s - 0.025, s + 0.025, F, 1.86, W.trim); H.box(2.87, 2.93, dr[0] - 0.025, dr[1] + 0.025, 1.86, 1.91, W.trim); H.box(2.86, 2.94, dr[0], dr[1], F, 0.03, W.gloss);
+  for (const s of dr) H.box(2.87, CASE[1] + 0.015, s - 0.025, s + 0.025, F, 1.86, W.trim); H.box(2.87, CASE[1] + 0.015, dr[0] - 0.025, dr[1] + 0.025, 1.86, 1.91, W.trim); H.box(2.86, CASE[1] + 0.02, dr[0], dr[1], F, 0.03, W.gloss);
   H.box(2.2, 2.86, 8.12, 8.46, 0.72, 0.76, W.quartz); H.box(2.24, 2.84, 8.12, 8.42, 0.06, 0.72, W.walnut); H.box(2.24, 2.82, 8.12, 8.4, F, 0.06, W.trim); T.frontS(W.walnut, 8.421, 2.28, 2.84, 0.06, 0.65, 1, [[0, 0.56, 0.42, 0.65, 'u'], [0, 0.56, 0, 0.42, 'u']]);
   trough(K, M, sd * 2.36, sd * 2.8, 8.17, 8.43, 0.76, 0.1); tap(K, M.black, sd * 2.3, 0.76, 8.22, sd * 0.13, 0.06, 0.2); bottle(K, M, W, sd * 2.31, 0.76, 8.4, 'offwhite');
   T.frontS(W.mirror, 8.112, 2.28, 2.86, 1.08, 0.76, 1, [[0, 0.29, 0, 0.76, ''], [0.29, 0.58, 0, 0.76, '']], { d: 0.014 }); H.box(2.28, 2.86, 8.115, 8.13, 1.062, 1.07, M.lamp);
@@ -317,19 +322,16 @@ function forwardCabin(K, M, W, T) {
 
 const mix = ([u, s], y) => [u, y, s];
 
-/** After bulkhead of either hull, with the window that looks out over the transom. */
+/** After bulkhead of either hull, as far as the corner: the window in it and the bent wall beyond are in hull.js (wrapWindow). */
 export function aftWall(T, M, W, inner) {
-  const { H } = T, top = LOW, win = [[2.95, 1.28], [3.5, 1.28], [3.5, 1.66], [2.95, 1.66]];
+  const { H } = T, top = LOW, lo = OPENINGS.aft.lo(WRAP.s), hi = OPENINGS.aft.hi(WRAP.s), { u0, u1 } = WRAP;
   const pts = [...inner];
-  for (let i = 8; i >= 0; i--) { const y = inner[0][1] + ((top - inner[0][1]) * i) / 8; pts.push([tLin(A0, y) + 0.03, y]); }
+  const edge = (y) => [tLin(A0, y) + 0.03, y], y0 = inner[0][1];
+  pts.push(edge(top), edge(1.66), [u1, 1.66], [u1, hi], [u0, hi], [u0, lo], [u1, lo], [u1, Y.sole - 0.005], ...[1.165, 1.0, 0.85, y0].map(edge));
   T.K.outside(() => {
-  H.sheet(A0, pts, W.cabin, { holes: [win] });   // shows above the outside face
+  H.sheet(A0, pts, W.cabin);   // shows above the outside face
   // outside face, seen from the cockpit under the side-deck step
-  H.sheet(2.81, [[2.7, Y.sole], [3.64, Y.sole], [3.64, 1.8], [2.7, 1.8]], M.gel2, { holes: [win] });
-  const w = win.map(([u, y]) => [u, y, 2.84]);
-  T.K.window(() => H.quad(w, W.paneOut, { face: [0, 0, 1] })); H.quad(w.map(([u, y, s]) => [u, y, s + 0.004]), W.paneIn, { face: [0, 0, -1] });
-  H.box(2.92, 3.53, A0 - 0.07, A0 + 0.012, 1.24, 1.28, W.trim); H.box(2.92, 3.53, A0 - 0.07, A0 + 0.012, 1.66, 1.7, W.trim);
-  for (const u of [2.92, 3.5]) H.box(u, u + 0.03, A0 - 0.07, A0 + 0.012, 1.28, 1.66, W.trim);
+  H.sheet(WRAP.s, [[2.7, Y.sole], [u1, Y.sole], [u1, lo], [u0, lo], [u0, hi], [u1, hi], [u1, 1.65], [3.64, 1.65], [3.64, 1.8], [2.7, 1.8]], M.gel2);
   });
 }
 

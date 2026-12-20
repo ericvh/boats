@@ -19,7 +19,7 @@ export function afterCabin(K, M, W, T) {
   // inboard side: walnut band, a lit ledge, paler lining above
   T.face(2.2, A0, 5.3, BED - 0.1, 1.14, W.walnut); T.face(2.2, A0, 5.3, 1.14, LOW, W.lining); H.box(2.2, 2.26, A0, 4.88, 1.14, 1.17, W.walnut); H.box(2.205, 2.22, A0 + 0.04, 4.84, 1.17, 1.178, M.lamp);
   for (const s of [3.55, 4.22]) H.box(2.2, 2.203, s - 0.002, s + 0.002, BED, 1.14, W.trim);
-  for (const [u, d] of [[2.42, sd], [3.68, -sd]]) reader(K, M, at(u, 1.5, A0 + 0.004), 'fwd', -d, 0.24); sockets(K, W, at(2.34, 1.3, A0 + 0.004), 'fwd'); fan(K, M, W, at(2.2, 1.62, 3.5), OUT);
+  for (const [u, y, d] of [[2.42, 1.5, sd], [3.55, 1.7, -sd]]) reader(K, M, at(u, y, A0 + 0.004), 'fwd', -d, 0.24); sockets(K, W, at(2.34, 1.3, A0 + 0.004), 'fwd'); fan(K, M, W, at(2.2, 1.62, 3.5), OUT);
   H.box(2.2, 2.42, A0, 4.88, BED - 0.02, BED, W.walnut);
   T.H.wallS(4.9, 2.22, tLin(4.9, 0) - 0.005, F, BED, 1, W.walnut);
   flat(K, [[2.2, A0], [tLin(A0, BED) - 0.005, A0], [tLin(3.9, BED) - 0.005, 3.9], [tLin(4.9, BED) - 0.005, 4.9], [2.2, 4.9]], BED, W.walnut);
