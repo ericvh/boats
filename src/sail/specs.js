@@ -49,6 +49,7 @@ export function fitOut(S) { if (S.unballasted || S.trysail) return S; const W = 
 export const SAILING = {
   cruisingcat51: {
     displacement: 18100,                                         // pub: builder; SAIL 39,904 lb
+    weighed: 'light ship: no crew, fuel, water or stores',       // what that displacement counts, in words (the Model view's figures)
     lwl: 15.42,                                                  // pub: SAIL (50 ft 7 in)
     hull: {
       c: 2.915,
@@ -72,6 +73,7 @@ export const SAILING = {
   // and more windage up high. Main and genoa areas as published for the Cruising cat 51 (YACHT, 27.10.2026).
   cruisingcat51fly: {
     displacement: 18100,                                         // est: the Cruising cat 51's; none published for the Fly yet
+    weighed: 'light ship: no crew, fuel, water or stores',
     lwl: 15.42,
     hull: {
       c: 2.915,
@@ -93,6 +95,7 @@ export const SAILING = {
   },
   cruisingcat48: {
     displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
+    weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
       c: 2.89,
       wl: [[0, 0.56], [1, 0.71], [2.4, 0.845], [6, 0.87], [8.5, 0.85], [10.5, 0.77], [11.5, 0.71], [12.2, 0.6], [13.2, 0.33], [14.1, 0.1], [14.4, 0]],
@@ -113,6 +116,7 @@ export const SAILING = {
   },
   perfcat54: {
     displacement: 12800, lwl: 16.0,                              // pub: builder; lwl model
+    weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
       c: 2.97,
       wl: [[0.05, 0.58], [1, 0.64], [3, 0.73], [5, 0.78], [7, 0.79], [9, 0.73], [10, 0.68], [11, 0.61], [12.5, 0.49], [14.25, 0.3], [15.3, 0.15], [16, 0.015]],
@@ -132,6 +136,7 @@ export const SAILING = {
   },
   perfcat50: {
     displacement: 12800, lwl: 15.25,                             // pub: builder
+    weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
       c: 2.77,
       wl: [[0, 0.6], [1.5, 0.67], [3, 0.7], [5.4, 0.715], [7.2, 0.7], [9, 0.63], [10.2, 0.54], [11.5, 0.415], [12.5, 0.3], [13.5, 0.185], [14.5, 0.08], [15.1, 0.025], [15.25, 0.004]],
@@ -154,6 +159,7 @@ export const SAILING = {
   },
   perfcat46: {
     displacement: 11900, lwl: 14.19,                             // pub: builder
+    weighed: 'light ship, cruise equipped: no crew, fuel, water or stores',
     hull: {
       c: 2.75,
       wl: [[0, 0.5], [1.5, 0.56], [3.58, 0.62], [4.34, 0.66], [5.2, 0.69], [6.5, 0.69], [7.5, 0.65], [8.64, 0.59], [9.8, 0.48], [10.86, 0.38], [12, 0.24], [13, 0.13], [13.9, 0.035], [14.19, 0.004]],
@@ -176,6 +182,7 @@ export const SAILING = {
   },
   perfcat52: {
     displacement: 13000, lwl: 15.11,                             // pub: builder (lightship 13.0 t)
+    weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
       c: 2.87,
       wl: [[0, 0.5], [0.67, 0.58], [1.5, 0.65], [3, 0.71], [6, 0.74], [9, 0.71], [10.5, 0.65], [12, 0.51], [13.5, 0.33], [14.7, 0.15], [15.4, 0.05], [15.78, 0.002]],
@@ -197,6 +204,7 @@ export const SAILING = {
   },
   cruisingcat50: {
     displacement: 16500, lwl: 15.24,                             // pub: builder; SAIL (50 ft)
+    weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
       c: 2.89,
       wl: [[0.03, 0.46], [1, 0.55], [2, 0.64], [3, 0.72], [4, 0.78], [6, 0.83], [8, 0.84], [9.5, 0.82], [11, 0.76], [12, 0.67], [13, 0.54], [14, 0.36], [15, 0.13], [15.38, 0.02], [15.44, 0.004]],
@@ -218,6 +226,7 @@ export const SAILING = {
   },
   mono25: {
     displacement: 1882 + 160,                                    // pub: 4,150 lb, plus a crew of two
+    weighed: 'as published, with a crew of two (160 kg): no fuel, water or stores',
     crewIn: { n: 2, kg: 80 },                                    // the crew counted in that displacement (the menu's Crew changes it)
     mono: true, lwl: 6.76,                                       // pub
     hull: {
@@ -249,6 +258,7 @@ export const SAILING = {
   },
   mono26: {
     displacement: 1315 + 350,                                    // pub: 2,900 lb, plus the class's 350 kg crew limit (pub)
+    weighed: 'as published, with the 350 kg of crew her class allows',
     crewIn: { n: 4, kg: 87.5 },                                  // that crew, as the menu's Crew counts it
     mono: true, lwl: 6.71,                                       // pub
     hull: {
@@ -275,6 +285,7 @@ export const SAILING = {
   },
   dinghy15: {
     displacement: 104 + 6 + 141,                                 // pub: 230 lb rigged, plus sails (est) and a crew of two of 310 lb, mid-range of the class's 275 to 350 lb (pub)
+    weighed: 'rigged, with her sails and a crew of two (141 kg)',
     crewIn: { n: 2, kg: 70.5 },                                  // that crew, as the menu's Crew counts it
     mono: true, lwl: 4.4,                                        // est: plumb bow and transom
     hull: {
@@ -302,6 +313,7 @@ export const SAILING = {
   },
   mono48: {
     displacement: 13900 + 300,                                   // pub: builder, light ship 13,900 kg; plus crew and stores (est)
+    weighed: 'light ship, with 300 kg of crew and stores: no fuel or water',
     mono: true, lwl: 13.35,                                      // pub: builder (Yachting World gives 13.13)
     hull: {                                                      // model: src/boats/mono48/lines.js
       c: 0,
@@ -326,6 +338,7 @@ export const SAILING = {
   },
   mono54a: {
     displacement: 16600 + 300,                                   // pub: YACHT, 16.6 t; plus crew and stores (est)
+    weighed: 'as published, with 300 kg of crew and stores: no fuel or water',
     mono: true, lwl: 14.85,                                      // pub: builder, YACHT
     hull: {                                                      // model: src/boats/mono54a/lines.js
       c: 0,
@@ -350,6 +363,7 @@ export const SAILING = {
   },
   mono54b: {
     displacement: 16600 + 300,                                   // pub: 16.6 t (YACHT, Cruising World), plus crew and stores (est)
+    weighed: 'as published, with 300 kg of crew and stores: no fuel or water',
     mono: true, lwl: 15.4,                                       // pub: Cruising World (50 ft 6 in)
     hull: {                                                      // model: src/boats/mono54b/lines.js
       c: 0,
@@ -375,6 +389,7 @@ export const SAILING = {
   },
   mono60: {
     displacement: 21500 + 400,                                   // pub: 21.5 t light (Yachting World, SAIL-WORLD), plus crew and stores (est)
+    weighed: 'light ship, with 400 kg of crew and stores: no fuel or water',
     mono: true, lwl: 16.9,                                       // est: not published
     hull: {                                                      // model: src/boats/mono60/lines.js
       c: 0,
@@ -413,6 +428,38 @@ SAILING.cruisingcat54 = {
 // The Performance cat 54 with the L-shaped galley is the same boat with another interior.
 SAILING.perfcat54l = SAILING.perfcat54;
 
+// The cruising boats, loaded for a passage: the model's Load option. Every boat above is at light ship or near it, as her builder
+// publishes her (`weighed`). Loaded, she carries full tanks (diesel at 0.84 kg/l), a crew of four at 80 kg, and stores, personal
+// gear and a tender, taken as 5% of her light ship (est). light: kg, as above without any crew or stores counted there. fuel, water:
+// litres, pub (builder or a review; the Cruising cat 51 flybridge and the Cruising cat 54 est, their sisters'). max: the heaviest her
+// builder allows (pub, where found), which the loaded boat stays under. sink: how much deeper she then floats, m: the added weight
+// over her waterplane (tests/physics.test.js checks it against the hull); the model is drawn that much lower, the keel as it was.
+// Her centre of gravity is left where it was (est: tanks low, stores at deck level).
+export const CRUISING = {
+  cruisingcat51: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
+  cruisingcat51fly: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
+  cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
+  perfcat54: { light: 12800, fuel: 500, water: 400, sink: 0.045 },
+  perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },
+  perfcat46: { light: 11900, fuel: 800, water: 780, max: 17550, sink: 0.081 },
+  perfcat52: { light: 13000, fuel: 600, water: 500, max: 17500, sink: 0.052 },
+  cruisingcat50: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
+  cruisingcat54: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
+  mono48: { light: 13900, fuel: 250, water: 530, sink: 0.037 },
+  mono54a: { light: 16600, fuel: 450, water: 450, sink: 0.036 },
+  mono54b: { light: 16600, fuel: 400, water: 720, sink: 0.043 },
+  mono60: { light: 21500, fuel: 500, water: 860, sink: 0.042 },
+};
+/** What a cruising boat weighs loaded, kg, to the nearest 50 (see CRUISING). */
+export const loadedWeight = (C) => Math.round((C.light * 1.05 + 0.84 * C.fuel + C.water + 4 * 80) / 50) * 50;
+for (const [id, C] of Object.entries(CRUISING)) {
+  SAILING[id].tanks = { fuel: C.fuel, water: C.water };
+  SAILING[id].variants = { ...SAILING[id].variants, load: { loaded: {
+    polar: `${id}_loaded`, displacement: loadedWeight(C), sink: C.sink,
+    weighed: `full tanks (${C.fuel} l of fuel, ${C.water} l of water), a crew of four and stores`,
+  } } };
+}
+
 for (const S of new Set(Object.values(SAILING))) fitOut(S);
 
 /**
@@ -431,7 +478,7 @@ export function fitted(id, chosen) {
  */
 export function versions() {
   const out = {};
-  for (const [id, S] of Object.entries(SAILING)) for (const [option, V] of Object.entries(S.variants || {})) for (const [k, v] of Object.entries(V)) if (v.polar) out[v.polar] = [id, fitted(id, { [option]: k })];
+  for (const [id, S] of Object.entries(SAILING)) for (const [option, V] of Object.entries(S.variants || {})) for (const [k, v] of Object.entries(V)) if (v.polar && !out[v.polar]) out[v.polar] = [id, fitted(id, { [option]: k })];
   return out;
 }
 

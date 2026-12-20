@@ -1,6 +1,7 @@
 // Physics checks. No dependencies: run with   tests/run.sh
 
-import { SAILING, TRIALS, fitted, versions } from '../src/sail/specs.js';
+import { SAILING, TRIALS, LIKE, CRUISING, fitted, versions } from '../src/sail/specs.js';
+import { buildHull, RHO } from '../src/sail/hydro.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { settle } from '../src/sail/polar.js';
@@ -106,6 +107,15 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   check('all three sail within a few per cent of each other', [f, w].every((r) => r.bsp > b.bsp * 0.92 && r.bsp < b.bsp * 1.05 && Math.abs(r.rudder) < 6), `${b.bsp.toFixed(2)}, ${f.bsp.toFixed(2)} and ${w.bsp.toFixed(2)} kn close-hauled in 8 kn`);
   check('each keel has polars of her own, and they agree with her physics', new Boat(id, B).polar === id && [[F, f], [W, w]].every(([S, r]) => new Boat(id, S).polar === S.polar && POLARS[S.polar] && versions()[S.polar][1].keel.draft === S.keel.draft && Math.abs(polarSpeed(S.polar, 8, 45) - r.bsp) < 0.1) && Math.abs(polarSpeed(id, 8, 45) - b.bsp) < 0.1, `${polarSpeed(id, 8, 45)}, ${polarSpeed(F.polar, 8, 45)} and ${polarSpeed(W.polar, 8, 45)} kn in the tables` + ([[B, b], [F, f], [W, w]].every(([S, r]) => Math.abs(polarSpeed(S.polar || id, 8, 45) - r.bsp) < 0.1) ? '' : ': make them again (tests/make-polars.js)'));
   const stiff = new Boat(id, F), up = bare(id); check('her weight follows the keel', Math.abs(stiff.mass - up.mass - (F.displacement - B.displacement)) < 1 && !new Crew(stiff).hasBoards && new Crew(up).hasBoards); }
+
+// the cruisers loaded for a passage (their Load option): full tanks, crew and stores, under what the builder allows; deeper by her waterplane; slower in light air
+{ const V = Object.entries(versions()).filter(([k]) => k.endsWith('_loaded')), over = (k, id, tws, a) => polarSpeed(k, tws, a) / polarSpeed(LIKE[id] || id, tws, a);
+  check('every cruiser can be loaded, and no other boat', V.length === Object.keys(CRUISING).length && V.every(([k, [id, S]]) => S.polar === k && fitted(id, { load: 'loaded' }).displacement === S.displacement && fitted(id, { load: 'light' }) === SAILING[id] && S.hull === SAILING[id].hull && S.displacement > 1.08 * SAILING[id].displacement && S.displacement < 1.25 * SAILING[id].displacement && S.displacement <= (CRUISING[id].max || Infinity)) && fitted('perfcat54l', { load: 'loaded' }).polar === 'perfcat54_loaded' && !SAILING.mono25.variants.load && !SAILING.mono26.variants && !SAILING.dinghy15.variants,
+    V.map(([, [id, S]]) => `${id} ${S.displacement}`).join(', '));
+  check('loaded she floats deeper by what her waterplane says', V.every(([, [id, S]]) => Math.abs(S.sink - (S.displacement - SAILING[id].displacement) / RHO / buildHull(SAILING[id]).awp) < 0.003), V.map(([, [id, S]]) => `${id} ${Math.round(S.sink * 1000)} mm`).join(', '));
+  check('loaded she has polars of her own, a little slower in light air and never much faster', V.every(([k, [id]]) => POLARS[k] && over(k, id, 8, 60) < 0.995 && over(k, id, 8, 60) > 0.85 && over(k, id, 20, 120) < 1.03 && over(k, id, 20, 120) > 0.8), V.map(([k, [id]]) => `${id} ${Math.round(100 * over(k, id, 8, 60))}%`).join(', '));
+  const id = 'cruisingcat51', L = fitted(id, { load: 'loaded' }), r = settle(id, L, { tws: 12, angle: 60, set: L.headsails[POLARS[L.polar].sail[3][3]].id, seconds: 70 }), heavy = new Boat(id, L);
+  check('and they agree with her physics', heavy.polar === L.polar && Math.abs(heavy.mass - new Boat(id, SAILING[id]).mass - (L.displacement - SAILING[id].displacement)) < 1 && Math.abs(polarSpeed(L.polar, 12, 60) - r.bsp) < 0.1, `${r.bsp.toFixed(2)} kn at 60 deg in 12 kn, ${polarSpeed(L.polar, 12, 60)} in the table, ${polarSpeed(id, 12, 60)} light`); }
 
 // head to wind there is no drive
 { const b = new Boat('cruisingcat48', SAILING.cruisingcat48), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true });

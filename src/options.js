@@ -7,8 +7,15 @@
 // The visitor's choice is kept per boat in the settings (boatOptions), so the walkthrough and the
 // simulator show the same boat; the simulator sails her by it too (sail/specs.js, `variants`).
 // Sailing together each boat tells the others what she has chosen (optionsChosen), and is drawn with it.
+// A choice that changes none of her parts, only how she floats and sails (her load), is not the model's to offer: every boat
+// whose sailing specification has it (sail/specs.js, `variants`) is given it here (SHARED).
 
 import { settings, changeSettings } from './settings.js';
+import { SAILING } from './sail/specs.js';
+
+const SHARED = [{ id: 'load', label: 'Load', on: 'light', choices: [{ id: 'light', label: 'Light ship' }, { id: 'loaded', label: 'Loaded', note: 'loaded' }] }];
+/** Give a boat the shared options her sailing specification has and her model does not offer itself. Done once, when her options are first applied. */
+function share(boat) { for (const o of SHARED) if (SAILING[boat.id]?.variants?.[o.id] && !(boat.options || []).some((k) => k.id === o.id)) boat.options = [...(boat.options || []), o]; }
 
 /**
  * Is option `o` of boat `id` shown? For a choice, the id of the version chosen. chosen: what to go by in place of
@@ -37,6 +44,7 @@ export const optionNotes = (boat) => (boat.options || []).filter((o) => o.choice
 /** Show or hide each option's part as the settings say, or as `chosen` does (optionOn). Hides every mesh too, so that rays (sitting, lying) skip them. */
 export function applyOptions(boat, chosen) {
   const show = (group, on) => group?.traverse((m) => { m.visible = on; });
+  share(boat);
   for (const o of boat.options || []) {
     const on = optionOn(boat.id, o, chosen);
     if (o.choices) for (const c of o.choices) show(c.group, c.id === on); else show(o.group, on);

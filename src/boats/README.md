@@ -43,6 +43,9 @@ export function build(M) {            // M = shared materials from src/materials
   `src/sail/specs.js`, with a `polar` name for that version's own polars, and
   make them: `tests/run.sh make-polars.js <that name>` prints the line to put in
   `src/sail/polars.js`.
+  A choice that changes no part of the model (a cruiser's *Load*) is not the
+  model's to offer: `src/options.js` gives it to every boat with that `variants`
+  entry (`CRUISING` in `src/sail/specs.js` for the loads).
 - Optional `dry`: if any cabin sole lies below the waterline, return
   `dry: [polygon, ...]`, each polygon a list of `[t, s]` points just inside
   the hull at the waterline. The viewer then keeps the sea from showing inside

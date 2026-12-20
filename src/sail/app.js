@@ -405,7 +405,7 @@ const aim = new THREE.Vector3(); let shadowAge = 99;
 
 function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
-  g.position.set(o[0] - ox, o[1], o[2] - oz); g.quaternion.set(...b.q); app.gear.update(dt, b); g.updateMatrixWorld(true);
+  g.position.set(o[0] - ox, o[1] - (b.spec.sink || 0), o[2] - oz); g.quaternion.set(...b.q); app.gear.update(dt, b); g.updateMatrixWorld(true);      // sink: loaded, she is drawn that much lower than her marks (specs.js)
   light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
 

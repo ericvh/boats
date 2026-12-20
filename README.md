@@ -78,7 +78,9 @@ each boat's decks, not taken from her drawings. Choosing a
 boat takes you over to her; from outside you can also click a boat. A boat that would block the outside view of the chosen
 one is left out until you look from another angle. The *Model* view shows the
 chosen boat alone and out of the water: there is no sea, so on the desktop the view
-turns right under her to show the bottom, the keels and the rudders. The Quest browser draws only the boats on either side of the
+turns right under her to show the bottom, the keels and the rudders. A window at the top right shows her polar diagram and her figures
+(lengths, draft, displacement and what that counts, tanks, sail areas): what the
+simulator sails her on, with the keel and the load chosen under *Options*. The Quest browser draws only the boats on either side of the
 chosen one, to keep the frame rate up.
 
 Each boat's notes say what is published,
@@ -851,6 +853,11 @@ Some boats have optional extras, such as the first two big monohulls' windscreen
 sprayhood, shown or hidden with their toggles (each starts as the builder's photos
 show the boat); the choice is kept per boat in
 the browser's settings and is the same in the walkthrough and the simulator.
+
+The cruising boats (every catamaran, and the Monohull 48, 54 A, 54 B and 60) also have *Load*: *Light ship*, as the
+builder publishes her and as she sailed here before, or *Loaded* for a passage, with full tanks, a crew of four and
+stores (5% of her light ship: an estimate). Loaded she is 1.5 to 2.9 t heavier, floats 4 to 8 cm deeper at the dock
+and under sail, and sails by polars of her own, a little slower in light air.
 
 ### Christmas and New Year
 

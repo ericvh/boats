@@ -1,7 +1,7 @@
 // Cruising cat 51 - assembles the model and lists the places to visit.
 
 import { Kit } from '../../kit.js';
-import { SPEC, Y } from './lines.js';
+import { SPEC, Y, C, wl } from './lines.js';
 import { buildHulls } from './hull.js';
 import { buildExterior } from './exterior.js';
 import { buildInterior } from './interior.js';
@@ -27,6 +27,15 @@ export const PLACES = [
 ];
 
 /** V (optional) builds a sister version on this boat: { id, places, spec, fly, boom } (see exterior.js and ../cruisingcat51fly/). */
+/**
+ * Waterplane of each hull, just inside the skin, from the transom steps to the bow lockers. The cabin soles are 5 cm above the
+ * water as she comes from the yard, but under it once she is loaded for a passage (her Load option floats her 8 cm deeper).
+ */
+const dry = [-1, 1].map((sd) => {
+  const ss = Array.from({ length: 33 }, (_, i) => 1.3 + i * 0.4);
+  return [...ss.map((s) => [sd * (C - wl(s) + 0.02), s]), ...ss.slice().reverse().map((s) => [sd * (C + wl(s) - 0.02), s])];
+});
+
 export function buildCat51(M, V = {}) {
   const K = new Kit();
   const F = cat51Finishes(M);   // colours measured from photographs of the real boat
@@ -36,7 +45,7 @@ export function buildCat51(M, V = {}) {
   K.below(() => buildInterior(K, F), Y.sole);
   const out = K.build();
   out.group.name = V.id || 'cruisingcat51';
-  return { ...out, places: V.places || PLACES, spec: { ...SPEC, short: 'Cruising cat 51', ...V.spec } };
+  return { ...out, places: V.places || PLACES, spec: { ...SPEC, short: 'Cruising cat 51', ...V.spec }, dry };
 }
 
 export const build = (M) => buildCat51(M);

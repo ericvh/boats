@@ -101,7 +101,7 @@ function sternline(nav) {
 }
 
 /** Where a gangplank lands, { x, y, z }, or null: on the after deck that is nearest the dock's own height (a catamaran's steps rather than the platform between them), in the middle of it. */
-function landing(cols) {
+function landing(cols, sink = 0) {
   const runs = []; let aft = -Infinity;
   for (const c of [...cols.keys()].sort((a, b) => a - b)) {
     const p = cols.get(c), r = runs.at(-1); aft = Math.max(aft, p.z);
@@ -114,17 +114,17 @@ function landing(cols) {
   if (!best) return null;
   let z = Infinity, y = 0, k = 0;   // the plank's whole width has to rest on it
   for (let c = best.from; c <= best.to; c++) if (Math.abs(c * COL - best.mid) <= 0.3) { const p = cols.get(c); z = Math.min(z, p.z); y += p.y; k++; }
-  return { x: best.mid, y: y / k, z };
+  return { x: best.mid, y: y / k - sink, z };
 }
 
 /**
  * What makes a boat of this beam fast in the marina, in her own coordinates (stern at z = 0, bow to -z): a gangplank from the
  * main dock to the aftermost deck she has, a stern line from each quarter to a cleat on the dock (or on the finger she lies
  * alongside), and bow lines to the fingers or the piles at their ends. Worked out from her walk mesh, as no boat says where
- * her cleats are. `nav` is the part to walk on, `t` where the plank lies.
+ * her cleats are. `nav` is the part to walk on, `t` where the plank lies. sink: how much lower than her marks she floats, loaded.
  */
-function moor(boat, beam) {
-  const G = { wood: [], metal: [], rope: [] }, walk = [], cols = sternline(boat.navMesh), at = landing(cols), edge = OFF - EDGE, mid = snug(beam), out = new THREE.Group();   // mid: the middle of her slip
+function moor(boat, beam, sink = 0) {
+  const G = { wood: [], metal: [], rope: [] }, walk = [], cols = sternline(boat.navMesh), at = landing(cols, sink), edge = OFF - EDGE, mid = snug(beam), out = new THREE.Group();   // mid: the middle of her slip
   out.name = 'moorings'; out.t = 0;
   const rope = (pts, r = 0.012) => G.rope.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, r, 5, false));
   const hang = (a, b, sag) => Array.from({ length: 9 }, (_, i) => { const f = i / 8, p = a.clone().lerp(b, f); p.y -= sag * 4 * f * (1 - f); return p; });
@@ -155,7 +155,7 @@ function moor(boat, beam) {
     // a stern line, from the outer corner of the after deck to the finger if she lies alongside it, else out to a cleat of her own on the main dock
     let q = null, c0 = 0; for (const [c, p] of cols) if (c * e > 0 && p.z >= aft - 1 && (!q || c * e > c0 * e)) { q = p; c0 = c; }
     if (q) {
-      const a = new THREE.Vector3(c0 * COL - e * 0.12, q.y, q.z - 0.15), b = new THREE.Vector3(a.x + e * 0.9, TOP + 0.1, edge + 0.22);
+      const a = new THREE.Vector3(c0 * COL - e * 0.12, q.y - sink, q.z - 0.15), b = new THREE.Vector3(a.x + e * 0.9, TOP + 0.1, edge + 0.22);
       if (at && Math.abs(b.x - out.t) < 0.6) b.x = out.t + e * 0.6;   // clear of the gangplank
       if (a.distanceTo(finger[0]) < a.distanceTo(b)) line(a, finger[0], 0.12);
       else if (line(a, b, 0.12)) G.metal.push(new THREE.BoxGeometry(0.34, 0.1, 0.08).translate(b.x, TOP + 0.05, b.z));
@@ -163,7 +163,7 @@ function moor(boat, beam) {
     // a bow line, from the foredeck (each bow of a catamaran) to the finger on that side, or to the pile at its end
     let bow = null; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (v.x * e >= 0.25 * halfB && v.y >= 0.15 && v.y <= 2.6 && (!bow || v.z < bow.z)) bow = v.clone(); }
     if (bow) {
-      const a = new THREE.Vector3(bow.x - e * 0.12, bow.y, bow.z + 0.25), b = [...finger, pile].reduce((p, k) => (Math.abs(k.z - a.z + 1.5) < Math.abs(p.z - a.z + 1.5) ? k : p));
+      const a = new THREE.Vector3(bow.x - e * 0.12, bow.y - sink, bow.z + 0.25), b = [...finger, pile].reduce((p, k) => (Math.abs(k.z - a.z + 1.5) < Math.abs(p.z - a.z + 1.5) ? k : p));
       if (line(a, b, 0.3) && b === pile) G.rope.push(new THREE.TorusGeometry(0.182, 0.012, 5, 20).rotateX(Math.PI / 2).translate(mid + e * WIDE / 2, b.y, b.z));   // a turn round the pile
     }
   }

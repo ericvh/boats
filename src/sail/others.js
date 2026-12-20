@@ -84,7 +84,7 @@ export class Others {
       if (o.looks !== lookKey(p.me)) { o.looks = lookKey(p.me); o.look.s = this._look(p.me); o.look.apply(); }
       const here = net.sample(p, f) && poseWorld(f) === world; o.group.visible = o.label.visible = !!here; if (!here) { o.seen = null; continue; }
       const b = wearPose(o.boat, f, dt), at = b.origin(), far = Math.hypot(b.p[0] - ox, b.p[2] - oz), lift = app.wx.water(b.p[0], b.p[2], this._w).h - poseEta(f);      // her own sea's height out, this one's in
-      o.group.position.set(at[0] - ox, at[1] + lift, at[2] - oz); o.group.quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]);
+      o.group.position.set(at[0] - ox, at[1] + lift - (b.spec.sink || 0), at[2] - oz); o.group.quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]);
       b.shape = shapeOf(b.c); if (far < NEAR || ++o.skip % 8 === 0) o.gear.update(far < NEAR ? dt : dt * 8, b);
       o.nav.down = !!b.damage.mast; o.nav.show(poseLights(f), Math.max(Math.abs(b.c.throttle[0]), Math.abs(b.c.throttle[1])) > 0.02);
       if (far < WAKE) wake(b, dt);

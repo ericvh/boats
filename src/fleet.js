@@ -9,6 +9,11 @@ import * as THREE from 'three';
 import { addSeaMask } from './seamask.js';
 import { applyOptions } from './options.js';
 import { LAYOUTS, apart, between, journey } from './berths.js';
+import { fitted } from './sail/specs.js';
+import { settings } from './settings.js';
+
+/** How much lower than her marks a boat floats as she is fitted out, m: loaded (sail/specs.js, `sink`). */
+const sinkOf = (boat) => fitted(boat.id, settings.boatOptions[boat.id])?.sink || 0;
 
 const HOUSE_TOP = 5;  // boats block the view up to about here; above it there is only rigging
 
@@ -102,14 +107,20 @@ export class Fleet {
   }
   /** A boat's berth. Once she is built her beam is known, which the marina uses (a narrow boat lies alongside a finger). */
   _at(id, boat = this.boats.find((b) => b.id === id)) { return LAYOUTS[this.layout].berth(this._berth(id), this.entries.length, boat?.bulk ? boat.bulk.max.x - boat.bulk.min.x : undefined); }
-  _place(boat) { const p = this._at(boat.id, boat); for (const g of [boat.group, boat.moor]) if (g) { g.position.set(p.x, 0, p.z); g.rotation.y = p.a; } }
+  _place(boat) {
+    const p = this._at(boat.id, boat); boat.sink = sinkOf(boat);
+    for (const g of [boat.group, boat.moor]) if (g) { g.position.set(p.x, g === boat.group ? -boat.sink : 0, p.z); g.rotation.y = p.a; }
+    for (const m of boat.navMesh?.children || []) if (m.name === 'sea-mask') m.position.y = boat.sink;      // the sea stays where it was
+  }
+  /** Float again every boat whose load has changed (her options, in the settings). True if any moved. */
+  refloat() { let moved = false; for (const b of this.boats) if (sinkOf(b) !== b.sink) { b.sink = sinkOf(b); this._moor(b); this._place(b); moved = true; } return moved; }
 
   /** Make a boat fast to the docks, where there are any: a gangplank and her lines (berths.js), kept apart from the boat herself. */
   _moor(boat) {
     if (boat.moor) { this.group.remove(boat.moor); boat.moor.traverse((m) => m.geometry?.dispose()); boat.moor = null; }
     this._floors = null;
     if (!this.dock) return;
-    boat.moor = LAYOUTS[this.layout].moor(boat, boat.bulk.max.x - boat.bulk.min.x); boat.moor.visible = boat.group.visible && this.dock.visible; this.group.add(boat.moor);
+    boat.moor = LAYOUTS[this.layout].moor(boat, boat.bulk.max.x - boat.bulk.min.x, sinkOf(boat)); boat.moor.visible = boat.group.visible && this.dock.visible; this.group.add(boat.moor);
   }
 
   /** Everything that can be walked on: the selected boat's floors and, where there are docks, those, the gangplanks and the other boats that are drawn. */

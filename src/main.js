@@ -15,6 +15,7 @@ import { boatOpened, countVR, mountVisits } from './visits.js';
 import { LAYOUTS } from './berths.js';
 import { applyOptions, optionButtons, optionNotes, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
+import { mountFigures } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -52,6 +53,8 @@ const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats
 window.app = app;
 
 // ------------------------------------------------------------------- boats
+const drawFigures = mountFigures($('cards'), BOATS);      // her polars and figures, in a window of the Model view
+const showFigures = () => drawFigures(app.boat, !!app.nav?.mini && !app.nav.inXR);
 
 /** Bring the selected boat f (0 to 1) of the way to the origin, and the sea and the shadows with her. */
 function travel(f) { fleet.travel(f); env.setFleet(fleet.corners(), fleet.group, f >= 1); }
@@ -127,7 +130,7 @@ function showOptions() {
     b.onclick = () => { setOption(boat, o.id, o.value); app.panel?.redraw(); b.blur(); };
     return b;
   }));
-  showSub();
+  showSub(); showFigures();
 }
 
 /** How the boats lie: buttons for a line, a ring with the bows out, or a marina. */
@@ -158,7 +161,7 @@ async function showHolidays() {
 }
 
 // the headset menu changes them too: follow the settings, and draw the shadows again
-onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); renderer.shadowMap.needsUpdate = true; });
+onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); if (fleet.refloat()) travel(1); renderer.shadowMap.needsUpdate = true; });
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
 mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
@@ -265,6 +268,7 @@ function refresh() {
       : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there · look at a seat or berth and press X to sit, Z to lie down.';
   app.panel.redraw();
 }
+  showFigures();
 app.nav.onChange = refresh;
 refresh();
 if (photoNote) $('hint').textContent = photoNote;
