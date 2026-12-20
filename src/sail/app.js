@@ -255,15 +255,15 @@ function surroundings(now) {
 // sky, clock and chart for all, which are the host's (whoever has been in the room longest).
 
 const DEG = Math.PI / 180, net = new Net(), relay = relayFor(location, params.get('relay')), _eta = {};
-let told = '', sig = '', sentSig = '', slow = 0, sinceWorld = 9, flying = '', tried = '', nagged = -1e9, tagOf, tag = 0, lead = 0;
+let told = '', sig = '', sentSig = '', slow = 0, sinceWorld = 9, flying = '', tried = '', nagged = -1e9, tagOf, tag = 0, lead = 0, fresh = false;
 app.net = net; app.others = new Others(app, net, quest);
-const leader = () => net.peers.get(net.host)?.me?.name || 'The first boat here';
+const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
 /** Who this is, for the others: a name, the boat and her paint (but not a logo of your own, which stays in this browser). */
 const mine = () => { const S = app.boat.spec; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: app.boat.id, mono: !!S.mono, lwl: S.lwl, look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
-  if (net.id && lead !== net.host) { if (lead && net.isHost) tell('You now set the wind, the sky and the place for everyone.', 7); lead = net.host; } if (!net.id) lead = 0;
+  if (net.isHost) fresh = false; if (net.id && lead !== net.host) { if (lead && net.isHost) tell('You now set the wind, the sky and the place for everyone.', 7); lead = net.host; } if (!net.id) lead = 0;
   if (!net.room) app.others.clear();
   const url = new URL(location.href); if (net.room) url.searchParams.set('with', net.room); else url.searchParams.delete('with'); history.replaceState(null, '', url); app.changed();
 };
@@ -275,9 +275,11 @@ net.on.text = (id, m) => { if (m.k === 'world' && id === net.host && net.guest) 
 function follow(w) {
   if (sig && !flying && signature(app, false) !== sig && performance.now() - nagged > 15e3) { nagged = performance.now(); tell(`${leader()} sets the wind, the sky and the place while you sail together.`, 7); }
   followWorld(app, w, net.now()); sig = signature(app, false);
-  const want = worldKey(w.place); if (want === worldKey(app.place) || want === flying || want === tried) return;
-  flying = want; Promise.resolve(w.place ? goTo(w.place.lat, w.place.lon, w.place.name, true) : goToIslands(true)).catch(() => {}).then(() => { tried = flying; flying = sig = ''; setTimeout(() => { tried = ''; }, 30e3); });
+  const want = worldKey(w.place); if (want === worldKey(app.place)) { if (fresh && !flying && hostAt()) { fresh = false; restart(); sig = signature(app, false); } return; } if (want === flying || want === tried) return;
+  flying = want; fresh = false; Promise.resolve(w.place ? goTo(w.place.lat, w.place.lon, w.place.name, true) : goToIslands(true)).catch(() => {}).then(() => { tried = flying; flying = sig = ''; setTimeout(() => { tried = ''; }, 30e3); });
 }
+/** Join a room. Someone who comes into one that is already going is put in the water by the host (see apart). */
+function enter(room) { fresh = true; net.join(relay, room); }
 /** Where the host is on this chart, if known: { x, z, heading }. */
 function hostAt() {
   const f = net.guest && net.peers.get(net.host)?.poses.at(-1)?.f; if (!f || poseWorld(f) !== worldTag(worldKey(app.place))) return null;
@@ -307,7 +309,7 @@ function together(dt, ox, oz) {
 app.together = {
   can: !!relay, leader,
   /** Open a room and hand over the link to it. */
-  start() { if (!relay || net.room) return; net.join(relay, roomCode()); this.invite(); },
+  start() { if (!relay || net.room) return; enter(roomCode()); this.invite(); },
   leave() { net.leave(); say('You are sailing alone again.', 5); },
   async invite() { if (!net.room) return; const how = await share(shareLink(location.href, app.boat.id, app.place, net.room), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
   /** Start again just to leeward of another boat. */
@@ -456,7 +458,7 @@ if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's Web
 const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'cruisingcat51'))) await load('cruisingcat51');
 const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not in this browser, so this is the ${app.model.spec.name}. If it was imported from git, import it under Settings.`, 12) : null;
 
-const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) net.join(relay, room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
+const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
 if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); } } else { missing?.(); invited(); }
 
 // Where to sail: a name, a latitude and longitude, or a map link

@@ -1,0 +1,16 @@
+# The relay for sailing together: see worker.js. Publish with `npx wrangler deploy` from this folder.
+name = "boats-relay"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# Other pages allowed to use it, besides ericvh.github.io and a working copy: their origins, separated by commas.
+# [vars]
+# ORIGINS = "https://someone.github.io"

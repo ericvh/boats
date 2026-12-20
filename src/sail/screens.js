@@ -108,6 +108,7 @@ export class Screens {
     g.save(); g.translate(cx, cy); g.rotate(turn); g.scale(k, k); g.translate(-bx, -bz); g.lineJoin = 'round';
     const real = app.place; if (real) g.drawImage(real.map, -real.half, -real.half, 2 * real.half, 2 * real.half); else for (const S of shapes()) { g.fillStyle = S.col; g.fill(S.path); g.strokeStyle = S.d ? 'rgba(52,104,146,.55)' : '#7d6a3c'; g.lineWidth = (S.d ? 1 : 2) * u * px; g.stroke(S.path); }
     const T = app.track.pts; if (T.length > 1) { g.strokeStyle = '#b3402a'; g.lineWidth = 1.8 * u * px; g.setLineDash([5 * u * px, 3 * u * px]); g.beginPath(); T.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.lineTo(bx, bz); g.stroke(); g.setLineDash([]); }
+    for (const o of app.others?.seen() || []) { const r = 5 * u * px; g.save(); g.translate(o.x, o.z); g.rotate(o.heading * DEG); g.fillStyle = '#1f5fa8'; g.beginPath(); g.moveTo(0, -1.7 * r); g.lineTo(r, 1.3 * r); g.lineTo(-r, 1.3 * r); g.closePath(); g.fill(); g.restore(); }      // boats sailing with you (others.js)
     if (K) {
       g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.path.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); g.strokeStyle = '#d5501f'; g.lineWidth = 2.6 * u * px; g.beginPath(); g.moveTo(...K.ends[0]); g.lineTo(...K.ends[1]); g.stroke();      // and the starting line
       if (live) {
