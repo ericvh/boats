@@ -28,12 +28,14 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true;
 // Standalone headsets (Quest) get a lighter shadow setup; Vision Pro and desktops the full one.
-const mobileGPU = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+// ?full gives a standalone headset the full setup too, to see what it costs; foveation stays on.
+const standalone = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+const mobileGPU = standalone && !params.has('full');
 renderer.shadowMap.type = mobileGPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the boats are static: render the shadow map only when something changes
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-if (mobileGPU) renderer.xr.setFoveation(1);
+if (standalone) renderer.xr.setFoveation(1);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();

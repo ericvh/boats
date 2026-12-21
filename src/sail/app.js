@@ -54,13 +54,14 @@ import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } fro
 Kit.split = true;                                        // keep booms, stowed sails and wheels as separate pieces
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
-const quest = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) || params.has('light');
+// quest: the lighter settings for standalone headsets (or ?light anywhere); ?full keeps the full ones on a headset, to see what they cost.
+const standalone = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent), quest = (standalone || params.has('light')) && !params.has('full');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = quest ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); if (quest) renderer.xr.setFoveation(1);
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); if (standalone || quest) renderer.xr.setFoveation(1);
 document.body.prepend(renderer.domElement);
 
 const FAR = 5200;                                        // metres: beyond where the made-up islands are lost in the haze (sky.reach), or they would be seen cut through

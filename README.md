@@ -1167,6 +1167,12 @@ centreline, `y` above the waterline, `s` forward of the stern.
 - `?boat=cruisingcat51&place=saloon` opens the desktop view at a place.
 - `?emulate=1` loads Meta's Immersive Web Emulation Runtime from a CDN so the
   VR path can be tried in a desktop browser.
+- `?full` gives a Quest (or Pico) the same detail as Vision Pro and desktops,
+  on both the walkthrough and the sailing page, to see what it costs in frame
+  rate: the whole fleet, soft shadows and bigger shadow maps, and on the water
+  the finer sea, more spray and stars, full-resolution shore and more aerial
+  photo detail. Fixed foveation stays on. `?light` does the opposite on the
+  sailing page, giving any browser the Quest's lighter settings.
 
 Boat and builder names are their owners' trademarks. These are independent
 models made from published dimensions, plans and photographs for personal
