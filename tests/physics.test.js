@@ -1,6 +1,6 @@
 // Physics checks. No dependencies: run with   tests/run.sh
 
-import { SAILING, TRIALS, LIKE, CRUISING, fitted, versions } from '../src/sail/specs.js';
+import { SAILING, TRIALS, LIKE, CRUISING, fitted, versions, battensOf } from '../src/sail/specs.js';
 import { buildHull, RHO } from '../src/sail/hydro.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
@@ -14,7 +14,7 @@ import { reef, coralAt } from '../src/sail/coral.js';
 import { surf } from '../src/sail/surf.js';
 import { Race, signals } from '../src/sail/race.js';
 import { Moorings, findField, pull, reach } from '../src/sail/moor.js';
-import { shapeOf, sailForce, flowLag, FLOW } from '../src/sail/aero.js';
+import { shapeOf, sailForce, flowLag, FLOW, battenHold } from '../src/sail/aero.js';
 import { rawBase, atCommit, checkSailing } from '../src/boats/imported.js';
 import { SAILING as TEMPLATE } from '../boat-template/sailing.js';
 import { POLARS as TEMPLATE_POLARS } from '../boat-template/polars.js';
@@ -244,6 +244,18 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const crawl = helm(1), fast = helm(4.5); check('a rudder that stalled takes hold again in a moment at speed, and slowly at a crawl', fast.off > 0.5 && fast.t < 1.5 && crawl.t > 2.5 * fast.t, `${fast.t.toFixed(1)} s at 9 kn, ${crawl.t.toFixed(1)} s at 2`);
   const tack = (tws) => { const b = new Boat('mono48', SAILING.mono48), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 315, speed: 3 }); b.c.helm = 'wind'; b.c.target = 45; sail(b, wx, 60); b.c.target = -45; let off = 0, t = 0; sail(b, wx, 60, () => { const s = b.sails.jib.flow.sep; if (s > 0.1) t += 1 / 60; off = Math.max(off, s); }); return { off, t }; };
   const breeze = tack(16), airs = tack(6); check('a tack shakes the air off the headsail, for longer in light air', breeze.off > 0.5 && airs.off > 0.5 && airs.t > 1.4 * breeze.t, `${breeze.t.toFixed(1)} s in 16 kn, ${airs.t.toFixed(1)} s in 6`);
+}
+
+// battens: a tack in light air leaves a main's full-length ones curved the old way, until a tug on the sheet pops them through
+{ const tack = (id, tws, crew) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 315, speed: 3 }); b.c.helm = 'wind'; b.c.target = 45; sail(b, wx, 90); b.c.target = -45; let most = 0; sail(b, wx, 40, () => { if (!crew) b.auto.pop = -1e9; most = Math.max(most, b.sails.main.aback); }); return { b, wx, most, left: b.sails.main.aback }; };
+  const airs = tack('perfcat46', 4), breeze = tack('perfcat46', 11), crew = tack('perfcat46', 4, true), m = airs.b.sails.main;
+  check('after a tack in light air a catamaran\'s top battens stay curved the old way; in a breeze they go straight through', airs.left > 0.5 && breeze.most > 0.5 && breeze.left === 0, `${(100 * airs.left).toFixed(0)}% of the main aback in 4 kn after 40 s`);
+  const v = airs.b.out.bsp; airs.b.c.autoTrim = false; airs.b.c.mainSheet -= 4; sail(airs.b, airs.wx, 0.25); const popped = m.aback; airs.b.c.mainSheet += 4; sail(airs.b, airs.wx, 20);
+  check('   a tug on the mainsheet pops them, and she picks up', popped < 0.1 && airs.b.out.bsp > v + 0.2, `${(100 * popped).toFixed(0)}% left, ${v.toFixed(2)} to ${airs.b.out.bsp.toFixed(2)} kn`);
+  check('   with Crew trims on, the crew gives it', crew.left === 0 && crew.most > 0.5);
+  check('a main that rolls into the mast has no battens to stick, short ones do not stick', battensOf(SAILING.mono54b).n === 0 && battensOf(SAILING.mono60).n === 0 && tack('mono54b', 4).most === 0 && tack('mono25', 4).most === 0);
+  const ease = (B) => sailForce('main', 40, 33, 1, {}, 0, 0, null, 0, B && { hold: battenHold(B), aback: 0 }), none = ease(null), full = ease({ n: 6, full: 6 });
+  check('eased till it luffs, a fully battened main draws more and flogs less than one without', full.cl > none.cl && full.cd < none.cd && full.flog < 0.6 * none.flog && none.flog === none.luff, `cl ${none.cl.toFixed(2)} to ${full.cl.toFixed(2)}, flog ${none.flog.toFixed(2)} to ${full.flog.toFixed(2)}`);
 }
 
 // two rudders, splayed, on the beamy monohulls

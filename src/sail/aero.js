@@ -87,6 +87,25 @@ export function shapeOf(c) {
 }
 
 /**
+ * A mainsail's battens (this project's own estimate). B: { n, full } as battensOf in specs.js gives it.
+ * battenHold: how well they keep the sail's shape, 0 for none to 1 for all of them right across. Eased past its best angle, a
+ * battened sail goes on drawing aft of the bubble at its luff, and flogs less: it loses less lift, makes less drag and wears less.
+ * battenAt: how far up the cloth batten i of n is (1 the lowest), as rig.js draws it.
+ */
+export const battenHold = (B) => (B?.n ? (B.full + 0.4 * (B.n - B.full)) / B.n : 0);
+export const battenAt = (i, n) => i / (n + 0.6);
+/**
+ * Full-length battens curve the way the sail last filled. When the wind comes across, in a tack or a gybe, they have to be pushed
+ * through to the new side, and in light air the top ones can stay curved the old way: the sail above them is cambered to windward,
+ * and lifts little. This is the share of a main's area above the lowest of the top k of its n battens (k need not be whole).
+ */
+export function abackShare(n, k) {
+  if (!n || k <= 0) return 0;
+  const v = clamp(battenAt(n - Math.min(k, n) + 0.5, n), 0, 1), t = 0.15;     // t: the head's width, against the foot's (a square top)
+  return ((1 - t) * (1 - v) * (1 - v) / 2 + t * (1 - v)) / ((1 - t) / 2 + t);
+}
+
+/**
  * Coefficients of one sail.
  * awa: apparent wind angle 0..180. delta: sail angle off the centreline, positive to leeward, negative if held aback.
   * flat: 1 = full sail, 0.6 = as flat as it goes. twist: degrees more (or, below 0, less) than the right twist. entry: draft forward, 0..1.
@@ -95,16 +114,18 @@ export function shapeOf(c) {
  * Returns cl, cd (without induced drag), how the sail is drawing, and lift: how high its force acts, against the usual.
  * An open leech loses lift but lowers the force, which helps when overpowered; one too closed stalls at the top.
  * Pulling the draft forward costs a little power but lets the sail fill at a smaller angle of attack.
+ * battens (a main's, optional): { hold, aback } as battenHold and abackShare give them. Also returns flog: how hard the cloth shakes,
+ * which is the luff less what the battens hold still.
  */
-export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0, flow = null, travel = 0) {
+export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0, flow = null, travel = 0, battens = null) {
   const K = KINDS[kind], a = awa - delta;                      // angle of attack
   const aBest = Math.max(3, awa - K.trim(awa)) * (1 - 0.22 * entry);
-  const CL = K.cl(awa), CD = K.cd(awa);
+  const CL = K.cl(awa), CD = K.cd(awa), hold = battens?.hold || 0;
   let cl, cd;
   if (a <= aBest) {
-    const r = a / aBest, fill = r <= 0.22 ? 0 : Math.sin((Math.PI / 2) * (r - 0.22) / 0.78);
+    const r = a / aBest, r0 = 0.22 * (1 - 0.45 * hold), fill = r <= r0 ? 0 : Math.sin((Math.PI / 2) * (r - r0) / (1 - r0));
     cl = CL * fill;
-    cd = 0.11 * (1 - fill) + CD * fill;                        // a flogging sail is all drag
+    cd = 0.11 * (1 - 0.5 * hold) * (1 - fill) + CD * fill;     // a flogging sail is all drag; battens keep it from flogging so hard
     out.luff = 1 - step(0.2, 0.75, r);
     out.stall = 0;
   } else {
@@ -122,11 +143,14 @@ export function sailForce(kind, awa, delta, flat, out, twist = 0, entry = 0, flo
       cd += (Math.max(cd, 1.3 * sa * sa) - cd) * x;
     }
   }
+  const ab = battens?.aback || 0;
+  if (ab) { cl *= 1 - 1.15 * ab; cd += 0.08 * ab; }             // the top cambered the wrong way: it lifts a little to windward, and drags
   const open = Math.max(0, twist), shut = Math.max(0, -twist);
   out.cl = cl * flat * (1 - 0.07 * entry) * (1 - Math.min(0.4, 0.011 * open)) * (1 + 0.004 * shut);
   out.cd = cd + K.kp * out.cl * out.cl + 0.0009 * shut * shut * Math.min(1, Math.abs(cl));
   out.lift = clamp(1 - 0.01 * twist, 0.75, 1.08);
   out.alpha = a;
+  out.flog = out.luff * (1 - 0.6 * hold);
   return out;
 }
 

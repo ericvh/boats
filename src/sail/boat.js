@@ -8,7 +8,8 @@
 import { Damage } from './damage.js';
 import { G, KN } from './weather.js';
 import { RHO, RHO_AIR, buildHull, waveDrag, lookup, friction, frictionORC, foil } from './hydro.js';
-import { shapeOf, KINDS, sailForce, bestTrim, bestPole, spanFactor } from './aero.js';
+import { shapeOf, KINDS, sailForce, bestTrim, bestPole, spanFactor, battenHold, abackShare } from './aero.js';
+import { battensOf } from './specs.js';
 import { Wet } from './wet.js';
 import { Tackle } from './moor.js';
 import { Drag } from './drag.js';
@@ -72,6 +73,7 @@ export class Boat {
     this.mast = { area: spec.mono ? 0.75 : 3.6, y: (spec.main.head[0] + spec.main.neck[0]) / 2, s: spec.main.neck[1] };
     this.luff = spec.main.head[0] - spec.main.neck[0];
     this.foot = spec.main.neck[1] - spec.main.clew[1];
+    this.battens = battensOf(spec); this.hold = battenHold(this.battens);
     this._w = { h: 0, hd: 0, u: 0, w: 0 }; this._s = { cl: 0, cd: 0, luff: 0, stall: 0, alpha: 0 }; this._f = { cl: 0, cd: 0, stall: 0 };
     this.wet = new Wet(this); this.tackle = new Tackle(this); this.drag = new Drag(this); this.damage = new Damage(this);
     this.reset();
@@ -402,11 +404,16 @@ export class Boat {
       const keep = awa > 168 && Math.sign(ang) === -lee && Math.abs(ang) > 20;
       const goal = (keep ? -lee : lee) * Math.min(Math.max(sheet, KINDS[kind].min), awa), speed = 14 * Math.max(V, 1) * dt;
       const out = key === 'main' && this.boomWet && Math.abs(goal) > Math.abs(ang) ? 1 - 0.95 * this.boomWet : 1;      // a boom in the water cannot swing out
+      const rec = this.sails[key], B = key === 'main' && kind === 'main' ? this.battens : null;
+      const fill = keep ? -lee : lee;      // the side the sail fills to: by the lee, still the boom's
+      if (B?.full) this._battens(dt, rec, B, fill, V, ang * fill > 2, Math.abs(ang) >= sheet - 1 ? (rec.sheetWas ?? c.mainSheet) - c.mainSheet : 0); else rec.aback = 0;
+      if (B) rec.sheetWas = c.mainSheet;
       ang += clamp(goal - ang, -speed * out, speed * out);
-      const rec = this.sails[key], s = sailForce(kind, awa, (keep ? Math.abs(ang) : ang * lee) + guy, F.depth, this._s, F.twist, F.entry, rec.flow, (Math.max(V, 1.5) * dt) / chord);
+      const s = sailForce(kind, awa, (keep ? Math.abs(ang) : ang * lee) + guy, F.depth, this._s, F.twist, F.entry, rec.flow, (Math.max(V, 1.5) * dt) / chord, B && { hold: this.hold, aback: rec.aback });
       rec.side = lee; rec.cl = s.cl; rec.awa = awa; rec.aws = V; rec.alpha = s.alpha; rec.lift = (rec.lift ?? 1) + ((s.lift ?? 1) - (rec.lift ?? 1)) * Math.min(1, dt * 2);
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
       const torn = key === 'main' ? (kind === 'trysail' ? D.trysail : D.main).torn : jury ? 0 : D.heads[c.headsail]?.torn || 0; if (torn) { rec.luff = Math.max(rec.luff, 0.35 + 0.5 * torn); area *= 1 - 0.8 * torn; }      // what is left of it flogs
+      rec.flog = rec.luff * (1 - 0.6 * (B && !torn ? this.hold : 0));
       parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth) * (S.mono ? 1 : TUNE.catUpwind + (1 - TUNE.catUpwind) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
     };
@@ -447,6 +454,22 @@ export class Boat {
     this._apply(F, T, r * Q[0], 0, r * Q[1], ...mp);
     tot.fx += q * X.side * W[0] + r * Q[0]; tot.fz += q * X.front * W[1] + r * Q[1];
     return tot;
+  }
+
+  /**
+   * The mainsail's full-length battens through a tack or a gybe (this project's own estimate). rec.bent: how many of them curve to
+   * starboard, as they do with the wind from port. When the wind comes across they are pushed through by the pressure on the sail,
+   * at once in a breeze, slowly or not at all in light air, and a sharp pull on the mainsheet flicks them over. Neither can until the
+   * boom is over on the new leeward side (across). lee: the side the sail fills to. hauled: degrees of mainsheet pulled in this step
+   * with the boom on it, on the sheet or on the traveller; rec.tug: a tug the crew gives. rec.aback: the share of the sail above the
+   * battens still curved the old way.
+   */
+  _battens(dt, rec, B, lee, V, across, hauled) {
+    const want = lee > 0 ? B.full : 0; rec.bent ??= want; rec.fill = lee;
+    if (!across) return void (rec.aback = 0);      // still coming across: the sail is luffing anyway
+    const p = clamp((V - 3) / 4, 0, 1), tug = (hauled > 6 * dt ? hauled : 0) + (rec.tug || 0); rec.tug = 0;      // a tug is quicker than trimming
+    const push = B.full * (2 * p * p * (1 - rec.luff) * dt + 0.35 * tug);      // 3 degrees snapped in pops them all
+    rec.bent += clamp(want - rec.bent, -push, push); rec.aback = abackShare(B.n, Math.abs(want - rec.bent));
   }
 
   _instruments(wind, sea, lat, U = -this.v[2], flow = [0, 0]) {
@@ -498,6 +521,7 @@ export class Boat {
       this.press += (press - this.press) * Math.min(1, dt / 1.5); this.strain += (press - this.strain) * Math.min(1, dt / 6);
       c.flat = clamp(c.flat + (0.95 - this.press) * dt * 0.25, 0.62, 1);
       const blow = this.wild ? 1 : 0, ease = clamp((this.press - 1) * 22, 0, 22) + 25 * blow;                 // out of control: let everything go until she stands up
+      this.auto.pop = m.aback > 0.01 ? (this.auto.pop || 0) + dt : 0; if (this.auto.pop > 2.5) { this.auto.pop = 0; m.tug = 5; }      // battens stuck the old way: a sharp tug on the sheet
       if (m.awa != null) c.mainSheet += clamp(bestTrim(this.tryUp > 0.05 ? 'trysail' : 'main', m.awa, S.main.boomMax) + ease - c.mainSheet, -14 * dt, (18 + 27 * blow) * dt); c.mainSheet = Math.min(c.mainSheet, S.main.boomMax);
       if (J && j.awa != null) c.jibSheet += clamp(bestTrim(J.kind, j.awa) + ease * (blow ? 1 : 0.35) - c.jibSheet, -14 * dt, (18 + 27 * blow) * dt);
       if (J?.pole && j.awa != null) { c.pole += clamp(bestPole(j.awa, J.pole.max) - c.pole, -10 * dt, 10 * dt); c.poleUp += clamp(0.5 - c.poleUp, -0.1 * dt, 0.1 * dt); }

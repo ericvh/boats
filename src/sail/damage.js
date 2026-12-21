@@ -71,7 +71,7 @@ export class Damage {
     if (!this.on) return; const b = this.b, c = b.c, S = b.spec, m = b.sails.main, j = b.sails.jib;
     if (this.mast) return this._wreck(dt);
     const i = this.headsail, mV = b.hoisted > 0.15 ? (m.aws || 0) / KN : 0, share = this._mainShare(), lim = this.limit('main', share, this.main);
-    this._wear(dt, this.main, mV, lim, m.luff, 'main'); if (S.trysail) this._wear(dt, this.trysail, b.tryUp > 0.15 ? (m.aws || 0) / KN : 0, this.limit('trysail', 1, this.trysail), m.luff, 'trysail');
+    this._wear(dt, this.main, mV, lim, m.flog ?? m.luff, 'main'); if (S.trysail) this._wear(dt, this.trysail, b.tryUp > 0.15 ? (m.aws || 0) / KN : 0, this.limit('trysail', 1, this.trysail), m.flog ?? m.luff, 'trysail');      // flog: battens hold the cloth still
     this.heads.forEach((k, n) => { const on = n === i; this._wear(dt, k, on ? (j.aws || 0) / KN : 0, this.limit(S.headsails[n].kind, b.unfurled, k), j.luff, n); });
 
     // the boom coming across with the sheet well out: with a crew on the sheet it is hauled in first, and lands softly

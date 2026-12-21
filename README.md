@@ -284,6 +284,29 @@ The leeward telltales lift while the air is off that side of the sail, whether i
 is stalled or has not come back yet. Steady conditions, and so the polars, are
 unchanged. The sizes of all this are the project's own estimate.
 
+### Battens
+
+Each mainsail has the battens its boat would carry. On a catamaran's square-topped
+main there are six, all running from the leech to the luff. A monohull's main has
+four short ones in from the leech, or, on the Monohull 48, the Monohull 54, A and the
+Dinghy 15, the top one or two right across. The two mains that roll into the mast
+(the Monohull 54, B and the Monohull 60) have none.
+
+- **Eased till it luffs**, a battened main keeps its shape. It goes on drawing aft
+  of the luff, and flogs less, so it shakes, wears and sounds less than one without.
+- **After a tack or a gybe in light air**, the battens that run right across can
+  stay curved the old way. The sail above them is cambered to windward and pulls
+  little. In more than about 8 knots of true wind the wind pushes them through at
+  once. In about 6 knots it takes a while, and in 4 knots it never does. A sharp
+  tug on the mainsheet pops them: three degrees in quickly (hold **↑** a moment,
+  or *Sheet in* on the *Trim* page). The crew says when they are stuck. With *Crew
+  trims* on, the crew gives the tug a couple of seconds after the boom comes
+  across. Short battens always come through by themselves.
+
+How many battens each boat has, how much shape they hold and how hard they are to
+push through are the project's own estimates. Steady sailing, and so the polars, is
+unchanged.
+
 ### Telltales
 
 Wool on the luffs (red to windward, green to leeward) and orange ribbons on the

@@ -43,6 +43,12 @@ export function stormSails(S) {
   return { jib: sail('storm', 'Storm jib', 'storm', +area.toFixed(1), tack, head, [tack[0] + rise, tack[1] - foot], 'OSR 4.27.4'),
     trysail: sail('trysail', 'Trysail', 'trysail', +A.toFixed(1), at(y), at(y + hoist), [y + low, at(y)[1] - (2 * A - lean * hoist * low) / hoist], 'OSR 4.27.2') };
 }
+/**
+ * A mainsail's battens: n of them, the top `full` running right across from the leech to the luff, the others in from the leech
+ * only. A main that rolls into the mast has none. Unless her spec says otherwise (est): a catamaran's square-topped main is battened
+ * right across, a monohull's has four short ones.
+ */
+export const battensOf = (S) => { const B = S.main.battens ?? (S.mono ? { n: 4, full: 0 } : { n: 6, full: 6 }); return { n: B.n, full: B.full ?? 0 }; };
 /** Give a boat her storm sails: the jib last of her headsails, the trysail beside the main. An open dinghy goes home instead. */
 export function fitOut(S) { if (S.unballasted || S.trysail) return S; const W = stormSails(S); S.headsails = [...S.headsails, W.jib]; S.trysail = W.trysail; return S; }
 
@@ -301,7 +307,7 @@ export const SAILING = {
     unballasted: true, kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
     keel: { kind: 'board', draft: 0.79, draftUp: 0.3, chord: 0.3, s: 3.1 },   // draft pub; daggerboard
     rudder: { draft: 0.72, chord: 0.24, s: -0.12, tiller: true },             // est: kick-up blade
-    main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 85 },     // area pub; spars est
+    main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 85, battens: { n: 4, full: 2 } },     // area pub; spars est; battens est: the square head needs the top two right across
     headsails: [
       sail('jib', 'Jib', 'jib', 3.7, [0.56, 4.42], [4.95, 3.44], [0.72, 2.75], 'pub'),
       sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 14.5, [0.58, 5.45], [5.35, 3.42], [1.0, 1.1], 'pub'),
@@ -326,7 +332,7 @@ export const SAILING = {
     kg: 0.0,                                                     // est: 3,850 kg iron keel (pub) with its centre near -1.9 m
     keel: { kind: 'fixed', draft: 2.35, chord: 1.2, s: 7.7 },   // draft pub (standard keel); outline model
     rudder: { draft: 2.0, chord: 0.52, s: 1.5 },                 // model
-    main: { area: 64, neck: [3.28, 8.72], clew: [3.38, 2.6], head: [19.8, 8.76], boomMax: 75 },   // area pub; P and E est (model: boom raised 0.3 m to clear the hardtop)
+    main: { area: 64, neck: [3.28, 8.72], clew: [3.38, 2.6], head: [19.8, 8.76], boomMax: 75, battens: { n: 4, full: 1 } },   // area pub; P and E est; battens est (model: boom raised 0.3 m to clear the hardtop)
     tackle: { roller: [1.55, 15.15] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 53, [1.6, 14.22], [18.1, 9.0], [2.25, 7.7], 'pub'),
@@ -351,7 +357,7 @@ export const SAILING = {
     kg: 0.0,                                                     // est: 4,900 kg iron keel (pub, YACHT)
     keel: { kind: 'fixed', draft: 2.4, chord: 1.28, s: 8.8 },   // draft pub (deep keel); outline model
     rudder: { draft: 2.1, chord: 0.56, s: 1.62 },                // model
-    main: { area: 77, neck: [3.4, 9.77], clew: [3.5, 3.4], head: [22.4, 9.81], boomMax: 75 },   // area pub (YACHT); P and E est (model: boom raised 0.3 m to clear the hardtop)
+    main: { area: 77, neck: [3.4, 9.77], clew: [3.5, 3.4], head: [22.4, 9.81], boomMax: 75, battens: { n: 4, full: 1 } },   // area pub (YACHT); P and E est; battens est (model: boom raised 0.3 m to clear the hardtop)
     tackle: { roller: [1.67, 16.79] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 56, [1.75, 15.8], [20.1, 10.05], [2.6, 10.25], 'pub'),
@@ -376,7 +382,7 @@ export const SAILING = {
     kg: -0.2,                                                    // est: 4.5 t cast-iron keel (pub) with its centre near -2.0 m
     keel: { kind: 'fixed', draft: 2.5, chord: 1.3, s: 8.6 },     // draft pub (deep keel); outline model
     rudder: { draft: 1.55, chord: 0.5, s: 1.6, twin: { x: 1.25, cant: 15 } },   // twin rudders (Yachting World); their size, spacing and splay est
-    main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75 },    // area pub: in-mast furling main (YACHT); rig model
+    main: { area: 63, neck: [3.35, 9.8], clew: [3.4, 3.45], head: [23.3, 9.82], boomMax: 75, battens: { n: 0 } },    // area pub: in-mast furling main (YACHT), so no battens; rig model
     tackle: { roller: [1.64, 16.9] },                        // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 51, [1.86, 15.88], [23.0, 10.16], [2.7, 10.75], 'pub'),
@@ -402,7 +408,7 @@ export const SAILING = {
     kg: -0.22,                                                   // est: 5.0 t ballast (pub)
     keel: { kind: 'fixed', draft: 2.65, chord: 1.4, s: 9.6 },    // draft pub (standard keel); outline model
     rudder: { draft: 1.7, chord: 0.54, s: 1.75, twin: { x: 1.35, cant: 15 } },  // twin rudders; their size, spacing and splay est
-    main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75 },   // area pub: in-mast furling main (SAIL-WORLD); rig model
+    main: { area: 77, neck: [3.55, 10.8], clew: [3.6, 3.6], head: [23.8, 10.82], boomMax: 75, battens: { n: 0 } },   // area pub: in-mast furling main (SAIL-WORLD), so no battens; rig model
     tackle: { roller: [1.75, 18.67] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 62, [1.97, 17.55], [23.5, 11.16], [2.9, 11.8], 'pub'),

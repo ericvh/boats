@@ -131,6 +131,7 @@ export function checkSailing(S) {
   if (R.twin && (!S.mono || !num(R.twin.x, 0.1, 5) || !num(R.twin.cant, 0, 30))) return 'rudder.twin is for a monohull, and needs x (m off the centreline) and cant (degrees, 0 to 30)';
   const M = S.main || {};
   if (!num(M.area, 1, 1000) || !pt(M.neck) || !pt(M.clew) || !pt(M.head) || !num(M.boomMax, 30, 95)) return 'main needs area, neck, clew, head ([y, s] each) and boomMax';
+  if (M.battens != null && !(Number.isInteger(M.battens.n) && M.battens.n >= 0 && M.battens.n <= 12 && (M.battens.full == null || (Number.isInteger(M.battens.full) && M.battens.full >= 0 && M.battens.full <= M.battens.n)))) return 'main.battens needs n (0 to 12) and full (how many of those run right across, 0 to n)';
   if (!Array.isArray(S.headsails) || !S.headsails.length) return 'headsails must list at least one sail';
   for (const h of S.headsails) if (!h.id || !h.name || !KINDS.includes(h.kind) || !num(h.area, 1, 2000) || !pt(h.tack) || !pt(h.head) || !pt(h.clew)) return `headsail "${h.id || '?'}" needs id, name, kind (${KINDS.join(', ')}), area, tack, head and clew`;
   for (const h of S.headsails) if (h.kind === 'symmetric' && !(num(h.foot, 0.5, 60) && num(h.pole?.max, 10, 90) && (num(h.pole.beam, 0.5, 10) || (num(h.pole.len, 0.5, 30) && Number.isFinite(h.pole.s))))) return `headsail "${h.id}" needs foot and pole: { len, s, max } or { beam, max }`;

@@ -189,6 +189,7 @@ export class Crew {
     if (K && set && Math.abs(o.awa) < 65) return ['Too close to the wind for the spinnaker. Bear away.', 1];
     if (K && set && this.aws > KINDS[K.kind].strong) return ['Too much wind for the spinnaker. Take it down.', 2];
     if (this.hasBoards && a < 80 && Math.max(...b.boards) < 0.35 && Math.abs(o.leeway) > 6 && !motoring) return [b.spec.mono ? 'Slipping sideways. Lower the keel.' : 'Slipping sideways. Lower a daggerboard.', 1];
+    if (m.aback > 0.05 && b.aftUp > 0.5) return c.autoTrim ? ['Popping the battens across', 0] : ['The top battens have not popped across. Give the mainsheet a tug.', 1];
     if (!c.autoTrim) {
       const off = K && set ? b.pole - bestPole(Math.abs(o.awa), K.pole.max) : 0, it = b.spec.mono ? 'pole' : 'tack';
       if (Math.abs(off) > 15) return [off > 0 ? `The ${it} is too far aft. Ease the guy.` : `The ${it} is too far forward. Pull the guy.`, 1];

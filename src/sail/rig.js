@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings } from '../settings.js';
 import { sheetingOf } from './sheeting.js';
-import { LIKE } from './specs.js';
-import { isLight } from './aero.js';
+import { LIKE, battensOf } from './specs.js';
+import { isLight, battenAt, battenHold } from './aero.js';
 import { Wreck } from './wreck.js';
 
 const DEG = Math.PI / 180;
@@ -19,6 +19,8 @@ const STORM = ['storm', 'trysail'];       // storm sails: orange, and hoisted or
 const CAMBER = { storm: 0.08, trysail: 0.09, main: 0.1, jib: 0.11, genoa: 0.14, code0: 0.15, gennaker: 0.23, spinnaker: 0.3, symmetric: 0.24 };
 const TWIST = { storm: 8, trysail: 8, main: 9, jib: 10, genoa: 12, code0: 12, gennaker: 14, spinnaker: 10, symmetric: 0 };
 const belly = (u) => Math.pow(u, 0.75) * Math.pow(1 - u, 1.05) * 3.4;      // fullest about 40% back from the luff
+const SHORT = 0.32;                        // a batten that does not run right across reaches this share of the chord in from the leech (est)
+const smooth = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
 
 /** The cloths on offer: colour of the panels, the colour and pattern of the fibres, and how much lift they keep (TUNE.sailCloth = 0.95 is Dacron). */
 export const CLOTHS = {
@@ -55,8 +57,9 @@ function drawCloth(c, kind, battens, look = {}) {
     g.fillStyle = 'rgba(120,40,0,.28)'; for (const [x, y, r] of [[0, H, 0.16], [W, H, 0.2], [0, 0, 0.2]]) { g.beginPath(); g.ellipse(x, y, W * r * 2, H * r * 0.7, 0, 0, 7); g.fill(); }
     if (look.number && kind === 'trysail') { g.fillStyle = '#1a1208'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 84px -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(look.number, W * 0.4, H * 0.7, W * 0.5); g.save(); g.translate(W * 0.4, H * 0.58); g.scale(-1, 1); g.fillText(look.number, 0, 0, W * 0.5); g.restore(); }
   }
-  if (kind === 'main') {
-    g.fillStyle = 'rgba(60,66,72,.34)'; for (let i = 1; i <= battens; i++) g.fillRect(0, H - (i / (battens + 0.6)) * H, W, 7);
+  if (kind === 'main') { // the batten pockets, right across or in from the leech, each closed at the leech by a patch
+    const { n, full } = battens;
+    for (let i = 1; i <= n; i++) { const y = H - battenAt(i, n) * H, x = i > n - full ? 0 : W * (1 - SHORT); g.fillStyle = 'rgba(60,66,72,.38)'; g.fillRect(x, y - 5, W - x, 10); g.fillStyle = 'rgba(60,66,72,.55)'; g.fillRect(W - 30, y - 9, 30, 18); }
     g.fillStyle = 'rgba(60,66,72,.5)'; for (const r of [0.2, 0.38, 0.55]) for (let k = 0; k < 6; k++) g.fillRect(30 + k * 88, H - r * H, 7, 13);
     const ink = look.cloth === 'carbon' ? '#e9ecef' : '#1b2f4a';
     if (look.logo && (look.logoOn === 'main' || look.logoOn === 'both')) { const s = W * 0.42, k = s / Math.max(look.logo.width, look.logo.height); g.drawImage(look.logo, W * 0.16, H * 0.3, look.logo.width * k, look.logo.height * k); }
@@ -137,7 +140,7 @@ class Sail {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    this.battens = opts.battens ?? 5; const map = sailCloth(kind, this.battens); this.flutter = 1;
+    this.battens = opts.battens ?? { n: 0, full: 0 }; this.hold = battenHold(this.battens); const map = sailCloth(kind, this.battens); this.flutter = 1;
     this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.75, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 }));
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = `sail-${kind}`;
     this.t = Math.random() * 9;
@@ -158,20 +161,26 @@ class Sail {
    * angle: degrees off the centreline, + to starboard. side: leeward side. draw: what share of the sail is set
    * (main: hoisted and reefed share of the luff; headsail: unfurled share of the area).
    */
-  update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8, twist = 0 }) {
+  update(dt, { angle, side, luff, stall, draw, flat = 1, wind = 8, twist = 0, aback = 0 }) {
     const main = this.kind === 'main', whole = STORM.includes(this.kind), up = whole ? Math.max(0.03, draw) : 1, [f, h] = this.luff, { nu, nv } = this, P = this.geometry.attributes.position.array;
     this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
     const roll = main || whole ? 0 : (1 - Math.sqrt(clamp(draw, 0, 1))) * this.foot, light = isLight(this.kind);
-    const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60) + twist, shake = (luff * 0.085 + 0.004 + stall * 0.006) * this.flutter;
+    const d = CAMBER[this.kind] * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff * (1 - 0.6 * this.hold)), tw = TWIST[this.kind] * (1 + Math.abs(angle) / 60) + twist, shake = (luff * 0.085 + 0.004 + stall * 0.006) * this.flutter * (1 - 0.5 * this.hold);
+    // battens: stiff along their length, so the cloth at each one keeps the sail's curve and does not shake. aback: how many at the
+    // top are still curved the old way, after a tack in light air (boat.js); the cloth above them is cambered to windward
+    const { n: nb, full } = this.battens, gap = 1 / (nb + 0.6), turn = aback > 0 ? battenAt(nb - aback + 0.5, nb) : 2;
     let o = 0;
     for (let j = 0; j <= nv; j++) {
       const q = j / nv, v = main ? 1 - draw + draw * q : q, yl = main ? f[0] + (this.P * draw) * q : mix(f[0], h[0], v * up), sl = main ? mix(f[1], h[1], q * draw) : mix(f[1], h[1], v * up);
       const chord = Math.max(0.015, this._chord(v, this.round, this.top) - roll), a = (angle + side * tw * Math.sin((v * Math.PI) / 2)) * DEG, ca = Math.cos(a), sa = Math.sin(a);
       const sag = light ? side * 0.075 * this.P * Math.sin(Math.PI * v) : main ? 0 : side * 0.008 * this.P * Math.sin(Math.PI * v);
       const rise = this.clew[0] - f[0], deep = d * (light ? 0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, v + 0.12)) : 1);
+      const k = nb ? clamp(Math.round(q / gap), 1, nb) : 0, near = k ? Math.exp(-(((q - battenAt(k, nb)) / (0.22 * gap)) ** 2)) : 0, across = k > nb - full;      // the nearest batten, and how close
+      const way = 1 - 2 * smooth((q - turn) / (0.7 * gap) + 0.5);       // 1, or -1 above the battens still the old way
       for (let i = 0; i <= nu; i++) {
-        const u = i / nu, wave = shake * u * Math.sin(this.t * 9 - u * 8 + v * 5) + shake * 0.5 * u * Math.sin(this.t * 14.3 - u * 13 - v * 9);
-        const out = (side * deep * belly(u) + wave) * chord, back = u * chord;
+        const u = i / nu, still = 1 - 0.92 * near * (across ? 1 : smooth((u - 1 + SHORT) / 0.08 + 1));
+        const wave = still * (shake * u * Math.sin(this.t * 9 - u * 8 + v * 5) + shake * 0.5 * u * Math.sin(this.t * 14.3 - u * 13 - v * 9));
+        const out = (side * way * deep * belly(u) + wave) * chord, back = u * chord;
         P[o++] = sag + sa * back + ca * out;
         P[o++] = yl + rise * u * (1 - v);                              // the foot runs from the tack to the clew
         P[o++] = -sl + ca * back - sa * out;
@@ -232,7 +241,7 @@ export class Rig {
     this.group = new THREE.Group(); this.group.name = 'sailing-rig';
     model.group.add(this.group);
     const M = spec.main;
-    this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: spec.mono ? 4 : 6 });
+    this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: battensOf(spec) });
     this.group.add(this.main.mesh);
     this.heads = spec.headsails.map((h) => { const s = h.pole ? new Kite(h) : new Sail(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 14, nv: 24 }); s.mesh.visible = false; this.group.add(s.mesh); return s; });
     const Y = spec.trysail; this.trysail = Y ? new Sail('trysail', [Y.tack, Y.head], Y.clew, Y.area, { nu: 12, nv: 16 }) : null; if (Y) { this.trysail.mesh.visible = false; this.group.add(this.trysail.mesh); }
@@ -292,7 +301,7 @@ export class Rig {
       ...pair('headLuff', 'head', [0.14, 0.3, 0.5, 0.7]),           // wool a hand's breadth back from the luff, both sides
       ...leech('headLeech', 'head', [0.25, 0.5, 0.75]),            // ribbons on the leech: streaming aft or curled behind the sail
       ...pair('mainLuff', 'main', [0.3, 0.55, 0.8]),
-      ...leech('mainLeech', 'main', [0.2, 0.4, 0.6, 0.82]),        // at the batten ends; the top one is the one to watch
+      ...leech('mainLeech', 'main', this.main.battens.n >= 4 ? [0.25, 0.5, 0.75, 1].map((f) => battenAt(Math.round(f * this.main.battens.n), this.main.battens.n)) : [0.2, 0.4, 0.6, 0.82]),        // at the batten ends; the top one is the one to watch
     ];
     const shroud = F.shroud ? [F.shroud] : spec.mono ? [[0.93, 2.3, 4.4]] : [[spec.hull.c * 1.12, spec.hull.deck + 2.1, M.neck[1] - 1.7]];
     this.yarns = [-1, 1].map((sd) => ({ at: new THREE.Vector3(sd * shroud[0][0], shroud[0][1], -shroud[0][2]), mesh: this._yarn(this.wool.wind), ph: sd }));
@@ -351,7 +360,8 @@ export class Rig {
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
     if (parts.mainStow) parts.mainStow.group.visible = stowed && !down;
     this.main.mesh.visible = up > 0.04;
-    if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: boat.shape?.main.depth ?? 1, twist: boat.shape?.main.twist ?? 0, wind: aws });
+    const B = this.main.battens, aback = B.full && ms.bent != null ? Math.abs((ms.fill > 0 ? B.full : 0) - ms.bent) : 0;      // battens still curved the old way: see _battens in boat.js
+    if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: boat.shape?.main.depth ?? 1, twist: boat.shape?.main.twist ?? 0, wind: aws, aback });
     const E = M.neck[1] - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -M.neck[1] + Math.cos(a) * d);
     const bulk = (S.mono ? 0.085 : 0.2) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
     this.stack.visible = !stowed || down;

@@ -87,7 +87,7 @@ export class Sound {
     const K = boat.tackle, run = K && !K.gear.rope ? Math.abs(K.running || 0) : 0; set(this.chain.g.gain, run > 0.03 ? (0.25 + 0.5 * run) * (0.35 + 0.65 * Math.max(0, Math.sin(this.t * 60 * run) * Math.sin(this.t * 23))) * (1 - 0.4 * inside) : 0, 0.015);      // links over the gypsy
     set(this.rumble.g.gain, this.deep * 1.1 * (1 - 0.4 * inside), 0.3); set(this.rumble.F.frequency, 160 + 420 * this.deep, 0.4);
     const wet = Math.sqrt(clamp(rain / 14, 0, 1)); set(this.rain.g.gain, wet * 0.3 * (1 - 0.8 * inside), 0.5); set(this.drum.g.gain, wet * 0.35 * inside, 0.5);
-    const luff = Math.max(boat.aftUp > 0.1 ? boat.sails.main.luff : 0, boat.unfurled > 0.1 ? boat.sails.jib.luff : 0);
+    const luff = Math.max(boat.aftUp > 0.1 ? boat.sails.main.flog ?? boat.sails.main.luff : 0, boat.unfurled > 0.1 ? boat.sails.jib.luff : 0);      // a battened main flogs quieter
     set(this.flog.g.gain, luff * clamp(V / 18, 0, 1.3) * 1.3 * air * (0.35 + 0.65 * Math.max(0, Math.sin(this.t * 21) * Math.sin(this.t * 6.3 + 1))), 0.02);
     const th = Math.max(...boat.c.throttle.map(Math.abs)); set(this.hum.gain, th > 0.02 ? 0.05 + 0.1 * th : 0); set(this.motor.frequency, 24 + 46 * th);
   }
