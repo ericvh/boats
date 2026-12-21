@@ -15,11 +15,21 @@ struct Place: Codable, Identifiable, Hashable, Sendable {
     var point: SIMD3<Float> { [t, y, -s] }
 }
 
+/// A moving piece's own data, from the boat's code (Kit.as): a wheel's centre [t, y, s], radius and tilt; a rudder's stock.
+struct PartInfo: Codable, Hashable, Sendable {
+    let at: [Float]?
+    let r: Float?
+    let tilt: Float?
+    /// `at` in boat space (x to starboard, y up, -z forward).
+    var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
+}
+
 /// One bundled boat: Boats/<id>.usdz and Boats/<id>.json, written by tools/convert.py.
 struct Boat: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let places: [Place]
+    let parts: [String: PartInfo]?
 
     var modelURL: URL? { Bundle.main.url(forResource: id, withExtension: "usdz", subdirectory: "Boats") }
 
@@ -53,6 +63,10 @@ final class AppModel {
     var waveHeight: Double = 0
     var handHelm = false
     var wheel: Double = 0
+    /// Who trims the sails: the crew, or you (at the winches, or on the panel).
+    var crewTrims = true
+    /// What the crew would say about how she's going, refreshed with the readout.
+    var hint = ""
     /// What the instruments show, refreshed a few times a second.
     var readout = SailState()
     /// Milliseconds the physics took for the last frame, averaged.
@@ -84,6 +98,7 @@ final class AppModel {
         }
         handHelm = false
         wheel = 0
+        crewTrims = true
         sailing = true
         // stand at the helm, if she has one, to sail her
         if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
@@ -105,6 +120,17 @@ final class AppModel {
     func setWind(_ knots: Double) {
         windKnots = knots
         if sailing { physics.wind(knots) }
+    }
+
+    func trimByCrew(_ on: Bool) {
+        crewTrims = on
+        physics.crewTrims(on)
+    }
+
+    /// Ease (+) or sheet in (-) by degrees: you're trimming now.
+    func sheet(_ which: String, by degrees: Double) {
+        physics.sheet(which, by: degrees)
+        crewTrims = false
     }
 
     func setSea(_ kind: String) {

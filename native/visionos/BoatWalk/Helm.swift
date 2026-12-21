@@ -1,0 +1,129 @@
+import RealityKit
+import simd
+
+/// What you can take hold of aboard to sail her by hand.
+enum Control: Equatable {
+    case wheel                  // any of her wheels
+    case tiller                 // the rudder's tiller
+    case winch(String, Int)     // a winch handle: which sheet ("main" or "jib"), and which of its winches
+
+    /// The control a pinched entity belongs to, if any: the boat's own wheel and rudder pieces (tools/export.html
+    /// keeps them apart), or a handle WinchHandles put on a winch. Looks up from the entity to the boat's pose.
+    static func of(_ entity: Entity, below top: Entity) -> Control? {
+        var e: Entity? = entity
+        while let x = e, x !== top {
+            if x.name.hasPrefix("wheel") { return .wheel }
+            if x.name == "rudder" { return .tiller }
+            if x.name.hasPrefix("winch:") {
+                let bits = x.name.split(separator: ":")
+                if bits.count == 3, let i = Int(bits[2]) { return .winch(String(bits[1]), i) }
+            }
+            e = x.parent
+        }
+        return nil
+    }
+}
+
+/// Something easy to pinch on her wheels and tiller: the rim is too thin to find by eye, so each wheel gets a ring
+/// of small boxes round it, thicker than the rim, and open in the middle so a pinch past the wheel (at a winch
+/// beyond) still finds what is there; a tiller gets a box along its arm. They turn with the
+/// piece, and Control.of finds the piece above them.
+@MainActor
+enum Grips {
+    static func add(to boat: Entity, parts: [String: PartInfo]?) {
+        for (name, info) in parts ?? [:] {
+            guard let piece = boat.findEntity(named: name), let at = info.point,
+                  piece.findEntity(named: "grip") == nil else { continue }
+            let grip = Entity()
+            grip.name = "grip"
+            if name.hasPrefix("wheel") {
+                let r = info.r ?? 0.4, n = 16, chord = 2 * .pi * r / Float(n) + 0.02
+                let ring: [ShapeResource] = (0..<n).map { i in
+                    let a = Float(i) / Float(n) * 2 * .pi
+                    return ShapeResource.generateBox(width: chord, height: 0.12, depth: 0.12)
+                        .offsetBy(rotation: simd_quatf(angle: a + .pi / 2, axis: [0, 0, 1]), translation: [r * cos(a), r * sin(a), 0])
+                }
+                grip.components.set(CollisionComponent(shapes: ring))
+                grip.position = at
+                grip.orientation = simd_quatf(angle: info.tilt ?? 0, axis: [1, 0, 0])
+            } else if name == "rudder" {
+                // from the stock forward along the tiller, about knee to hip high
+                grip.components.set(CollisionComponent(shapes: [.generateBox(width: 0.3, height: 0.7, depth: 1.3)]))
+                grip.position = at + [0, 0.45, -0.7]
+            } else { continue }
+            grip.components.set(InputTargetComponent())
+            grip.components.set(HoverEffectComponent())
+            piece.addChild(grip)
+        }
+    }
+}
+
+/// A winch handle on each winch the sheets come to (Physics.winches): pinch one and crank it round, clockwise
+/// (as you look down on it) to sheet in, the other way to ease. Each turn of the handle is `perTurn` degrees of sheet.
+@MainActor
+final class WinchHandles {
+    let group = Entity()
+    static let perTurn: Double = 10
+    private var cranks: [String: Entity] = [:]
+
+    /// overhead: whether a point is out of reach, above head height over what's below it (a mainsheet led to an arch)
+    init(_ winches: Winches, overhead: (SIMD3<Float>) -> Bool = { _ in false }) {
+        group.name = "winches"
+        var metal = PhysicallyBasedMaterial()
+        metal.baseColor = .init(tint: .init(white: 0.18, alpha: 1))
+        metal.metallic = 1.0
+        metal.roughness = 0.3
+        var grip = PhysicallyBasedMaterial()
+        grip.baseColor = .init(tint: .init(white: 0.06, alpha: 1))
+        grip.roughness = 0.6
+
+        var all: [(String, Int, SIMD3<Float>)] = winches.main.enumerated().filter { !overhead($0.element) }.map { ("main", $0.offset, $0.element) }
+        all += winches.jib.enumerated().map { ("jib", $0.offset, $0.element) }
+        for (sheet, i, at) in all {
+            let name = "winch:\(sheet):\(i)"
+            let socket = Entity()
+            socket.name = name
+            socket.position = at                              // in the top of the drum, on its axis (AboardView.seat)
+            socket.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.17)]))
+            socket.components.set(InputTargetComponent())
+            socket.components.set(HoverEffectComponent())
+            // the handle: an arm from the socket, and an upright grip at its end
+            let crank = Entity()
+            let arm = ModelEntity(mesh: .generateBox(width: 0.24, height: 0.018, depth: 0.03, cornerRadius: 0.006), materials: [metal])
+            arm.position = [0.12, 0.04, 0]
+            let knob = ModelEntity(mesh: .generateCylinder(height: 0.09, radius: 0.016), materials: [grip])
+            knob.position = [0.23, 0.09, 0]
+            let boss = ModelEntity(mesh: .generateCylinder(height: 0.05, radius: 0.022), materials: [metal])
+            boss.position = [0, 0.02, 0]                      // the handle's square end, down in the socket
+            crank.addChild(boss); crank.addChild(arm); crank.addChild(knob)
+            // a starboard winch's handle points outboard to starboard, a port one's to port
+            crank.orientation = simd_quatf(angle: at.x < 0 ? .pi : 0, axis: [0, 1, 0])
+            socket.addChild(crank)
+            group.addChild(socket)
+            cranks[name] = crank
+        }
+    }
+
+    /// Where a handle's winch is turning about: the socket, boat space.
+    func centre(_ c: Control) -> SIMD3<Float>? {
+        guard case let .winch(sheet, i) = c else { return nil }
+        return cranks["winch:\(sheet):\(i)"]?.parent?.position
+    }
+
+    /// Turn a handle round by `angle` radians, clockwise from above.
+    func turn(_ c: Control, by angle: Float) {
+        guard case let .winch(sheet, i) = c, let crank = cranks["winch:\(sheet):\(i)"] else { return }
+        crank.orientation = simd_quatf(angle: -angle, axis: [0, 1, 0]) * crank.orientation
+    }
+}
+
+/// One pinch held on a control, from the moment it was taken hold of.
+struct Grip {
+    let control: Control
+    let start: SIMD3<Float>     // where the hand was, boat space
+    let wheel: Double           // the wheel then
+    var angle: Float            // for a winch: the hand's bearing round it, last time
+
+    /// Metres of hand movement, side to side, from amidships to hard over (sail/player.js, at arm's length).
+    static let reach: Float = 0.32
+}

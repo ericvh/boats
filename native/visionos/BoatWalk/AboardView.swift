@@ -27,6 +27,10 @@ struct AboardView: View {
     @State private var facing: Float = 0                 // the way you face aboard: radians clockwise from the bow
     @State private var state = SailState()
     @State private var shown: Double = 0                 // seconds since the readout was last refreshed
+    @State private var cost: Double = 0                  // the physics' milliseconds a frame, smoothed; shown with the readout
+    @State private var handles: WinchHandles?
+    @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
+    @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
     var body: some View {
         RealityView { content in
@@ -45,7 +49,20 @@ struct AboardView: View {
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
         }
         .gesture(
+            DragGesture(minimumDistance: 0.003, coordinateSpace: .local).targetedToAnyEntity()
+                .onChanged { value in
+                    let p = value.convert(value.location3D, from: .local, to: pose)
+                    hold(value.entity, at: p)
+                }
+                .onEnded { _ in
+                    // let go of the wheel or tiller and the pilot holds her on the wind she's on, as on the web page
+                    if let g = grip, g.control == .wheel || g.control == .tiller, model.sailing { model.takeHelm(false) }
+                    grip = nil
+                }
+        )
+        .simultaneousGesture(
             SpatialTapGesture().targetedToAnyEntity().onEnded { value in
+                if Control.of(value.entity, below: pose) != nil { return }     // a pinch on the wheel or a winch isn't a step
                 // stand where you pinched, keeping the way you face
                 let hit = value.convert(value.location3D, from: .local, to: .scene)
                 let p = pose.convert(position: hit, from: nil)
@@ -71,13 +88,19 @@ struct AboardView: View {
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
         state = s
+        if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
         shown += dt
-        model.physicsMs = model.physicsMs * 0.95 + ms * 0.05
+        cost = cost * 0.95 + ms * 0.05
         if shown > 0.2 {
+            // the panel redraws only this often: every frame and its pickers can't be pinched
             shown = 0
+            model.physicsMs = cost
             model.readout = s
             if !model.handHelm { model.wheel = s.wheel }
+            if model.crewTrims != s.crewTrims { model.crewTrims = s.crewTrims }
+            let hint = model.physics.hint()
+            if hint != model.hint { model.hint = hint }
         }
     }
 
@@ -125,11 +148,14 @@ struct AboardView: View {
             guard boat.id == model.boatID else { return }      // another was chosen meanwhile
             current?.removeFromParent()
             sails?.group.removeFromParent()
+            handles?.group.removeFromParent(); handles = nil
             pose.addChild(entity)
             Scenery.receiveSky(entity, from: world)
             current = entity
             sails = nil
-            spars = Spars(entity)
+            Grips.add(to: entity, parts: boat.parts)
+            spars = Spars(entity, parts: boat.parts)
+            rigged = -2
             let mapping = Date()
             waves?.keepOut(HullMap.make(entity, in: pose))
             let mapped = Date().timeIntervalSince(mapping)
@@ -140,18 +166,62 @@ struct AboardView: View {
         }
     }
 
+    /// Make her sails and the winch handles for the sails set now, or take them away when she's back on the mooring.
+    private func rig() {
+        sails?.group.removeFromParent(); sails = nil
+        handles?.group.removeFromParent(); handles = nil
+        rigged = -2
+        guard model.sailing, let plan = model.physics.sailPlan() else {
+            spars = Spars(current, parts: model.boat?.parts)
+            return
+        }
+        let s = Sails(plan: plan)
+        pose.addChild(s.group)
+        Scenery.receiveSky(s.group, from: world)
+        sails = s
+        spars = Spars(current, plan: plan, parts: model.boat?.parts)
+        if var w = model.physics.winches() {
+            w.main = w.main.compactMap(seat); w.jib = w.jib.compactMap(seat)          // only where there's a winch to put one in
+            let h = WinchHandles(w) { p in
+                guard let below = floor(below: p, depth: 3) else { return true }
+                return p.y - below.y > 1.3
+            }
+            pose.addChild(h.group)
+            Scenery.receiveSky(h.group, from: world)
+            handles = h
+        }
+        rigged = state.headsail
+    }
+
+    /// A pinch held and moved on the wheel or tiller steers (side to side); on a winch handle it cranks the winch.
+    private func hold(_ entity: Entity, at p: SIMD3<Float>) {
+        guard model.sailing, let control = Control.of(entity, below: pose) else { return }
+        if grip?.control != control {
+            let c = handles?.centre(control) ?? p
+            grip = Grip(control: control, start: p, wheel: model.wheel, angle: atan2(p.z - c.z, p.x - c.x))
+            if control == .wheel || control == .tiller, !model.handHelm { model.takeHelm(true) }
+        }
+        guard var g = grip else { return }
+        switch control {
+        case .wheel, .tiller:
+            // the top of a wheel moves the way it turns her; a tiller is pushed the other way
+            let side: Float = control == .wheel ? 1 : -1
+            model.wheel = Double(min(1, max(-1, Float(g.wheel) + side * (p.x - g.start.x) / Grip.reach)))
+        case let .winch(sheet, _):
+            guard let c = handles?.centre(control) else { return }
+            let a = atan2(p.z - c.z, p.x - c.x)
+            var d = a - g.angle                                        // clockwise from above, in boat space
+            if d > .pi { d -= 2 * .pi } else if d < -.pi { d += 2 * .pi }
+            g.angle = a
+            grip = g
+            handles?.turn(control, by: d)
+            model.sheet(sheet, by: -Double(d) / (2 * .pi) * WinchHandles.perTurn)
+        }
+    }
+
     private func standAtPlace() {
         guard current != nil else { return }
-        if model.sailing, sails == nil, let plan = model.physics.sailPlan() {
-            let s = Sails(plan: plan)
-            pose.addChild(s.group)
-            Scenery.receiveSky(s.group, from: world)
-            sails = s
-            spars = Spars(current, plan: plan)
-        } else if !model.sailing, let s = sails {
-            s.group.removeFromParent()
-            sails = nil
-        }
+        if model.sailing != (sails != nil) { rig() }
         if let place = model.place {
             facing = place.heading * .pi / 180
             spot = floor(below: place.point + [0, 0.6, 0], depth: 2) ?? place.point
@@ -164,6 +234,33 @@ struct AboardView: View {
     }
 
     /// The first surface straight down from `origin` (boat space), ignoring the sails.
+    /// The top of the winch a sheet comes to, on its axis: sheeting.js gives where the sheet reaches the drum, so look
+    /// down on the model within a drum's reach of there and take the middle of the highest surface, the winch's top.
+    /// Where nothing like a winch stands there (a sheet led to a block on the transom, beside the outboard), nil.
+    private func seat(_ p: SIMD3<Float>) -> SIMD3<Float>? {
+        guard let scene = pose.scene else { return nil }
+        let down = pose.convert(direction: [0, -1, 0], to: nil), reach: Float = 0.18, step: Float = 0.02
+        var tops: [SIMD3<Float>] = []
+        for dx in stride(from: -reach, through: reach, by: step) {
+            for dz in stride(from: -reach, through: reach, by: step) where dx * dx + dz * dz <= reach * reach {
+                let from = pose.convert(position: p + [dx, 0.45, dz], to: nil)
+                if let hit = scene.raycast(origin: from, direction: down, length: 0.9, query: .nearest).first {
+                    tops.append(pose.convert(position: hit.position, from: nil))
+                }
+            }
+        }
+        guard let high = tops.map(\.y).max(), high > p.y - 0.05, high < p.y + 0.3 else { return nil }
+        let cap = tops.filter { $0.y > high - 0.02 }
+        let mid = cap.reduce(SIMD3<Float>.zero, +) / Float(cap.count)
+        // a winch: a round top 3 to 13 cm across the radius, all of it inside the search, standing clear of what's round it
+        let flat = { (q: SIMD3<Float>) in simd_length(SIMD2(q.x - p.x, q.z - p.z)) }
+        let radius = cap.map { simd_length(SIMD2($0.x - mid.x, $0.z - mid.z)) }.max() ?? 0
+        let rim = tops.filter { flat($0) > reach - 0.03 }
+        guard radius > 0.03, radius < 0.13, !cap.contains(where: { flat($0) > reach - 0.03 }),
+              let around = rim.map(\.y).max(), high - around > 0.06 else { return nil }
+        return [mid.x, high, mid.z]
+    }
+
     private func floor(below origin: SIMD3<Float>, depth: Float) -> SIMD3<Float>? {
         guard let scene = pose.scene else { return nil }
         let start = pose.convert(position: origin, to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)

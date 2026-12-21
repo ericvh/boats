@@ -10,7 +10,13 @@ apart (`tools/export.py`, below), in two ways:
 - **Sail:** once aboard, *Cast off and sail*. She sails on the web simulator's own physics: the
   Boat, Weather and Crew from `src/sail`, unchanged, run in JavaScriptCore (`tools/bundle.py` rolls
   them into one script, `sim/sim.js` is the small interface the app calls). Pick the wind; let the
-  pilot hold the angle to the wind (come up, bear away, tack or gybe) or take the wheel yourself.
+  pilot hold the angle to the wind (come up, bear away, tack or gybe) or take the wheel yourself:
+  pinch her wheel or tiller and move your hand sideways, as on the web page, and when you let go
+  the pilot holds her on the wind she's on. The wheels spin and the tiller swings with the rudder.
+  Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
+  (`sail/sheeting.js`), found on the model by looking down for the winch's top; crank it clockwise
+  to sheet in, the other way to ease. The panel has *Ease* and *Trim* for each sheet too, says
+  whether the sail is drawing, luffing or stalled, and shows the crew's advice.
   Pick the sea as the web page's `?sea=` does: how far the wind has blown over open water
   (*Sheltered*, *Bay*, *Open sea*) sets the waves, or *Flat*. The waves are the physics' own, so
   she heaves, pitches and rolls on exactly the water you see: `Sea.swift` sums them over a disc
@@ -21,7 +27,7 @@ apart (`tools/export.py`, below), in two ways:
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, sail trim by hand, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the traveller and the rest of the sail controls, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.

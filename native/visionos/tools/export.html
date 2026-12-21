@@ -37,6 +37,10 @@ for (const entry of BOATS) {
     const data = await new GLTFExporter().parseAsync(copy, { binary: true });       // invisible pieces (the shut-up doors) are left out
     const r = await fetch(`/save/${entry.id}.glb`, { method: 'PUT', body: data });
     if (!r.ok) throw new Error(`saving: ${r.status}`);
+    // and what the app needs to move the pieces: each one's own data from Kit.as (a wheel's centre, radius and tilt, a rudder's stock), JSON-safe
+    const info = Object.fromEntries(Object.entries(out.parts || {}).map(([k, p]) => [k, Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'number' || (Array.isArray(v) && v.every((x) => typeof x === 'number'))))]));
+    const r2 = await fetch(`/save/${entry.id}.parts.json`, { method: 'PUT', body: JSON.stringify(info) });
+    if (!r2.ok) throw new Error(`saving parts: ${r2.status}`);
     const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
     log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}`);
     done.push(entry.id);

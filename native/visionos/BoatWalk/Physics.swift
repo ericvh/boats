@@ -11,6 +11,11 @@ struct SailState {
     var bsp: Double = 0, heading: Double = 0, heel: Double = 0
     var tws: Double = 0, twa: Double = 0, aws: Double = 0, awa: Double = 0
     var wheel: Double = 0, hoisted: Float = 1, unfurled: Float = 1
+    var rudder: Float = 0                     // radians, + turning her to starboard
+    var mainSheet: Double = 0, jibSheet: Double = 0   // the sheets: the angle each sail is let out to, degrees
+    var crewTrims = true
+    var mainLuff: Double = 0, mainStall: Double = 0, jibLuff: Double = 0, jibStall: Double = 0
+    var headsail = 0                          // which of her headsails is set (-1: none)
 
     init() {}
     init?(_ v: [Double]) {
@@ -21,7 +26,18 @@ struct SailState {
         boom = f[7]; jib = f[8]; mainSide = f[9] < 0 ? -1 : 1; jibSide = f[10] < 0 ? -1 : 1
         bsp = v[11]; heading = v[12]; heel = v[13]; tws = v[14]; twa = v[15]; aws = v[16]; awa = v[17]
         wheel = v[18]; hoisted = f[19]; unfurled = f[20]
+        if v.count >= 30 {
+            rudder = f[21]; mainSheet = v[22]; jibSheet = v[23]; crewTrims = v[24] > 0.5
+            mainLuff = v[25]; mainStall = v[26]; jibLuff = v[27]; jibStall = v[28]; headsail = Int(v[29])
+        }
     }
+}
+
+/// Where the sheets come to their winches (boat space), from sail/sheeting.js: the mainsheet's tails, and the set
+/// headsail's port and starboard winches (none for a self-tacker).
+struct Winches {
+    var main: [SIMD3<Float>] = []
+    var jib: [SIMD3<Float>] = []              // port, then starboard
 }
 
 /// Where the sails' corners are: [height, metres forward of the stern], from the simulator's specs.
@@ -94,5 +110,22 @@ final class Physics {
     func nudge(_ degrees: Double) { _ = sim?.invokeMethod("nudge", withArguments: [degrees]) }
     func tack() { _ = sim?.invokeMethod("tack", withArguments: []) }
     func wind(_ knots: Double) { _ = sim?.invokeMethod("wind", withArguments: [knots]) }
+
+    /// Trim by hand: which "main" or "jib", by degrees (+ eases, - sheets in). The crew stops trimming.
+    func sheet(_ which: String, by degrees: Double) { _ = sim?.invokeMethod("sheet", withArguments: [which, degrees]) }
+    func crewTrims(_ on: Bool) { _ = sim?.invokeMethod("autoTrim", withArguments: [on]) }
+    /// What the crew would say now ("Mainsail is luffing. Sheet in or bear away."), or "".
+    func hint() -> String { sim?.invokeMethod("hint", withArguments: [])?.toString() ?? "" }
+
+    func winches() -> Winches? {
+        guard let r = sim?.invokeMethod("winches", withArguments: [])?.toDictionary() else { return nil }
+        let at = { (a: Any?) -> SIMD3<Float>? in
+            guard let v = a as? [Double], v.count >= 3 else { return nil }
+            return [Float(v[0]), Float(v[1]), -Float(v[2])]                     // [t, y, s] to boat space
+        }
+        var w = Winches(main: (r["main"] as? [Any] ?? []).compactMap(at))
+        if let j = r["jib"] as? [String: Any], let port = at(j["port"]), let stbd = at(j["stbd"]) { w.jib = [port, stbd] }
+        return w
+    }
     func sea(_ kind: String) { _ = sim?.invokeMethod("sea", withArguments: [kind]) }
 }

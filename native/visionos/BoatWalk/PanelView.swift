@@ -93,15 +93,40 @@ struct PanelView: View {
                         Button("Tack or gybe") { model.physics.tack() }.buttonStyle(.bordered)
                     }
                 }
+                Picker("Trim", selection: Binding(get: { model.crewTrims }, set: { model.trimByCrew($0) })) {
+                    Text("Crew trims").tag(true)
+                    Text("I trim").tag(false)
+                }
+                .pickerStyle(.segmented)
+                if !model.crewTrims {
+                    sheetRow("Mainsheet", "main", out: r.mainSheet, luff: r.mainLuff, stall: r.mainStall)
+                    if r.headsail >= 0 { sheetRow("Headsail sheet", "jib", out: r.jibSheet, luff: r.jibLuff, stall: r.jibStall) }
+                }
+                if !model.hint.isEmpty {
+                    Label(model.hint, systemImage: "exclamationmark.bubble").font(.callout)
+                }
             }
         } header: {
             Text("Sail")
         } footer: {
             if model.sailing {
-                Text(String(format: "The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
+                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
             } else {
                 Text("The boat, wind, waves, crew and pilot are the web simulator's own. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
             }
+        }
+    }
+
+    /// One sheet: how far it's let out, how the sail is drawing, and buttons to ease or trim it (the winch handles aboard do the same).
+    private func sheetRow(_ label: String, _ which: String, out: Double, luff: Double, stall: Double) -> some View {
+        HStack {
+            Text(label)
+            Text(String(format: "%.0f°", out)).monospacedDigit().foregroundStyle(.secondary)
+            Text(luff > 0.35 ? "luffing" : stall > 0.35 ? "stalled" : "drawing")
+                .font(.footnote).foregroundStyle(luff > 0.35 || stall > 0.35 ? .orange : .green)
+            Spacer()
+            Button("Ease") { model.sheet(which, by: 3) }.buttonStyle(.bordered)
+            Button("Trim") { model.sheet(which, by: -3) }.buttonStyle(.bordered)
         }
     }
 

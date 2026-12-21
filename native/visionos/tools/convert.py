@@ -74,6 +74,8 @@ def convert(glb, name):
         if 'Success' not in check: sys.exit(f'{boat}: usdchecker says\n{check}')
         shutil.copy(work / 'boat.usdz', OUT / f'{boat}.usdz')
     info = {'id': boat, 'name': name, 'places': places(boat)}
+    parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
+    if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
     (OUT / f'{boat}.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
     size = (OUT / f'{boat}.usdz').stat().st_size / 1e6
     print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}  (from {glb.parent.relative_to(REPO)})')

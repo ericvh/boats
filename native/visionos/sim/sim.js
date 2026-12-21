@@ -6,6 +6,7 @@ import { SAILING, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
 import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
+import { sheetingOf } from '../../../src/sail/sheeting.js';
 
 let boat = null, wx = null, crew = null;
 const STEP = 1 / 60;
@@ -32,10 +33,10 @@ export function start(id, tws = 12, twa = 60, sea = 'bay') {
 
 export function stop() { boat = wx = crew = null; }
 
-/** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner. */
+/** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() {
   if (!boat) return null;
-  const S = boat.spec, J = S.headsails?.[0];
+  const S = boat.spec, J = S.headsails?.[boat.c.headsail];                     // the one set now: the crew changes them with the wind
   return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew }, jib: J ? { tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`] } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
@@ -43,16 +44,41 @@ export function rig() {
  * Move on by dt seconds, in steps of 1/60 s as the web app does. wheel: -1..1 to steer by hand, or null to leave the helm to the pilot.
  * Returns, flat for speed: the model's origin x, y, z (stern, centreline, waterline), her rotation as a quaternion x, y, z, w,
  * boom and jib angles (degrees, + to starboard), the side each sail sets on (-1 port, 1 starboard), boat speed (kn), heading,
- * heel (+ to starboard), true wind speed and angle, apparent wind speed and angle, the wheel (-1..1), mainsail up (0..1), headsail out (0..1).
+ * heel (+ to starboard), true wind speed and angle, apparent wind speed and angle, the wheel (-1..1), mainsail up (0..1), headsail out (0..1);
+ * then the rudder (radians, + turning her to starboard), the main and headsail sheets (the boom's and the headsail's wanted angle, degrees),
+ * whether the crew trims (1) or you do (0), how much the main luffs and stalls (0..1), the same for the headsail, and which headsail is set.
  */
 export function step(dt, wheel) {
   if (!boat) return null;
   if (wheel != null && boat.c.helm === 'hand') boat.wheel = Math.max(-1, Math.min(1, wheel));
   const n = Math.max(1, Math.round(Math.min(dt, 0.1) / STEP));
   for (let i = 0; i < n; i++) { wx.step(STEP); crew.update(STEP); boat.step(STEP, wx); }
-  const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0;
+  const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0, M = boat.sails.main, J = boat.sails.jib;
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
-    u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled];
+    u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
+    boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail];
+}
+
+/** Trim a sheet by hand: which 'main' or 'jib', d degrees (+ eases, - sheets in). The crew stops trimming, as on the web page. */
+export function sheet(which, d) { if (crew) crew.sheet(which === 'main' ? 'mainSheet' : 'jibSheet', d); }
+
+/** Leave the trimming to the crew (true), or take it yourself (false). */
+export function autoTrim(on) { if (boat) boat.c.autoTrim = !!on; }
+
+/** What the crew would say now: luffing, stalled, too close to the wind... or ''. */
+export function hint() { const a = crew?.advice(); return a ? a[0] : ''; }
+
+/**
+ * Where the sheets come to their winches, from sail/sheeting.js, as [t, y, s] (boat space, s forward of the stern):
+ * main, the mainsheet's tails; jib, the set headsail's port and starboard winches, or null for a self-tacker (no winch).
+ */
+export function winches() {
+  if (!boat) return null;
+  const S = sheetingOf(boat.id, boat.spec), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
+  const mirror = (p) => [-p[0], p[1], p[2]], last = (l) => l?.[l.length - 1];
+  let jib = null;
+  if (H && !H.track && H.stbd) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
+  return { main: S.main?.ends || [], jib };
 }
 
 /** Take the wheel yourself. */
