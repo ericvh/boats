@@ -71,6 +71,12 @@ the walkthrough's merged snapshots in `../../models` (where the boom can't swing
 converted boats and the Xcode project are all generated, so git ignores them. After changing a
 boat's code, export and convert again.
 
+The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` first, which rolls
+`src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
+boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a module, or a boat
+won't put to sea on the bundle, the build stops with the reason, so the app never carries stale or
+broken physics. `python3 -I tools/bundle.py` does the same from the command line.
+
 **Simulator:** choose the *Apple Vision Pro* simulator and press Run.
 
 **On your headset:** in Xcode, select the BoatWalk target → *Signing & Capabilities* and pick

@@ -6,9 +6,13 @@ own and its imports come from the modules before it. It handles only the forms t
 `import { a, b as c } from './x.js'` and `export const|let|function|class name`. Anything else stops it,
 so it never ships a half-translated module.
 
+Then it runs tools/check.js on the bundle in JavaScriptCore: every boat must put to sea and sail.
+The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
+carries the physics src/sail has now; physics.js is rewritten only when it changes.
+
     python3 -I native/visionos/tools/bundle.py        # writes BoatWalk/Boats/physics.js
 """
-import json, re, sys
+import json, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -16,6 +20,8 @@ NATIVE = HERE.parent
 REPO = NATIVE.parents[1]
 ENTRY = NATIVE / 'sim' / 'sim.js'
 OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
+CHECK = HERE / 'check.js'
+JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
 
 IMPORT = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?[ \t]*$", re.M)
 EXPORT = re.compile(r'^export\s+(?:async\s+)?(const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)', re.M)
@@ -95,10 +101,28 @@ def main():
         out.append(f'return {{ {", ".join(m["exports"])} }};')
         out.append('})();')
     out.append(f'globalThis.Sim = __m[{json.dumps(key(ENTRY.resolve()))}];')
+    text = '\n'.join(out) + '\n'
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text('\n'.join(out) + '\n')
-    print(f'physics.js: {len(order)} modules, {OUT.stat().st_size / 1e3:.0f} kB')
+    same = OUT.exists() and OUT.read_text() == text
+    if not same: OUT.write_text(text)
+    print(f'physics.js: {len(order)} modules, {len(text) / 1e3:.0f} kB' + (', unchanged' if same else ''))
+    check()
+
+
+def check():
+    """Sail every boat on the bundle in JavaScriptCore; if it won't, say why and stop."""
+    if not JSC.exists():
+        print('warning: no JavaScriptCore shell here, so the bundle is not checked')
+        return
+    run = subprocess.run([str(JSC), str(OUT), str(CHECK)], capture_output=True, text=True, timeout=120)
+    said = (run.stdout + run.stderr).strip()
+    if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/check.js:\n{said}')
+    print(said)
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit as e:
+        if isinstance(e.code, str): sys.exit(f'error: bundle.py: {e.code}')        # "error:" so Xcode shows it as one
+        raise

@@ -29,6 +29,14 @@ targets:
           UIApplicationSupportsMultipleScenes: true
           UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
           UISceneConfigurations: {}
+    # the physics from src/sail, bundled and checked before the resources are copied, so the app can't carry
+    # stale physics (tools/bundle.py rewrites physics.js only when it changes, and fails the build if it won't sail)
+    preBuildScripts:
+      - name: Bundle the physics
+        script: python3 -I "$SRCROOT/tools/bundle.py"
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.ericvh.boats.walk
+        ENABLE_USER_SCRIPT_SANDBOXING: NO       # the bundler reads src/sail, outside this folder
