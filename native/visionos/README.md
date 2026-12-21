@@ -12,7 +12,9 @@ apart (`tools/export.py`, below), in two ways:
   them into one script, `sim/sim.js` is the small interface the app calls). Pick the wind; let the
   pilot hold the angle to the wind (come up, bear away, tack or gybe) or take the wheel yourself:
   pinch her wheel or tiller and move your hand sideways, as on the web page, and when you let go
-  the pilot holds her on the wind she's on. The wheels spin and the tiller swings with the rudder.
+  the pilot holds her on the wind she's on. Flick it hard over the way she turns to tack (or, off the
+  wind, to gybe) and let go, and the pilot takes her through onto the same angle on the other side,
+  as the web page's *A* button does. The wheels spin and the tiller swings with the rudder.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
   (`sail/sheeting.js`), found on the model by looking down for the winch's top; crank it clockwise
   to sheet in, the other way to ease. The panel has *Ease* and *Trim* for each sheet too, says
@@ -20,6 +22,11 @@ apart (`tools/export.py`, below), in two ways:
   The traveller is the web page's too: how far the boom sits off the centreline with the sheet hard
   in. Its car slides to the boom's side of the track as `sail/rig.js` slides it; pinch the car and
   slide it to leeward to let it down, to the middle to pull it up, or use the panel's *Down* and *Up*.
+  The sails show their shape: the seams of their panels, double-stitched; the main's battens; draft
+  stripes at a quarter, half and three quarters of the height, which bend with the camber; and the
+  web page's telltales: wool near each luff, red to windward and green to leeward, and orange ribbons
+  off the leeches. They stream aft while the air flows cleanly. The leeward wool lifts when the sail
+  stalls and the windward wool when it luffs; a leech ribbon curls behind the sail when it stalls.
   Pick the sea as the web page's `?sea=` does: how far the wind has blown over open water
   (*Sheltered*, *Bay*, *Open sea*) sets the waves, or *Flat*. The waves are the physics' own, so
   she heaves, pitches and rolls on exactly the water you see: `Sea.swift` sums them over a disc

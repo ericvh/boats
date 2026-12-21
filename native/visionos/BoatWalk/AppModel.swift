@@ -119,6 +119,13 @@ final class AppModel {
         if byHand { wheel = readout.wheel; physics.steerByHand() } else { physics.holdWind() }
     }
 
+    /// Put the helm hard over and let go: the pilot tacks or gybes her, from the angle she was on to the same on the other side.
+    func turnByHand(from twa: Double) {
+        handHelm = false
+        physics.holdWind(twa)
+        physics.tack()
+    }
+
     func setWind(_ knots: Double) {
         windKnots = knots
         if sailing { physics.wind(knots) }

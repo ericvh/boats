@@ -55,8 +55,11 @@ struct AboardView: View {
                     hold(value.entity, at: p)
                 }
                 .onEnded { _ in
-                    // let go of the wheel or tiller and the pilot holds her on the wind she's on, as on the web page
-                    if let g = grip, g.control == .wheel || g.control == .tiller, model.sailing { model.takeHelm(false) }
+                    // let go of the wheel or tiller and the pilot holds her on the wind she's on, as on the web page;
+                    // flick it hard over the way she'd tack or gybe and let go, and the pilot takes her through
+                    if let g = grip, g.control == .wheel || g.control == .tiller, model.sailing {
+                        if g.flicked(to: model.wheel) { model.turnByHand(from: g.twa) } else { model.takeHelm(false) }
+                    }
                     grip = nil
                 }
         )
@@ -199,7 +202,7 @@ struct AboardView: View {
         guard model.sailing, let control = Control.of(entity, below: pose) else { return }
         if grip?.control != control {
             let c = handles?.centre(control) ?? p
-            grip = Grip(control: control, start: p, wheel: model.wheel, car: state.car, angle: atan2(p.z - c.z, p.x - c.x))
+            grip = Grip(control: control, start: p, wheel: model.wheel, car: state.car, twa: state.twa, angle: atan2(p.z - c.z, p.x - c.x))
             if control == .wheel || control == .tiller, !model.handHelm { model.takeHelm(true) }
         }
         guard var g = grip else { return }

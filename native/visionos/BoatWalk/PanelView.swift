@@ -119,7 +119,7 @@ struct PanelView: View {
             Text("Sail")
         } footer: {
             if model.sailing {
-                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
+                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Flick it hard over the way she turns to tack (or gybe) and let go, and the pilot takes her through onto the other side. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
             } else {
                 Text("The boat, wind, waves, crew and pilot are the web simulator's own. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
             }

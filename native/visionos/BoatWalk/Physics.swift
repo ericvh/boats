@@ -112,7 +112,7 @@ final class Physics {
     }
 
     func steerByHand() { _ = sim?.invokeMethod("steerByHand", withArguments: []) }
-    func holdWind() { _ = sim?.invokeMethod("holdWind", withArguments: []) }
+    func holdWind(_ twa: Double? = nil) { _ = sim?.invokeMethod("holdWind", withArguments: twa.map { [$0] } ?? []) }
     func nudge(_ degrees: Double) { _ = sim?.invokeMethod("nudge", withArguments: [degrees]) }
     func tack() { _ = sim?.invokeMethod("tack", withArguments: []) }
     func wind(_ knots: Double) { _ = sim?.invokeMethod("wind", withArguments: [knots]) }

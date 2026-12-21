@@ -1,3 +1,4 @@
+import Foundation
 import RealityKit
 import simd
 
@@ -136,8 +137,18 @@ struct Grip {
     let start: SIMD3<Float>     // where the hand was, boat space
     let wheel: Double           // the wheel then
     var car: Double = 0         // the traveller then
+    var twa: Double = 0         // her angle to the wind then, + with it on the starboard side
+    var since = Date()          // when the hand took hold
     var angle: Float            // for a winch: the hand's bearing round it, last time
 
     /// Metres of hand movement, side to side, from amidships to hard over (sail/player.js, at arm's length).
     static let reach: Float = 0.32
+
+    /// A flick: the helm put hard over, the way she turns to tack (or, off the wind, to gybe), and let go within a moment.
+    /// Then the pilot turns her through, rather than holding her on the angle she was swung to.
+    func flicked(to wheel: Double) -> Bool {
+        guard control == .wheel || control == .tiller, Date().timeIntervalSince(since) < 1 else { return false }
+        let turn: Double = (abs(twa) < 90 ? 1 : -1) * (twa < 0 ? -1 : 1)   // + to starboard: a tack turns her bow to the wind, a gybe her stern
+        return wheel * turn > 0.8 && (wheel - self.wheel) * turn > 0.5
+    }
 }
