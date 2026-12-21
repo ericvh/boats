@@ -112,7 +112,7 @@ struct AboardView: View {
         pose.position = state.origin
         pose.orientation = state.rotation
         sails?.update(state)
-        spars.update(state, sailing: model.sailing)
+        spars.update(state, sailing: model.sailing, clew: sails?.jibClew)
         follow()
     }
 
@@ -202,7 +202,7 @@ struct AboardView: View {
         guard model.sailing, let control = Control.of(entity, below: pose) else { return }
         if grip?.control != control {
             let c = handles?.centre(control) ?? p
-            grip = Grip(control: control, start: p, wheel: model.wheel, car: state.car, twa: state.twa, angle: atan2(p.z - c.z, p.x - c.x))
+            grip = Grip(control: control, start: p, wheel: model.wheel, car: state.car, lead: state.lead, twa: state.twa, angle: atan2(p.z - c.z, p.x - c.x))
             if control == .wheel || control == .tiller, !model.handHelm { model.takeHelm(true) }
         }
         guard var g = grip else { return }
@@ -218,6 +218,11 @@ struct AboardView: View {
             let from = Float(g.car) / plan.carMax * plan.track
             let to = min(max((from + side * (p.x - g.start.x)) / plan.track, 0), 1) * plan.carMax
             model.traveller(by: Double(to) - state.car)
+        case .lead:
+            // slide a headsail car along its track: forward or aft, as far as the track lets the lead go
+            guard let plan = model.physics.sailPlan(), plan.jibLead > 0.01, state.headsail >= 0 else { return }
+            let to = min(max(g.lead - Double((p.z - g.start.z) / plan.jibLead), -1), 1)    // -z is forward
+            model.lead(by: to - state.lead)
         case let .winch(sheet, _):
             guard let c = handles?.centre(control) else { return }
             let a = atan2(p.z - c.z, p.x - c.x)

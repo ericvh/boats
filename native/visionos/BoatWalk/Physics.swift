@@ -17,6 +17,7 @@ struct SailState {
     var mainLuff: Double = 0, mainStall: Double = 0, jibLuff: Double = 0, jibStall: Double = 0
     var headsail = 0                          // which of her headsails is set (-1: none)
     var car: Double = 0                       // the traveller: the boom's angle off the centreline with the sheet hard in, degrees
+    var lead: Double = 0                      // the headsail cars: -1 right aft .. 1 right forward
 
     init() {}
     init?(_ v: [Double]) {
@@ -32,6 +33,7 @@ struct SailState {
             mainLuff = v[25]; mainStall = v[26]; jibLuff = v[27]; jibStall = v[28]; headsail = Int(v[29])
         }
         if v.count >= 31 { car = v[30] }
+        if v.count >= 32 { lead = v[31] }
     }
 }
 
@@ -49,6 +51,8 @@ struct SailPlan {
     var jibStows: [String] = []                // the model's pieces for the headsail furled or stowed, hidden while she's set
     var track: Float = 0                       // half the traveller's track, metres
     var carMax: Float = 1                      // the traveller's reach: the boom's angle off with the car right down, degrees
+    var jibLead: Float = 0                     // how far the headsail cars move on their tracks for lead 1, metres (0: a self-tacker)
+    var jibSelf: (s: Float, half: Float, bow: Float)?   // a self-tacker's track across the boat: at s + bow * t * t, out to half either side
 }
 
 /// The web simulator's own physics (src/sail: Boat, Weather, Crew), run in JavaScriptCore.
@@ -107,6 +111,10 @@ final class Physics {
         if let j = r["jib"] as? [String: Any] {
             plan.jib = (v(j["tack"]), v(j["head"]), v(j["clew"]))
             plan.jibStows = j["stows"] as? [String] ?? []
+            plan.jibLead = Float(j["lead"] as? Double ?? 0)
+            if let t = j["self"] as? [String: Any] {
+                plan.jibSelf = (Float(t["s"] as? Double ?? 0), Float(t["half"] as? Double ?? 0), Float(t["bow"] as? Double ?? 0))
+            }
         }
         return plan
     }
@@ -121,6 +129,8 @@ final class Physics {
     func sheet(_ which: String, by degrees: Double) { _ = sim?.invokeMethod("sheet", withArguments: [which, degrees]) }
     /// Let the traveller down (+) or pull it up (-) by degrees of boom angle. The crew stops trimming.
     func traveller(by degrees: Double) { _ = sim?.invokeMethod("traveller", withArguments: [degrees]) }
+    /// Move the headsail cars forward (+) or aft (-), lead -1 right aft .. 1 right forward. The crew stops trimming.
+    func lead(by d: Double) { _ = sim?.invokeMethod("lead", withArguments: [d]) }
     func crewTrims(_ on: Bool) { _ = sim?.invokeMethod("autoTrim", withArguments: [on]) }
     /// What the crew would say now ("Mainsail is luffing. Sheet in or bear away."), or "".
     func hint() -> String { sim?.invokeMethod("hint", withArguments: [])?.toString() ?? "" }

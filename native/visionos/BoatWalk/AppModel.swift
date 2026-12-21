@@ -143,6 +143,11 @@ final class AppModel {
     }
 
     /// Let the traveller down (+) or pull it up (-) by degrees: you're trimming now.
+    func lead(by d: Double) {
+        physics.lead(by: d)
+        crewTrims = false
+    }
+
     func traveller(by degrees: Double) {
         physics.traveller(by: degrees)
         crewTrims = false

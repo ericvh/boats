@@ -8,6 +8,7 @@ enum Control: Equatable {
     case tiller                 // the rudder's tiller
     case winch(String, Int)     // a winch handle: which sheet ("main" or "jib"), and which of its winches
     case traveller              // the mainsheet traveller's car
+    case lead                   // a headsail car on its track
 
     /// The control a pinched entity belongs to, if any: the boat's own wheel and rudder pieces (tools/export.html
     /// keeps them apart), or a handle WinchHandles put on a winch. Looks up from the entity to the boat's pose.
@@ -17,6 +18,7 @@ enum Control: Equatable {
             if x.name.hasPrefix("wheel") { return .wheel }
             if x.name == "rudder" { return .tiller }
             if x.name == "car_main" { return .traveller }
+            if x.name == "car_p" || x.name == "car_s" { return .lead }
             if x.name.hasPrefix("winch:") {
                 let bits = x.name.split(separator: ":")
                 if bits.count == 3, let i = Int(bits[2]) { return .winch(String(bits[1]), i) }
@@ -34,16 +36,18 @@ enum Control: Equatable {
 @MainActor
 enum Grips {
     static func add(to boat: Entity, parts: [String: PartInfo]?) {
-        // the traveller car: a box round it, roomier than the car, which slides with it
-        if let car = boat.findEntity(named: "car_main"), car.findEntity(named: "grip") == nil {
-            let b = car.visualBounds(relativeTo: car), size = simd_max(b.extents + [0.06, 0.06, 0.06], [0.24, 0.12, 0.24])
-            let grip = Entity()
-            grip.name = "grip"
-            grip.components.set(CollisionComponent(shapes: [.generateBox(size: size)]))
-            grip.components.set(InputTargetComponent())
-            grip.components.set(HoverEffectComponent())
-            grip.position = b.center
-            car.addChild(grip)
+        // the traveller and headsail cars: a box round each, roomier than the car, which slides with it
+        for name in ["car_main", "car_p", "car_s"] {
+            if let car = boat.findEntity(named: name), car.findEntity(named: "grip") == nil {
+                let b = car.visualBounds(relativeTo: car), size = simd_max(b.extents + [0.06, 0.06, 0.06], [0.24, 0.12, 0.24])
+                let grip = Entity()
+                grip.name = "grip"
+                grip.components.set(CollisionComponent(shapes: [.generateBox(size: size)]))
+                grip.components.set(InputTargetComponent())
+                grip.components.set(HoverEffectComponent())
+                grip.position = b.center
+                car.addChild(grip)
+            }
         }
         for (name, info) in parts ?? [:] {
             guard let piece = boat.findEntity(named: name), let at = info.point,
@@ -137,6 +141,7 @@ struct Grip {
     let start: SIMD3<Float>     // where the hand was, boat space
     let wheel: Double           // the wheel then
     var car: Double = 0         // the traveller then
+    var lead: Double = 0        // the headsail cars then
     var twa: Double = 0         // her angle to the wind then, + with it on the starboard side
     var since = Date()          // when the hand took hold
     var angle: Float            // for a winch: the hand's bearing round it, last time

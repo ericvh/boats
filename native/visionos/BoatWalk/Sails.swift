@@ -12,6 +12,9 @@ final class Sails {
     private var main: ModelEntity?
     private var jib: ModelEntity?
     private var jibAxis: SIMD3<Float> = [0, 1, 0]
+    private var jibClewAt: SIMD3<Float> = .zero
+    /// Where the headsail's clew is now, boat space, or nil when she has none set.
+    var jibClew: SIMD3<Float>? { jib.map { $0.convert(position: jibClewAt, to: group) } }
     private var tales: [Telltale] = []
 
     init(plan: SailPlan) {
@@ -42,6 +45,7 @@ final class Sails {
                 group.addChild(m)
                 jib = m
                 jibAxis = simd_normalize(at(j.head) - tack)
+                jibClewAt = at(j.clew) - tack
                 let len = min(0.35, max(0.15, jibSail.luffLength * 0.017))
                 for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(on: m, sail: jibSail, at: v, kind: side, length: len, main: false)) } }
                 for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(on: m, sail: jibSail, at: v, kind: .leech, length: len * 1.3, main: false)) }
@@ -227,6 +231,9 @@ struct Spars {
     private var tiller: (entity: Entity, at: SIMD3<Float>)?
     private var car: Entity?                        // the traveller car: slides across its track to the boom's side
     private var track: Float = 0, carMax: Float = 1
+    private var leadCars: [Entity?] = [nil, nil]   // the headsail cars on their tracks, port and starboard
+    private var selfCar: (entity: Entity, at: SIMD3<Float>)?    // a self-tacker's car, which slides across under the clew
+    private var jibLead: Float = 0, jibSelf: (s: Float, half: Float, bow: Float)?
     static let wheelTurns: Float = 1.25             // turns of the wheel from amidships to hard over (sail/rig.js)
 
     init(_ boat: Entity?, plan: SailPlan? = nil, parts: [String: PartInfo]? = nil) {
@@ -235,6 +242,9 @@ struct Spars {
         jibStows = (plan?.jibStows ?? []).compactMap { boat?.findEntity(named: $0) }
         if let plan { mast = [0, 0, -plan.neck.y]; track = plan.track; carMax = plan.carMax }
         car = boat?.findEntity(named: "car_main")
+        leadCars = ["car_p", "car_s"].map { boat?.findEntity(named: $0) }
+        if let plan { jibLead = plan.jibLead; jibSelf = plan.jibSelf }
+        if let e = boat?.findEntity(named: "car_self"), let at = parts?["car_self"]?.at, at.count == 3 { selfCar = (e, [at[0], at[1], at[2]]) }
         for (name, info) in parts ?? [:] {
             guard let e = boat?.findEntity(named: name), let at = info.point else { continue }
             if name.hasPrefix("wheel") { wheels.append((e, at, info.tilt ?? 0)) } else if name == "rudder" { tiller = (e, at) }
@@ -246,7 +256,7 @@ struct Spars {
         sailing ? s.boom * min(max(s.hoisted * 4, 0), 1) : 0
     }
 
-    func update(_ s: SailState, sailing: Bool) {
+    func update(_ s: SailState, sailing: Bool, clew: SIMD3<Float>? = nil) {
         let angle = Self.boomAngle(s, sailing: sailing)
         if let boom {
             let turn = simd_quatf(angle: angle * .pi / 180, axis: [0, 1, 0])
@@ -257,6 +267,19 @@ struct Spars {
         if let car {
             let side: Float = angle > 0 ? 1 : angle < 0 ? -1 : 0
             car.position.x = sailing ? side * track * min(max(Float(s.car) / carMax, 0), 1) : 0
+        }
+        // the headsail cars, as sail/rig.js moves them: the leeward one forward or aft on its track with the lead;
+        // or a self-tacker's car across its track, under the clew
+        let set = sailing && s.headsail >= 0
+        for (i, c) in leadCars.enumerated() {
+            let lee = (i == 0) == (s.jibSide < 0)
+            c?.position.z = set && lee && jibSelf == nil ? -Float(s.lead) * jibLead : 0
+        }
+        if let (e, at) = selfCar {
+            if set, let T = jibSelf, let clew {
+                let x = min(max(clew.x * 0.9, -T.half), T.half)
+                e.position = [x - at.x, 0, -(T.s + T.bow * x * x) + at.z]
+            } else { e.position = .zero }
         }
         // the wheel turns about its own, slightly tilted, axle
         let turn = sailing ? -Float(s.wheel) * Self.wheelTurns * 2 * .pi : 0

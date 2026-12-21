@@ -38,8 +38,12 @@ export function rig() {
   if (!boat) return null;
   const S = boat.spec, J = S.headsails?.[boat.c.headsail];                     // the one set now: the crew changes them with the wind
   // the traveller as sail/rig.js has it: half its track (m), and the most it lets the boom off with the sheet hard in (degrees)
-  const own = sheetingOf(boat.id, S).main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
-  return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, track, carMax: boat.carMax }, jib: J ? { tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`] } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
+  const W = sheetingOf(boat.id, S), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
+  // the headsail cars as sail/rig.js moves them: on a track each side, the leeward one forward or aft by lead (metres for lead = 1);
+  // or a self-tacker's car on its track across the boat, at s + bow * t * t, out to half either side
+  const T = J && W[J.id]?.track, lead = S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45;
+  return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, track, carMax: boat.carMax },
+    jib: J ? { tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
 /**
@@ -49,7 +53,8 @@ export function rig() {
  * heel (+ to starboard), true wind speed and angle, apparent wind speed and angle, the wheel (-1..1), mainsail up (0..1), headsail out (0..1);
  * then the rudder (radians, + turning her to starboard), the main and headsail sheets (the boom's and the headsail's wanted angle, degrees),
  * whether the crew trims (1) or you do (0), how much the main luffs and stalls (0..1), the same for the headsail, which headsail is set,
- * and the traveller: how far it lets the boom off the centreline with the sheet hard in (degrees, 0 to rig().main.carMax).
+ * the traveller: how far it lets the boom off the centreline with the sheet hard in (degrees, 0 to rig().main.carMax),
+ * and the headsail cars' lead (-1 right aft .. 1 right forward; the crew brings it back to the middle).
  */
 export function step(dt, wheel) {
   if (!boat) return null;
@@ -59,13 +64,15 @@ export function step(dt, wheel) {
   const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0, M = boat.sails.main, J = boat.sails.jib;
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
     u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
-    boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car];
+    boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead];
 }
 
 /** Trim a sheet by hand: which 'main' or 'jib', d degrees (+ eases, - sheets in). The crew stops trimming, as on the web page. */
 export function sheet(which, d) { if (crew) crew.sheet(which === 'main' ? 'mainSheet' : 'jibSheet', d); }
 
 /** Let the traveller down (+, to leeward) or pull it up (-, to windward) by d degrees. The crew stops trimming. */
+export function lead(d) { if (crew) crew.tune('lead', d); }
+
 export function traveller(d) { if (crew) crew.tune('car', d); }
 
 /** Leave the trimming to the crew (true), or take it yourself (false). */
