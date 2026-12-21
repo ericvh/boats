@@ -31,6 +31,7 @@ struct AboardView: View {
     @State private var cost: Double = 0                  // the physics' milliseconds a frame, smoothed; shown with the readout
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
+    @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
@@ -94,6 +95,7 @@ struct AboardView: View {
         )
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
+        .onChange(of: model.soundOn) { _, on in sounds?.on = on }
         .onChange(of: model.sailing) { _, on in if !on { state = SailState(); place() } }
         .onDisappear {
             model.aboard = false
@@ -111,6 +113,7 @@ struct AboardView: View {
         state = s
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
+        sounds?.update(s, dt: Float(dt))
         shown += dt
         cost = cost * 0.95 + ms * 0.05
         if shown > 0.2 {
@@ -172,6 +175,7 @@ struct AboardView: View {
             sails?.group.removeFromParent()
             handles?.group.removeFromParent(); handles = nil
             ropes?.group.removeFromParent(); ropes = nil
+            sounds?.group.removeFromParent(); sounds = nil
             pose.addChild(entity)
             Scenery.receiveSky(entity, from: world)
             current = entity
@@ -194,6 +198,7 @@ struct AboardView: View {
         sails?.group.removeFromParent(); sails = nil
         handles?.group.removeFromParent(); handles = nil
         ropes?.group.removeFromParent(); ropes = nil
+        sounds?.group.removeFromParent(); sounds = nil
         rigged = -2
         guard model.sailing, let plan = model.physics.sailPlan() else {
             spars = Spars(current, parts: model.boat?.parts)
@@ -211,6 +216,10 @@ struct AboardView: View {
             Scenery.receiveSky(r.group, from: world)
             ropes = r
         }
+        let noise = Sounds(plan: plan, winches: model.physics.winches())
+        noise.on = model.soundOn
+        pose.addChild(noise.group)
+        sounds = noise
         if var w = model.physics.winches() {
             w.main = w.main.compactMap(seat); w.jib = w.jib.compactMap(seat)          // only where there's a winch to put one in
             let h = WinchHandles(w) { p in

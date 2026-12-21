@@ -39,6 +39,11 @@ apart (`tools/export.py`, below), in two ways:
   light air. Reefing, furling and hoisting show as they happen: the main comes down the mast and
   gathers on the boom, and the headsail rolls up from the clew. A spinnaker isn't flown from its
   pole yet; it sets like the other headsails.
+  She sounds as the web page's `sail/sound.js` makes her sound, from filtered noise with nothing
+  downloaded, but each sound comes from where it belongs, through RealityKit's spatial audio. The wind
+  in the rig comes from the mast, rising and howling as the apparent wind grows. The water comes from
+  either side of the hull, louder and brighter with speed. A luffing sail flogs where it is. A winch's
+  pawls click while a sheet comes in, faster as it comes in faster. *Sound* on the panel turns it off.
   The sails show their shape: the seams of their panels, double-stitched; the main's battens; draft
   stripes at a quarter, half and three quarters of the height, which bend with the camber; and the
   web page's telltales: wool near each luff, red to windward and green to leeward, and orange ribbons
@@ -54,7 +59,7 @@ apart (`tools/export.py`, below), in two ways:
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, the boards, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the boards, engines and their sound, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.

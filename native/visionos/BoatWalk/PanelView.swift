@@ -73,7 +73,7 @@ struct PanelView: View {
                 .buttonStyle(.borderedProminent)
                 Spacer()
                 Picker("Wind", selection: Binding(get: { model.windKnots }, set: { model.setWind($0) })) {
-                    ForEach([6.0, 10, 14, 18, 24], id: \.self) { Text("\(Int($0)) kn").tag($0) }
+                    ForEach([6.0, 10, 14, 18, 24, 30], id: \.self) { Text("\(Int($0)) kn").tag($0) }
                 }
                 .pickerStyle(.menu)
             }
@@ -81,6 +81,8 @@ struct PanelView: View {
                 ForEach(AppModel.seas, id: \.0) { Text($0.1).tag($0.0) }
             }
             .pickerStyle(.segmented)
+            Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
+                .font(.callout)
             if model.sailing {
                 let r = model.readout
                 Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn · waves %.1f m",
