@@ -51,26 +51,35 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// The settings kept between launches, as the web page keeps its own: the boat, the wind and sea, sound and the readout.
+enum Saved {
+    private static let d = UserDefaults.standard
+    static func set(_ v: Any, _ key: String) { d.set(v, forKey: "boatwalk." + key) }
+    static func string(_ key: String) -> String? { d.string(forKey: "boatwalk." + key) }
+    static func bool(_ key: String) -> Bool? { d.object(forKey: "boatwalk." + key) as? Bool }
+    static func double(_ key: String) -> Double? { d.object(forKey: "boatwalk." + key) as? Double }
+}
+
 @MainActor @Observable
 final class AppModel {
     let boats = Boat.bundled()
-    var boatID: String
+    var boatID: String { didSet { Saved.set(boatID, "boat") } }
     /// Where to stand aboard; changed by the place buttons, or set to nil when a tap on the deck moves you.
     var placeID: String?
     /// Bumped to ask the immersive view to stand at placeID again, even if it has not changed.
     var standRequest = 0
     var aboard = false
-    var readoutOn = true                   // the small heads-up readout while sailing
-    var soundOn = true                     // her sounds while sailing (Sounds.swift)
+    var readoutOn = Saved.bool("readout") ?? true { didSet { Saved.set(readoutOn, "readout") } }   // the small heads-up readout while sailing
+    var soundOn = Saved.bool("sound") ?? true { didSet { Saved.set(soundOn, "sound") } }            // her sounds while sailing (Sounds.swift)
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
     let physics = Physics()
     var sailing = false
-    var windKnots: Double = 14
+    var windKnots: Double = Saved.double("wind") ?? 14 { didSet { Saved.set(windKnots, "wind") } }
     /// How far the wind has blown over open water, which sets the waves, as the web page's ?sea=; or flat water.
-    var seaKind = "bay"
+    var seaKind = Saved.string("sea") ?? "bay" { didSet { Saved.set(seaKind, "sea") } }
     static let seas = [("flat", "Flat"), ("sheltered", "Sheltered"), ("bay", "Bay"), ("open", "Open sea")]
     /// The waves' significant height (m), refreshed with the readout.
     var waveHeight: Double = 0
@@ -91,7 +100,7 @@ final class AppModel {
     var physicsMs: Double = 0
 
     init() {
-        let first = boats.first { $0.id == "cruisingcat51" } ?? boats.first
+        let saved = Saved.string("boat"), first = boats.first { $0.id == saved } ?? boats.first { $0.id == "cruisingcat51" } ?? boats.first
         boatID = first?.id ?? ""
         placeID = first?.places.first?.id
     }
