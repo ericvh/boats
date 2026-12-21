@@ -1,0 +1,25 @@
+# Checks the physics against the published sailing tests and the stored polars (tests/calibrate.js).
+# Kept apart from Publish, so a calibration failure flags the change without holding back the site.
+name: Calibrate
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/sail/**', 'tests/calibrate.js', '.github/workflows/calibrate.yml']
+  pull_request:
+    paths: ['src/sail/**', 'tests/calibrate.js']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Published tests and stored polars against the physics
+        run: tests/run.sh calibrate.js 7 --fail

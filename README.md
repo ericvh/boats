@@ -820,8 +820,8 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 ### How close is it
 
 `tests/run.sh` sails the boats against seventeen speeds reported in published
-sailing tests: 9 of 17 fall inside the reported range, and all are within 15% of
-the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.6
+sailing tests: 9 of 17 fall inside the reported range, and all are within 17% of
+the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
 figures; the Cruising cat 51 upwind in 12 knots, the Performance cat 54 and the Cruising cat 50
 reaching are about 12% fast (the Cruising cat 50 was tested loaded with ten aboard, at an
@@ -829,6 +829,13 @@ angle not stated); the Performance cat 50 is 7% fast at 80 degrees apparent; and
 Performance cat 52 is 8% slow close reaching (but that was the daggerboard version).
 Review speeds are themselves rough, taken in whatever sea was running, and the
 sails carried are not always stated.
+
+`tests/run.sh calibrate.js [every nth point] [boat] [--fail]` puts it in one table, with no page:
+for each boat, the published tests against the speed the physics settles to, and the stored
+polars against it again, so a physics change that moves a polar shows up. The Calibrate
+workflow runs it on every change to `src/sail` and fails past 20% on a published test or
+0.15 kn on a polar; `tests/make-polars.js` then remakes the polars. Most misses are fast, by
+5% on average, so the next step is tuning the shared constants to bring them in.
 
 Against ORC certificates (flat water, racing trim), the Monohull 26, sport comes out about 6%
 slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
