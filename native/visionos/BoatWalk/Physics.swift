@@ -44,6 +44,29 @@ struct Winches {
     var jib: [SIMD3<Float>] = []              // port, then starboard
 }
 
+/// An edge of the boat a sheet bears on when it runs far out (sail/sheeting.js `over`): the line across her at s
+/// (metres forward of the stern), or along her at t off the centreline (t < 0: on the port side only), at height y.
+struct Edge {
+    var s: Float?
+    var t: Float?
+    var y: Float
+}
+
+/// How the sheets run, from sail/sheeting.js, in boat space; see sheets() in sim/sim.js.
+struct Sheeting {
+    struct Main { var block: Float, drop: Float, ends: [SIMD3<Float>], over: Edge? }
+    struct Side {
+        var lead: SIMD3<Float>?
+        var deck: (t: Float, s: Float, from: Float, low: Float)?
+        var tails: [SIMD3<Float>]
+    }
+    struct Jib { var sides: [Side], over: Edge?, fitted: Bool }       // sides: port, then starboard
+    var r: Float = 0.005
+    var block: Float = 0.042                 // the size of the blocks and fittings drawn
+    var main: Main?
+    var jib: Jib?
+}
+
 /// Where the sails' corners are: [height, metres forward of the stern], from the simulator's specs.
 struct SailPlan {
     var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
@@ -144,6 +167,32 @@ final class Physics {
         var w = Winches(main: (r["main"] as? [Any] ?? []).compactMap(at))
         if let j = r["jib"] as? [String: Any], let port = at(j["port"]), let stbd = at(j["stbd"]) { w.jib = [port, stbd] }
         return w
+    }
+    func sheets() -> Sheeting? {
+        guard let r = sim?.invokeMethod("sheets", withArguments: [])?.toDictionary() else { return nil }
+        let f = { (a: Any?) -> Float? in (a as? Double).map(Float.init) }
+        let at = { (a: Any?) -> SIMD3<Float>? in
+            guard let v = a as? [Double], v.count >= 3 else { return nil }
+            return [Float(v[0]), Float(v[1]), -Float(v[2])]                     // [t, y, s] to boat space
+        }
+        let edge = { (a: Any?) -> Edge? in
+            guard let e = a as? [String: Any], let y = f(e["y"]) else { return nil }
+            return Edge(s: f(e["s"]), t: f(e["t"]), y: y)
+        }
+        var out = Sheeting(r: f(r["r"]) ?? 0.005, block: f(r["block"]) ?? 0.042)
+        if let m = r["main"] as? [String: Any] {
+            out.main = .init(block: f(m["block"]) ?? 1, drop: f(m["drop"]) ?? 0.1, ends: (m["ends"] as? [Any] ?? []).compactMap(at), over: edge(m["over"]))
+        }
+        if let j = r["jib"] as? [String: Any] {
+            let side = { (a: Any?) -> Sheeting.Side in
+                let d = a as? [String: Any] ?? [:], deck = d["deck"] as? [String: Any]
+                return .init(lead: at(d["lead"]),
+                             deck: deck.map { (f($0["t"]) ?? 0, f($0["s"]) ?? 0, f($0["from"]) ?? 1, f($0["low"]) ?? 0) },
+                             tails: (d["tails"] as? [Any] ?? []).compactMap(at))
+            }
+            out.jib = .init(sides: [side(j["port"]), side(j["stbd"])], over: edge(j["over"]), fitted: j["fitted"] as? Bool ?? false)
+        }
+        return out
     }
     func sea(_ kind: String) { _ = sim?.invokeMethod("sea", withArguments: [kind]) }
 }

@@ -29,6 +29,7 @@ struct AboardView: View {
     @State private var shown: Double = 0                 // seconds since the readout was last refreshed
     @State private var cost: Double = 0                  // the physics' milliseconds a frame, smoothed; shown with the readout
     @State private var handles: WinchHandles?
+    @State private var ropes: Ropes?                     // the sheets
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
@@ -113,6 +114,7 @@ struct AboardView: View {
         pose.orientation = state.rotation
         sails?.update(state)
         spars.update(state, sailing: model.sailing, clew: sails?.jibClew)
+        ropes?.update(state, clew: sails?.jibClew)
         follow()
     }
 
@@ -152,6 +154,7 @@ struct AboardView: View {
             current?.removeFromParent()
             sails?.group.removeFromParent()
             handles?.group.removeFromParent(); handles = nil
+            ropes?.group.removeFromParent(); ropes = nil
             pose.addChild(entity)
             Scenery.receiveSky(entity, from: world)
             current = entity
@@ -173,6 +176,7 @@ struct AboardView: View {
     private func rig() {
         sails?.group.removeFromParent(); sails = nil
         handles?.group.removeFromParent(); handles = nil
+        ropes?.group.removeFromParent(); ropes = nil
         rigged = -2
         guard model.sailing, let plan = model.physics.sailPlan() else {
             spars = Spars(current, parts: model.boat?.parts)
@@ -184,6 +188,12 @@ struct AboardView: View {
         Scenery.receiveSky(s.group, from: world)
         sails = s
         spars = Spars(current, plan: plan, parts: model.boat?.parts)
+        if let k = model.physics.sheets() {
+            let r = Ropes(k, plan: plan, parts: model.boat?.parts) { p, depth in floor(below: p, depth: depth)?.y }
+            pose.addChild(r.group)
+            Scenery.receiveSky(r.group, from: world)
+            ropes = r
+        }
         if var w = model.physics.winches() {
             w.main = w.main.compactMap(seat); w.jib = w.jib.compactMap(seat)          // only where there's a winch to put one in
             let h = WinchHandles(w) { p in

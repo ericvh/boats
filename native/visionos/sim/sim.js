@@ -2,7 +2,7 @@
 // src/sail, unchanged. tools/bundle.py rolls this and everything it imports into one plain script
 // for JavaScriptCore, where these functions appear as globalThis.Sim.
 
-import { SAILING, fitted } from '../../../src/sail/specs.js';
+import { SAILING, LIKE, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
 import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
@@ -38,7 +38,7 @@ export function rig() {
   if (!boat) return null;
   const S = boat.spec, J = S.headsails?.[boat.c.headsail];                     // the one set now: the crew changes them with the wind
   // the traveller as sail/rig.js has it: half its track (m), and the most it lets the boom off with the sheet hard in (degrees)
-  const W = sheetingOf(boat.id, S), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
+  const W = sheetingOf(boat.id, S, LIKE), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
   // the headsail cars as sail/rig.js moves them: on a track each side, the leeward one forward or aft by lead (metres for lead = 1);
   // or a self-tacker's car on its track across the boat, at s + bow * t * t, out to half either side
   const T = J && W[J.id]?.track, lead = S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45;
@@ -87,11 +87,40 @@ export function hint() { const a = crew?.advice(); return a ? a[0] : ''; }
  */
 export function winches() {
   if (!boat) return null;
-  const S = sheetingOf(boat.id, boat.spec), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
+  const S = sheetingOf(boat.id, boat.spec, LIKE), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
   const mirror = (p) => [-p[0], p[1], p[2]], last = (l) => l?.[l.length - 1];
   let jib = null;
   if (H && !H.track && H.stbd) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
   return { main: S.main?.ends || [], jib };
+}
+
+/**
+ * How the sheets run, as sail/rig.js draws them, all [t, y, s] (boat space, s forward of the stern). r: the ropes' radius (m);
+ * block: the size of the blocks it draws (m).
+ * main: block, how far along the boom the sheet hangs (1 = the clew), and drop, how far under it; ends, the tails' lower ends
+ * (with one, the two parts of the sheet are 3 cm either side of it); over, an edge it bears on: { s or t, y }, t < 0 on the port side only.
+ * jib (the headsail set now, or null): for port and starboard, lead: where its sheet turns down (a self-tacker's track,
+ * at the centreline), or deck: where to drop a line on to the deck for it, { t, s, from (height to drop it from), low (no lower) };
+ * tails, the points it passes on its way aft, the winch or cleat last; over, as for main; fitted, the model has its own cars.
+ */
+export function sheets() {
+  if (!boat) return null;
+  const S = boat.spec, W = sheetingOf(boat.id, S, LIKE), F = S.fit || {}, M = W.main, J = S.headsails?.[boat.c.headsail];
+  const main = M ? { block: M.block, drop: M.drop ?? 0.1, ends: M.ends, over: M.over || null } : null;
+  let jib = null;
+  if (J) {
+    const H = W[J.id], beam = S.mono ? 1.0 : S.hull.c, low = S.hull.deck - 0.1;
+    const side = (sd) => {
+      if (H?.track) return { lead: [0, H.track.y, H.track.s], tails: [] };
+      if (H?.car) return { lead: sd < 0 && H.carPort ? H.carPort : [sd * H.car[0], H.car[1], H.car[2]], tails: sd < 0 && H.port ? H.port : (H.stbd || []).map(([t, y, s]) => [sd * t, y, s]) };
+      if (J.kind === 'storm') return { deck: { t: sd * (S.mono ? Math.min(1.9, (F.lead ?? 0.95) + 0.15) : beam), s: J.clew[1] - 0.5, from: J.clew[0] + (S.mono ? 0.4 : 1), low }, tails: [] };
+      const t = J.kind === 'jib' && !S.mono ? 0.9 : J.kind === 'genoa' && !S.mono ? 1.75 : S.mono ? (F.lead ?? 0.95) : beam * 1.12;
+      const s = J.kind === 'jib' && !S.mono ? J.clew[1] - 0.25 : Math.max(S.mono ? (F.leadAft ?? 1.9) : 2.2, J.clew[1] - (S.mono ? 1 : 1.6));
+      return { deck: { t: sd * t, s, from: J.clew[0] + (S.mono ? 0.4 : 2.2), low }, tails: [] };
+    };
+    jib = { port: side(-1), stbd: side(1), over: (H?.track || H)?.over || null, fitted: !!H?.fitted };
+  }
+  return { r: S.mono ? 0.005 : 0.008, block: S.mono && S.lwl < 9 ? 0.026 : 0.042, main, jib };
 }
 
 /** Take the wheel yourself. */

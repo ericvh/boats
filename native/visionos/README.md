@@ -26,6 +26,10 @@ apart (`tools/export.py`, below), in two ways:
   `sail/rig.js` slides it (forward deepens the headsail and closes its leech, aft flattens it and
   opens the leech); pinch it and slide it, or use the panel's *Aft* and *Forward*. A self-tacker's car
   slides across its track under the clew as she tacks.
+  The sheets are drawn as ropes, as `sail/rig.js` draws them from `sail/sheeting.js`: the mainsheet from
+  its block under the boom down to its ends, sliding with the traveller; the headsail's working sheet from
+  the clew to its car and on through its blocks to the winch (the slack one is left out), with a block
+  drawn at the lead where the model has no car of its own.
   The sails show their shape: the seams of their panels, double-stitched; the main's battens; draft
   stripes at a quarter, half and three quarters of the height, which bend with the camber; and the
   web page's telltales: wool near each luff, red to windward and green to leeward, and orange ribbons
@@ -41,7 +45,7 @@ apart (`tools/export.py`, below), in two ways:
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, the boards and sheets drawn as ropes, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the boards, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.
