@@ -6,6 +6,7 @@ struct PanelView: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         @Bindable var model = model
@@ -48,7 +49,18 @@ struct PanelView: View {
                 }
             }
             .navigationTitle("Boat Walk")
+            .toolbar {
+                // out of the way while you're aboard; the Panel button low in front of you brings it back
+                if model.aboard {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Hide the panel", systemImage: "rectangle.on.rectangle.slash") { dismissWindow(id: "panel") }
+                            .help("Hide the panel; pinch Panel, low in front of you, to bring it back")
+                    }
+                }
+            }
         }
+        .onAppear { model.panelShown = true }
+        .onDisappear { model.panelShown = false }
     }
 
     @ViewBuilder private var sailSection: some View {

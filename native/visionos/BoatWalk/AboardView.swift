@@ -15,6 +15,7 @@ import SwiftUI
 ///         ├ sky, sun
 struct AboardView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var world = Entity()
     @State private var pose = Entity()
     @State private var current: Entity?
@@ -34,7 +35,7 @@ struct AboardView: View {
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
     var body: some View {
-        RealityView { content in
+        RealityView { content, attachments in
             world.name = "world"
             pose.name = "pose"
             content.add(world)
@@ -48,6 +49,22 @@ struct AboardView: View {
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
+            // while the panel is hidden, a button a little below your eyes, in front and to the right, brings it back; it stays put
+            // with you as the boat turns (the world turns round you), and turns to face you
+            if let button = attachments.entity(for: "panel") {
+                button.position = [0.3, 1.35, -0.7]
+                button.components.set(BillboardComponent())
+                button.isEnabled = !model.panelShown
+                content.add(button)
+            }
+        } update: { _, attachments in
+            attachments.entity(for: "panel")?.isEnabled = !model.panelShown
+        } attachments: {
+            Attachment(id: "panel") {
+                Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow(id: "panel") }
+                    .padding(6)
+                    .glassBackgroundEffect()
+            }
         }
         .gesture(
             DragGesture(minimumDistance: 0.003, coordinateSpace: .local).targetedToAnyEntity()

@@ -50,6 +50,7 @@ final class AppModel {
     /// Bumped to ask the immersive view to stand at placeID again, even if it has not changed.
     var standRequest = 0
     var aboard = false
+    var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
