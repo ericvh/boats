@@ -1,0 +1,5 @@
+# Made by tools/convert.py from models/*.glb, and by xcodegen from project.yml
+BoatWalk/Boats/
+BoatWalk/Info.plist
+BoatWalk.xcodeproj/
+build/
