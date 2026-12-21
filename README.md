@@ -430,8 +430,15 @@ Anyone else can leave the race and join it again. Someone who comes late may sti
 
 - **The line** is long enough for the fleet: seven lengths of the longest boat, or one and a half
   times all their waterlines end to end, whichever is longer.
+- **What the boats may have.** The host chooses, on the Race page before laying the course, which of
+  *Hazards*, *Crew trims*, *Autopilot*, *Engines* and *Moving the boat* the fleet may have. None of
+  them unless she does. Without them, from the moment the course is laid there are no hazards, the
+  crew does not trim and there is no autopilot: you steer and trim yourself. *Tack* still works,
+  and hands the helm back once she is round. Engines and moving the boat (starting again, another
+  place, another boat, going alongside) are allowed until the preparatory signal, to get to the
+  line, and not after. A boat that has finished, is out, or leaves the race may have it all again.
 - **Judging.** Each boat is judged in her own browser, as when racing alone: her start, the marks,
-  her finish, the engine.
+  her finish, the engine (unless the host allowed engines).
 - **The fleet.** The Race page lists the boats in order: those who have finished, then whoever is
   furthest round, then those yet to start, then those who are out. Boats of one kind are placed by
   their times. A mixed fleet is placed by how near each came to what her own polars allow, so a

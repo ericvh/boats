@@ -149,7 +149,7 @@ export class Player {
   /** Let go of the helm: the wheel runs back amidships, then the pilot takes over if asked to. */
   _letGo(dt) {
     const { boat, crew } = this.app; this.idle += dt; boat.wheel *= Math.exp(-dt * 4);
-    if (boat.c.helm !== 'hand') this.steering = false; else if (this.idle > 0.5 && crew.mate) { this.steering = false; crew.holdCourse(); this.app.changed(); } else if (this.idle > 1.5) this.steering = false;
+    if (boat.c.helm !== 'hand') this.steering = false; else if (this.idle > 0.5 && crew.mate && this.app.race.may('steer')) { this.steering = false; crew.holdCourse(); this.app.changed(); } else if (this.idle > 1.5) this.steering = false;
   }
   /** Right stick in a headset: across puts the wheel over as far as it is pushed, fore and aft works the mainsheet (back eases). */
   _helmStick(x, y, dt, release = true) { // returns whether it is steering
@@ -236,7 +236,7 @@ export class Player {
     const before = b.wheel; b.wheel = clamp(b.wheel + (g.kind === 'wheel' ? -d / (WHEEL_TURNS * 2 * Math.PI) : d / (35 * DEG)), -1, 1);
     if (Math.abs(b.wheel) === 1 && Math.abs(before) < 1) this._buzz(g.src, 0.8, 60);
   }
-  _release() { const helm = this.grab?.kind !== 'board'; this.grab = null; if (helm && this.app.crew.mate) this.app.crew.holdCourse(); this.app.changed(); }
+  _release() { const helm = this.grab?.kind !== 'board'; this.grab = null; if (helm && this.app.crew.mate && this.app.race.may('steer')) this.app.crew.holdCourse(); this.app.changed(); }
   _buzz(src, a, ms) { const h = src.gamepad?.hapticActuators?.[0]; if (h?.pulse) h.pulse(a, ms).catch?.(() => {}); }
 
   // ------------------------------------------------------------------- XR

@@ -41,20 +41,20 @@ export class Crew {
 
   /** Held by the bow: an anchor, a mooring or a sea anchor. */
   get held() { const b = this.boat; return b.tackle.held || b.drag.held; }
-  hand() { this.job = null; this.boat.c.helm = 'hand'; }
-  holdCourse() { const b = this.boat; this.job = null; if (this.held) return this.hand(); b.c.helm = 'heading'; b.c.target = (Math.round(b.heading + clamp(b.out.rate, -12, 12) * 1.2) + 360) % 360; b.auto.i = 0; }
-  holdWind(a) { const b = this.boat, t = b.out.twa; this.job = null; if (this.held) return this.hand(); b.c.helm = 'wind'; b.c.target = (t < 0 ? -1 : 1) * (a ?? clamp(Math.round(Math.abs(t)), 34, 178)); b.auto.i = 0; }
+  hand() { this.job = null; this.swing = null; this.boat.c.helm = 'hand'; }
+  holdCourse() { const b = this.boat; this.job = null; this.swing = null; if (this.held) return this.hand(); b.c.helm = 'heading'; b.c.target = (Math.round(b.heading + clamp(b.out.rate, -12, 12) * 1.2) + 360) % 360; b.auto.i = 0; }
+  holdWind(a) { const b = this.boat, t = b.out.twa; this.job = null; this.swing = null; if (this.held) return this.hand(); b.c.helm = 'wind'; b.c.target = (t < 0 ? -1 : 1) * (a ?? clamp(Math.round(Math.abs(t)), 34, 178)); b.auto.i = 0; }
   /** Alter course by d degrees, + to starboard. */
   nudge(d) {
     const c = this.boat.c; if (c.helm === 'hand') this.holdCourse();
     if (c.helm === 'heading') c.target = (c.target + d + 360) % 360;
     else { const s = Math.sign(c.target) || 1; c.target = s * clamp(Math.abs(c.target - d), 30, 178); }
   }
-  /** Tack or gybe on to the same angle the other side. */
+  /** Tack or gybe on to the same angle the other side. swing: seconds into one begun with you at the helm, which a race without the autopilot hands back to you once she is round (app.js). */
   turn() {
     const b = this.boat, c = b.c, twa = c.helm === 'wind' ? c.target : b.out.twa; if (this.job || this.held) return;
     if (c.helm === 'heading') c.target = (b.out.twd + twa + 360) % 360;
-    else { c.helm = 'wind'; c.target = -Math.sign(twa || 1) * clamp(Math.abs(twa), 38, 170); }
+    else { if (c.helm === 'hand') this.swing = 0; c.helm = 'wind'; c.target = -Math.sign(twa || 1) * clamp(Math.abs(twa), 38, 170); }
     b.auto.i = 0;
   }
   sheet(which, d) { const b = this.boat, c = b.c, J = b.spec.headsails[c.headsail]; c.autoTrim = false; c[which] = which === 'mainSheet' ? clamp(c.mainSheet + d, 0, b.spec.main.boomMax) : clamp(c.jibSheet + d, J ? KINDS[J.kind].min : 8, 95); }

@@ -27,6 +27,15 @@ export const STARTS = {
 export const PREPS = { P: 'P', I: 'I', U: 'U', black: 'Black' };
 export const PREP_MEANS = { P: 'if over at the start, go back', I: 'if over in the last minute, go back round an end (30.1)', U: 'over in the last minute and she is out (30.3)', black: 'over in the last minute and she is out, restart or not (30.4)' };
 export const SIGNAL_BOAT = { length: 10.5, beam: 3.6, ahead: 5 };  // ahead: bow to the mast, which is the end of the line
+/** What the host of a fleet race may allow the boats in it, as she lays it. Unless she does, none of them: a boat racing with others does without hazards, the crew trimming and the autopilot from the laying of the course, and without engines and moving the boat from her preparatory signal, until she has finished or is out. Racing alone, everything is allowed. */
+export const ALLOWS = { hazards: 'Hazards', trim: 'Crew trims', steer: 'Autopilot', engine: 'Engines', move: 'Moving the boat' };
+const WITHOUT = { hazards: 'hazards', trim: 'the crew trimming', steer: 'the autopilot', engine: 'engines', move: 'moving the boat' };
+export const cleanAllow = (v) => (Array.isArray(v) ? Object.keys(ALLOWS).filter((k) => v.includes(k)) : []);
+/** What a fleet race allows, in words. */
+export function allowText(allow = []) {
+  const no = Object.keys(ALLOWS).filter((k) => !allow.includes(k)), late = no.filter((k) => k === 'engine' || k === 'move'); if (!no.length) return 'Anything is allowed in this race';
+  return `Not in this race: ${no.map((k) => WITHOUT[k]).join(', ')}${late.length ? ` (${late.map((k) => WITHOUT[k]).join(' and ')} until the preparatory signal)` : ''}`;
+}
 const MARK_R = 0.95, PIN_R = 0.6;
 const SAME = 15;      // seconds within which two touches are one incident
 
@@ -52,7 +61,7 @@ export function parLeg(id, A, B, from, tws) {
 export function cleanShared(m) {
   const h = m?.how, l = m?.laid, num = (...v) => v.every(Number.isFinite); if (!h || !l || !CARD[h.card] || !BEATS[h.beat] || !STARTS[h.start] || !PREPS[h.prep]) return null;
   if (!num(m.n, m.t0, m.w, l.from, l.tws, l.beat, l.full, l.half) || !Array.isArray(l.mid) || !num(l.mid[0], l.mid[1]) || m.n <= 0 || l.beat < 100 || l.beat > 3 * NM || l.half < 20 || l.half > 200 || l.tws <= 0) return null;
-  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep }, laid: { from: ((l.from % 360) + 360) % 360, tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min(3 * NM, l.full)), half: l.half }, ap: !!m.ap, off: !!m.off };
+  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep, allow: cleanAllow(h.allow) }, laid: { from: ((l.from % 360) + 360) % 360, tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min(3 * NM, l.full)), half: l.half }, ap: !!m.ap, off: !!m.off };
 }
 /** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of }, or null. */
 export function cleanRan(m) {
@@ -77,14 +86,14 @@ export class Race {
     let found = null; for (const k of [1, 0.8, 0.62, 0.48, 0.36, 0.26]) { const B = full * k; if (B < 180) break; for (const [u, r] of [[110, 0], [110, 120], [110, -120], [40, 250], [40, -250], [-150, 0]]) { const mid = place(p, u, r); if (clear(mid, B)) { found = { mid, B }; break; } } if (found) break; }
     if (!found) return 'There is not enough open water here to lay a course. Sail further out, or start somewhere else.';
     const { mid, B } = found; this._lay(boat, { from, tws, mid, beat: B, full, half: line / 2 }, how, how.start === 'one' ? -75 : signals(how.start, how.prep)[0].t - 20);
-    this._tell(`Course ${how.card}: ${this.board}. ${B < full * 0.99 ? 'Shortened to fit the water. ' : ''}${STARTS[how.start].name}.`, 9); this.judge(boat); return null;
+    this._tell(`Course ${how.card}: ${this.board}. ${B < full * 0.99 ? 'Shortened to fit the water. ' : ''}${STARTS[how.start].name}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, how.allow ? 12 : 9); this.judge(boat); return null;
   }
   /** The course in the few numbers it is laid from, for other boats to lay the same one (take). */
   get laid() { const C = this.course; return C ? { from: C.from, tws: C.tws, mid: [...C.mid], beat: C.beat, full: C.full, half: C.half } : null; }
   /** Sail a course somebody else has laid: `laid` and `how` as they have them, t seconds after the starting signal (before it, less than 0). */
   take(boat, laid, how, t) {
     this._lay(boat, laid, how, t); this.shared = true; const say = STARTS[how.start].flags; for (const g of this.seq) if (say && g.t < t) { for (const f of g.up || []) this.flags.add(f); for (const f of g.down || []) this.flags.delete(f); }
-    this._tell(`A race: course ${how.card}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.`, 9); this.judge(boat);
+    this._tell(`A race: course ${how.card}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, 12); this.judge(boat);
   }
   _lay(boat, { from, tws, mid, beat: B, full, half }, how, t) {
     this.stop(); const C = CARD[how.card], up = [Math.sin(from * DEG), -Math.cos(from * DEG)], right = starboardOf(up), place = (u, r) => add(add(mid, up, u), right, r), lee = Math.max(60, B * 0.14);
@@ -103,6 +112,8 @@ export class Race {
   _sound(sounds) { this.events.push({ sounds }); }
   _note(text) { this.log.push(`${this.t < 0 ? '−' : ''}${clock(this.t)} ${text}`); }
   get started() { return this.next >= 0; }
+  /** May she have `what` (one of ALLOWS) now? */
+  may(what) { if (!this.on || !this.shared || this.over || this.code || this.how?.allow?.includes(what)) return true; return (what === 'engine' || what === 'move') && (this.t < this.prepAt || this.postponed); }
 
   // ---------------------------------------------------------- what the committee can be asked to do
   postpone() { if (!this.on || this.t >= 0 || this.over || this.postponed) return; this._sequence(this.t); this.postponed = true; this.flags.add('AP'); this._sound(row(2, S)); this._tell('Postponed: AP up.', 6); }
@@ -209,7 +220,7 @@ export class Race {
   }
   /** Rule 42: no engine from the preparatory signal. A few seconds are let pass. */
   _engine(dt, b) {
-    if (this.t < this.prepAt || this.postponed || this.code || Math.max(...b.c.throttle.map(Math.abs)) < 0.03) return; if (!this.motor) this._tell('Engine off! You are racing (rule 42).', 6, 2); this.motor += dt; if (this.motor > 10) this._out('DSQ', 'used the engine while racing (42)');
+    if ((this.shared && this.how.allow?.includes('engine')) || this.t < this.prepAt || this.postponed || this.code || Math.max(...b.c.throttle.map(Math.abs)) < 0.03) return; if (!this.motor) this._tell('Engine off! You are racing (rule 42).', 6, 2); this.motor += dt; if (this.motor > 10) this._out('DSQ', 'used the engine while racing (42)');
   }
 
   /** What the instruments, the plotter and the menu show. */

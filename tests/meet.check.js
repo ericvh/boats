@@ -140,6 +140,17 @@ const racing = () => { const b = sit(new Boat('mono26', spec), 0, 0, 310, 4), R 
   const heard = { H: [], G: [] }; for (let ms = 0; ms < 260e3; ms += 100) { const now = (5e6 + ms - t0) / 1000; H.step(0.1, a, now); G.step(0.1, b, now); for (const [k, R] of [['H', H], ['G', G]]) for (const e of R.events.splice(0)) if (e.text) heard[k].push(`${Math.round(now)} ${e.text}`); }
   ok('and hears the same signals at the same moments', heard.H.length > 8 && JSON.stringify(heard.H.slice(-9)) === JSON.stringify(heard.G.slice(-9)) && heard.G.some((x) => /^0 Start/.test(x) || /^0 /.test(x)), heard.G.slice(-2).join(' / '));
   const late = new Race(() => 40); late.take(b, told.laid, told.how, 40); ok('one who comes late may still start', late.t === 40 && !late.started && late.racing);
+  // what the host allows the fleet: nothing, unless she says
+  ok('a race told without allowances allows nothing', Array.isArray(told.how.allow) && told.how.allow.length === 0);
+  const some = cleanShared(JSON.parse(JSON.stringify({ n: 8, t0, w: 3, how: { ...how, allow: ['engine', 'steer', 'teleport', 3] }, laid: H.laid })));
+  ok('what she allows is told, and nothing else', JSON.stringify(some.how.allow) === '["steer","engine"]', JSON.stringify(some.how.allow));
+  const P = new Race(() => 40); P.take(b, told.laid, told.how, -150);
+  ok('before her preparatory signal she may motor and move, but has no hazards, crew trimming or autopilot', P.may('engine') && P.may('move') && !P.may('hazards') && !P.may('trim') && !P.may('steer'));
+  P.t = -110; ok('from it, no engines and no moving', !P.may('engine') && !P.may('move'));
+  P._out('DSQ', 'test'); ok('once she is out, anything', ['hazards', 'trim', 'steer', 'engine', 'move'].every((k) => P.may(k)));
+  const Q = new Race(() => 40); Q.take(b, some.laid, some.how, -100); ok('what the host allows, she may have', Q.may('engine') && Q.may('steer') && !Q.may('trim') && !Q.may('move'));
+  b.c.throttle = [0.6, 0.6]; for (let i = 0; i < 150; i++) Q.step(0.1, b); b.c.throttle = [0, 0]; ok('and engines allowed are not judged under rule 42', !Q.code, Q.code);
+  const alone = new Race(() => 40); alone.begin(a, 20, 12, { card: 'W1', beat: 'short', start: 'one', prep: 'P' }); alone.t = -10; ok('racing alone, anything', ['hazards', 'trim', 'steer', 'engine', 'move'].every((k) => alone.may(k)));
 }
 {
   const rows = [{ id: 1, name: 'A', boat: 'mono26', next: 1, dist: 300, time: null, code: '', owed: 0 }, { id: 2, name: 'B', boat: 'mono26', next: 2, dist: 800, time: null, code: '', owed: 2 }, { id: 3, name: 'C', boat: 'mono26', next: 2, dist: 10, time: 700, code: '' }, { id: 4, name: 'D', boat: 'mono26', next: 2, dist: 5, time: 650, code: 'DSQ' }, { id: 5, name: 'E', boat: 'mono26', next: -1, dist: 90, time: null, code: '' }];

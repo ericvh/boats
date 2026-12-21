@@ -18,6 +18,7 @@ const DEFAULTS = {
   raceBeat: 'short',
   raceStart: 'five',
   racePrep: 'P',
+  raceAllow: [],       // what the boats may have in a race the host lays for others (ALLOWS in sail/race.js): none unless chosen
   raceAids: true,      // the beam over the next mark and the band along the starting line
   palmMenu: true,      // turn a hand palm up and look at it to open the headset menu
   developer: false,    // design feedback: mark spots on the boat and file them as issues (feedback.js)
@@ -59,6 +60,7 @@ const clean = {
   raceStart: (v) => (['five', 'three', 'one'].includes(v) ? v : DEFAULTS.raceStart),
   racePrep: (v) => (['P', 'I', 'U', 'black'].includes(v) ? v : DEFAULTS.racePrep),
   raceAids: (v) => v !== false,
+  raceAllow: (v) => (Array.isArray(v) ? ['hazards', 'trim', 'steer', 'engine', 'move'].filter((k) => v.includes(k)) : []),
   palmMenu: (v) => v !== false,
   developer: (v) => v === true,
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),

@@ -14,7 +14,7 @@ import { SAILING } from './specs.js';
 import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
 import { HAZARDS, SIZES, details } from './hazards.js';
-import { CARD, BEATS, STARTS, PREPS, PREP_MEANS } from './race.js';
+import { CARD, BEATS, STARTS, PREPS, PREP_MEANS, ALLOWS, allowText } from './race.js';
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 
@@ -66,9 +66,13 @@ export function rows(page, app) {
     const R = app.race, pick = (label, key, list) => ({ label, items: list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => changeSettings({ [key]: v })) })) }), card = Object.entries(CARD), time = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–');
     const again = { text: 'Race', big: true, act: go(() => app.startRace()) }, aids = { label: 'Aids: a beam over the next mark, a band along the line', items: [['Show', true], ['Hide', false]].map(([text, v]) => ({ text, on: settings.raceAids === v, act: go(() => changeSettings({ raceAids: v })) })) };
     const F = app.fleetRace(), led = !!F && F.mine && !F.runs, guest = app.net.guest, who = app.together.leader(), fleet = F?.mine ? [{ label: `The fleet: ${app.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; ')}`, items: [] }] : [];      // led: in a race the host runs
+    const allowed = settings.raceAllow, keys = Object.keys(ALLOWS), may = (k) => ({ text: ALLOWS[k], on: allowed.includes(k), act: go(() => changeSettings({ raceAllow: allowed.includes(k) ? allowed.filter((x) => x !== k) : [...allowed, k] })) });
+    const late = ['engine', 'move'].filter((k) => !allowed.includes(k)).map((k) => ALLOWS[k].toLowerCase());
+    const allow = app.net.id ? [{ label: `Racing the others, allowed: ${allowed.length ? allowed.map((k) => ALLOWS[k].toLowerCase()).join(', ') : 'none of these'}${late.length ? `; ${late.join(' and ')} only until the preparatory signal` : ''}`, items: keys.slice(0, 3).map(may) }, { label: '', items: keys.slice(3).map(may) }] : [];      // chosen as the course is laid, and the same for every boat in it
+    const rules = F?.mine && R.how.allow ? [{ label: allowText(R.how.allow), items: [] }] : [];
     if (R.on && !R.over) return [
       { label: R.view.text, items: led ? [] : R.postponed ? [{ text: 'Take AP down', big: true, act: go(() => app.raceDo('resume')) }] : R.t < 0 ? [{ text: 'On to the next signal', on: false, act: go(() => app.raceDo('skip')) }, { text: 'Postpone', act: go(() => app.raceDo('postpone')) }] : [{ text: 'Abandon', act: go(() => app.raceDo('abandon')) }] },
-      ...fleet,
+      ...fleet, ...rules,
       { label: `Course ${R.how.card}, ${R.board}. Round ${R.course.legs.join(', ')}, all left to port, and finish where you started${led ? `. ${who} runs this race` : ''}`, items: led ? [{ text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
       { label: R.t < 0 || !R.started ? `${R.bias(app.hud?.v?.twd ?? o.twd)}. Flags up: ${[...R.flags].map((f) => ({ class: 'class', black: 'black', orange: 'orange' })[f] || f).join(', ') || 'none'}` : `Flags up: ${[...R.flags].join(', ') || 'none'}`, items: aids.items.map((i) => ({ ...i, text: `${i.text} the aids` })) },
       ...(R.log.length ? [{ label: `So far: ${R.log.slice(-4).join('. ')}`, items: [] }] : []),
@@ -78,7 +82,7 @@ export function rows(page, app) {
     return [
       ...last, ...fleet, { label: app.net.id ? 'Lays a course to windward of you and begins the start, for every boat sailing with you' : 'Lays a course to windward of you and begins the start', items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }] : [])] },
       pick(`Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k])),
-      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), aids,
+      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), ...allow, aids,
       ...(R.past.length ? [{ label: `Earlier: ${R.past.map((p) => `${p.card} ${time(p.time)}${p.code ? ` ${p.code}` : ''}`).join(', ')}`, items: [] }] : []),
     ];
   }
@@ -93,7 +97,7 @@ export function rows(page, app) {
     ];
   }
   if (page === 'hazards') {
-    const H = app.hazards, N = H.now, name = (id) => app.boats.find((q) => q.id === id)?.name || id, bring = (k) => ({ text: HAZARDS[k].name, on: N?.kind === k, act: go(() => { const no = H.start(k, b); if (no) app.say(no, 7); }) }), kinds = Object.keys(HAZARDS).map(bring), away = (to) => go(() => { const x = N.kind === 'wave' ? -N.dir[0] : N.x - b.p[0], z = N.kind === 'wave' ? -N.dir[1] : N.z - b.p[2]; crew.holdCourse(); if (c.helm === 'heading') c.target = (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + to + 360) % 360; });
+    const H = app.hazards, N = H.now, name = (id) => app.boats.find((q) => q.id === id)?.name || id, bring = (k) => ({ text: HAZARDS[k].name, on: N?.kind === k, act: go(() => { const no = app.race.may('hazards') ? H.start(k, b) : 'There are no hazards in this race.'; if (no) app.say(no, 7); }) }), kinds = Object.keys(HAZARDS).map(bring), away = (to) => go(() => { const x = N.kind === 'wave' ? -N.dir[0] : N.x - b.p[0], z = N.kind === 'wave' ? -N.dir[1] : N.z - b.p[2]; crew.holdCourse(); if (c.helm === 'heading') c.target = (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + to + 360) % 360; });
     return [
       { label: N ? `${HAZARDS[N.kind].name}. ${HAZARDS[N.kind].tip}` : 'For fun: see how she copes. It all acts on the boat, and each boat takes it her own way', items: N ? [{ text: HAZARDS[N.kind].many ? 'Look at them' : 'Look at it', act: go(() => app.hazardView.look()) }, { text: HAZARDS[N.kind].many ? 'Send them away' : 'Send it away', act: go(() => H.stop()) }] : [] },
       ...(N ? [{ label: 'Quickly now', items: [...(N.kind === 'kraken' || N.kind === 'megalodon' ? [] : N.kind === 'skiffs' ? [{ text: 'Weave', on: N.base != null, act: go(() => H.weave(b)) }] : N.kind === 'pirates' ? [{ text: 'Hard on the wind', act: go(() => crew.holdWind(45)) }] : N.kind === 'orcas' ? [{ text: 'To the shallows', act: go(() => { const to = H.shoal(b); if (to == null) return app.say('No shallow water within reach.', 5); crew.holdCourse(); if (c.helm === 'heading') c.target = Math.round(to) % 360; }) }] : [{ text: 'Meet it', act: away(0) }, { text: 'Run', act: away(180) }]), { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, { text: 'Full ahead', on: near(c.throttle[0], 1, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = 1; }) }] }] : []),
@@ -250,7 +254,7 @@ export function rows(page, app) {
       ...(W.cabin ? [{ label: `${S.mono ? 'Companionway' : 'Saloon door'} ${W.shut ? 'shut' : 'open'}`, items: [['Crew decides', 'crew'], ['Open', 'open'], ['Shut', 'shut']].map(([text, v]) => ({ text, on: W.hatch === v, act: go(() => { W.hatch = v; }) })) }] : []),
       ...(onOff.length ? [{ label: 'Options', items: onOff.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),
       // a choice (which keel): one that changes how she sails puts her back at the start as that boat
-      ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
+      ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id || (sails && app.stays())) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
       ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
     ];
