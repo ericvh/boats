@@ -42,8 +42,9 @@ export function rig() {
   // the headsail cars as sail/rig.js moves them: on a track each side, the leeward one forward or aft by lead (metres for lead = 1);
   // or a self-tacker's car on its track across the boat, at s + bow * t * t, out to half either side
   const T = J && W[J.id]?.track, lead = S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45;
-  return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, track, carMax: boat.carMax },
-    jib: J ? { tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
+  // the sails' cloth as sail/rig.js's Sail takes it: kind, flat area (m2) and the main's battens ({ n, full }, and hold as aero.js has it)
+  return { mono: !!S.mono, main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
+    jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
 /**
@@ -54,7 +55,11 @@ export function rig() {
  * then the rudder (radians, + turning her to starboard), the main and headsail sheets (the boom's and the headsail's wanted angle, degrees),
  * whether the crew trims (1) or you do (0), how much the main luffs and stalls (0..1), the same for the headsail, which headsail is set,
  * the traveller: how far it lets the boom off the centreline with the sheet hard in (degrees, 0 to rig().main.carMax),
- * and the headsail cars' lead (-1 right aft .. 1 right forward; the crew brings it back to the middle).
+ * and the headsail cars' lead (-1 right aft .. 1 right forward; the crew brings it back to the middle);
+ * then what sail/rig.js shapes the sails from: how much of the main's luff the reefs leave set (0..1), the main's depth (0.6..1,
+ * from the outhaul, backstay and cunningham) and twist (degrees, from the sheet against the traveller and the vang), the same
+ * for the headsail (the lead deepens it and twists it), the apparent wind on each sail (m/s), and how many of the main's
+ * battens are still curved the old way after a tack in light air.
  */
 export function step(dt, wheel) {
   if (!boat) return null;
@@ -62,9 +67,12 @@ export function step(dt, wheel) {
   const n = Math.max(1, Math.round(Math.min(dt, 0.1) / STEP));
   for (let i = 0; i < n; i++) { wx.step(STEP); crew.update(STEP); boat.step(STEP, wx); }
   const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0, M = boat.sails.main, J = boat.sails.jib;
+  const sh = boat.shape || { main: { depth: 1, twist: 0 }, jib: { depth: 1, twist: 0 } }, aws = M.aws ?? u.aws * 0.51, B = boat.battens;
+  const aback = B.full && M.bent != null ? Math.abs((M.fill > 0 ? B.full : 0) - M.bent) : 0;      // as sail/rig.js works it out
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
     u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
-    boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead];
+    boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead,
+    boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback];
 }
 
 /** Trim a sheet by hand: which 'main' or 'jib', d degrees (+ eases, - sheets in). The crew stops trimming, as on the web page. */

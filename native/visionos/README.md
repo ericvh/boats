@@ -30,6 +30,14 @@ apart (`tools/export.py`, below), in two ways:
   its block under the boom down to its ends, sliding with the traveller; the headsail's working sheet from
   the clew to its car and on through its blocks to the winch (the slack one is left out), with a block
   drawn at the lead where the model has no car of its own.
+  The sails are shaped every frame as `sail/rig.js` shapes them from the physics: each one's camber,
+  fullest about 40% back from the luff and flattened by the outhaul, backstay and cunningham (or
+  deepened by the headsail cars); its twist, the head falling off more than the foot as the sheet is
+  eased against the traveller and the vang; the cloth shaking from the luff back when it luffs,
+  except where the battens hold it; and a main's full battens left curved the old way after a tack in
+  light air. Reefing, furling and hoisting show as they happen: the main comes down the mast and
+  gathers on the boom, and the headsail rolls up from the clew. A spinnaker isn't flown from its
+  pole yet; it sets like the other headsails.
   The sails show their shape: the seams of their panels, double-stitched; the main's battens; draft
   stripes at a quarter, half and three quarters of the height, which bend with the camber; and the
   web page's telltales: wool near each luff, red to windward and green to leeward, and orange ribbons
@@ -46,7 +54,7 @@ apart (`tools/export.py`, below), in two ways:
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
 night, the boards, or the marina; the roadmap is the *Apple Vision Pro* milestone in
-the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
+the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.
 

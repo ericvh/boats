@@ -18,6 +18,12 @@ struct SailState {
     var headsail = 0                          // which of her headsails is set (-1: none)
     var car: Double = 0                       // the traveller: the boom's angle off the centreline with the sheet hard in, degrees
     var lead: Double = 0                      // the headsail cars: -1 right aft .. 1 right forward
+    // what sail/rig.js shapes the sails from
+    var keep: Float = 1                       // how much of the main's luff the reefs leave set
+    var mainDepth: Float = 1, mainTwist: Float = 0     // depth 0.6..1 of the sail's own camber; twist, degrees more at the head
+    var jibDepth: Float = 1, jibTwist: Float = 0
+    var mainWind: Float = 5, jibWind: Float = 5        // the apparent wind on each sail, m/s
+    var aback: Float = 0                      // the main's battens still curved the old way after a tack in light air
 
     init() {}
     init?(_ v: [Double]) {
@@ -34,6 +40,10 @@ struct SailState {
         }
         if v.count >= 31 { car = v[30] }
         if v.count >= 32 { lead = v[31] }
+        if v.count >= 40 {
+            keep = f[32]; mainDepth = f[33]; mainTwist = f[34]; jibDepth = f[35]; jibTwist = f[36]
+            mainWind = f[37]; jibWind = f[38]; aback = f[39]
+        }
     }
 }
 
@@ -71,6 +81,16 @@ struct Sheeting {
 struct SailPlan {
     var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
     var jib: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>)?
+    var mainArea: Float = 0, jibArea: Float = 0          // flat areas, m2: the leech's round is made to give them
+    var jibKind = "jib"                        // jib, genoa, code0, gennaker... as specs.js has them
+    var jibPole = false                        // a spinnaker set from a pole
+    var battens = Battens()
+    var mono = true
+    struct Battens {
+        var n = 0
+        var full = 0                           // how many of them run right across
+        var hold: Float = 0                    // how well they keep the sail's shape (aero.js battenHold)
+    }
     var jibStows: [String] = []                // the model's pieces for the headsail furled or stowed, hidden while she's set
     var track: Float = 0                       // half the traveller's track, metres
     var carMax: Float = 1                      // the traveller's reach: the boom's angle off with the car right down, degrees
@@ -131,9 +151,17 @@ final class Physics {
         var plan = SailPlan(neck: v(main["neck"]), head: v(main["head"]), clew: v(main["clew"]))
         plan.track = Float(main["track"] as? Double ?? 0)
         plan.carMax = Float(main["carMax"] as? Double ?? 1)
+        plan.mainArea = Float(main["area"] as? Double ?? 0)
+        plan.mono = r["mono"] as? Bool ?? true
+        if let b = main["battens"] as? [String: Any] {
+            plan.battens = .init(n: b["n"] as? Int ?? 0, full: b["full"] as? Int ?? 0, hold: Float(b["hold"] as? Double ?? 0))
+        }
         if let j = r["jib"] as? [String: Any] {
             plan.jib = (v(j["tack"]), v(j["head"]), v(j["clew"]))
             plan.jibStows = j["stows"] as? [String] ?? []
+            plan.jibKind = j["kind"] as? String ?? "jib"
+            plan.jibArea = Float(j["area"] as? Double ?? 0)
+            plan.jibPole = j["pole"] as? Bool ?? false
             plan.jibLead = Float(j["lead"] as? Double ?? 0)
             if let t = j["self"] as? [String: Any] {
                 plan.jibSelf = (Float(t["s"] as? Double ?? 0), Float(t["half"] as? Double ?? 0), Float(t["bow"] as? Double ?? 0))

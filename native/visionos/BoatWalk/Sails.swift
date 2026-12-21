@@ -2,71 +2,256 @@ import RealityKit
 import simd
 import UIKit
 
-/// The mainsail and headsail, drawn from the simulator's corners and swung by its boom and jib angles.
-/// Each is a cambered surface built once; a frame only turns it about its mast or stay and flips its belly to leeward.
+/// The mainsail and headsail, shaped every frame as sail/rig.js shapes them from the physics: each sail's camber, deepest about
+/// 40% back from the luff and flattened by the outhaul, backstay and cunningham (or deepened by the headsail cars); its twist,
+/// the head falling off more than the foot as the sheet is eased against the traveller and the vang; the cloth shaking from
+/// the luff back when it luffs, except where the battens hold it; a main's full battens left curved the old way after a tack
+/// in light air. Hoisting, reefing and furling show as they happen: the main comes down the mast and gathers on the boom,
+/// and the headsail rolls up from the clew.
 /// The cloth shows its shape as a real sail does: seams across it, the main's battens, and draft stripes, which bend with
-/// the camber, as sail/rig.js draws them; and telltales on the luffs and leeches stream, lift or flap with the flow.
+/// the camber; and telltales on the luffs and leeches stream, lift or flap with the flow.
 @MainActor
 final class Sails {
     let group = Entity()
-    private var main: ModelEntity?
-    private var jib: ModelEntity?
-    private var jibAxis: SIMD3<Float> = [0, 1, 0]
-    private var jibClewAt: SIMD3<Float> = .zero
+    private var main: SailCloth?
+    private var jib: SailCloth?
+    private var stack: ModelEntity?               // the main lying on the boom, reefed or lowered (sail/rig.js)
+    private let plan: SailPlan
+    private var last: TimeInterval?
     /// Where the headsail's clew is now, boat space, or nil when she has none set.
-    var jibClew: SIMD3<Float>? { jib.map { $0.convert(position: jibClewAt, to: group) } }
+    var jibClew: SIMD3<Float>? { jib.flatMap { $0.entity.isEnabled ? $0.point(1, 0) : nil } }
     private var tales: [Telltale] = []
 
     init(plan: SailPlan) {
+        self.plan = plan
         group.name = "sails"
-        // boat space: x to starboard, y up, -z forward; the specs give [height, metres forward of the stern]
-        let at = { (p: SIMD2<Float>) -> SIMD3<Float> in [0, p.x, -p.y] }
-        let pivot = at(plan.neck) * [0, 0, 1]                 // the mast, at deck level
-        let mainSail = Surface(tack: at(plan.neck) - pivot, head: at(plan.head) - pivot, clew: at(plan.clew) - pivot, depth: 0.08)
-        let battens = mainSail.chord(0) > 3.2 ? 6 : 4           // a cat's big square-top main has more
-        if let mesh = mainSail.mesh() {
-            let m = ModelEntity(mesh: mesh, materials: [Self.material(Cloth.image(battens: battens))])
-            m.name = "main"
-            m.position = pivot
-            group.addChild(m)
-            main = m
-            let len = min(0.35, max(0.15, mainSail.luffLength * 0.017))
-            // wool a hand's breadth back from the luff, both sides; ribbons on the leech at the batten ends
-            for v in [0.3, 0.55, 0.8] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(on: m, sail: mainSail, at: v, kind: side, length: len, main: true)) } }
-            for k in 1...battens { tales.append(Telltale(on: m, sail: mainSail, at: Float(k) / (Float(battens) + 0.6), kind: .leech, length: len * 1.3, main: true)) }
-        }
+        let m = SailCloth(kind: "main", luff: (plan.neck, plan.head), clew: plan.clew, area: plan.mainArea, battens: plan.battens, nu: 14, nv: 26)
+        m.entity.name = "main"
+        group.addChild(m.entity)
+        main = m
+        let len: Float = plan.mono ? 0.16 : 0.3
+        // wool a hand's breadth back from the luff, both sides; ribbons on the leech at the batten ends
+        for v in [0.3, 0.55, 0.8] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: true)) } }
+        let nb = max(plan.battens.n, 3)
+        for k in 1...nb { tales.append(Telltale(in: group, at: Float(k) / (Float(nb) + 0.6), kind: .leech, length: len * 1.3, main: true)) }
         if let j = plan.jib {
-            let tack = at(j.tack)
-            let jibSail = Surface(tack: .zero, head: at(j.head) - tack, clew: at(j.clew) - tack, depth: 0.1)
-            if let mesh = jibSail.mesh() {
-                let m = ModelEntity(mesh: mesh, materials: [Self.material(Cloth.image(battens: 0))])
-                m.name = "jib"
-                m.position = tack
-                group.addChild(m)
-                jib = m
-                jibAxis = simd_normalize(at(j.head) - tack)
-                jibClewAt = at(j.clew) - tack
-                let len = min(0.35, max(0.15, jibSail.luffLength * 0.017))
-                for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(on: m, sail: jibSail, at: v, kind: side, length: len, main: false)) } }
-                for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(on: m, sail: jibSail, at: v, kind: .leech, length: len * 1.3, main: false)) }
+            let s = SailCloth(kind: plan.jibKind, luff: (j.tack, j.head), clew: j.clew, area: plan.jibArea, battens: .init(), nu: 14, nv: 24)
+            s.entity.name = "jib"
+            group.addChild(s.entity)
+            jib = s
+            for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: false)) } }
+            for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(in: group, at: v, kind: .leech, length: len * 1.3, main: false)) }
+        }
+        let canvas = SimpleMaterial(color: UIColor(red: 0.545, green: 0.565, blue: 0.584, alpha: 1), roughness: 0.9, isMetallic: false)
+        let st = ModelEntity(mesh: .generateBox(width: 2, height: 2, depth: 3, cornerRadius: 0.95), materials: [canvas])
+        st.name = "mainStack"
+        group.addChild(st)
+        stack = st
+    }
+
+    func update(_ s: SailState) {
+        let now = Date().timeIntervalSinceReferenceDate
+        let dt = Float(min(max(now - (last ?? now), 0), 0.1))
+        last = now
+        let up = s.hoisted, keep = s.keep, angle = Spars.boomAngle(s, sailing: true)
+        if let main {
+            main.entity.isEnabled = up > 0.04
+            if main.entity.isEnabled {
+                main.update(dt, angle: angle, side: s.mainSide, luff: Float(s.mainLuff), stall: Float(s.mainStall), draw: max(0.03, up * keep),
+                            flat: s.mainDepth, wind: s.mainWind, twist: s.mainTwist, aback: s.aback)
+            }
+        }
+        // the main gathered on the boom: more of it as it is reefed or lowered (sail/rig.js)
+        if let stack {
+            let stowed = up < 0.04 && abs(angle) < 0.5
+            stack.isEnabled = !stowed
+            let M = plan, E = M.neck.y - M.clew.y, a = angle * .pi / 180
+            let bulk = (M.mono ? 0.085 : 0.2) * (0.35 + 0.65 * sqrt(min(max(1 - up * keep, 0), 1)))
+            let d = E * 0.5, lift = (M.mono ? 0.06 : 0.13) + bulk * 0.75
+            stack.position = [sin(a) * d, M.neck.x + (M.clew.x - M.neck.x) * d / E + lift, -M.neck.y + cos(a) * d]
+            stack.orientation = simd_quatf(angle: a, axis: [0, 1, 0]) * simd_quatf(angle: -atan2(M.clew.x - M.neck.x, E), axis: [1, 0, 0])
+            stack.scale = [bulk, bulk * 1.15, E * 0.31]
+        }
+        if let jib {
+            jib.entity.isEnabled = s.unfurled > 0.03 && s.headsail >= 0
+            if jib.entity.isEnabled {
+                jib.update(dt, angle: s.jib, side: s.jibSide, luff: Float(s.jibLuff), stall: Float(s.jibStall), draw: s.unfurled,
+                           flat: s.jibDepth, wind: s.jibWind, twist: s.jibTwist, aback: 0)
+            }
+        }
+        // the telltales ride on the cloth; the main's only on what is set of it, and the headsail's only while it is mostly out
+        let t = Float(now.truncatingRemainder(dividingBy: 1000))
+        let set = max(0.05, up * keep)
+        for w in tales {
+            let sail = w.main ? main : jib
+            guard let sail, sail.entity.isEnabled, w.main ? up * keep > w.v + 0.05 : s.unfurled > 0.5 else { w.hide(); continue }
+            let v = w.main ? w.v / set : w.v
+            let side = w.main ? s.mainSide : s.jibSide, twist = w.main ? s.mainTwist : s.jibTwist
+            // a leech too closed (sheeted hard, too little twist) stalls the upper ribbons, as sail/rig.js has it
+            let closed = w.kind == .leech ? min(max((w.v - 0.35) * max(0, 5 - twist) / 6, 0), 0.8) : 0
+            w.place(on: sail, v: v, side: side)
+            w.blow(luff: Float(w.main ? s.mainLuff : s.jibLuff), stall: Float(w.main ? s.mainStall : s.jibStall) + closed / 2, at: t)
+        }
+    }
+}
+
+/// One sail as sail/rig.js's Sail draws it: a grid of points, rows from the foot to the head and columns from the luff to the leech,
+/// laid out again every frame. The leech's round (and a main's square top) are made to give the sail its specified area.
+@MainActor
+final class SailCloth {
+    static let camber: [String: Float] = ["storm": 0.08, "trysail": 0.09, "main": 0.1, "jib": 0.11, "genoa": 0.14, "code0": 0.15, "gennaker": 0.23, "spinnaker": 0.3, "symmetric": 0.24]
+    static let twistOf: [String: Float] = ["storm": 8, "trysail": 8, "main": 9, "jib": 10, "genoa": 12, "code0": 12, "gennaker": 14, "spinnaker": 10, "symmetric": 0]
+    static let short: Float = 0.32           // a batten that does not run right across reaches this share of the chord in from the leech
+
+    let entity: ModelEntity
+    let kind: String
+    let nu: Int, nv: Int
+    private let f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>     // [height, metres forward of the stern]
+    private let P: Float, foot: Float
+    private var top: Float = 0.02, round: Float = 0
+    private let battens: SailPlan.Battens
+    private let mesh: LowLevelMesh
+    private var points: [SIMD3<Float>]
+    private var normals: [SIMD3<Float>]
+    private var t = Float.random(in: 0...9)
+
+    init(kind: String, luff: (SIMD2<Float>, SIMD2<Float>), clew: SIMD2<Float>, area: Float, battens: SailPlan.Battens, nu: Int, nv: Int) {
+        self.kind = kind; self.nu = nu; self.nv = nv; self.battens = battens
+        f = luff.0; h = luff.1; self.clew = clew
+        P = h.x - f.x
+        foot = f.y - clew.y
+        points = Array(repeating: .zero, count: (nu + 1) * (nv + 1))
+        normals = points
+        var top: Float = 0.02, round: Float = 0
+        if kind == "main", P > 0, foot > 0 { top = min(max(2 * (area / (P * foot) - 0.075) - 1, 0.03), 0.45) }
+        let shape = (kind: kind, f: f, h: h, clew: clew, P: P, foot: foot, top: top)
+        let a0 = Self.base(shape, 0), a1 = Self.base(shape, 1)
+        if area > 0, abs(a1 - a0) > 1e-4 { round = min(max((area - a0) / (a1 - a0), -0.12), 0.9) }
+        self.top = top; self.round = round
+
+        var desc = LowLevelMesh.Descriptor()
+        desc.vertexCapacity = points.count
+        desc.indexCapacity = nu * nv * 6
+        desc.indexType = .uint32
+        desc.vertexAttributes = [
+            .init(semantic: .position, format: .float3, offset: 0),
+            .init(semantic: .normal, format: .float3, offset: 12),
+            .init(semantic: .uv0, format: .float2, offset: 24),
+        ]
+        desc.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 32)]
+        mesh = try! LowLevelMesh(descriptor: desc)
+        let w = UInt32(nu + 1)
+        mesh.withUnsafeMutableIndices { raw in
+            let out = raw.bindMemory(to: UInt32.self)
+            var k = 0
+            for r in 0..<UInt32(nv) {
+                for c in 0..<UInt32(nu) {
+                    let a = r * w + c
+                    for i in [a, a + w, a + 1, a + 1, a + w, a + w + 1] { out[k] = i; k += 1 }
+                }
+            }
+        }
+        // room for the sail swung right out either way, and its belly
+        let reach = max(abs(foot), P * 0.35) + 1.5, fwd = max(f.y, h.y, clew.y)
+        mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: nu * nv * 6, topology: .triangle,
+                                                 bounds: BoundingBox(min: [-reach, min(f.x, clew.x) - 1, -fwd - reach], max: [reach, h.x + 1, -min(f.y, h.y, clew.y) + reach]))])
+        entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(Cloth.image(battens: kind == "main" ? battens.n : 0))])
+    }
+
+    private typealias Shape = (kind: String, f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>, P: Float, foot: Float, top: Float)
+    private func chord(_ v: Float, _ b: Float) -> Float { Self.chord((kind, f, h, clew, P, foot, top), v, b) }
+    /// Width of the flat sail at fraction v of the way up, fore and aft, from the luff to the leech, with a leech round of b.
+    private static func chord(_ S: Shape, _ v: Float, _ b: Float) -> Float {
+        let mix = { (a: Float, b: Float, f: Float) in a + (b - a) * f }
+        let leech = S.kind == "main" ? mix(S.clew.y, S.h.y - S.top * S.foot, v) : mix(S.clew.y, S.h.y, v)
+        return max(0, mix(S.f.y, S.h.y, v) - leech + b * S.foot * sin(.pi * pow(v, 0.9)))
+    }
+    /// The flat area with a leech round of b.
+    private static func base(_ S: Shape, _ b: Float) -> Float {
+        let n = 60, (kind, f, h, clew, P, foot) = (S.kind, S.f, S.h, S.clew, S.P, S.foot)
+        if kind != "main" {
+            var A: Float = 0
+            for i in 0..<n { A += sin(.pi * pow((Float(i) + 0.5) / Float(n), 0.9)) / Float(n) }
+            return 0.5 * abs((h.x - f.x) * (clew.y - f.y) - (h.y - f.y) * (clew.x - f.x)) + b * foot * A * (h.x - clew.x)
+        }
+        var A: Float = 0
+        for i in 0..<n { A += chord(S, (Float(i) + 0.5) / Float(n), b) * (P / Float(n)) }
+        return A
+    }
+
+    /// Boat-space point of the grid, u along the chord and v up the sail, both 0..1.
+    func point(_ u: Float, _ v: Float) -> SIMD3<Float> { points[index(u, v)] }
+    func normal(_ u: Float, _ v: Float) -> SIMD3<Float> { normals[index(u, v)] }
+    func index(_ u: Float, _ v: Float) -> Int {
+        Int((min(max(v, 0), 1) * Float(nv)).rounded()) * (nu + 1) + Int((min(max(u, 0), 1) * Float(nu)).rounded())
+    }
+
+    /// As sail/rig.js's Sail.update. angle: degrees off the centreline, + to starboard; side: the leeward side; luff, stall: 0..1;
+    /// draw: what share of the sail is set (main: hoisted and reefed share of the luff; headsail: unfurled share of the area);
+    /// flat: the physics' depth; wind: apparent wind on it, m/s; twist: degrees more; aback: battens still curved the old way.
+    func update(_ dt: Float, angle: Float, side: Float, luff: Float, stall: Float, draw: Float, flat: Float, wind: Float, twist: Float, aback: Float) {
+        let main = kind == "main", whole = kind == "storm" || kind == "trysail", up = whole ? max(0.03, draw) : 1
+        let light = kind == "gennaker" || kind == "spinnaker" || kind == "symmetric"
+        t += dt * min(max(0.5 + wind * 0.22, 1), 5)
+        let roll = main || whole ? 0 : (1 - sqrt(min(max(draw, 0), 1))) * foot
+        let hold = battens.hold
+        let d = (Self.camber[kind] ?? 0.11) * (main || !light ? 0.45 + 0.55 * flat : 1) * (1 - 0.65 * luff * (1 - 0.6 * hold))
+        let tw = (Self.twistOf[kind] ?? 10) * (1 + abs(angle) / 60) + twist
+        let shake = (luff * 0.085 + 0.004 + stall * 0.006) * (1 - 0.5 * hold)
+        // battens: stiff along their length, so the cloth at each one keeps the sail's curve and does not shake. aback: how many at
+        // the top are still curved the old way, after a tack in light air; the cloth above them is cambered to windward
+        let nb = battens.n, full = battens.full, gap = 1 / (Float(nb) + 0.6)
+        let turn = aback > 0 ? (Float(nb) - aback + 0.5) / (Float(nb) + 0.6) : 2
+        let rise = clew.x - f.x
+        for j in 0...nv {
+            let q = Float(j) / Float(nv), v = main ? 1 - draw + draw * q : q
+            let yl = main ? f.x + P * draw * q : mix(f.x, h.x, v * up), sl = main ? mix(f.y, h.y, q * draw) : mix(f.y, h.y, v * up)
+            let ch = max(0.015, chord(v, round) - roll)
+            let a = (angle + side * tw * sin(v * .pi / 2)) * .pi / 180, ca = cos(a), sa = sin(a)
+            let sag = light ? side * 0.075 * P * sin(.pi * v) : main ? 0 : side * 0.008 * P * sin(.pi * v)
+            let deep = d * (light ? 0.5 + 0.5 * sin(.pi * min(1, v + 0.12)) : 1)
+            let k = nb > 0 ? min(max(Int((q / gap).rounded()), 1), nb) : 0
+            let near: Float = k > 0 ? exp(-pow((q - Float(k) / (Float(nb) + 0.6)) / (0.22 * gap), 2)) : 0
+            let across = k > nb - full
+            let way = 1 - 2 * smooth((q - turn) / (0.7 * gap) + 0.5)
+            for i in 0...nu {
+                let u = Float(i) / Float(nu)
+                let still = 1 - 0.92 * near * (across ? 1 : smooth((u - 1 + Self.short) / 0.08 + 1))
+                let wave = still * (shake * u * sin(t * 9 - u * 8 + v * 5) + shake * 0.5 * u * sin(t * 14.3 - u * 13 - v * 9))
+                let out = (side * way * deep * belly(u) + wave) * ch, back = u * ch
+                points[j * (nu + 1) + i] = [sag + sa * back + ca * out, yl + rise * u * (1 - v), -sl + ca * back - sa * out]
+            }
+        }
+        // normals across the grid, turned to the side the sail fills to
+        let w = nu + 1
+        for j in 0...nv {
+            let q = Float(j) / Float(nv), a = (angle + side * tw * sin((main ? 1 - draw + draw * q : q) * .pi / 2)) * .pi / 180
+            let lee = SIMD3<Float>(cos(a), 0, -sin(a)) * side
+            for i in 0...nu {
+                let du = points[j * w + min(i + 1, nu)] - points[j * w + max(i - 1, 0)]
+                let dv = points[min(j + 1, nv) * w + i] - points[max(j - 1, 0) * w + i]
+                var n = simd_cross(dv, du)
+                let l = simd_length(n)
+                n = l > 1e-9 ? n / l : lee
+                normals[j * w + i] = simd_dot(n, lee) < 0 ? -n : n
+            }
+        }
+        mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
+            let o = raw.bindMemory(to: Float.self)
+            for j in 0...nv {
+                for i in 0...nu {
+                    let k = j * w + i, p = points[k], n = normals[k], b = k * 8
+                    o[b] = p.x; o[b + 1] = p.y; o[b + 2] = p.z
+                    o[b + 3] = n.x; o[b + 4] = n.y; o[b + 5] = n.z
+                    o[b + 6] = Float(i) / Float(nu); o[b + 7] = Float(j) / Float(nv)
+                }
             }
         }
     }
 
-    func update(_ s: SailState) {
-        if let main {
-            main.isEnabled = s.hoisted > 0.05
-            main.orientation = simd_quatf(angle: Spars.boomAngle(s, sailing: true) * .pi / 180, axis: [0, 1, 0])
-            main.scale = [s.mainSide, 1, 1]
-        }
-        if let jib {
-            jib.isEnabled = s.unfurled > 0.05
-            jib.orientation = simd_quatf(angle: s.jib * .pi / 180, axis: jibAxis)
-            jib.scale = [s.jibSide, 1, 1]
-        }
-        let t = Float(Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
-        for w in tales { w.blow(luff: Float(w.main ? s.mainLuff : s.jibLuff), stall: Float(w.main ? s.mainStall : s.jibStall), at: t) }
-    }
+    private func mix(_ a: Float, _ b: Float, _ f: Float) -> Float { a + (b - a) * f }
+    private func smooth(_ x: Float) -> Float { let u = min(max(x, 0), 1); return u * u * (3 - 2 * u) }
+    private func belly(_ u: Float) -> Float { pow(u, 0.75) * pow(1 - u, 1.05) * 3.4 }      // fullest about 40% back from the luff
 
     private static func material(_ image: CGImage?) -> PhysicallyBasedMaterial {
         var cloth = PhysicallyBasedMaterial()
@@ -79,56 +264,6 @@ final class Sails {
         cloth.faceCulling = .none
         cloth.sheen = .init(tint: .init(white: 0.4, alpha: 1))
         return cloth
-    }
-}
-
-/// A sail between three corners lying in the centreline plane, its belly to starboard (+x), deepest 40% back from the luff.
-/// u runs along the chord from luff (0) to leech (1), v up from the foot (0) to the head (1).
-struct Surface {
-    let tack: SIMD3<Float>, head: SIMD3<Float>, clew: SIMD3<Float>, depth: Float
-
-    var luffLength: Float { simd_length(head - tack) }
-    func chord(_ v: Float) -> Float { simd_length((clew + (head - clew) * v) - (tack + (head - tack) * v)) }
-
-    func point(_ u: Float, _ v: Float) -> SIMD3<Float> {
-        let luff = tack + (head - tack) * v, leech = clew + (head - clew) * v
-        let belly = depth * simd_length(leech - luff) * sin(.pi * pow(min(max(u, 0), 1), 0.75))
-        return luff + (leech - luff) * u + [belly, 0, 0]
-    }
-    /// The way out of the sail on its belly's side (+x, to leeward).
-    func normal(_ u: Float, _ v: Float) -> SIMD3<Float> {
-        let e: Float = 0.01, du = point(u + e, v) - point(u - e, v), dv = point(u, v + e) - point(u, v - e)
-        var n = simd_normalize(simd_cross(dv, du))
-        if n.x < 0 { n = -n }
-        return n
-    }
-    /// Along the chord, towards the leech.
-    func aft(_ u: Float, _ v: Float) -> SIMD3<Float> { simd_normalize(point(min(u + 0.02, 1), v) - point(min(u + 0.02, 1) - 0.04, v)) }
-
-    func mesh(rows: Int = 28, cols: Int = 16) -> MeshResource? {
-        var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], uvs: [SIMD2<Float>] = [], indices: [UInt32] = []
-        for r in 0...rows {
-            let v = Float(r) / Float(rows)
-            for c in 0...cols {
-                let u = Float(c) / Float(cols)
-                positions.append(point(u, v))
-                normals.append(normal(u, min(max(v, 0.01), 0.99)))
-                uvs.append([u, v])
-            }
-        }
-        let w = UInt32(cols + 1)
-        for r in 0..<UInt32(rows) {
-            for c in 0..<UInt32(cols) {
-                let a = r * w + c, b = a + 1, d = a + w, e = d + 1
-                indices += [a, d, b, b, d, e]
-            }
-        }
-        var desc = MeshDescriptor(name: "sail")
-        desc.positions = MeshBuffers.Positions(positions)
-        desc.normals = MeshBuffers.Normals(normals)
-        desc.textureCoordinates = MeshBuffers.TextureCoordinates(uvs)
-        desc.primitives = .triangles(indices)
-        return try? MeshResource.generate(from: [desc])
     }
 }
 
@@ -180,29 +315,42 @@ enum Cloth {
 /// It streams aft while the air flows cleanly past it. The leeward wool lifts and wanders when the sail stalls
 /// (sheeted too hard, or steered too far off); the windward wool lifts and flaps when it luffs (too close, or eased too far);
 /// a leech ribbon curls round behind the sail when it stalls or the leech is closed, and flaps when it luffs (sail/rig.js).
+/// It rides on the cloth where sail/rig.js puts it: the wool two columns back from the luff, the ribbons on the leech.
 @MainActor
 final class Telltale {
     enum Kind { case wind, lee, leech }
     let main: Bool
-    private let kind: Kind
+    let kind: Kind
+    let v: Float
     private let pivot = Entity()
-    private let at: SIMD3<Float>, aft: SIMD3<Float>, out: SIMD3<Float>
+    private var aft: SIMD3<Float> = [0, 0, 1], out: SIMD3<Float> = [1, 0, 0]
     private let phase = Float.random(in: 0...9)
 
-    init(on sail: Entity, sail s: Surface, at v: Float, kind: Kind, length: Float, main: Bool) {
-        self.kind = kind; self.main = main
-        let u: Float = kind == .leech ? 1 : min(0.08, 0.35 / max(s.chord(v), 0.5))     // a hand's breadth back from the luff
-        let n = s.normal(u, v), side: Float = kind == .lee ? 1 : kind == .wind ? -1 : 0
-        at = s.point(u, v) + n * 0.015 * side
-        aft = s.aft(u, v)
-        out = kind == .wind ? -n : n
+    init(in group: Entity, at v: Float, kind: Kind, length: Float, main: Bool) {
+        self.kind = kind; self.main = main; self.v = v
         let colour: UIColor = kind == .wind ? UIColor(red: 0.85, green: 0.2, blue: 0.17, alpha: 1)
             : kind == .lee ? UIColor(red: 0.12, green: 0.62, blue: 0.33, alpha: 1) : UIColor(red: 0.94, green: 0.63, blue: 0.13, alpha: 1)
         let yarn = ModelEntity(mesh: .generateBox(size: [length, 0.012, kind == .leech ? 0.025 : 0.012]), materials: [UnlitMaterial(color: colour)])     // wool a little thicker than life, to read at a distance
         yarn.position = [length / 2, 0, 0]
         pivot.addChild(yarn)
-        pivot.position = at
-        sail.addChild(pivot)
+        pivot.isEnabled = false
+        group.addChild(pivot)
+    }
+
+    func hide() { pivot.isEnabled = false }
+
+    /// Put it on the sail at height v (0..1 of what is set): side, the side the sail fills to.
+    func place(on sail: SailCloth, v: Float, side: Float) {
+        pivot.isEnabled = true
+        let u = kind == .leech ? 1 : Float(2) / Float(sail.nu)
+        let p = sail.point(u, v), n = sail.normal(u, v)               // n: out of the sail on its leeward side
+        let behind = kind == .leech ? sail.point(Float(sail.nu - 2) / Float(sail.nu), v) : p
+        let ahead = kind == .leech ? p : sail.point(Float(6) / Float(sail.nu), v)
+        let dir = ahead - behind
+        aft = simd_length(dir) > 1e-5 ? simd_normalize(dir) : [0, 0, 1]
+        let s: Float = kind == .lee ? 1 : kind == .wind ? -1 : 0
+        pivot.position = p + n * 0.02 * s
+        out = kind == .wind ? -n : n
     }
 
     func blow(luff: Float, stall: Float, at t: Float) {
