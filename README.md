@@ -80,7 +80,8 @@ one is left out until you look from another angle. The *Model* view shows the
 chosen boat alone and out of the water: there is no sea, so on the desktop the view
 turns right under her to show the bottom, the keels and the rudders. A window at the top right shows her polar diagram and her figures
 (lengths, draft, displacement and what that counts, tanks, sail areas): what the
-simulator sails her on, with the keel and the load chosen under *Options*. The Quest browser draws only the boats on either side of the
+simulator sails her on, with the keel and the load chosen under *Options*. In a headset, where she is a
+model on a table, the two are on a board standing to the right of it. The Quest browser draws only the boats on either side of the
 chosen one, to keep the frame rate up.
 
 Each boat's notes say what is published,

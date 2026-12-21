@@ -15,7 +15,7 @@ import { boatOpened, countVR, mountVisits } from './visits.js';
 import { LAYOUTS } from './berths.js';
 import { applyOptions, optionButtons, optionNotes, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
-import { mountFigures } from './figures.js';
+import { mountFigures, figuresBoard } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,10 +51,11 @@ const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity, settin
 world.add(fleet.group);
 const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat, travel, board, places };
 window.app = app;
+const drawFigures = mountFigures($('cards'), BOATS);      // her polars and figures, in a window of the Model view
+const figBoard = figuresBoard(BOATS); scene.add(figBoard.group);      // and in a headset, which shows no page, on a board by the model's table
+const showFigures = () => { const mini = !!app.nav?.mini, vr = !!app.nav?.inXR; drawFigures(app.boat, mini && !vr); figBoard.draw(app.boat, mini && vr, rig.position, world.position.y); };
 
 // ------------------------------------------------------------------- boats
-const drawFigures = mountFigures($('cards'), BOATS);      // her polars and figures, in a window of the Model view
-const showFigures = () => drawFigures(app.boat, !!app.nav?.mini && !app.nav.inXR);
 
 /** Bring the selected boat f (0 to 1) of the way to the origin, and the sea and the shadows with her. */
 function travel(f) { fleet.travel(f); env.setFleet(fleet.corners(), fleet.group, f >= 1); }
@@ -266,9 +267,9 @@ function refresh() {
     : n.mode === 'orbit'
       ? 'Drag to orbit, scroll to zoom. Click a deck to stand on it, or another boat to switch to it.'
       : 'Drag to look · W A S D to walk · Q / E to turn · click a floor to jump there · look at a seat or berth and press X to sit, Z to lie down.';
+  showFigures();
   app.panel.redraw();
 }
-  showFigures();
 app.nav.onChange = refresh;
 refresh();
 if (photoNote) $('hint').textContent = photoNote;
