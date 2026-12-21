@@ -24,6 +24,9 @@ struct PanelView: View {
                             .buttonStyle(.bordered)     // in a Form row, buttons without a style share one tap
                     }
                 }
+                if model.aboard && model.canSail {
+                    sailSection
+                }
                 if let boat = model.boat, !boat.places.isEmpty {
                     Section {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
@@ -45,6 +48,56 @@ struct PanelView: View {
                 }
             }
             .navigationTitle("Boat Walk")
+        }
+    }
+
+    @ViewBuilder private var sailSection: some View {
+        @Bindable var model = model
+        Section {
+            HStack {
+                Button(model.sailing ? "Back to the mooring" : "Cast off and sail") {
+                    if model.sailing { model.stopSailing() } else { model.startSailing() }
+                }
+                .buttonStyle(.borderedProminent)
+                Spacer()
+                Picker("Wind", selection: Binding(get: { model.windKnots }, set: { model.setWind($0) })) {
+                    ForEach([6.0, 10, 14, 18, 24], id: \.self) { Text("\(Int($0)) kn").tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            if model.sailing {
+                let r = model.readout
+                Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn",
+                            r.bsp, abs(r.twa), r.twa < 0 ? "port" : "starboard", abs(r.heel), r.tws))
+                    .font(.callout.monospacedDigit())
+                Picker("Helm", selection: Binding(get: { model.handHelm }, set: { model.takeHelm($0) })) {
+                    Text("Pilot holds the wind").tag(false)
+                    Text("I steer").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if model.handHelm {
+                    HStack {
+                        Text("Port").font(.footnote)
+                        Slider(value: $model.wheel, in: -1...1)
+                        Text("Starboard").font(.footnote)
+                        Button("Centre") { model.wheel = 0 }.buttonStyle(.bordered)
+                    }
+                } else {
+                    HStack {
+                        Button("Come up 10°") { model.physics.nudge(-10) }.buttonStyle(.bordered)
+                        Button("Bear away 10°") { model.physics.nudge(10) }.buttonStyle(.bordered)
+                        Button("Tack or gybe") { model.physics.tack() }.buttonStyle(.bordered)
+                    }
+                }
+            }
+        } header: {
+            Text("Sail")
+        } footer: {
+            if model.sailing {
+                Text(String(format: "The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
+            } else {
+                Text("The boat, wind, crew and pilot are the web simulator's own, on flat water.")
+            }
         }
     }
 

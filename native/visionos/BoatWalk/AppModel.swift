@@ -42,6 +42,17 @@ final class AppModel {
     var aboard = false
     var status = ""
 
+    // Sailing: the web simulator's physics, run in JavaScriptCore.
+    let physics = Physics()
+    var sailing = false
+    var windKnots: Double = 14
+    var handHelm = false
+    var wheel: Double = 0
+    /// What the instruments show, refreshed a few times a second.
+    var readout = SailState()
+    /// Milliseconds the physics took for the last frame, averaged.
+    var physicsMs: Double = 0
+
     init() {
         let first = boats.first { $0.id == "cruisingcat51" } ?? boats.first
         boatID = first?.id ?? ""
@@ -50,11 +61,44 @@ final class AppModel {
 
     var boat: Boat? { boats.first { $0.id == boatID } }
     var place: Place? { boat?.places.first { $0.id == placeID } }
+    var canSail: Bool { physics.canSail(boatID) }
 
     func choose(boat id: String) {
+        let wasSailing = sailing
+        if sailing { stopSailing() }
         boatID = id
         placeID = boat?.places.first?.id
         standRequest += 1
+        if wasSailing { startSailing() }
+    }
+
+    func startSailing() {
+        guard physics.start(boatID, tws: windKnots, twa: 60) else {
+            status = physics.error ?? "The simulator has no physics for this boat."
+            return
+        }
+        handHelm = false
+        wheel = 0
+        sailing = true
+        // stand at the helm, if she has one, to sail her
+        if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
+    }
+
+    func stopSailing() {
+        physics.stop()
+        sailing = false
+        readout = SailState()
+        standRequest += 1
+    }
+
+    func takeHelm(_ byHand: Bool) {
+        handHelm = byHand
+        if byHand { wheel = readout.wheel; physics.steerByHand() } else { physics.holdWind() }
+    }
+
+    func setWind(_ knots: Double) {
+        windKnots = knots
+        if sailing { physics.wind(knots) }
     }
 
     func stand(at id: String) {

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Turn the web app's boat snapshots (models/<id>.glb) into what the visionOS app bundles.
 
+Then it runs bundle.py, which rolls the web simulator's physics into BoatWalk/Boats/physics.js.
+
 For each boat it writes BoatWalk/Boats/<id>.usdz (the model, textures packed in, checked for
 RealityKit) and BoatWalk/Boats/<id>.json (her name and the places to stand, read from the same
 PLACES list the web walkthrough uses). It uses only Apple's USD tools that ship with macOS:
@@ -80,6 +82,8 @@ def main():
     if not glbs: sys.exit(f'No models found in {MODELS}')
     titles = names()
     for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))
+    # and the sailing physics, from the web simulator's own modules
+    subprocess.run([sys.executable, '-I', str(HERE / 'bundle.py')], check=True)
 
 
 if __name__ == '__main__':

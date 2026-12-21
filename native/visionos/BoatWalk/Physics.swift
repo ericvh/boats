@@ -1,0 +1,84 @@
+import Foundation
+import JavaScriptCore
+import simd
+
+/// One step of the simulator, as sim/sim.js step() returns it.
+struct SailState {
+    var origin: SIMD3<Float> = .zero          // the model's origin in the world: stern, centreline, waterline
+    var rotation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    var boom: Float = 0, jib: Float = 0       // degrees off the centreline, + to starboard
+    var mainSide: Float = -1, jibSide: Float = -1
+    var bsp: Double = 0, heading: Double = 0, heel: Double = 0
+    var tws: Double = 0, twa: Double = 0, aws: Double = 0, awa: Double = 0
+    var wheel: Double = 0, hoisted: Float = 1, unfurled: Float = 1
+
+    init() {}
+    init?(_ v: [Double]) {
+        guard v.count >= 21 else { return nil }
+        let f = v.map { Float($0) }
+        origin = [f[0], f[1], f[2]]
+        rotation = simd_quatf(ix: f[3], iy: f[4], iz: f[5], r: f[6])
+        boom = f[7]; jib = f[8]; mainSide = f[9] < 0 ? -1 : 1; jibSide = f[10] < 0 ? -1 : 1
+        bsp = v[11]; heading = v[12]; heel = v[13]; tws = v[14]; twa = v[15]; aws = v[16]; awa = v[17]
+        wheel = v[18]; hoisted = f[19]; unfurled = f[20]
+    }
+}
+
+/// Where the sails' corners are: [height, metres forward of the stern], from the simulator's specs.
+struct SailPlan {
+    var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
+    var jib: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>)?
+}
+
+/// The web simulator's own physics (src/sail: Boat, Weather, Crew), run in JavaScriptCore.
+@MainActor
+final class Physics {
+    private let context = JSContext()!
+    private var sim: JSValue?
+    private(set) var error: String?
+    private(set) var ids: Set<String> = []
+
+    init() {
+        context.exceptionHandler = { [weak self] _, exception in
+            MainActor.assumeIsolated { self?.error = exception?.toString() }
+        }
+        guard let url = Bundle.main.url(forResource: "physics", withExtension: "js", subdirectory: "Boats"),
+              let source = try? String(contentsOf: url, encoding: .utf8) else {
+            error = "physics.js is missing: run tools/convert.py"
+            return
+        }
+        context.evaluateScript(source, withSourceURL: url)
+        sim = context.objectForKeyedSubscript("Sim")
+        ids = Set((sim?.invokeMethod("ids", withArguments: [])?.toArray() as? [String]) ?? [])
+    }
+
+    func canSail(_ id: String) -> Bool { ids.contains(id) }
+
+    func start(_ id: String, tws: Double, twa: Double) -> Bool {
+        sim?.invokeMethod("start", withArguments: [id, tws, twa])?.toBool() ?? false
+    }
+
+    func stop() { _ = sim?.invokeMethod("stop", withArguments: []) }
+
+    /// Move on by dt seconds; wheel -1...1 steers by hand, nil leaves it to the pilot.
+    func step(_ dt: Double, wheel: Double?) -> SailState? {
+        let arg: Any = wheel.map { $0 as Any } ?? NSNull()
+        guard let out = sim?.invokeMethod("step", withArguments: [dt, arg])?.toArray() as? [NSNumber] else { return nil }
+        return SailState(out.map(\.doubleValue))
+    }
+
+    func sailPlan() -> SailPlan? {
+        guard let r = sim?.invokeMethod("rig", withArguments: [])?.toDictionary(),
+              let main = r["main"] as? [String: [Double]] else { return nil }
+        let v = { (a: [Double]?) -> SIMD2<Float> in SIMD2(Float(a?[0] ?? 0), Float(a?[1] ?? 0)) }
+        var plan = SailPlan(neck: v(main["neck"]), head: v(main["head"]), clew: v(main["clew"]))
+        if let j = r["jib"] as? [String: [Double]] { plan.jib = (v(j["tack"]), v(j["head"]), v(j["clew"])) }
+        return plan
+    }
+
+    func steerByHand() { _ = sim?.invokeMethod("steerByHand", withArguments: []) }
+    func holdWind() { _ = sim?.invokeMethod("holdWind", withArguments: []) }
+    func nudge(_ degrees: Double) { _ = sim?.invokeMethod("nudge", withArguments: [degrees]) }
+    func tack() { _ = sim?.invokeMethod("tack", withArguments: []) }
+    func wind(_ knots: Double) { _ = sim?.invokeMethod("wind", withArguments: [knots]) }
+}

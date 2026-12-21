@@ -52,22 +52,61 @@ enum Scenery {
         sun.light.intensity = 4200
         sun.light.color = .init(red: 1, green: 0.96, blue: 0.9, alpha: 1)
         sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 30, depthBias: 1.5)
-        sun.look(at: .zero, from: [6, 9, 4], relativeTo: nil)     // high on the starboard quarter
+        sun.look(at: .zero, from: [6, 9, 4], relativeTo: world)     // high on the starboard quarter
         world.addChild(sun)
     }
 
-    /// The sea, flat for now, at the waterline (boat-space y = 0).
-    static func sea() -> ModelEntity {
+    /// Metres one tile of ripples covers. The sea is moved in whole tiles to keep up with the boat, so the ripples stay put.
+    static let rippleTile: Float = 12
+    static let seaSize: Float = 1100
+
+    /// The sea at the waterline (y = 0): flat, as the simulator's is here, with ripples to show her going through it.
+    static func sea() async -> ModelEntity {
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .init(red: 0.03, green: 0.13, blue: 0.19, alpha: 1))
         mat.roughness = 0.12
         mat.metallic = 0.0
         mat.clearcoat = .init(floatLiteral: 1)
         mat.clearcoatRoughness = .init(floatLiteral: 0.05)
-        let sea = ModelEntity(mesh: .generatePlane(width: 1100, depth: 1100), materials: [mat])
+        if let image = rippleImage(), let tex = try? await TextureResource(image: image, options: .init(semantic: .normal)) {
+            mat.normal = .init(texture: .init(tex))
+            let repeats = seaSize / rippleTile
+            mat.textureCoordinateTransform = .init(offset: .zero, scale: [repeats, repeats], rotation: 0)
+        }
+        let sea = ModelEntity(mesh: .generatePlane(width: seaSize, depth: seaSize), materials: [mat])
         sea.name = "sea"
         sea.position.y = -0.01
         return sea
+    }
+
+    /// A tileable normal map of small crossing waves: whole numbers of waves across the tile, so its edges meet.
+    static func rippleImage(size: Int = 256) -> CGImage? {
+        let waves: [(kx: Float, ky: Float, a: Float, phase: Float)] = [
+            (3, 1, 1.0, 0.3), (-2, 4, 0.8, 1.7), (5, -3, 0.5, 2.9), (1, 6, 0.45, 0.8), (-7, 2, 0.3, 4.1),
+            (9, 5, 0.22, 5.3), (-4, -9, 0.2, 2.2), (12, -2, 0.14, 0.5), (3, 13, 0.12, 3.6), (-14, 7, 0.1, 1.1),
+        ]
+        var px = [UInt8](repeating: 255, count: size * size * 4)
+        let n = Float(size), strength: Float = 0.06
+        for y in 0..<size {
+            for x in 0..<size {
+                var dx: Float = 0, dy: Float = 0
+                for w in waves {
+                    let k = 2 * Float.pi / n, arg = k * (w.kx * Float(x) + w.ky * Float(y)) + w.phase
+                    let slope = w.a * cos(arg) * k * n * strength / Float(waves.count)
+                    dx += slope * w.kx / 4; dy += slope * w.ky / 4
+                }
+                let nrm = simd_normalize(SIMD3<Float>(-dx, -dy, 1))
+                let i = (y * size + x) * 4
+                px[i] = UInt8(max(0, min(255, (nrm.x * 0.5 + 0.5) * 255)))
+                px[i + 1] = UInt8(max(0, min(255, (nrm.y * 0.5 + 0.5) * 255)))
+                px[i + 2] = UInt8(max(0, min(255, (nrm.z * 0.5 + 0.5) * 255)))
+            }
+        }
+        let space = CGColorSpaceCreateDeviceRGB()
+        return px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        }
     }
 
     /// Light every model under `entity` with the sky.

@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Roll sim/sim.js and the src/sail modules it imports into one plain script for JavaScriptCore.
+
+JavaScriptCore's public API runs scripts, not ES modules, so each module goes inside a function of its
+own and its imports come from the modules before it. It handles only the forms these modules use:
+`import { a, b as c } from './x.js'` and `export const|let|function|class name`. Anything else stops it,
+so it never ships a half-translated module.
+
+    python3 -I native/visionos/tools/bundle.py        # writes BoatWalk/Boats/physics.js
+"""
+import json, re, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NATIVE = HERE.parent
+REPO = NATIVE.parents[1]
+ENTRY = NATIVE / 'sim' / 'sim.js'
+OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
+
+IMPORT = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?[ \t]*$", re.M)
+EXPORT = re.compile(r'^export\s+(?:async\s+)?(const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)', re.M)
+
+
+def more_names(src, i):
+    """The names after the first in `const a = 1, b = 2;`: walk to the statement's end, taking each name after a comma at depth 0."""
+    depth, names, quote = 0, [], None
+    while i < len(src):
+        ch = src[i]
+        if quote:
+            if ch == '\\': i += 1
+            elif ch == quote: quote = None
+        elif ch in '\'"`': quote = ch
+        elif src.startswith('//', i): i = src.find('\n', i) - 1
+        elif src.startswith('/*', i): i = src.find('*/', i) + 1
+        elif ch in '([{': depth += 1
+        elif ch in ')]}': depth -= 1
+        elif depth == 0 and ch == ';': break
+        elif depth == 0 and ch == '\n' and re.match(r'\s*(export|import|const|let|var|function|class|if|for|while|return)\b', src[i + 1:]): break   # no semicolon
+        elif depth == 0 and ch == ',':
+            m = re.match(r'\s*([A-Za-z_$][\w$]*)\s*=(?!=)', src[i + 1:])
+            if m: names.append(m.group(1))
+        i += 1
+    return names
+
+
+def read(path):
+    src = path.read_text()
+    imports = []
+    for m in IMPORT.finditer(src):
+        names = []
+        for part in m.group(1).split(','):
+            part = part.strip()
+            if not part: continue
+            a = re.fullmatch(r'([\w$]+)(?:\s+as\s+([\w$]+))?', part)
+            if not a: sys.exit(f'{path}: cannot read import "{part}"')
+            names.append((a.group(1), a.group(2) or a.group(1)))
+        imports.append(((path.parent / m.group(2)).resolve(), names))
+    body = IMPORT.sub('', src)
+    exports = []
+    for m in EXPORT.finditer(body):
+        exports.append(m.group(2))
+        if m.group(1) in ('const', 'let'): exports += more_names(body, m.end())
+    body = EXPORT.sub(lambda m: m.group(0)[len('export '):].lstrip(), body)
+    left = re.search(r'^\s*(import|export)\b.*', body, re.M)
+    if left: sys.exit(f'{path}: cannot translate "{left.group(0).strip()}"')
+    return {'path': path, 'imports': imports, 'exports': exports, 'body': body}
+
+
+def main():
+    mods, order = {}, []
+
+    def visit(path, trail=()):
+        if path in trail: sys.exit('import cycle: ' + ' -> '.join(p.name for p in (*trail, path)))
+        if path in mods: return
+        mods[path] = read(path)
+        for dep, _ in mods[path]['imports']: visit(dep, (*trail, path))
+        order.append(path)
+
+    visit(ENTRY.resolve())
+    for m in mods.values():
+        for dep, names in m['imports']:
+            missing = [n for n, _ in names if n not in mods[dep]['exports']]
+            if missing: sys.exit(f'{m["path"].name} imports {missing} from {dep.name}, which does not export them')
+
+    key = lambda p: str(p.relative_to(REPO))
+    out = ['// Made by native/visionos/tools/bundle.py from ' + ', '.join(key(p) for p in order) + '. Do not edit.',
+           "'use strict';", 'const __m = {};']
+    for p in order:
+        m = mods[p]
+        head = [f'const {{ {", ".join(n if n == a else f"{n}: {a}" for n, a in names)} }} = __m[{json.dumps(key(dep))}];'
+                for dep, names in m['imports']]
+        out.append(f'__m[{json.dumps(key(p))}] = (() => {{')
+        out += head
+        out.append(m['body'].rstrip())
+        out.append(f'return {{ {", ".join(m["exports"])} }};')
+        out.append('})();')
+    out.append(f'globalThis.Sim = __m[{json.dumps(key(ENTRY.resolve()))}];')
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text('\n'.join(out) + '\n')
+    print(f'physics.js: {len(order)} modules, {OUT.stat().st_size / 1e3:.0f} kB')
+
+
+if __name__ == '__main__':
+    main()
