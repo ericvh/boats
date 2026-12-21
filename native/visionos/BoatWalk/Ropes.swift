@@ -20,6 +20,12 @@ final class Ropes {
     private let neck: SIMD2<Float>, clew: SIMD2<Float>
     private let jibLead: Float, jibSelf: (s: Float, half: Float, bow: Float)?
     private let track: Float, carMax: Float
+    // a symmetric spinnaker's rigging, as sail/rig.js draws it (blue): a monohull's pole, its guy, lift and downhaul;
+    // a catamaran's two tack lines to her bows
+    private var pole: ModelEntity?
+    private var guy: [ModelEntity] = [], lift: [ModelEntity] = [], down: [ModelEntity] = [], tackLines: [[ModelEntity]] = []
+    private var poleFoot: SIMD3<Float> = .zero, liftAt: SIMD3<Float> = .zero, downAt: SIMD3<Float> = .zero
+    private var rails: [SIMD3<Float>] = [], bows: [SIMD3<Float>] = []
 
     /// deck: where a line dropped down from a point (boat space) meets her deck, for a lead the sheeting doesn't give.
     init(_ sheeting: Sheeting, plan: SailPlan, parts: [String: PartInfo]?, deck: (SIMD3<Float>, Float) -> Float?) {
@@ -48,9 +54,62 @@ final class Ropes {
         fittings = (0..<6).map { _ in let e = ModelEntity(mesh: .generateSphere(radius: size * 0.45), materials: [black]); e.isEnabled = false; return e }
         ownCar = jibSelf != nil ? parts?["car_self"] != nil : sheeting.jib?.fitted == true
         for e in mainParts.flatMap({ $0 }) + jibParts + fittings + [car] { group.addChild(e) }
+
+        if plan.jibPole, let k = plan.kite, let j = plan.jib {
+            let blue = SimpleMaterial(color: UIColor(red: 0.184, green: 0.373, blue: 0.659, alpha: 1), roughness: 0.9, isMetallic: false)
+            func at(_ t: Float, _ s: Float, _ from: Float, _ low: Float) -> SIMD3<Float> {
+                [t, deck([t, from, -s], from + 1).map { max($0, low) } ?? low, -s]
+            }
+            if k.beam > 0 {
+                bows = [-1, 1].map { at($0 * k.beam, j.tack.y - 0.45, j.tack.x + 0.5, k.deck - 0.4) }
+                tackLines = (0..<2).map { _ in [length(blue)] }
+            } else {
+                let metal = SimpleMaterial(color: UIColor(red: 0.79, green: 0.8, blue: 0.82, alpha: 1), roughness: 0.35, isMetallic: true)
+                let p = ModelEntity(mesh: .generateCylinder(height: 1, radius: min(max(k.len * 0.009, 0.028), 0.055)), materials: [metal])
+                p.isEnabled = false
+                pole = p
+                poleFoot = [0, j.tack.x, -k.s]
+                liftAt = [0, j.tack.x + (j.head.x - j.tack.x) * 0.4, -k.s - 0.3]
+                downAt = at(0, k.s + k.len * 0.55, j.tack.x - 0.2, k.deck - 0.2)
+                if let r = k.rail { rails = [-1, 1].map { at($0 * r.x, r.y, k.deck + 1.2, k.deck - 0.1) + [0, 0.12, 0] } }
+                guy = (0..<8).map { _ in length(blue) }
+                lift = [length(blue)]; down = [length(blue)]
+            }
+            for e in guy + lift + down + tackLines.flatMap({ $0 }) + (pole.map { [$0] } ?? []) { group.addChild(e) }
+        }
+    }
+
+    /// The spinnaker's pole and lines, from where the physics holds its tack (sail/rig.js _pole).
+    private func kite(_ s: SailState) {
+        let all = guy + lift + down + tackLines.flatMap { $0 }
+        guard s.headsail >= 0, s.unfurled > 0.03, simd_length(s.hold) > 0.01 else {
+            all.forEach { $0.isEnabled = false }; pole?.isEnabled = false
+            return
+        }
+        let T = s.hold, win = s.jibSide > 0 ? 0 : 1                                // win: the windward side, 0 port
+        if !bows.isEmpty {
+            for (i, l) in tackLines.enumerated() { Self.lay(l, along: [T, bows[i]], r: sheeting.r) }
+            return
+        }
+        if let pole {
+            let d = T - poleFoot, L = simd_length(d)
+            pole.isEnabled = L > 0.1
+            if L > 0.1 {
+                pole.position = (poleFoot + T) / 2
+                pole.scale = [1, L, 1]
+                pole.orientation = simd_quatf(from: [0, 1, 0], to: d / L)
+            }
+        }
+        // the guy: held only once the pole is across; let go while it is gybed
+        if abs(s.poleSide) > 0.9, rails.count == 2, leads.count == 2, let j = sheeting.jib {
+            Self.lay(guy, along: [T, rails[win], leads[win]] + j.sides[win].tails, r: sheeting.r)
+        } else { guy.forEach { $0.isEnabled = false } }
+        Self.lay(lift, along: [T, liftAt], r: sheeting.r)
+        Self.lay(down, along: [T, downAt], r: sheeting.r)
     }
 
     func update(_ s: SailState, clew jibClew: SIMD3<Float>?) {
+        if pole != nil || !bows.isEmpty { kite(s) }
         let angle = Spars.boomAngle(s, sailing: true)
         // ---- the mainsheet, from its block under the boom down to its ends, which slide with the traveller
         if let m = sheeting.main, !m.ends.isEmpty, s.hoisted > 0.04 || abs(angle) >= 0.5 {

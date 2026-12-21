@@ -109,6 +109,11 @@ struct PanelView: View {
                         Button("Tack or gybe") { model.physics.tack() }.buttonStyle(.bordered)
                     }
                 }
+                Picker("Headsail", selection: Binding(get: { model.sailChoice }, set: { model.setSail($0) })) {
+                    Text("Crew picks").tag(-2)
+                    Text("None").tag(-1)
+                    ForEach(Array(model.headsails.enumerated()), id: \.offset) { i, name in Text(name).tag(i) }
+                }
                 Picker("Trim", selection: Binding(get: { model.crewTrims }, set: { model.trimByCrew($0) })) {
                     Text("Crew trims").tag(true)
                     Text("I trim").tag(false)

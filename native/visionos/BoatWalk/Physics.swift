@@ -24,6 +24,9 @@ struct SailState {
     var jibDepth: Float = 1, jibTwist: Float = 0
     var mainWind: Float = 5, jibWind: Float = 5        // the apparent wind on each sail, m/s
     var aback: Float = 0                      // the main's battens still curved the old way after a tack in light air
+    // a symmetric spinnaker: the corner its pole (or tack line) holds to windward, boat space, and the pole's side (-1 port .. 1 starboard)
+    var hold: SIMD3<Float> = .zero
+    var poleSide: Float = 0
 
     init() {}
     init?(_ v: [Double]) {
@@ -44,6 +47,7 @@ struct SailState {
             keep = f[32]; mainDepth = f[33]; mainTwist = f[34]; jibDepth = f[35]; jibTwist = f[36]
             mainWind = f[37]; jibWind = f[38]; aback = f[39]
         }
+        if v.count >= 44 { hold = [f[40], f[41], -f[42]]; poleSide = f[43] }
     }
 }
 
@@ -84,6 +88,15 @@ struct SailPlan {
     var mainArea: Float = 0, jibArea: Float = 0          // flat areas, m2: the leech's round is made to give them
     var jibKind = "jib"                        // jib, genoa, code0, gennaker... as specs.js has them
     var jibPole = false                        // a spinnaker set from a pole
+    var kite: Kite?                            // and how it is rigged
+    /// A symmetric spinnaker's rigging, from specs.js: a monohull's pole, or a catamaran's tack lines to her bows.
+    struct Kite {
+        var foot: Float = 5
+        var beam: Float = 0                    // a catamaran: each bow off the centreline (no pole)
+        var len: Float = 0, s: Float = 0       // a monohull's pole: its length, and the mast's front, metres forward of the stern
+        var deck: Float = 1                    // her deck's height
+        var rail: SIMD2<Float>?                // where the guy is hauled down to the rail: [half beam, metres forward of the stern]
+    }
     var battens = Battens()
     var mono = true
     var shroud: SIMD3<Float> = [1, 2.3, -4]  // the starboard shroud at about eye height, boat space (wool on it, and the port one)
@@ -166,6 +179,11 @@ final class Physics {
             plan.jibKind = j["kind"] as? String ?? "jib"
             plan.jibArea = Float(j["area"] as? Double ?? 0)
             plan.jibPole = j["pole"] as? Bool ?? false
+            if let k = j["kite"] as? [String: Any] {
+                let n = { (key: String) in Float(k[key] as? Double ?? 0) }
+                plan.kite = .init(foot: n("foot"), beam: n("beam"), len: n("len"), s: n("s"), deck: n("deck"),
+                                  rail: (k["rail"] as? [Double]).flatMap { $0.count == 2 ? SIMD2(Float($0[0]), Float($0[1])) : nil })
+            }
             plan.jibLead = Float(j["lead"] as? Double ?? 0)
             if let t = j["self"] as? [String: Any] {
                 plan.jibSelf = (Float(t["s"] as? Double ?? 0), Float(t["half"] as? Double ?? 0), Float(t["bow"] as? Double ?? 0))
@@ -226,5 +244,13 @@ final class Physics {
         }
         return out
     }
+    /// Her headsails by name and area; the one the crew wants set (-1: none); whether the crew picks.
+    func headsails() -> (names: [String], want: Int, auto: Bool)? {
+        guard let r = sim?.invokeMethod("headsails", withArguments: [])?.toDictionary(), let list = r["list"] as? [[String: Any]] else { return nil }
+        let names = list.map { h in "\(h["name"] as? String ?? "Headsail") \(Int(((h["area"] as? Double) ?? 0).rounded())) m²" }
+        return (names, (r["want"] as? NSNumber)?.intValue ?? -1, r["auto"] as? Bool ?? true)
+    }
+    /// Set headsail i (-1: none), as the web page's Sails page does; nil leaves it to the crew.
+    func setSail(_ i: Int?) { _ = sim?.invokeMethod("setSail", withArguments: [i.map { $0 as Any } ?? NSNull()]) }
     func sea(_ kind: String) { _ = sim?.invokeMethod("sea", withArguments: [kind]) }
 }

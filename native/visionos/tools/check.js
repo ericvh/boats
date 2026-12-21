@@ -3,6 +3,7 @@
 // Any failure throws, so the bundler, and the Xcode build that runs it, stops.
 const fail = (id, what) => { throw new Error(`${id}: ${what}`); };
 const ids = Sim.ids();
+let kites = 0;
 if (ids.length === 0) fail('Sim', 'no boats');
 for (const id of ids) {
   if (!Sim.start(id, 14, 60, 'bay')) fail(id, 'start() refused her');
@@ -16,6 +17,16 @@ for (const id of ids) {
   if (!r || !r.main) fail(id, 'rig() has no main');
   if (!Sim.winches()) fail(id, 'winches() gave nothing');
   if (!k) fail(id, 'sheets() gave nothing');
+  // and her spinnaker, if she carries one on a pole: set it on a run, and it must be set, held out to windward, and still sailing
+  const H = Sim.headsails(), K = H.list.findIndex((h) => h.kind === 'symmetric');
+  if (K >= 0) {
+    Sim.start(id, 12, 150, 'bay'); Sim.setSail(K);
+    for (let i = 0; i < 60 * 40; i++) v = Sim.step(1 / 60);
+    const j = Sim.rig().jib;
+    if (v.length < 44 || v[29] !== K || !j || !j.kite) fail(id, `the spinnaker isn't set: headsail ${v[29]}, kite ${j && j.kite}`);
+    if (!Array.from(v).every(Number.isFinite) || !(Math.abs(v[40]) > 0.3) || !(v[11] > 1)) fail(id, `the spinnaker: held at ${v[40]}, ${v[11]} kn`);
+    kites++;
+  }
   Sim.stop();
 }
-print(`physics.js checked: ${ids.length} boats sail`);
+print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers`);

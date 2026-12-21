@@ -78,6 +78,9 @@ final class AppModel {
     var wheel: Double = 0
     /// Who trims the sails: the crew, or you (at the winches, or on the panel).
     var crewTrims = true
+    /// Her headsails by name and area, and which one you've chosen (-2: the crew picks, as on the web page; -1: none).
+    var headsails: [String] = []
+    var sailChoice = -2
     /// The traveller's reach, degrees of boom angle (0: she has none, or it is made fast).
     var carMax: Double = 0
     /// What the crew would say about how she's going, refreshed with the readout.
@@ -114,6 +117,8 @@ final class AppModel {
         handHelm = false
         wheel = 0
         crewTrims = true
+        headsails = physics.headsails()?.names ?? []
+        sailChoice = -2
         sailing = true
         // stand at the helm, if she has one, to sail her
         if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
@@ -164,6 +169,12 @@ final class AppModel {
     func traveller(by degrees: Double) {
         physics.traveller(by: degrees)
         crewTrims = false
+    }
+
+    /// Set a headsail (-1: none, -2: leave it to the crew). The crew furls or drops the one set, then sets it.
+    func setSail(_ i: Int) {
+        sailChoice = i
+        physics.setSail(i < -1 ? nil : i)
     }
 
     func setSea(_ kind: String) {

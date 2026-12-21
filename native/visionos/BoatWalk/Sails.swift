@@ -37,12 +37,13 @@ final class Sails {
         let nb = max(plan.battens.n, 3)
         for k in 1...nb { tales.append(Telltale(in: group, at: Float(k) / (Float(nb) + 0.6), kind: .leech, length: len * 1.3, main: true)) }
         if let j = plan.jib {
-            let s = SailCloth(kind: plan.jibKind, luff: (j.tack, j.head), clew: j.clew, area: plan.jibArea, battens: .init(), nu: 14, nv: 24)
+            let kite = plan.jibPole ? plan.kite?.foot ?? 0 : 0
+            let s = SailCloth(kind: plan.jibKind, luff: (j.tack, j.head), clew: j.clew, area: plan.jibArea, battens: .init(), nu: kite > 0 ? 18 : 14, nv: 24, kite: kite)
             s.entity.name = "jib"
             group.addChild(s.entity)
             jib = s
-            for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: false)) } }
-            for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(in: group, at: v, kind: .leech, length: len * 1.3, main: false)) }
+            if kite == 0 { for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: false)) } }
+            for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(in: group, at: v, kind: .leech, length: len * 1.3, main: false)) } }
         }
         // the masthead arrow, as sail/rig.js makes it: a shaft, a head forward and a fin aft, in orange
         let k: Float = plan.mono ? 0.45 : 1.1, orange = UnlitMaterial(color: UIColor(red: 1, green: 0.353, blue: 0.212, alpha: 1))
@@ -99,7 +100,9 @@ final class Sails {
         }
         if let jib {
             jib.entity.isEnabled = s.unfurled > 0.03 && s.headsail >= 0
-            if jib.entity.isEnabled {
+            if jib.entity.isEnabled, plan.jibPole {
+                jib.fly(dt, angle: s.jib, side: s.jibSide, luff: Float(s.jibLuff), stall: Float(s.jibStall), draw: s.unfurled, wind: s.jibWind, hold: s.hold)
+            } else if jib.entity.isEnabled {
                 jib.update(dt, angle: s.jib, side: s.jibSide, luff: Float(s.jibLuff), stall: Float(s.jibStall), draw: s.unfurled,
                            flat: s.jibDepth, wind: s.jibWind, twist: s.jibTwist, aback: 0)
             }
@@ -147,9 +150,11 @@ final class SailCloth {
     private var points: [SIMD3<Float>]
     private var normals: [SIMD3<Float>]
     private var t = Float.random(in: 0...9)
+    private let kiteFoot: Float                  // a symmetric spinnaker's foot (0: any other sail)
+    private var ends: (SIMD3<Float>, SIMD3<Float>)?       // its two lower corners, port and starboard, easing across in a gybe
 
-    init(kind: String, luff: (SIMD2<Float>, SIMD2<Float>), clew: SIMD2<Float>, area: Float, battens: SailPlan.Battens, nu: Int, nv: Int) {
-        self.kind = kind; self.nu = nu; self.nv = nv; self.battens = battens
+    init(kind: String, luff: (SIMD2<Float>, SIMD2<Float>), clew: SIMD2<Float>, area: Float, battens: SailPlan.Battens, nu: Int, nv: Int, kite: Float = 0) {
+        self.kind = kind; self.nu = nu; self.nv = nv; self.battens = battens; kiteFoot = kite
         f = luff.0; h = luff.1; self.clew = clew
         P = h.x - f.x
         foot = f.y - clew.y
@@ -185,7 +190,7 @@ final class SailCloth {
             }
         }
         // room for the sail swung right out either way, and its belly
-        let reach = max(abs(foot), P * 0.35) + 1.5, fwd = max(f.y, h.y, clew.y)
+        let reach = max(abs(foot), P * 0.35, kite * 1.6) + 1.5, fwd = max(f.y, h.y, clew.y) + kite
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: nu * nv * 6, topology: .triangle,
                                                  bounds: BoundingBox(min: [-reach, min(f.x, clew.x) - 1, -fwd - reach], max: [reach, h.x + 1, -min(f.y, h.y, clew.y) + reach]))])
         entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(Cloth.image(battens: kind == "main" ? battens.n : 0))])
@@ -255,11 +260,48 @@ final class SailCloth {
                 points[j * (nu + 1) + i] = [sag + sa * back + ca * out, yl + rise * u * (1 - v), -sl + ca * back - sa * out]
             }
         }
-        // normals across the grid, turned to the side the sail fills to
+        finish { j in
+            let q = Float(j) / Float(nv), a = (angle + side * tw * sin((main ? 1 - draw + draw * q : q) * .pi / 2)) * .pi / 180
+            return SIMD3<Float>(cos(a), 0, -sin(a)) * side
+        }
+    }
+
+    /// As sail/rig.js's Kite.update: a symmetric spinnaker, its tack held out at the end of the pole (or a catamaran's tack line),
+    /// its clew out along the sail's angle, the two corners easing across when she gybes; the head at the masthead, the foot
+    /// lifting as it fills, the windward edge curling first as it luffs. hold: the held corner, boat space.
+    func fly(_ dt: Float, angle: Float, side: Float, luff: Float, stall: Float, draw: Float, wind: Float, hold: SIMD3<Float>) {
+        t += dt * min(max(0.5 + wind * 0.22, 1), 5)
+        let a = angle * .pi / 180, k: Float = dt > 0 && ends != nil ? 1 - exp(-dt * 1.6) : 1
+        let T = hold, C = SIMD3<Float>(hold.x + sin(a) * kiteFoot, clew.x - luff * 0.1 * kiteFoot, hold.z + cos(a) * kiteFoot)
+        let (port, stbd) = side > 0 ? (T, C) : (C, T)
+        if let e = ends { ends = (e.0 + (port - e.0) * k, e.1 + (stbd - e.1) * k) } else { ends = (port, stbd) }
+        let (A, B) = side > 0 ? ends! : (ends!.1, ends!.0)
+        let H = SIMD3<Float>(0, h.x, -h.y)
+        var chord = B - A; chord.y = 0
+        let W = simd_length(chord); chord = W > 1e-4 ? chord / W : [0, 0, 1]
+        let n = SIMD3<Float>(side * chord.z, 0, -side * chord.x), rise = h.x - f.x, set = 0.12 + 0.88 * min(max(draw, 0), 1)
+        let full = Self.camber["symmetric"]! * (1 - 0.45 * luff), shake = luff * 0.06 + 0.004 + stall * 0.006
+        for j in 0...nv {
+            let v = Float(j) / Float(nv), w = pow(max(0, 1 - pow(v, 1.8)), 0.8) * set
+            let fly = 0.15 * rise * sin(.pi * pow(v, 0.85)) * set * (1 - 0.4 * luff)
+            for i in 0...nu {
+                let u = Float(i) / Float(nu), g = 0.5 + (u - 0.5) * w
+                let curl = luff * 0.16 * max(0, 1 - u / 0.35) * sin(.pi * min(1, v + 0.15))       // the windward edge falls in first
+                let out = (full * 4 * u * (1 - u) * (w / set) - curl + shake * sin(t * 9 - u * 8 + v * 5) * sin(.pi * u)) * W * set + fly
+                let x = mix(A.x + (B.x - A.x) * g, H.x, v) + n.x * out
+                let y = mix(A.y + (B.y - A.y) * g, H.y, v) + 0.1 * W * 4 * u * (1 - u) * pow(1 - v, 3)
+                let z = mix(A.z + (B.z - A.z) * g, H.z, v) + n.z * out
+                points[j * (nu + 1) + i] = [x, y, z]
+            }
+        }
+        finish { _ in n }
+    }
+
+    /// Normals across the grid, turned to the side the sail fills to (lee: that side, for each row), and the mesh's vertices.
+    private func finish(lee: (Int) -> SIMD3<Float>) {
         let w = nu + 1
         for j in 0...nv {
-            let q = Float(j) / Float(nv), a = (angle + side * tw * sin((main ? 1 - draw + draw * q : q) * .pi / 2)) * .pi / 180
-            let lee = SIMD3<Float>(cos(a), 0, -sin(a)) * side
+            let lee = lee(j)
             for i in 0...nu {
                 let du = points[j * w + min(i + 1, nu)] - points[j * w + max(i - 1, 0)]
                 let dv = points[min(j + 1, nv) * w + i] - points[max(j - 1, 0) * w + i]

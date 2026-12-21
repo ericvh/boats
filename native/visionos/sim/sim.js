@@ -7,6 +7,14 @@ import { Boat } from '../../../src/sail/boat.js';
 import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
+import { isLight } from '../../../src/sail/aero.js';
+
+/** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
+function sheeting(B) {
+  const S = B.spec, W = sheetingOf(B.id, S, LIKE);
+  const lead = S.headsails.filter((h) => !h.pole && (isLight(h.kind) || h.kind === 'code0')).map((h) => W[h.id]).filter(Boolean).at(-1);
+  return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
+}
 
 let boat = null, wx = null, crew = null;
 const STEP = 1 / 60;
@@ -38,7 +46,7 @@ export function rig() {
   if (!boat) return null;
   const S = boat.spec, J = S.headsails?.[boat.c.headsail];                     // the one set now: the crew changes them with the wind
   // the traveller as sail/rig.js has it: half its track (m), and the most it lets the boom off with the sheet hard in (degrees)
-  const W = sheetingOf(boat.id, S, LIKE), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
+  const W = sheeting(boat), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
   // the headsail cars as sail/rig.js moves them: on a track each side, the leeward one forward or aft by lead (metres for lead = 1);
   // or a self-tacker's car on its track across the boat, at s + bow * t * t, out to half either side
   const T = J && W[J.id]?.track, lead = S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45;
@@ -47,8 +55,20 @@ export function rig() {
   const H = S.hull || {}, rows = (S.mono ? H.deckHalf : H.wl) || H.wl || H.deckHalf || [[S.lwl / 2, 1]], wide = rows.reduce((a, b) => (b[1] > a[1] ? b : a));
   // a shroud at about eye height, where sail/rig.js ties a strand of wool each side, [t, y, s]
   const F = S.fit || {}, shroud = F.shroud || (S.mono ? [0.93, 2.3, 4.4] : [S.hull.c * 1.12, S.hull.deck + 2.1, S.main.neck[1] - 1.7]);
+  // a symmetric spinnaker's fittings, as sail/rig.js rigs them: a catamaran's tack lines go to her bows (beam: each bow off the
+  // centreline); a monohull's pole stands on the mast's front at s, its downhaul to the deck, its lift up the mast, and the guy
+  // is hauled down to the rail at her widest (rail: [half beam there, s]) before it runs aft
+  const kite = (K) => {
+    const P = K.pole, out = { foot: K.foot, beam: P.beam || 0, len: P.len || 0, s: P.s || 0, max: P.max, deck: S.hull.deck };
+    if (!P.beam) {
+      const s = F.shroud ? F.shroud[2] - 0.5 : S.main.neck[1] - 0.5, hd = S.hull.deckHalf || [[s, 1]];
+      const half = hd.reduce((m, [x, t], i) => (i && x >= s && hd[i - 1][0] < s ? hd[i - 1][1] + (t - hd[i - 1][1]) * (s - hd[i - 1][0]) / (x - hd[i - 1][0]) : m), hd[0][1]);
+      out.rail = [half - 0.08, s];
+    }
+    return out;
+  };
   return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
-    jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
+    jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, kite: J.pole ? kite(J) : null, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
 /**
@@ -63,7 +83,9 @@ export function rig() {
  * then what sail/rig.js shapes the sails from: how much of the main's luff the reefs leave set (0..1), the main's depth (0.6..1,
  * from the outhaul, backstay and cunningham) and twist (degrees, from the sheet against the traveller and the vang), the same
  * for the headsail (the lead deepens it and twists it), the apparent wind on each sail (m/s), and how many of the main's
- * battens are still curved the old way after a tack in light air.
+ * battens are still curved the old way after a tack in light air;
+ * then, for a symmetric spinnaker, the corner its pole (or a catamaran's tack line) holds to windward, [t, y, s], and the pole's side
+ * (-1 port .. 1 starboard, in between while the crew gybes it); zeros for any other sail.
  */
 export function step(dt, wheel) {
   if (!boat) return null;
@@ -73,11 +95,21 @@ export function step(dt, wheel) {
   const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0, M = boat.sails.main, J = boat.sails.jib;
   const sh = boat.shape || { main: { depth: 1, twist: 0 }, jib: { depth: 1, twist: 0 } }, aws = M.aws ?? u.aws * 0.51, B = boat.battens;
   const aback = B.full && M.bent != null ? Math.abs((M.fill > 0 ? B.full : 0) - M.bent) : 0;      // as sail/rig.js works it out
+  const K = boat.spec.headsails?.[boat.c.headsail], hold = K?.pole ? boat.poleEnd(K) : [0, 0, 0];
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
     u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
     boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead,
-    boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback];
+    boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback, hold[0], hold[1], hold[2], K?.pole ? boat.poleSide : 0];
 }
+
+/** Her headsails, as the web page's Sails page lists them; which one the crew wants set now (-1: none); and whether the crew picks. */
+export function headsails() {
+  if (!boat) return null;
+  return { list: boat.spec.headsails.map((h) => ({ name: h.name, area: h.area, kind: h.kind })), want: crew.want, auto: !!crew.autoSail };
+}
+
+/** Set headsail i (-1: none) as the web page's Sails page does: the crew furls or drops the one set and sets it. null: the crew picks. */
+export function setSail(i) { if (!crew) return; if (i == null) crew.autoSail = true; else crew.set(i); }
 
 /** Trim a sheet by hand: which 'main' or 'jib', d degrees (+ eases, - sheets in). The crew stops trimming, as on the web page. */
 export function sheet(which, d) { if (crew) crew.sheet(which === 'main' ? 'mainSheet' : 'jibSheet', d); }
@@ -99,7 +131,7 @@ export function hint() { const a = crew?.advice(); return a ? a[0] : ''; }
  */
 export function winches() {
   if (!boat) return null;
-  const S = sheetingOf(boat.id, boat.spec, LIKE), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
+  const S = sheeting(boat), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
   const mirror = (p) => [-p[0], p[1], p[2]], last = (l) => l?.[l.length - 1];
   let jib = null;
   if (H && !H.track && H.stbd) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
@@ -117,7 +149,7 @@ export function winches() {
  */
 export function sheets() {
   if (!boat) return null;
-  const S = boat.spec, W = sheetingOf(boat.id, S, LIKE), F = S.fit || {}, M = W.main, J = S.headsails?.[boat.c.headsail];
+  const S = boat.spec, W = sheeting(boat), F = S.fit || {}, M = W.main, J = S.headsails?.[boat.c.headsail];
   const main = M ? { block: M.block, drop: M.drop ?? 0.1, ends: M.ends, over: M.over || null } : null;
   let jib = null;
   if (J) {
