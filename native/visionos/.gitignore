@@ -1,4 +1,4 @@
-# Made by tools/convert.py from models/*.glb, and by xcodegen from project.yml
+# Made by tools/export.py (build/glb), tools/convert.py (BoatWalk/Boats) and xcodegen (the project)
 BoatWalk/Boats/
 BoatWalk/Info.plist
 BoatWalk.xcodeproj/

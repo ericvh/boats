@@ -33,7 +33,7 @@ export function stop() { boat = wx = crew = null; }
 export function rig() {
   if (!boat) return null;
   const S = boat.spec, J = S.headsails?.[0];
-  return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew }, jib: J ? { tack: J.tack, head: J.head, clew: J.clew } : null };
+  return { main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew }, jib: J ? { tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`] } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
 /**

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Turn the web app's boat snapshots (models/<id>.glb) into what the visionOS app bundles.
+"""Turn the boats into what the visionOS app bundles.
+
+It takes each boat from build/glb/<id>.glb, which export.py writes with her moving parts (boom, wheels,
+boards…) kept as named pieces, or failing that from the walkthrough's snapshot in models/<id>.glb,
+where everything is merged and the boom can't swing.
 
 Then it runs bundle.py, which rolls the web simulator's physics into BoatWalk/Boats/physics.js.
 
@@ -8,7 +12,7 @@ RealityKit) and BoatWalk/Boats/<id>.json (her name and the places to stand, read
 PLACES list the web walkthrough uses). It uses only Apple's USD tools that ship with macOS:
 usdcat reads the .glb, usdextract pulls out its textures, usdzip packs the result.
 
-    python3 -I native/visionos/tools/convert.py            # every boat in models/
+    python3 -I native/visionos/tools/convert.py            # every boat in build/glb/ or models/
     python3 -I native/visionos/tools/convert.py mono25     # just these
 """
 import json, re, shutil, subprocess, sys, tempfile
@@ -17,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MODELS = REPO / 'models'
+EXPORTED = HERE.parent / 'build' / 'glb'
 OUT = HERE.parent / 'BoatWalk' / 'Boats'
 NUM = r'(-?\d+(?:\.\d+)?)'
 
@@ -71,15 +76,16 @@ def convert(glb, name):
     info = {'id': boat, 'name': name, 'places': places(boat)}
     (OUT / f'{boat}.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
     size = (OUT / f'{boat}.usdz').stat().st_size / 1e6
-    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}')
+    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}  (from {glb.parent.relative_to(REPO)})')
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]
-    glbs = sorted(MODELS.glob('*.glb'))
+    found = {g.stem: g for g in MODELS.glob('*.glb')} | {g.stem: g for g in EXPORTED.glob('*.glb')}
+    glbs = [found[k] for k in sorted(found)]
     if wanted: glbs = [g for g in glbs if g.stem in wanted]
-    if not glbs: sys.exit(f'No models found in {MODELS}')
+    if not glbs: sys.exit(f'No models found in {EXPORTED} or {MODELS}')
     titles = names()
     for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))
     # and the sailing physics, from the web simulator's own modules

@@ -19,6 +19,7 @@ struct AboardView: View {
     @State private var pose = Entity()
     @State private var current: Entity?
     @State private var sails: Sails?
+    @State private var spars = Spars(nil)
     @State private var sea: Entity?
     @State private var sky: Entity?
     @State private var spot: SIMD3<Float> = [0, 1, 0]    // where you stand, boat space, on the floor
@@ -82,6 +83,7 @@ struct AboardView: View {
         pose.position = state.origin
         pose.orientation = state.rotation
         sails?.update(state)
+        spars.update(state, sailing: model.sailing)
         follow()
     }
 
@@ -115,6 +117,7 @@ struct AboardView: View {
             Scenery.receiveSky(entity, from: world)
             current = entity
             sails = nil
+            spars = Spars(entity)
             standAtPlace()
             model.status = String(format: "%@ loaded in %.1f s.", boat.name, Date().timeIntervalSince(started))
         } catch {
@@ -129,6 +132,7 @@ struct AboardView: View {
             pose.addChild(s.group)
             Scenery.receiveSky(s.group, from: world)
             sails = s
+            spars = Spars(current, plan: plan)
         } else if !model.sailing, let s = sails {
             s.group.removeFromParent()
             sails = nil

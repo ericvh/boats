@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Export the boats for the Vision Pro app</title>
+<!-- Served by tools/export.py. Builds each boat as the sailing simulator does, with her moving parts
+     (Kit.as: boom, wheels, boards…) kept as named pieces, and saves her as build/glb/<id>.glb.
+     ?boats=mono25,perfcat52 exports just those. -->
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three/addons/", "boats/": "/src/" } }
+</script>
+<style>body { font: 14px/1.5 -apple-system, sans-serif; margin: 2em; } #log { white-space: pre; }</style>
+</head>
+<body>
+<h1>Exporting the boats</h1>
+<div id="log"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { Kit } from 'boats/kit.js';
+import { makeMaterials } from 'boats/materials.js';
+import { BOATS } from 'boats/boats/registry.js';
+import { applyOptions } from 'boats/options.js';
+
+Kit.split = true;
+const log = (line) => { document.getElementById('log').textContent += line + '\n'; };
+const wanted = new URLSearchParams(location.search).get('boats')?.split(',');
+const M = makeMaterials(), done = [];
+for (const entry of BOATS) {
+  if (wanted && !wanted.includes(entry.id)) continue;
+  try {
+    const out = (await entry.load()).build(M);
+    applyOptions({ id: entry.id, options: out.options }, {});                    // as she comes from the yard: one keel, no extras
+    const copy = new THREE.Group();
+    copy.name = out.spec?.name || entry.name;
+    for (const m of [...out.group.children]) if (m.name !== 'nav') copy.add(m);   // the walk mesh stays behind, as in the walkthrough's export
+    const data = await new GLTFExporter().parseAsync(copy, { binary: true });       // invisible pieces (the shut-up doors) are left out
+    const r = await fetch(`/save/${entry.id}.glb`, { method: 'PUT', body: data });
+    if (!r.ok) throw new Error(`saving: ${r.status}`);
+    const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
+    log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}`);
+    done.push(entry.id);
+  } catch (err) {
+    console.error(err); log(`${entry.id.padEnd(16)} failed: ${err.message}`);
+  }
+}
+log(`Done: ${done.length} boats.`);
+window.exported = done;
+</script>
+</body>
+</html>

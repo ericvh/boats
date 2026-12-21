@@ -45,7 +45,7 @@ final class Sails {
     func update(_ s: SailState) {
         if let main {
             main.isEnabled = s.hoisted > 0.05
-            main.orientation = simd_quatf(angle: s.boom * .pi / 180, axis: [0, 1, 0])
+            main.orientation = simd_quatf(angle: Spars.boomAngle(s, sailing: true) * .pi / 180, axis: [0, 1, 0])
             main.scale = [s.mainSide, 1, 1]
         }
         if let jib {
@@ -79,5 +79,37 @@ final class Sails {
         desc.positions = MeshBuffers.Positions(positions)
         desc.primitives = .triangles(indices)
         return try? MeshResource.generate(from: [desc])
+    }
+}
+
+/// The model's own moving pieces, which tools/export.html keeps apart from the rest of her: the boom swings about
+/// the mast with the main, and the stowed sails (the main on the boom, the headsail furled) show only while they're down.
+/// A boat converted from a snapshot in models/ has none of them, and keeps her boom on the centreline.
+@MainActor
+struct Spars {
+    private var boom: Entity?, mainStow: Entity?, jibStows: [Entity] = []
+    private var mast: SIMD3<Float> = .zero          // where the boom pivots, in boat space
+
+    init(_ boat: Entity?, plan: SailPlan? = nil) {
+        boom = boat?.findEntity(named: "boom")
+        mainStow = boat?.findEntity(named: "mainStow")
+        jibStows = (plan?.jibStows ?? []).compactMap { boat?.findEntity(named: $0) }
+        if let plan { mast = [0, 0, -plan.neck.y] }
+    }
+
+    /// As sail/rig.js: the boom comes in to the centreline as the main comes down.
+    static func boomAngle(_ s: SailState, sailing: Bool) -> Float {
+        sailing ? s.boom * min(max(s.hoisted * 4, 0), 1) : 0
+    }
+
+    func update(_ s: SailState, sailing: Bool) {
+        let angle = Self.boomAngle(s, sailing: sailing)
+        if let boom {
+            let turn = simd_quatf(angle: angle * .pi / 180, axis: [0, 1, 0])
+            boom.orientation = turn
+            boom.position = mast - turn.act(mast)
+        }
+        mainStow?.isEnabled = !sailing || (s.hoisted < 0.04 && abs(angle) < 0.5)
+        for j in jibStows { j.isEnabled = !sailing || s.unfurled < 0.05 }
     }
 }

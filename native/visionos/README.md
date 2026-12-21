@@ -1,7 +1,8 @@
 # Boat Walk for Apple Vision Pro (native prototype)
 
 A small native visionOS app (SwiftUI and RealityKit) to compare with the WebXR walkthrough.
-It shows the same boats, from the `.glb` snapshots in `../../models`, in two ways:
+It shows the same boats, all 17, exported from the web app's own code with their moving parts kept
+apart (`tools/export.py`, below), in two ways:
 
 - **Go aboard:** a full immersive space at true scale, with a sky, a flat sea and a sun that casts
   shadows. The place buttons are the walkthrough's own places, read from each boat's `PLACES`.
@@ -15,10 +16,10 @@ It shows the same boats, from the `.glb` snapshots in `../../models`, in two way
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: waves (the water is flat, as the web simulator's is with `flat`), spray,
-weather, night, sail trim by hand, the marina, or the boats you can only build in the web app (any
-without a snapshot in `models/`). The sails are simple cambered surfaces swung by the physics' boom
-and jib angles; the boom in the snapshot is part of the model, so it stays on the centreline while
-the mainsail swings.
+weather, night, sail trim by hand, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
+The boom swings with the main, and the stowed main and furled headsail show only while they're down;
+the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.
 
 An app on the headset gets no JIT for JavaScriptCore, so the physics runs interpreted: on this Mac
 that takes about 0.2 ms a frame, against 0.04 ms with the JIT.
@@ -26,14 +27,19 @@ that takes about 0.2 ms a frame, against 0.04 ms with the JIT.
 ## Build it
 
 ```sh
-python3 -I tools/convert.py   # models/*.glb → BoatWalk/Boats/*.usdz + places, and the physics → physics.js
+python3 -I tools/export.py    # then open http://localhost:8795/native/visionos/tools/export.html
+python3 -I tools/convert.py   # build/glb/*.glb → BoatWalk/Boats/*.usdz + places, and the physics → physics.js
 xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install xcodegen)
 open BoatWalk.xcodeproj
 ```
 
-The converted boats and the Xcode project are generated, so git ignores them. To refresh a boat,
-save a new `.glb` from the web app's desktop panel (**Download model**) into `models/`, then run
-`convert.py` again.
+The export page builds each boat as the sailing simulator does (`Kit.split`: the boom, wheels,
+boards and so on as named pieces, with her options as she comes from the yard) and saves her to
+`build/glb/<id>.glb`; it takes a few seconds for all 17, and `?boats=mono25,perfcat52` does just
+those. Stop the server when it says *Done*. `convert.py` prefers those exports, and falls back to
+the walkthrough's merged snapshots in `../../models` (where the boom can't swing). The exports, the
+converted boats and the Xcode project are all generated, so git ignores them. After changing a
+boat's code, export and convert again.
 
 **Simulator:** choose the *Apple Vision Pro* simulator and press Run.
 

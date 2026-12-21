@@ -28,6 +28,7 @@ struct SailState {
 struct SailPlan {
     var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
     var jib: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>)?
+    var jibStows: [String] = []                // the model's pieces for the headsail furled or stowed, hidden while she's set
 }
 
 /// The web simulator's own physics (src/sail: Boat, Weather, Crew), run in JavaScriptCore.
@@ -72,7 +73,10 @@ final class Physics {
               let main = r["main"] as? [String: [Double]] else { return nil }
         let v = { (a: [Double]?) -> SIMD2<Float> in SIMD2(Float(a?[0] ?? 0), Float(a?[1] ?? 0)) }
         var plan = SailPlan(neck: v(main["neck"]), head: v(main["head"]), clew: v(main["clew"]))
-        if let j = r["jib"] as? [String: [Double]] { plan.jib = (v(j["tack"]), v(j["head"]), v(j["clew"])) }
+        if let j = r["jib"] as? [String: Any] {
+            plan.jib = (v(j["tack"] as? [Double]), v(j["head"] as? [Double]), v(j["clew"] as? [Double]))
+            plan.jibStows = j["stows"] as? [String] ?? []
+        }
         return plan
     }
 
