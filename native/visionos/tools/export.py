@@ -5,7 +5,8 @@ The snapshots in models/ are the walkthrough's: each boat merged into one mesh p
 boom can't swing. This serves the repo and tools/export.html, which builds each boat the way the
 sailing simulator does (Kit.split: the boom, wheels, boards and so on as named pieces) and saves her
 here, to native/visionos/build/glb/<id>.glb, which convert.py then prefers to models/<id>.glb, with
-<id>.parts.json: each moving piece's own data (a wheel's centre, radius and tilt; a rudder's stock).
+<id>.parts.json: each moving piece's own data (a wheel's centre, radius and tilt; a rudder's stock), and
+<id>.screens.json: her instrument screens (K.screen), for the app to put live pages on.
 
     python3 -I native/visionos/tools/export.py      then open http://localhost:8795/native/visionos/tools/export.html
 
@@ -25,7 +26,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_PUT(self):
-        m = re.fullmatch(r'/save/([a-z0-9]+(?:\.glb|\.parts\.json))', self.path)
+        m = re.fullmatch(r'/save/([a-z0-9]+(?:\.glb|\.parts\.json|\.screens\.json))', self.path)
         if not m:
             return self.send_error(404)
         size = int(self.headers.get('Content-Length', 0))

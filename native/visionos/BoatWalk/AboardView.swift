@@ -32,6 +32,7 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
+    @State private var instruments: Instruments?         // her own screens, live
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
@@ -58,9 +59,29 @@ struct AboardView: View {
                 button.isEnabled = !model.panelShown
                 content.add(button)
             }
+            // the heads-up readout: a line of the boat's numbers, a little below your eyes, for when you're away from her screens
+            if let line = attachments.entity(for: "readout") {
+                line.position = [-0.05, 1.28, -0.8]
+                line.components.set(BillboardComponent())
+                line.isEnabled = model.sailing && model.readoutOn
+                content.add(line)
+            }
         } update: { _, attachments in
             attachments.entity(for: "panel")?.isEnabled = !model.panelShown
+            attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
         } attachments: {
+            Attachment(id: "readout") {
+                let r = model.readout
+                HStack(spacing: 14) {
+                    Text(String(format: "%.1f kn", r.bsp)).foregroundStyle(Color(Reading.accent))
+                    Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
+                    Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
+                    Text(String(format: "%03.0f°  heel %.0f°", (r.heading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360), abs(r.heel)))
+                }
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .glassBackgroundEffect()
+            }
             Attachment(id: "panel") {
                 Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow(id: "panel") }
                     .padding(6)
@@ -85,6 +106,7 @@ struct AboardView: View {
         .simultaneousGesture(
             SpatialTapGesture().targetedToAnyEntity().onEnded { value in
                 if Control.of(value.entity, below: pose) != nil { return }     // a pinch on the wheel or a winch isn't a step
+                if instruments?.tap(value.entity) == true { return }            // nor one on a screen: that turns its page
                 // stand where you pinched, keeping the way you face
                 let hit = value.convert(value.location3D, from: .local, to: .scene)
                 let p = pose.convert(position: hit, from: nil)
@@ -114,6 +136,7 @@ struct AboardView: View {
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
         sounds?.update(s, dt: Float(dt))
+        instruments?.update(s, dt: Float(dt))
         shown += dt
         cost = cost * 0.95 + ms * 0.05
         if shown > 0.2 {
@@ -176,11 +199,17 @@ struct AboardView: View {
             handles?.group.removeFromParent(); handles = nil
             ropes?.group.removeFromParent(); ropes = nil
             sounds?.group.removeFromParent(); sounds = nil
+            instruments?.group.removeFromParent(); instruments = nil
             pose.addChild(entity)
             Scenery.receiveSky(entity, from: world)
             current = entity
             sails = nil
             Grips.add(to: entity, parts: boat.parts)
+            if let list = boat.screens, !list.isEmpty {
+                let i = Instruments(list)
+                pose.addChild(i.group)
+                instruments = i
+            }
             spars = Spars(entity, parts: boat.parts)
             rigged = -2
             let mapping = Date()

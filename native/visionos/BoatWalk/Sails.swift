@@ -21,6 +21,8 @@ final class Sails {
     /// Where the headsail's clew is now, boat space, or nil when she has none set.
     var jibClew: SIMD3<Float>? { jib.flatMap { $0.entity.isEnabled ? $0.point(1, 0) : nil } }
     private var tales: [Telltale] = []
+    private let vane = Entity()                     // the arrow at the masthead, into the apparent wind (sail/rig.js)
+    private var yarns: [Entity] = []                // wool on the shrouds at about eye height, port and starboard
 
     init(plan: SailPlan) {
         self.plan = plan
@@ -41,6 +43,29 @@ final class Sails {
             jib = s
             for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: false)) } }
             for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(in: group, at: v, kind: .leech, length: len * 1.3, main: false)) }
+        }
+        // the masthead arrow, as sail/rig.js makes it: a shaft, a head forward and a fin aft, in orange
+        let k: Float = plan.mono ? 0.45 : 1.1, orange = UnlitMaterial(color: UIColor(red: 1, green: 0.353, blue: 0.212, alpha: 1))
+        let pieces: [(MeshResource, SIMD3<Float>)] = [(.generateBox(size: [0.024, 0.024, 1]), [0, 0, 0]),
+                                                      (.generateCone(height: 0.2, radius: 0.06), [0, 0, -0.55]),
+                                                      (.generateBox(size: [0.012, 0.16, 0.24]), [0, 0, 0.42])]
+        for (mesh, at) in pieces {
+            let e = ModelEntity(mesh: mesh, materials: [orange])
+            e.position = at
+            if at.z < -0.1 { e.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]) }      // the cone points forward
+            vane.addChild(e)
+        }
+        vane.scale = [k, k, k]
+        vane.position = [0, plan.head.x + (plan.mono ? 0.35 : 1.1), -plan.head.y]
+        group.addChild(vane)
+        let red = UnlitMaterial(color: UIColor(red: 0.85, green: 0.2, blue: 0.17, alpha: 1))
+        for sd in [Float(-1), 1] {
+            let pivot = Entity(), wool = ModelEntity(mesh: .generateBox(size: [0.012, 0.012, plan.mono ? 0.22 : 0.4]), materials: [red])
+            wool.position = [0, 0, (plan.mono ? 0.22 : 0.4) / 2]
+            pivot.addChild(wool)
+            pivot.position = [sd * plan.shroud.x, plan.shroud.y, plan.shroud.z]
+            group.addChild(pivot)
+            yarns.append(pivot)
         }
         let canvas = SimpleMaterial(color: UIColor(red: 0.545, green: 0.565, blue: 0.584, alpha: 1), roughness: 0.9, isMetallic: false)
         let st = ModelEntity(mesh: .generateBox(width: 2, height: 2, depth: 3, cornerRadius: 0.95), materials: [canvas])
@@ -78,6 +103,14 @@ final class Sails {
                 jib.update(dt, angle: s.jib, side: s.jibSide, luff: Float(s.jibLuff), stall: Float(s.jibStall), draw: s.unfurled,
                            flat: s.jibDepth, wind: s.jibWind, twist: s.jibTwist, aback: 0)
             }
+        }
+        // the masthead arrow turns into the apparent wind; the shrouds' wool streams away from it, limp in light air
+        let awa = Float(s.awa) * .pi / 180, V = Float(s.aws)
+        vane.orientation = simd_quatf(angle: -awa, axis: [0, 1, 0])
+        for (i, y) in yarns.enumerated() {
+            let calm = min(max(1.1 - V / 9, 0), 0.95), flap = min(max(V / 60, 0.03), 0.35) * sin(Float(now.truncatingRemainder(dividingBy: 1000)) * 9 + Float(i) * 2)
+            let d = simd_normalize(SIMD3<Float>(-sin(awa) + flap, -calm * 2, cos(awa) + flap * 0.5))
+            y.orientation = simd_quatf(from: [0, 0, 1], to: d)
         }
         // the telltales ride on the cloth; the main's only on what is set of it, and the headsail's only while it is mostly out
         let t = Float(now.truncatingRemainder(dividingBy: 1000))

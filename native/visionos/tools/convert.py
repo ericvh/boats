@@ -76,6 +76,8 @@ def convert(glb, name):
     info = {'id': boat, 'name': name, 'places': places(boat)}
     parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
     if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
+    screens = EXPORTED / f'{boat}.screens.json'            # her instrument screens, from export.html
+    if glb.parent == EXPORTED and screens.exists(): info['screens'] = json.loads(screens.read_text())
     (OUT / f'{boat}.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
     size = (OUT / f'{boat}.usdz').stat().st_size / 1e6
     print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}  (from {glb.parent.relative_to(REPO)})')

@@ -83,6 +83,8 @@ struct PanelView: View {
             .pickerStyle(.segmented)
             Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
                 .font(.callout)
+            Toggle("Readout: her numbers in front of you, away from her screens", isOn: $model.readoutOn)
+                .font(.callout)
             if model.sailing {
                 let r = model.readout
                 Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn · waves %.1f m",

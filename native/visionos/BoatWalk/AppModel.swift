@@ -24,12 +24,22 @@ struct PartInfo: Codable, Hashable, Sendable {
     var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
 }
 
+/// One of her instrument screens, from the boat's code (K.screen): what it shows (chart, wind or num, a number display),
+/// its corners [t, y, s], the way it faces (boat space), and for a number display, what it reads first.
+struct ScreenInfo: Codable, Hashable, Sendable {
+    let kind: String
+    let pts: [[Float]]
+    let face: [Float]
+    let read: String?
+}
+
 /// One bundled boat: Boats/<id>.usdz and Boats/<id>.json, written by tools/convert.py.
 struct Boat: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let places: [Place]
     let parts: [String: PartInfo]?
+    let screens: [ScreenInfo]?
 
     var modelURL: URL? { Bundle.main.url(forResource: id, withExtension: "usdz", subdirectory: "Boats") }
 
@@ -50,6 +60,7 @@ final class AppModel {
     /// Bumped to ask the immersive view to stand at placeID again, even if it has not changed.
     var standRequest = 0
     var aboard = false
+    var readoutOn = true                   // the small heads-up readout while sailing
     var soundOn = true                     // her sounds while sailing (Sounds.swift)
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
     var status = ""

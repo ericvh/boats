@@ -86,6 +86,7 @@ struct SailPlan {
     var jibPole = false                        // a spinnaker set from a pole
     var battens = Battens()
     var mono = true
+    var shroud: SIMD3<Float> = [1, 2.3, -4]  // the starboard shroud at about eye height, boat space (wool on it, and the port one)
     var side: SIMD2<Float> = [1, 4]          // where her hull is widest: [half beam, metres forward of the stern]
     struct Battens {
         var n = 0
@@ -154,6 +155,7 @@ final class Physics {
         plan.carMax = Float(main["carMax"] as? Double ?? 1)
         plan.mainArea = Float(main["area"] as? Double ?? 0)
         plan.mono = r["mono"] as? Bool ?? true
+        if let w = r["shroud"] as? [Double], w.count == 3 { plan.shroud = [Float(w[0]), Float(w[1]), -Float(w[2])] }
         if let w = r["side"] as? [Double], w.count == 2 { plan.side = [Float(w[0]), Float(w[1])] }
         if let b = main["battens"] as? [String: Any] {
             plan.battens = .init(n: b["n"] as? Int ?? 0, full: b["full"] as? Int ?? 0, hold: Float(b["hold"] as? Double ?? 0))

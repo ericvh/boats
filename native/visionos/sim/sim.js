@@ -45,7 +45,9 @@ export function rig() {
   // the sails' cloth as sail/rig.js's Sail takes it: kind, flat area (m2) and the main's battens ({ n, full }, and hold as aero.js has it)
   // the side of her hull where it is widest, [t, s], for the sound of the water along her (a cat's outer side)
   const H = S.hull || {}, rows = (S.mono ? H.deckHalf : H.wl) || H.wl || H.deckHalf || [[S.lwl / 2, 1]], wide = rows.reduce((a, b) => (b[1] > a[1] ? b : a));
-  return { mono: !!S.mono, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
+  // a shroud at about eye height, where sail/rig.js ties a strand of wool each side, [t, y, s]
+  const F = S.fit || {}, shroud = F.shroud || (S.mono ? [0.93, 2.3, 4.4] : [S.hull.c * 1.12, S.hull.deck + 2.1, S.main.neck[1] - 1.7]);
+  return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
     jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 

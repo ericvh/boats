@@ -41,8 +41,12 @@ for (const entry of BOATS) {
     const info = Object.fromEntries(Object.entries(out.parts || {}).map(([k, p]) => [k, Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'number' || (Array.isArray(v) && v.every((x) => typeof x === 'number'))))]));
     const r2 = await fetch(`/save/${entry.id}.parts.json`, { method: 'PUT', body: JSON.stringify(info) });
     if (!r2.ok) throw new Error(`saving parts: ${r2.status}`);
+    // and her instrument screens, where the sailing simulator puts its live pages (sail/screens.js): kind, corners [t, y, s], the way it faces
+    const screens = (out.screens || []).map(({ kind, pts, face, read }) => ({ kind, pts, face, ...(read ? { read } : {}) }));
+    const r3 = await fetch(`/save/${entry.id}.screens.json`, { method: 'PUT', body: JSON.stringify(screens) });
+    if (!r3.ok) throw new Error(`saving screens: ${r3.status}`);
     const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
-    log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}`);
+    log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}${screens.length ? `  screens: ${screens.map((q) => q.kind).join(' ')}` : ''}`);
     done.push(entry.id);
   } catch (err) {
     console.error(err); log(`${entry.id.padEnd(16)} failed: ${err.message}`);

@@ -39,6 +39,12 @@ apart (`tools/export.py`, below), in two ways:
   light air. Reefing, furling and hoisting show as they happen: the main comes down the mast and
   gathers on the boom, and the headsail rolls up from the clew. A spinnaker isn't flown from its
   pole yet; it sets like the other headsails.
+  Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
+  puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
+  the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
+  other page. A line of her numbers floats a little below your eyes while she sails (*Readout* on the
+  panel turns it off), an arrow at the masthead points into the apparent wind, and wool on the
+  shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
   She sounds as the web page's `sail/sound.js` makes her sound, from filtered noise with nothing
   downloaded, but each sound comes from where it belongs, through RealityKit's spatial audio. The wind
   in the rig comes from the mast, rising and howling as the apparent wind grows. The water comes from
