@@ -11,7 +11,7 @@ import SwiftUI
 ///         ├ pose        the boat where the physics has her (still, when moored)
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
 ///         │  └ sails
-///         ├ sea         at y = 0, kept under her in whole tiles of ripples
+///         ├ sea         round you at y = 0, moved in whole tiles of ripples; the physics' waves on it (Sea.swift)
 ///         ├ sky, sun
 struct AboardView: View {
     @Environment(AppModel.self) private var model
@@ -21,6 +21,7 @@ struct AboardView: View {
     @State private var sails: Sails?
     @State private var spars = Spars(nil)
     @State private var sea: Entity?
+    @State private var waves: Sea?
     @State private var sky: Entity?
     @State private var spot: SIMD3<Float> = [0, 1, 0]    // where you stand, boat space, on the floor
     @State private var facing: Float = 0                 // the way you face aboard: radians clockwise from the bow
@@ -33,7 +34,9 @@ struct AboardView: View {
             pose.name = "pose"
             content.add(world)
             world.addChild(pose)
-            let water = await Scenery.sea()
+            let mat = await Scenery.seaMaterial()
+            let water: Entity
+            if let s = Sea(material: mat) { waves = s; water = s.entity } else { water = await Scenery.sea() }
             world.addChild(water)
             sea = water
             await Scenery.dress(world)
@@ -99,7 +102,16 @@ struct AboardView: View {
         // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water
         sky?.position = head
         let tile = Scenery.rippleTile
-        sea?.position = [(head.x / tile).rounded() * tile, -0.01, (head.z / tile).rounded() * tile]
+        sea?.position = [(head.x / tile).rounded() * tile, 0, (head.z / tile).rounded() * tile]
+        // and its waves, as the physics has them about the sea's centre
+        guard let at = sea?.position else { return }
+        let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
+        if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
+            waves?.update(waves: w.waves, boat: boat)
+            if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
+        } else {
+            waves?.update(waves: [], boat: boat)
+        }
     }
 
     // MARK: the boat
@@ -118,8 +130,11 @@ struct AboardView: View {
             current = entity
             sails = nil
             spars = Spars(entity)
+            let mapping = Date()
+            waves?.keepOut(HullMap.make(entity, in: pose))
+            let mapped = Date().timeIntervalSince(mapping)
             standAtPlace()
-            model.status = String(format: "%@ loaded in %.1f s.", boat.name, Date().timeIntervalSince(started))
+            model.status = String(format: "%@ loaded in %.1f s (keeping the sea out of her: %.2f s).", boat.name, Date().timeIntervalSince(started), mapped)
         } catch {
             model.status = "Could not load the \(boat.name): \(error.localizedDescription)"
         }

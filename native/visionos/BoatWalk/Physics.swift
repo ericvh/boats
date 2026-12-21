@@ -55,8 +55,17 @@ final class Physics {
 
     func canSail(_ id: String) -> Bool { ids.contains(id) }
 
-    func start(_ id: String, tws: Double, twa: Double) -> Bool {
-        sim?.invokeMethod("start", withArguments: [id, tws, twa])?.toBool() ?? false
+    /// sea: "flat", "sheltered", "bay" or "open" (sim.js start).
+    func start(_ id: String, tws: Double, twa: Double, sea: String) -> Bool {
+        sim?.invokeMethod("start", withArguments: [id, tws, twa, sea])?.toBool() ?? false
+    }
+
+    /// The waves for a sea centred at (x, z) in the world: their significant height, and for each wave kx, kz,
+    /// amplitude and phase at that centre, for SeaWaves.metal.
+    func waves(x: Double, z: Double) -> (height: Double, waves: [SIMD4<Float>])? {
+        guard let v = sim?.invokeMethod("waves", withArguments: [x, z])?.toArray() as? [Double], v.count >= 5 else { return nil }
+        let waves = stride(from: 1, to: v.count - 3, by: 4).map { SIMD4<Float>(Float(v[$0]), Float(v[$0 + 1]), Float(v[$0 + 2]), Float(v[$0 + 3])) }
+        return (v[0], waves)
     }
 
     func stop() { _ = sim?.invokeMethod("stop", withArguments: []) }
@@ -85,4 +94,5 @@ final class Physics {
     func nudge(_ degrees: Double) { _ = sim?.invokeMethod("nudge", withArguments: [degrees]) }
     func tack() { _ = sim?.invokeMethod("tack", withArguments: []) }
     func wind(_ knots: Double) { _ = sim?.invokeMethod("wind", withArguments: [knots]) }
+    func sea(_ kind: String) { _ = sim?.invokeMethod("sea", withArguments: [kind]) }
 }

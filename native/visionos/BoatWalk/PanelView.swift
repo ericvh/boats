@@ -65,10 +65,14 @@ struct PanelView: View {
                 }
                 .pickerStyle(.menu)
             }
+            Picker("Sea", selection: Binding(get: { model.seaKind }, set: { model.setSea($0) })) {
+                ForEach(AppModel.seas, id: \.0) { Text($0.1).tag($0.0) }
+            }
+            .pickerStyle(.segmented)
             if model.sailing {
                 let r = model.readout
-                Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn",
-                            r.bsp, abs(r.twa), r.twa < 0 ? "port" : "starboard", abs(r.heel), r.tws))
+                Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn · waves %.1f m",
+                            r.bsp, abs(r.twa), r.twa < 0 ? "port" : "starboard", abs(r.heel), r.tws, model.waveHeight))
                     .font(.callout.monospacedDigit())
                 Picker("Helm", selection: Binding(get: { model.handHelm }, set: { model.takeHelm($0) })) {
                     Text("Pilot holds the wind").tag(false)
@@ -96,7 +100,7 @@ struct PanelView: View {
             if model.sailing {
                 Text(String(format: "The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
             } else {
-                Text("The boat, wind, crew and pilot are the web simulator's own, on flat water.")
+                Text("The boat, wind, waves, crew and pilot are the web simulator's own. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
             }
         }
     }

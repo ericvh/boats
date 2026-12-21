@@ -46,6 +46,11 @@ final class AppModel {
     let physics = Physics()
     var sailing = false
     var windKnots: Double = 14
+    /// How far the wind has blown over open water, which sets the waves, as the web page's ?sea=; or flat water.
+    var seaKind = "bay"
+    static let seas = [("flat", "Flat"), ("sheltered", "Sheltered"), ("bay", "Bay"), ("open", "Open sea")]
+    /// The waves' significant height (m), refreshed with the readout.
+    var waveHeight: Double = 0
     var handHelm = false
     var wheel: Double = 0
     /// What the instruments show, refreshed a few times a second.
@@ -73,7 +78,7 @@ final class AppModel {
     }
 
     func startSailing() {
-        guard physics.start(boatID, tws: windKnots, twa: 60) else {
+        guard physics.start(boatID, tws: windKnots, twa: 60, sea: seaKind) else {
             status = physics.error ?? "The simulator has no physics for this boat."
             return
         }
@@ -88,6 +93,7 @@ final class AppModel {
         physics.stop()
         sailing = false
         readout = SailState()
+        waveHeight = 0
         standRequest += 1
     }
 
@@ -99,6 +105,11 @@ final class AppModel {
     func setWind(_ knots: Double) {
         windKnots = knots
         if sailing { physics.wind(knots) }
+    }
+
+    func setSea(_ kind: String) {
+        seaKind = kind
+        if sailing { physics.sea(kind) }
     }
 
     func stand(at id: String) {

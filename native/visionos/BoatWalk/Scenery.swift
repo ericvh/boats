@@ -60,8 +60,21 @@ enum Scenery {
     static let rippleTile: Float = 12
     static let seaSize: Float = 1100
 
-    /// The sea at the waterline (y = 0): flat, as the simulator's is here, with ripples to show her going through it.
-    static func sea() async -> ModelEntity {
+    /// The water: dark, glossy, with ripples to show her going through it. Sea.swift makes the waves; this is the flat
+    /// plane at the waterline used if it can't (no Metal).
+    static func sea() async -> Entity {
+        let mat = await seaMaterial()
+        if let sea = Sea(material: mat) { return sea.entity }
+        var plain = mat
+        let repeats = seaSize / rippleTile
+        plain.textureCoordinateTransform = .init(offset: .zero, scale: [repeats, repeats], rotation: 0)
+        let sea = ModelEntity(mesh: .generatePlane(width: seaSize, depth: seaSize), materials: [plain])
+        sea.name = "sea"
+        return sea
+    }
+
+    /// The sea's material; its ripple normal map repeats once every rippleTile metres of the mesh's uv (Sea.swift's are in tiles).
+    static func seaMaterial() async -> PhysicallyBasedMaterial {
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .init(red: 0.03, green: 0.13, blue: 0.19, alpha: 1))
         mat.roughness = 0.12
@@ -70,13 +83,9 @@ enum Scenery {
         mat.clearcoatRoughness = .init(floatLiteral: 0.05)
         if let image = rippleImage(), let tex = try? await TextureResource(image: image, options: .init(semantic: .normal)) {
             mat.normal = .init(texture: .init(tex))
-            let repeats = seaSize / rippleTile
-            mat.textureCoordinateTransform = .init(offset: .zero, scale: [repeats, repeats], rotation: 0)
         }
-        let sea = ModelEntity(mesh: .generatePlane(width: seaSize, depth: seaSize), materials: [mat])
-        sea.name = "sea"
-        sea.position.y = -0.01
-        return sea
+        mat.faceCulling = .none                       // a wave's back can face you, close to the water
+        return mat
     }
 
     /// A tileable normal map of small crossing waves: whole numbers of waves across the tile, so its edges meet.

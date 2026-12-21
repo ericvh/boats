@@ -4,25 +4,31 @@ A small native visionOS app (SwiftUI and RealityKit) to compare with the WebXR w
 It shows the same boats, all 17, exported from the web app's own code with their moving parts kept
 apart (`tools/export.py`, below), in two ways:
 
-- **Go aboard:** a full immersive space at true scale, with a sky, a flat sea and a sun that casts
+- **Go aboard:** a full immersive space at true scale, with a sky, the sea and a sun that casts
   shadows. The place buttons are the walkthrough's own places, read from each boat's `PLACES`.
   Pinch while looking at any deck or floor to stand there.
 - **Sail:** once aboard, *Cast off and sail*. She sails on the web simulator's own physics: the
   Boat, Weather and Crew from `src/sail`, unchanged, run in JavaScriptCore (`tools/bundle.py` rolls
   them into one script, `sim/sim.js` is the small interface the app calls). Pick the wind; let the
   pilot hold the angle to the wind (come up, bear away, tack or gybe) or take the wheel yourself.
+  Pick the sea as the web page's `?sea=` does: how far the wind has blown over open water
+  (*Sheltered*, *Bay*, *Open sea*) sets the waves, or *Flat*. The waves are the physics' own, so
+  she heaves, pitches and rolls on exactly the water you see: `Sea.swift` sums them over a disc
+  round you on the GPU, as `sail/sea.js`'s shader does, and keeps the water out of her hull by a
+  map of her underside, made by casting rays up through her when she loads.
   As in the web app's *steady horizon*, you turn with her heading but she heels and pitches round
   you. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
-What it doesn't have yet: waves (the water is flat, as the web simulator's is with `flat`), spray,
-weather, night, sail trim by hand, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
+night, sail trim by hand, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.
 
 An app on the headset gets no JIT for JavaScriptCore, so the physics runs interpreted: on this Mac
-that takes about 0.2 ms a frame, against 0.04 ms with the JIT.
+that takes about 0.25 ms a frame in open water (0.18 ms on flat water), against 0.04 ms with the
+JIT. The sea's kernel is compiled from source when the app starts, so building needs no Metal toolchain.
 
 ## Build it
 

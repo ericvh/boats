@@ -4,7 +4,7 @@
 
 import { SAILING, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
-import { Weather, KN } from '../../../src/sail/weather.js';
+import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 
 let boat = null, wx = null, crew = null;
@@ -13,11 +13,14 @@ const STEP = 1 / 60;
 /** Boats the simulator can sail. */
 export function ids() { return Object.keys(SAILING); }
 
-/** Put her on the water: wind of tws knots from the north, on a heading that makes twa degrees with it, the crew holding that angle. */
-export function start(id, tws = 12, twa = 60) {
+/**
+ * Put her on the water: wind of tws knots from the north, on a heading that makes twa degrees with it, the crew holding that angle.
+ * sea: 'flat', or how far the wind has blown over open water, as the web page's ?sea= ('sheltered', 'bay', 'open').
+ */
+export function start(id, tws = 12, twa = 60, sea = 'bay') {
   const spec = fitted(id, {});
   if (!spec) return false;
-  wx = new Weather({ tws: tws * KN, from: 0, gust: 0.35, flat: true });
+  wx = new Weather({ tws: tws * KN, from: 0, gust: 0.35, sea: sea === 'flat' ? 'bay' : sea, flat: sea === 'flat' });
   boat = new Boat(id, spec);
   crew = new Crew(boat);
   boat.reset({ heading: (360 - twa) % 360, speed: 3 });
@@ -74,5 +77,22 @@ export function tack() {
   boat.c.target = -boat.c.target;
 }
 
-/** Change the wind's strength, in knots. */
+/** Change the wind's strength, in knots. The waves build or die down to suit it over a minute or so, as at sea. */
 export function wind(tws) { if (wx) { wx.tws = tws * KN; crew.prepare(tws); } }
+
+/** Change the sea: 'flat', 'sheltered', 'bay' or 'open'. The waves grow into it, or die away, over a minute or so. */
+export function sea(kind) { if (wx) { wx.flat = kind === 'flat'; if (!wx.flat) wx.sea = kind; } }
+
+const _waves = new Array(1 + WAVES * 4).fill(0);
+/**
+ * The waves as the sea's shader takes them (sail/sea.js), for a sea centred at (cx, cz): the significant wave height
+ * (m), then for each wave kx, kz (rad/m), amplitude (m) and its phase at the centre now, so that the height at a point
+ * (x, z) from the centre is the sum of amplitude * cos(kx x + kz z + phase). Phases are worked out here, in double precision.
+ */
+export function waves(cx, cz) {
+  if (!wx) return null;
+  const ox = cx - wx.carried[0], oz = cz - wx.carried[1], TAU = 2 * Math.PI;
+  _waves[0] = wx.hs;
+  wx.waves.forEach((c, i) => { const o = 1 + i * 4; _waves[o] = c.kx; _waves[o + 1] = c.kz; _waves[o + 2] = c.a; _waves[o + 3] = (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU; });
+  return _waves;
+}
