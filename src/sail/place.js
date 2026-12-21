@@ -157,6 +157,8 @@ export class Place {
   /** Is this the sea, and not a lake or a river? */
   salt(x, z) { return this.brine[clamp(Math.floor((z + HALF) / CELL), 0, G - 1) * G + clamp(Math.floor((x + HALF) / CELL), 0, G - 1)] > 0; }
   toLatLon(x, z) { return [(2 * Math.atan(Math.exp((this.Y0 - z / this.k) / EARTH)) - Math.PI / 2) / DEG, (this.X0 + x / this.k) / EARTH / DEG]; }
+  /** Where a latitude and longitude lie on this chart: [x, z], metres east and south of its middle. */
+  toXZ(lat, lon) { return [(lon * DEG * EARTH - this.X0) * this.k, (this.Y0 - Math.log(Math.tan(Math.PI / 4 + (lat * DEG) / 2)) * EARTH) * this.k]; }
   inside(x, z, margin = 0) { return Math.max(Math.abs(x), Math.abs(z)) < HALF - margin; }
 
   /** How open the water is towards a direction: the share of it that is open sea, and the mean distance to land over the rest. */

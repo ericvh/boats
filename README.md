@@ -786,6 +786,16 @@ the crew tell you what each signal means, on the page and on the instruments in 
   triangle and *O1* a triangle followed by one more up and down. The beat is 0.3, 0.5 or 1 nautical
   mile, shortened where land or shoals are in the way. All marks are left to port and every race
   finishes back at the starting line. The codes are this simulator's own.
+- **A club's course card**: on Lake Travis the Austin Yacht Club's buoys are out all the time:
+  its lettered buoys in yellow, the numbered channel buoys in white, on the water and on the
+  plotter. The Race page then offers the long-distance courses of the club's
+  [2021 course card](https://austinyachtclub.net/wp-content/uploads/2021-Course-Card.pdf), those
+  for the wind there is (or *Every wind*). The signal boat anchors on H, off the club, the line square
+  to the wind. A mark written with an *s* (Y-4's *9s*) is left to starboard. Boats finish through the
+  starting line coming from the last mark, so where that mark is to leeward they finish going upwind.
+  The card has no positions, only a sketch, so the buoys were placed from the sketch on the real
+  shoreline and moved until the courses came out at the card's lengths (`src/sail/coursecard.js`
+  says how close). Not for navigation.
 - **Start**: *5 minutes, flags* is rule 26 of the Racing Rules of Sailing 2025-2028 (signals at
   5, 4, 1 and 0 minutes). *3 minutes, sounds* is US Sailing's Appendix U. *1 minute* is for
   practice. You can skip on to the next signal, except in the last minute, or postpone (AP).

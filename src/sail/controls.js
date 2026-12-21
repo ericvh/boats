@@ -15,6 +15,9 @@ import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
 import { HAZARDS, SIZES, details } from './hazards.js';
 import { CARD, BEATS, STARTS, PREPS, PREP_MEANS, ALLOWS, allowText } from './race.js';
+import { CLUBS, clubCourse, courseText, groupsFor, cardName } from './coursecard.js';
+
+let everyWind = false;      // the Race page lists the club's courses for every wind, not only for this one
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 
@@ -73,15 +76,22 @@ export function rows(page, app) {
     if (R.on && !R.over) return [
       { label: R.view.text, items: led ? [] : R.postponed ? [{ text: 'Take AP down', big: true, act: go(() => app.raceDo('resume')) }] : R.t < 0 ? [{ text: 'On to the next signal', on: false, act: go(() => app.raceDo('skip')) }, { text: 'Postpone', act: go(() => app.raceDo('postpone')) }] : [{ text: 'Abandon', act: go(() => app.raceDo('abandon')) }] },
       ...fleet, ...rules,
-      { label: `Course ${R.how.card}, ${R.board}. Round ${R.course.legs.join(', ')}, all left to port, and finish where you started${led ? `. ${who} runs this race` : ''}`, items: led ? [{ text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
+      { label: `Course ${cardName(R.how.card)}, ${R.board}. ${R.rounding}${led ? `. ${who} runs this race` : ''}`, items: led ? [{ text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
       { label: R.t < 0 || !R.started ? `${R.bias(app.hud?.v?.twd ?? o.twd)}. Flags up: ${[...R.flags].map((f) => ({ class: 'class', black: 'black', orange: 'orange' })[f] || f).join(', ') || 'none'}` : `Flags up: ${[...R.flags].join(', ') || 'none'}`, items: aids.items.map((i) => ({ ...i, text: `${i.text} the aids` })) },
       ...(R.log.length ? [{ label: `So far: ${R.log.slice(-4).join('. ')}`, items: [] }] : []),
     ];
     const last = R.over ? [{ label: `${R.result}. ${R.code && R.why ? `${R.why}. ` : ''}${R.splits.length ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}` : ''}`, items: [] }] : [];
     if (guest) return [...last, ...fleet, F && !F.mine ? { label: `${who} has a race on`, items: [{ text: 'Join the race', big: true, act: go(() => app.raceDo('join')) }] } : { label: F ? `${who} runs this race` : `${who} runs the races while you sail together: when one is begun, you are in it`, items: R.on ? [{ text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [] }, aids];
+    // a club's course card, where its buoys are out (buoys.js): its courses for the wind there is, or for every wind
+    const club = app.buoys?.club, Cl = club && CLUBS[club], K = clubCourse(settings.raceCard), ours = !!Cl && K?.club === club, deg = (d) => String(Math.round(d) % 360).padStart(3, '0'), rows5 = (label, items) => Array.from({ length: Math.ceil(items.length / 5) }, (_, i) => ({ label: i ? '' : label, items: items.slice(i * 5, i * 5 + 5) }));
+    const clubRows = !Cl ? [] : [
+      { label: ours ? `${Cl.short} course ${K.code}: ${courseText(K)}, ${K.nm != null ? `${K.nm} NM` : 'no length on the card'}. For a wind from ${deg(K.wind[0])}° to ${deg(K.wind[1])}°; the card has the signal boat ${K.rc}${K.legs.includes('A') ? `, and A ${Cl.places[K.a]}` : ''}. Marks to port unless marked s` : `The ${Cl.name}'s buoys are out. Its course card has courses for each wind: this one is from ${deg(wx.from)}°`, items: [{ text: everyWind ? 'For this wind' : 'Every wind', act: go(() => { everyWind = !everyWind; }) }, ...(ours ? [{ text: 'A course to windward', act: go(() => changeSettings({ raceCard: 'W1' })) }] : [])] },
+      ...groupsFor(club, everyWind ? null : wx.from).flatMap((g) => rows5(`Wind ${deg(g.wind[0])}°–${deg(g.wind[1])}°, the card's signal boat ${g.rc}`, Object.keys(g.courses).map((code) => ({ text: code, on: settings.raceCard === `${club}:${code}`, act: go(() => changeSettings({ raceCard: `${club}:${code}` })) })))),
+    ];
+    const lays = ours ? `Starts off the club: the signal boat anchors on ${Cl.start}, the line square to the wind, and boats finish through it` : 'Lays a course to windward of you and begins the start';
     return [
-      ...last, ...fleet, { label: app.net.id ? 'Lays a course to windward of you and begins the start, for every boat sailing with you' : 'Lays a course to windward of you and begins the start', items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }] : [])] },
-      pick(`Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k])),
+      ...last, ...fleet, { label: app.net.id ? `${lays}, for every boat sailing with you` : lays, items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }] : [])] },
+      ...clubRows, ...(ours ? [] : [pick(CARD[settings.raceCard] ? `Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}` : `Course ${cardName(settings.raceCard)}, on a club's card: choose one laid to windward here`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k]))]),
       pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), ...allow, aids,
       ...(R.past.length ? [{ label: `Earlier: ${R.past.map((p) => `${p.card} ${time(p.time)}${p.code ? ` ${p.code}` : ''}`).join(', ')}`, items: [] }] : []),
     ];

@@ -5,11 +5,12 @@
 
 import { polarSpeed, bestAngles } from './crew.js';
 import { wrap } from './boat.js';
+import { clubCourse, courseText, cardName } from './coursecard.js';
 
 const DEG = Math.PI / 180, KN = 0.514444, NM = 1852;
 const clock = (s) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1], len = (a) => Math.hypot(a[0], a[1]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
-const starboardOf = (d) => [-d[1], d[0]];                          // the direction to the right of d (x east, z south)
+const starboardOf = (d) => [-d[1], d[0]], portOf = (d) => [d[1], -d[0]];      // the directions to the right and left of d (x east, z south)
 
 /** The race card. Marks are left to port: 1 to windward, 2 the wing mark, 3 to leeward. Every race finishes back at the starting line. The codes are this simulator's own. */
 export const CARD = {
@@ -59,9 +60,15 @@ export function parLeg(id, A, B, from, tws) {
 
 /** A race as the host tells it to the others, with nothing taken on trust: { n, t0, w, how, laid, ap, off }, or null. n: its number; t0: when the starting signal is, on the clock the room shares (ms); w: which chart. */
 export function cleanShared(m) {
-  const h = m?.how, l = m?.laid, num = (...v) => v.every(Number.isFinite); if (!h || !l || !CARD[h.card] || !BEATS[h.beat] || !STARTS[h.start] || !PREPS[h.prep]) return null;
-  if (!num(m.n, m.t0, m.w, l.from, l.tws, l.beat, l.full, l.half) || !Array.isArray(l.mid) || !num(l.mid[0], l.mid[1]) || m.n <= 0 || l.beat < 100 || l.beat > 3 * NM || l.half < 20 || l.half > 200 || l.tws <= 0) return null;
-  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep, allow: cleanAllow(h.allow) }, laid: { from: ((l.from % 360) + 360) % 360, tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min(3 * NM, l.full)), half: l.half }, ap: !!m.ap, off: !!m.off };
+  const h = m?.how, l = m?.laid, num = (...v) => v.every(Number.isFinite), fixed = clubCourse(h?.card) ? cleanFixed(l?.fixed) : null; if (!h || !l || !(CARD[h.card] || fixed) || !BEATS[h.beat] || !STARTS[h.start] || !PREPS[h.prep]) return null;
+  if (!num(m.n, m.t0, m.w, l.from, l.tws, l.beat, l.full, l.half) || !Array.isArray(l.mid) || !num(l.mid[0], l.mid[1]) || m.n <= 0 || l.beat < 100 || l.beat > (fixed ? 40 : 3) * NM || l.half < 20 || l.half > 200 || l.tws <= 0) return null;
+  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep, allow: cleanAllow(h.allow) }, laid: { from: ((l.from % 360) + 360) % 360, tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min((fixed ? 40 : 3) * NM, l.full)), half: l.half, ...(fixed ? { fixed } : {}) }, ap: !!m.ap, off: !!m.off };
+}
+/** The marks of a club's course as the host laid them: { marks: { name: [x, z] }, legs, sides }, or null. */
+function cleanFixed(f) {
+  const names = Object.keys(f?.marks || {}), ok = (n) => typeof n === 'string' && /^[A-Z0-9]{1,3}$/.test(n) && names.includes(n), at = (q) => Array.isArray(q) && q.length === 2 && q.every((v) => Number.isFinite(v) && Math.abs(v) < 40000);
+  if (!names.length || names.length > 24 || !names.every((n) => /^[A-Z0-9]{1,3}$/.test(n) && at(f.marks[n])) || !Array.isArray(f.legs) || !f.legs.length || f.legs.length > 24 || !f.legs.every(ok) || !Array.isArray(f.sides) || f.sides.length !== f.legs.length || !f.sides.every((d) => d === 'p' || d === 's')) return null;
+  return { marks: Object.fromEntries(names.map((n) => [n, [f.marks[n][0], f.marks[n][1]]])), legs: [...f.legs], sides: [...f.sides] };
 }
 /** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of }, or null. */
 export function cleanRan(m) {
@@ -88,21 +95,41 @@ export class Race {
     const { mid, B } = found; this._lay(boat, { from, tws, mid, beat: B, full, half: line / 2 }, how, how.start === 'one' ? -75 : signals(how.start, how.prep)[0].t - 20);
     this._tell(`Course ${how.card}: ${this.board}. ${B < full * 0.99 ? 'Shortened to fit the water. ' : ''}${STARTS[how.start].name}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, how.allow ? 12 : 9); this.judge(boat); return null;
   }
+  /**
+   * Begin a race round a club's course (coursecard.js) and its buoys where they lie: at: { marks: { name: [x, z] }, start: [x, z] }, the start
+   * being where the signal boat anchors. The line runs from her square to the wind, the pin to port of her looking upwind; boats finish
+   * through it, coming from the last mark. how as for begin. Returns why not, or null.
+   */
+  beginAt(boat, from, tws, how, at) {
+    const K = clubCourse(how.card); if (!K) return 'There is no such course on the card.'; const up = [Math.sin(from * DEG), -Math.cos(from * DEG)], right = starboardOf(up), line = Math.min(260, Math.max(60, Math.max(boat.spec.lwl, how.longest || 0) * 7, (how.fleet || 0) * 1.5)), need = Math.max(3, boat.spec.keel.draft + 1);
+    let half = line / 2; while (half > 30 && this.depthAt(...add(at.start, right, -2 * half)) < need) half *= 0.8; const mid = add(at.start, right, -half), first = at.marks[K.legs[0]], marks = Object.fromEntries(K.legs.map((m) => [m, at.marks[m]]));
+    if (K.legs.some((m) => !marks[m])) return 'Some marks of that course are not here.';
+    const total = [mid, ...K.legs.map((m) => marks[m]), mid].reduce((s, q, i, A) => s + (i ? len(sub(q, A[i - 1])) : 0), 0);
+    this._lay(boat, { from, tws, mid, beat: Math.max(100, len(sub(first, mid))), full: Math.max(100, total), half, fixed: { marks, legs: K.legs, sides: K.sides } }, how, how.start === 'one' ? -75 : signals(how.start, how.prep)[0].t - 20);
+    this._tell(`Course ${K.code}: ${this.board}. ${this.rounding}. ${STARTS[how.start].name}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, how.allow ? 14 : 11); this.judge(boat); return null;
+  }
   /** The course in the few numbers it is laid from, for other boats to lay the same one (take). */
-  get laid() { const C = this.course; return C ? { from: C.from, tws: C.tws, mid: [...C.mid], beat: C.beat, full: C.full, half: C.half } : null; }
+  get laid() { const C = this.course; return C ? { from: C.from, tws: C.tws, mid: [...C.mid], beat: C.beat, full: C.full, half: C.half, ...(C.fixed ? { fixed: C.fixed } : {}) } : null; }
   /** Sail a course somebody else has laid: `laid` and `how` as they have them, t seconds after the starting signal (before it, less than 0). */
   take(boat, laid, how, t) {
     this._lay(boat, laid, how, t); this.shared = true; const say = STARTS[how.start].flags; for (const g of this.seq) if (say && g.t < t) { for (const f of g.up || []) this.flags.add(f); for (const f of g.down || []) this.flags.delete(f); }
-    this._tell(`A race: course ${how.card}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, 12); this.judge(boat);
+    this._tell(`A race: course ${cardName(how.card)}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, 12); this.judge(boat);
   }
-  _lay(boat, { from, tws, mid, beat: B, full, half }, how, t) {
-    this.stop(); const C = CARD[how.card], up = [Math.sin(from * DEG), -Math.cos(from * DEG)], right = starboardOf(up), place = (u, r) => add(add(mid, up, u), right, r), lee = Math.max(60, B * 0.14);
-    this.course = { card: how.card, from, tws, up, right, mid, half, beat: B, full, pin: place(0, -half), boat: place(0, half), marks: { 1: place(B, 0), 2: place((B + lee) / 2, -(B - lee) / 2), 3: place(lee, 0) }, legs: C.legs };
+  _lay(boat, { from, tws, mid, beat: B, full, half, fixed }, how, t) {
+    this.stop(); const up = [Math.sin(from * DEG), -Math.cos(from * DEG)], right = starboardOf(up), place = (u, r) => add(add(mid, up, u), right, r), lee = Math.max(60, B * 0.14), legs = fixed ? fixed.legs : CARD[how.card].legs;
+    const marks = fixed ? fixed.marks : { 1: place(B, 0), 2: place((B + lee) / 2, -(B - lee) / 2), 3: place(lee, 0) }, last = marks[legs[legs.length - 1]];
+    // sides: which way each mark is left; beats: whether it is reached on a beat (18.1(a)); fin: 1 to finish coming down to the line, -1 coming up to it
+    this.course = { card: how.card, from, tws, up, right, mid, half, beat: B, full, pin: place(0, -half), boat: place(0, half), marks, legs, sides: fixed ? fixed.sides : legs.map(() => 'p'), fixed: fixed || null, fin: dot(sub(last, mid), up) >= 0 ? 1 : -1 };
     this.how = { ...how }; this.id = boat.id; this.seq = signals(how.start, how.prep); this.prepAt = -STARTS[how.start].prep; this.on = true; this._sequence(t);
-    const pts = [mid, ...C.legs.map((m) => this.course.marks[m]), mid]; this.course.path = pts; this.course.par = pts.slice(1).map((q, i) => parLeg(boat.polar, pts[i], q, from, tws));
+    const pts = [mid, ...legs.map((m) => marks[m]), mid]; this.course.path = pts; this.course.par = pts.slice(1).map((q, i) => parLeg(boat.polar, pts[i], q, from, tws));
+    this.course.beats = legs.map((m, i) => (fixed ? dot(unit(sub(pts[i + 1], pts[i])), up) > Math.cos(60 * DEG) : m === 1));
   }
   /** What the signal boat's course board says. */
-  get board() { const C = this.course; return `mark 1 bears ${String(Math.round(C.from) % 360).padStart(3, '0')}°, ${(C.beat / NM).toFixed(2)} NM`; }
+  get board() { const C = this.course; if (C.fixed) { const K = clubCourse(C.card); return `${courseText(K)}, ${(K.nm ?? C.full / NM).toFixed(2)} NM${K.nm ? ' on the card' : ''}`; } return `mark 1 bears ${String(Math.round(C.from) % 360).padStart(3, '0')}°, ${(C.beat / NM).toFixed(2)} NM`; }
+  /** What the signal boat's board shows, in two lines. */
+  get face() { const C = this.course; if (C.fixed) { const K = clubCourse(C.card); return [K.code, courseText(K).replace(/-/g, ' ')]; } return [C.card, `${String(Math.round(C.from) % 360).padStart(3, '0')}°  ${(C.beat / NM).toFixed(2)} NM`]; }
+  /** Which way round the marks go, in words. */
+  get rounding() { const C = this.course, star = [...new Set(C.legs.filter((m, i) => C.sides[i] === 's'))]; return `Round ${C.legs.join(', ')}, ${star.length ? `${star.join(' and ')} to starboard, the others to port` : 'all left to port'}, and finish ${C.fixed ? 'through the line you started on' : 'where you started'}`; }
   _sequence(t) { Object.assign(this, { t, due: 0, next: -1, ready: false, round: false, code: null, why: '', penalty: null, touching: null, motor: 0, splits: [], log: [], wound: 0, postponed: false, over: false, crossed: null, was: null, rel: null }); this.flags = new Set(['orange']); while (this.seq[this.due]?.t < t) this.due++; }
   /** Racing, as the rules have it: from her preparatory signal until she has finished, or is out. */
   get racing() { return this.on && !this.over && !this.postponed && !this.code && this.t >= this.prepAt; }
@@ -130,7 +157,7 @@ export class Race {
     for (const sd of H.sides) for (const [x, s] of [[0, W.lwl], [0.95, W.lwl * 0.5], [-0.95, W.lwl * 0.5], [0.75, 0], [-0.75, 0]]) { const w = b.toWorld(sd * W.hull.c + x * H.bMax, -W.kg, b.lcg - s), q = [b.p[0] + w[0], b.p[2] + w[2]], d = sub(q, C.mid); out.push({ q, u: dot(d, C.up), r: dot(d, C.right) }); }
     return out;
   }
-  _inside(q) { const C = this.course, T = [C.pin, C.boat, C.marks[1]], side = (a, b) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), s = [side(T[0], T[1]), side(T[1], T[2]), side(T[2], T[0])]; return s.every((v) => v > 0) || s.every((v) => v < 0); }
+  _inside(q) { const C = this.course, T = [C.pin, C.boat, C.marks[C.legs[0]]], side = (a, b) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), s = [side(T[0], T[1]), side(T[1], T[2]), side(T[2], T[0])]; return s.every((v) => v > 0) || s.every((v) => v < 0); }
 
   /** now: seconds after the starting signal by a clock the boats share, when they sail together; alone, the race keeps its own. */
   step(dt, b, now) {
@@ -147,7 +174,7 @@ export class Race {
       if (this.ready && was && P.some((q, i) => q.u > 0 && was[i].u <= 0 && Math.abs(q.r) <= half)) this._begin();
     }
     if (this.round && pre && was && !was.every((q) => q.u <= 0)) { if (P.every((q) => Math.abs(q.r) > half)) { this.round = false; this._note('went round an end'); if (this.t < 0) this._tell('Round the end: you are clear.', 5); } else this._tell('That was through the line. Rule 30.1 wants you round an end of it.', 7, 1); }
-    if (this.started && this.next < C.legs.length) this._leg(b); else if (this.started && was) { if (P.some((q, i) => q.u <= 0 && was[i].u > 0 && Math.abs(q.r) <= half)) this._finish(); else if (pre && was.some((q) => q.u > 0) && P.every((q) => Math.abs(q.r) > half)) this._tell('You passed outside the line. Go back up and cross it between the blue flag and the pin.', 8, 1); }
+    if (this.started && this.next < C.legs.length) this._leg(b); else if (this.started && was) { const f = C.fin; if (P.some((q, i) => f * q.u <= 0 && f * was[i].u > 0 && Math.abs(q.r) <= half)) this._finish(); else if (P.every((q) => f * q.u <= 0) && was.some((q) => f * q.u > 0) && P.every((q) => Math.abs(q.r) > half)) this._tell('You passed outside the line. Go back and cross it between the blue flag and the pin.', 8, 1); }
     this.was = P; if (!this.over) { this._touch(b, P); this._turn(dt, b); this._engine(dt, b); } this.judge(b);
   }
   _signal(s, b) {
@@ -164,18 +191,19 @@ export class Race {
     else this._tell(past ? 'Start! You are on the wrong side. Come back and cross between the flag and the pin.' : 'Start!', past ? 8 : 4, past ? 1 : 0);
   }
   _begin() { this.next = 0; this.late = this.t; this.flags.delete('orange'); this.flags.delete('X'); this.wound = 0; this.rel = null; this._note('crossed the line'); this._tell(`Started, ${this.t < 9.95 ? this.t.toFixed(1) : Math.round(this.t)} seconds after the signal. ${this._to()}.`, 7); }
-  _to() { const C = this.course; return this.next < C.legs.length ? `Leave mark ${C.legs[this.next]} to port` : 'Finish between the blue flag and the pin'; }
+  _to() { const C = this.course; return this.next < C.legs.length ? `Leave mark ${C.legs[this.next]} to ${this._side()}` : 'Finish between the blue flag and the pin'; }
+  _side(i = this.next) { return this.course.sides[i] === 's' ? 'starboard' : 'port'; }
 
   /** Rule 28: a string along her track, pulled tight, must lie the right way round each mark. So count her crossings of a ray from the mark, pointing out of the turn. */
   _leg(b) {
-    const C = this.course, M = C.path[this.next + 1], d = unit(add(unit(sub(M, C.path[this.next])), unit(sub(M, C.path[this.next + 2])))), R = starboardOf(d), q = sub([b.p[0], b.p[2]], M), now = { p: dot(q, R), a: dot(q, d) }, w = this.rel; this.rel = now;
+    const C = this.course, M = C.path[this.next + 1], d = unit(add(unit(sub(M, C.path[this.next])), unit(sub(M, C.path[this.next + 2])))), R = C.sides[this.next] === 's' ? portOf(d) : starboardOf(d), q = sub([b.p[0], b.p[2]], M), now = { p: dot(q, R), a: dot(q, d) }, w = this.rel; this.rel = now;
     if (!w || w.p * now.p > 0 || (w.p === 0 && now.p === 0)) return; const f = w.p / (w.p - now.p || 1), out = w.a + (now.a - w.a) * f; if (out <= 0) return;
-    if (now.p <= 0 && w.p > 0) { if (++this.wound < 1) return this._tell('Unwound. Now leave it to port.', 5); } else if (now.p > 0 && w.p <= 0) { this.wound--; this._note(`wrong way round mark ${C.legs[this.next]}`); return this._tell(`Wrong way round. Mark ${C.legs[this.next]} must be left to port: go back round it.`, 8, 1); } else return;
+    if (now.p <= 0 && w.p > 0) { if (++this.wound < 1) return this._tell(`Unwound. Now leave it to ${this._side()}.`, 5); } else if (now.p > 0 && w.p <= 0) { this.wound--; this._note(`wrong way round mark ${C.legs[this.next]}`); return this._tell(`Wrong way round. Mark ${C.legs[this.next]} must be left to ${this._side()}: go back round it.`, 8, 1); } else return;
     this.splits.push(this.t); this._note(`rounded mark ${C.legs[this.next]}`); this.next++; this.wound = 0; this.rel = null; if (this.next === C.legs.length) this.flags.add('blue'); this._tell(`Mark ${C.legs[this.next - 1]} rounded at ${clock(this.t)}. ${this._to()}.`, 7);
   }
   _finish() {
     if (this.penalty) { this._tell(`Not finished: take your ${this.penalty.left > 1 ? 'turns' : 'turn'} first, then come back to the course side and finish again (44.2).`, 8, 1); return; }
-    this.splits.push(this.t); this.time = this.t; this.over = true; this._note('finished'); this._sound(FINISH); this._tell(`${this.result}.`, 14, this.code ? 1 : 0); this.past.unshift({ card: this.how.card, beat: this.course.beat, boat: this.id, tws: this.course.tws, time: this.time, code: this.code, of: this.ofPar }); this.past.length = Math.min(this.past.length, 4);
+    this.splits.push(this.t); this.time = this.t; this.over = true; this._note('finished'); this._sound(FINISH); this._tell(`${this.result}.`, 14, this.code ? 1 : 0); this.past.unshift({ card: cardName(this.how.card), beat: this.course.beat, boat: this.id, tws: this.course.tws, time: this.time, code: this.code, of: this.ofPar }); this.past.length = Math.min(this.past.length, 4);
   }
   _out(code, why) { if (this.code) return; this.code = code; this.why = why; this._note(`${code}: ${why}`); this._tell(`${code}: ${why}. Sail on for practice, or begin another race.`, 9, 2); }
   get ofPar() { return this.time / this.course.par.reduce((a, b) => a + b, 0); }

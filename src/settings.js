@@ -1,6 +1,8 @@
 // The visitor's own settings. Kept in this browser (so a headset and a desktop each have their own)
 // and the same for every boat. The page's settings box and the headset menu both change them here.
 
+import { clubCourse } from './sail/coursecard.js';
+
 const KEY = 'boats.settings';
 const DEFAULTS = {
   height: 1.76,        // the visitor's height, metres
@@ -55,7 +57,7 @@ const clean = {
   life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),
   damage: (v) => v !== false,
   clarity: (v) => (['auto', 'gin', 'clear', 'coast', 'murky'].includes(v) ? v : DEFAULTS.clarity),
-  raceCard: (v) => (['W1', 'W2', 'W3', 'T1', 'O1'].includes(v) ? v : DEFAULTS.raceCard),
+  raceCard: (v) => (['W1', 'W2', 'W3', 'T1', 'O1'].includes(v) || clubCourse(v) ? v : DEFAULTS.raceCard),      // or a club's course, 'ayc:B-1' (sail/coursecard.js)
   raceBeat: (v) => (['short', 'medium', 'long'].includes(v) ? v : DEFAULTS.raceBeat),
   raceStart: (v) => (['five', 'three', 'one'].includes(v) ? v : DEFAULTS.raceStart),
   racePrep: (v) => (['P', 'I', 'U', 'black'].includes(v) ? v : DEFAULTS.racePrep),

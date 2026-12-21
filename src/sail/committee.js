@@ -61,9 +61,10 @@ export class Committee {
 
   update(dt) {
     const { app } = this, R = app.race, V = R.view; this.t += dt; this.group.visible = !!V; for (const l of this.lamps) l.on = false; if (!V) return;
-    this._launch(); const C = R.course, lv = app.tide.level, wx = app.wx, water = (x, z) => wx.water(x, z, this._w), night = 0.05 + 0.95 * app.sky.bright; if (this.shown !== C) { this.shown = C; this.boat.board(C.card, `${String(Math.round(C.from) % 360).padStart(3, '0')}°  ${(C.beat / 1852).toFixed(2)} NM`); }
+    this._launch(); const C = R.course, lv = app.tide.level, wx = app.wx, water = (x, z) => wx.water(x, z, this._w), night = 0.05 + 0.95 * app.sky.bright; if (this.shown !== C) { this.shown = C; this.boat.board(...R.face); }
     const float = (m, [x, z], k) => { const w = water(x, z); m.position.set(x, w.h + lv, z); m.rotation.set(w.u * k, 0, -w.w * k); }, lamp = (i, m, up, next) => Object.assign(this.lamps[i], { x: m.position.x, y: m.position.y + up, z: m.position.z, on: true, next });
-    for (const i of [1, 2, 3]) { const m = this.buoys[i]; m.visible = V.used.includes(i); if (m.visible) { float(m, V.marks[i], 0.12); lamp(i - 1, m, 2.7, V.mark === i && !V.done); } }
+    for (const i of [1, 2, 3]) { const m = this.buoys[i]; m.visible = !C.fixed && V.used.includes(i); if (m.visible) { float(m, V.marks[i], 0.12); lamp(i - 1, m, 2.7, V.mark === i && !V.done); } }
+    if (C.fixed && !V.done) C.legs.slice(Math.max(0, R.next), Math.max(0, R.next) + 3).forEach((name, i) => { const [x, z] = C.marks[name], w = water(x, z); lamp(i, { position: { x, y: w.h + lv, z } }, 2.6, i === 0 && R.started); });      // the club's own buoys (buoys.js): lit, the next three
     float(this.pin, V.ends[0], 0.1); lamp(3, this.pin, 4.3, false); const wind = wx.tws, to = -(wx.from * Math.PI) / 180 - Math.PI / 2 + 0.12 * Math.sin(this.t * 0.9); this.pinFlag.mesh.rotation.y = to; this.pinFlag.fly(this.t, wind);
     // the signal boat rides to her anchor head to wind, and to the waves under her bow, stern and sides
     const [x, z] = V.ends[1], yaw = wx.from + 5 * Math.sin(this.t * 0.11), f = [Math.sin((yaw * Math.PI) / 180), -Math.cos((yaw * Math.PI) / 180)], h = (a, r) => water(x + f[0] * a - f[1] * r, z + f[1] * a + f[0] * r).h, bow = h(3.4, 0), aft = h(-4, 0), s = h(0, 1.3), p = h(0, -1.3), k = Math.min(1, dt * 3); this.ride ||= [0, 0, 0]; [(bow + aft + s + p) / 4, Math.atan2(bow - aft, 7.4), Math.atan2(p - s, 2.6) * 0.8].forEach((v, i) => { this.ride[i] += (v - this.ride[i]) * k; });
