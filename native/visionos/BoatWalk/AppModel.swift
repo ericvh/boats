@@ -65,6 +65,8 @@ final class AppModel {
     var wheel: Double = 0
     /// Who trims the sails: the crew, or you (at the winches, or on the panel).
     var crewTrims = true
+    /// The traveller's reach, degrees of boom angle (0: she has none, or it is made fast).
+    var carMax: Double = 0
     /// What the crew would say about how she's going, refreshed with the readout.
     var hint = ""
     /// What the instruments show, refreshed a few times a second.
@@ -130,6 +132,12 @@ final class AppModel {
     /// Ease (+) or sheet in (-) by degrees: you're trimming now.
     func sheet(_ which: String, by degrees: Double) {
         physics.sheet(which, by: degrees)
+        crewTrims = false
+    }
+
+    /// Let the traveller down (+) or pull it up (-) by degrees: you're trimming now.
+    func traveller(by degrees: Double) {
+        physics.traveller(by: degrees)
         crewTrims = false
     }
 

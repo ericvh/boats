@@ -17,6 +17,9 @@ apart (`tools/export.py`, below), in two ways:
   (`sail/sheeting.js`), found on the model by looking down for the winch's top; crank it clockwise
   to sheet in, the other way to ease. The panel has *Ease* and *Trim* for each sheet too, says
   whether the sail is drawing, luffing or stalled, and shows the crew's advice.
+  The traveller is the web page's too: how far the boom sits off the centreline with the sheet hard
+  in. Its car slides to the boom's side of the track as `sail/rig.js` slides it; pinch the car and
+  slide it to leeward to let it down, to the middle to pull it up, or use the panel's *Down* and *Up*.
   Pick the sea as the web page's `?sea=` does: how far the wind has blown over open water
   (*Sheltered*, *Bay*, *Open sea*) sets the waves, or *Flat*. The waves are the physics' own, so
   she heaves, pitches and rolls on exactly the water you see: `Sea.swift` sums them over a disc
@@ -27,7 +30,7 @@ apart (`tools/export.py`, below), in two ways:
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, the traveller and the rest of the sail controls, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the headsail cars, boards and sheets drawn as ropes, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues. The sails are simple cambered surfaces swung by the physics' boom and jib angles.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.

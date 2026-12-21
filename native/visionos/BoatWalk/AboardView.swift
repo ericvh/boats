@@ -175,6 +175,7 @@ struct AboardView: View {
             spars = Spars(current, parts: model.boat?.parts)
             return
         }
+        model.carMax = plan.track > 0.01 ? Double(plan.carMax) : 0
         let s = Sails(plan: plan)
         pose.addChild(s.group)
         Scenery.receiveSky(s.group, from: world)
@@ -198,7 +199,7 @@ struct AboardView: View {
         guard model.sailing, let control = Control.of(entity, below: pose) else { return }
         if grip?.control != control {
             let c = handles?.centre(control) ?? p
-            grip = Grip(control: control, start: p, wheel: model.wheel, angle: atan2(p.z - c.z, p.x - c.x))
+            grip = Grip(control: control, start: p, wheel: model.wheel, car: state.car, angle: atan2(p.z - c.z, p.x - c.x))
             if control == .wheel || control == .tiller, !model.handHelm { model.takeHelm(true) }
         }
         guard var g = grip else { return }
@@ -207,6 +208,13 @@ struct AboardView: View {
             // the top of a wheel moves the way it turns her; a tiller is pushed the other way
             let side: Float = control == .wheel ? 1 : -1
             model.wheel = Double(min(1, max(-1, Float(g.wheel) + side * (p.x - g.start.x) / Grip.reach)))
+        case .traveller:
+            // slide the car: towards the boom's side lets it down, towards the middle pulls it up
+            guard let plan = model.physics.sailPlan(), plan.track > 0.01 else { return }
+            let side: Float = state.boom > 0 ? 1 : state.boom < 0 ? -1 : Float(state.mainSide)
+            let from = Float(g.car) / plan.carMax * plan.track
+            let to = min(max((from + side * (p.x - g.start.x)) / plan.track, 0), 1) * plan.carMax
+            model.traveller(by: Double(to) - state.car)
         case let .winch(sheet, _):
             guard let c = handles?.centre(control) else { return }
             let a = atan2(p.z - c.z, p.x - c.x)
@@ -238,27 +246,36 @@ struct AboardView: View {
     /// down on the model within a drum's reach of there and take the middle of the highest surface, the winch's top.
     /// Where nothing like a winch stands there (a sheet led to a block on the transom, beside the outboard), nil.
     private func seat(_ p: SIMD3<Float>) -> SIMD3<Float>? {
-        guard let scene = pose.scene else { return nil }
-        let down = pose.convert(direction: [0, -1, 0], to: nil), reach: Float = 0.18, step: Float = 0.02
-        var tops: [SIMD3<Float>] = []
+        // the highest surface within a drum's reach of where the sheet comes to it: the winch's top, if it is one
+        let near = tops(round: p, reach: 0.18)
+        guard let high = near.map(\.y).max(), high > p.y - 0.05, high < p.y + 0.3 else { return nil }
+        let first = near.filter { $0.y > high - 0.02 }
+        var mid = first.reduce(SIMD3<Float>.zero, +) / Float(first.count)
+        // then look again round that: a winch is a round top 3 to 13 cm across the radius, standing clear of the deck round it
+        let all = tops(round: [mid.x, p.y, mid.z], reach: 0.24)
+        let cap = all.filter { $0.y > high - 0.02 }
+        mid = cap.reduce(SIMD3<Float>.zero, +) / Float(cap.count)
+        let off = { (q: SIMD3<Float>) in simd_length(SIMD2(q.x - mid.x, q.z - mid.z)) }
+        let radius = cap.map(off).max() ?? 0
+        let round = all.filter { off($0) > radius + 0.04 && off($0) < radius + 0.09 }
+        guard radius > 0.03, radius < 0.13, !round.isEmpty, round.map(\.y).max()! < high - 0.04 else { return nil }
+        return [mid.x, high, mid.z]
+    }
+
+    /// Where the model's surface is, looking straight down on a disc round a point, every 2 cm.
+    private func tops(round p: SIMD3<Float>, reach: Float) -> [SIMD3<Float>] {
+        guard let scene = pose.scene else { return [] }
+        let down = pose.convert(direction: [0, -1, 0], to: nil), step: Float = 0.02
+        var out: [SIMD3<Float>] = []
         for dx in stride(from: -reach, through: reach, by: step) {
             for dz in stride(from: -reach, through: reach, by: step) where dx * dx + dz * dz <= reach * reach {
                 let from = pose.convert(position: p + [dx, 0.45, dz], to: nil)
                 if let hit = scene.raycast(origin: from, direction: down, length: 0.9, query: .nearest).first {
-                    tops.append(pose.convert(position: hit.position, from: nil))
+                    out.append(pose.convert(position: hit.position, from: nil))
                 }
             }
         }
-        guard let high = tops.map(\.y).max(), high > p.y - 0.05, high < p.y + 0.3 else { return nil }
-        let cap = tops.filter { $0.y > high - 0.02 }
-        let mid = cap.reduce(SIMD3<Float>.zero, +) / Float(cap.count)
-        // a winch: a round top 3 to 13 cm across the radius, all of it inside the search, standing clear of what's round it
-        let flat = { (q: SIMD3<Float>) in simd_length(SIMD2(q.x - p.x, q.z - p.z)) }
-        let radius = cap.map { simd_length(SIMD2($0.x - mid.x, $0.z - mid.z)) }.max() ?? 0
-        let rim = tops.filter { flat($0) > reach - 0.03 }
-        guard radius > 0.03, radius < 0.13, !cap.contains(where: { flat($0) > reach - 0.03 }),
-              let around = rim.map(\.y).max(), high - around > 0.06 else { return nil }
-        return [mid.x, high, mid.z]
+        return out
     }
 
     private func floor(below origin: SIMD3<Float>, depth: Float) -> SIMD3<Float>? {

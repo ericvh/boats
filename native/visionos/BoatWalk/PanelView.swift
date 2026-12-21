@@ -101,6 +101,15 @@ struct PanelView: View {
                 if !model.crewTrims {
                     sheetRow("Mainsheet", "main", out: r.mainSheet, luff: r.mainLuff, stall: r.mainStall)
                     if r.headsail >= 0 { sheetRow("Headsail sheet", "jib", out: r.jibSheet, luff: r.jibLuff, stall: r.jibStall) }
+                    if model.carMax > 0 {
+                        HStack {
+                            Text("Traveller")
+                            Text(String(format: "%.0f° down", r.car)).monospacedDigit().foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Down") { model.traveller(by: 2) }.buttonStyle(.bordered)
+                            Button("Up") { model.traveller(by: -2) }.buttonStyle(.bordered)
+                        }
+                    }
                 }
                 if !model.hint.isEmpty {
                     Label(model.hint, systemImage: "exclamationmark.bubble").font(.callout)
@@ -110,7 +119,7 @@ struct PanelView: View {
             Text("Sail")
         } footer: {
             if model.sailing {
-                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
+                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
             } else {
                 Text("The boat, wind, waves, crew and pilot are the web simulator's own. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
             }

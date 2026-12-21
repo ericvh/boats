@@ -92,13 +92,16 @@ struct Spars {
     private var mast: SIMD3<Float> = .zero          // where the boom pivots, in boat space
     private var wheels: [(entity: Entity, at: SIMD3<Float>, tilt: Float)] = []
     private var tiller: (entity: Entity, at: SIMD3<Float>)?
+    private var car: Entity?                        // the traveller car: slides across its track to the boom's side
+    private var track: Float = 0, carMax: Float = 1
     static let wheelTurns: Float = 1.25             // turns of the wheel from amidships to hard over (sail/rig.js)
 
     init(_ boat: Entity?, plan: SailPlan? = nil, parts: [String: PartInfo]? = nil) {
         boom = boat?.findEntity(named: "boom")
         mainStow = boat?.findEntity(named: "mainStow")
         jibStows = (plan?.jibStows ?? []).compactMap { boat?.findEntity(named: $0) }
-        if let plan { mast = [0, 0, -plan.neck.y] }
+        if let plan { mast = [0, 0, -plan.neck.y]; track = plan.track; carMax = plan.carMax }
+        car = boat?.findEntity(named: "car_main")
         for (name, info) in parts ?? [:] {
             guard let e = boat?.findEntity(named: name), let at = info.point else { continue }
             if name.hasPrefix("wheel") { wheels.append((e, at, info.tilt ?? 0)) } else if name == "rudder" { tiller = (e, at) }
@@ -116,6 +119,11 @@ struct Spars {
             let turn = simd_quatf(angle: angle * .pi / 180, axis: [0, 1, 0])
             boom.orientation = turn
             boom.position = mast - turn.act(mast)
+        }
+        // the traveller car, to the boom's side by as much of its track as the traveller lets the boom off (sail/rig.js)
+        if let car {
+            let side: Float = angle > 0 ? 1 : angle < 0 ? -1 : 0
+            car.position.x = sailing ? side * track * min(max(Float(s.car) / carMax, 0), 1) : 0
         }
         // the wheel turns about its own, slightly tilted, axle
         let turn = sailing ? -Float(s.wheel) * Self.wheelTurns * 2 * .pi : 0
