@@ -22,7 +22,9 @@ struct PanelView: View {
                             Task { await toggleAboard() }
                         }
                         .buttonStyle(.borderedProminent)
-                        Button("Model on the table") { openWindow.model() }
+                        Button(model.modelShown ? "Put the model away" : "Model on the table") {
+                            if model.modelShown { dismissWindow(id: "model") } else { openWindow.model() }
+                        }
                             .buttonStyle(.bordered)     // in a Form row, buttons without a style share one tap
                     }
                 }

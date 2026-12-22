@@ -95,6 +95,7 @@ final class AppModel {
     /// Go with her as she heels and pitches, so that she keeps still round you and the horizon tilts; or keep the horizon level.
     var heelWithBoat = Saved.bool("heelWithBoat") ?? true { didSet { Saved.set(heelWithBoat, "heelWithBoat") } }
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
+    var modelShown = false                 // the model on the table is there to be seen
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.

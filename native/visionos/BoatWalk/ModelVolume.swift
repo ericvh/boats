@@ -11,6 +11,7 @@ struct ModelVolume: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.scenePhase) private var scenePhase
     @State private var stage = Entity()                      // the volume, its middle at the origin
     @State private var holder = Entity()                     // the boat, turned, zoomed and moved
     @State private var pose = Self.start
@@ -41,7 +42,9 @@ struct ModelVolume: View {
         }
         .task(id: model.boatID) { await load() }
         // visionOS opens the app on whichever window was closed last: never leave this one without the way to the rest
-        .onAppear { bringPanel() }
+        .onAppear { model.modelShown = true; bringPanel() }
+        .onDisappear { model.modelShown = false }
+        .onChange(of: scenePhase) { _, phase in model.modelShown = phase != .background }     // as the panel's (PanelView)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in bringPanel() }
     }
 
