@@ -4,7 +4,7 @@ import { SAILING } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { Race, cleanShared } from '../src/sail/race.js';
-import { CLUBS, clubCourse, courseText, groupsFor } from '../src/sail/coursecard.js';
+import { CLUBS, clubCourse, courseText, groupsFor, markColour } from '../src/sail/coursecard.js';
 const log = globalThis.print || console.log; let bad = 0; const ok = (c, what) => { if (!c) { bad++; log(`FAIL ${what}`); } };
 
 // every course on every card: its marks exist, and it reads back as the card writes it
@@ -18,6 +18,10 @@ for (const [id, C] of Object.entries(CLUBS)) {
 }
 ok(clubCourse('ayc:Y-4').sides.join('') === 'ppsp', 'Y-4 leaves 9 to starboard');
 ok(!clubCourse('ayc:Z-9') && !clubCourse('xyz:B-1') && !clubCourse('W1'), 'no course for codes not on a card');
+
+// numbered marks alternate red and green, 6 red
+ok(markColour('6') === '#d8202c' && markColour('7') === '#0f9d4f' && markColour(1) === '#0f9d4f' && markColour(2) === '#d8202c', 'even marks red, odd green');
+ok(markColour('A') === markColour('B') && markColour('A') !== markColour('6') && markColour('A') !== markColour('7'), 'lettered marks neither');
 
 // a course laid by hand on open water: wind from the north; M to the north, N to its east, both left to starboard
 const wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, sea: 'sheltered' }), b = new Boat('mono26', SAILING.mono26), R = new Race(() => 40);

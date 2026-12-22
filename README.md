@@ -791,11 +791,11 @@ the crew tell you what each signal means, on the page and on the instruments in 
 
 - **Race card**: *W1*, *W2* and *W3* go up and down the wind one, two or three times, *T1* is a
   triangle and *O1* a triangle followed by one more up and down. The beat is 0.3, 0.5 or 1 nautical
-  mile, shortened where land or shoals are in the way. All marks are left to port and every race
+  mile, shortened where land or shoals are in the way. Mark 2 is red, 1 and 3 are green. All marks are left to port and every race
   finishes back at the starting line. The codes are this simulator's own.
 - **A club's course card**: on Lake Travis the Austin Yacht Club's buoys are out all the time:
-  its lettered buoys in yellow, the numbered channel buoys in white, on the water and on the
-  plotter. The Race page then offers the long-distance courses of the club's
+  its lettered buoys in yellow, the numbered channel buoys in red (even) and green (odd), on the
+  water and on the plotter. The Race page then offers the long-distance courses of the club's
   [2021 course card](https://austinyachtclub.net/wp-content/uploads/2021-Course-Card.pdf), those
   for the wind there is (or *Every wind*). The signal boat anchors on H, off the club, the line square
   to the wind. A mark written with an *s* (Y-4's *9s*) is left to starboard. Boats finish through the

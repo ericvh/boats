@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { SIGNAL_BOAT as B } from './race.js';
+import { markColour } from './coursecard.js';
 import { settings } from '../settings.js';
 
 const RED = '#e0202c', BLUE = '#2f55a8', YEL = '#fff100', WHITE = '#fff', BLACK = '#111';
@@ -53,7 +54,7 @@ export class Committee {
     this.app = app; const g = (this.group = new THREE.Group()); g.name = 'race'; g.visible = false; app.chart.group.add(g); this.t = 0; this._w = { h: 0, hd: 0, u: 0, w: 0 }; this.shown = null;
     const orange = new THREE.MeshStandardMaterial({ color: 0xff6a1f, roughness: 0.6 }), buoy = new THREE.LatheGeometry([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20), add = (m) => { m.raycast = () => {}; g.add(m); return m; };
     this.beam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 70, 12, 1, true).translate(0, 37, 0), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false })));
-    this.band = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1.3), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }))); this.buoys = { 1: add(new THREE.Mesh(buoy, orange)), 2: add(new THREE.Mesh(buoy, orange)), 3: add(new THREE.Mesh(buoy, orange)) };
+    this.band = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1.3), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }))); this.buoys = Object.fromEntries([1, 2, 3].map((i) => [i, add(new THREE.Mesh(buoy, new THREE.MeshStandardMaterial({ color: markColour(i), roughness: 0.6 })))]));
     this.pin = add(new THREE.Group()); const can = new THREE.Mesh(buoy, orange), staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.4, 8).translate(0, 2.4, 0), new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.6 })); can.scale.set(0.62, 0.45, 0.62); this.pinFlag = new Flag('orange'); this.pinFlag.mesh.visible = true; this.pinFlag.mesh.position.y = 3.4; this.pinFlag.mesh.scale.setScalar(0.75); this.pin.add(can, staff, this.pinFlag.mesh);
     // a finish line of its own (race.js, split): a mark at each end, each with a blue flag
     this.fins = [0, 1].map(() => { const m = add(new THREE.Group()), f = new Flag('blue'); f.mesh.visible = true; f.mesh.position.y = 3.4; f.mesh.scale.setScalar(0.75); const c = can.clone(), st = staff.clone(); m.add(c, st, f.mesh); m.flag = f; return m; });
