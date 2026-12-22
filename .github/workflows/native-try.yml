@@ -44,8 +44,9 @@ jobs:
               if [ -n "$now" ]; then
                 xcrun simctl io "$D" screenshot s.png >/dev/null 2>&1; sips -Z 1400 -s format jpeg s.png --out s.jpg >/dev/null
                 python3 -c "import base64,json,sys; print(json.dumps({'encoding':'base64','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" s.jpg > b.json
-                say "shot $now $(gh api repos/$GITHUB_REPOSITORY/git/blobs --input b.json --jq .sha)"; rm -f "$C/Documents/shot"
+                ALL="$ALL shot $now $(gh api repos/$GITHUB_REPOSITORY/git/blobs --input b.json --jq .sha)"; rm -f "$C/Documents/shot"
               fi; sleep 1
             done
           done
+          say "$ALL"
           xcrun simctl spawn "$D" launchctl list | grep -q boats.walk && say "still running at the end" || say "the app has gone: $(ls ~/Library/Logs/DiagnosticReports | tail -2 | tr '\n' ' ')"

@@ -6,13 +6,44 @@ def ed(p, a, b):
 ed('BoatWalkApp.swift', "PanelView()\n                .environment(model)", "DemoView()\n                .environment(model)")
 ed('AboardView.swift', "        let heading = Float(state.heading) * .pi / 180\n        let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])",
    "        let heading = Float(state.heading) * .pi / 180\n        var turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])\n        if let at = Demo.at { let d = at - head; turn = simd_quatf(angle: atan2(d.x, -d.z), axis: [0, 1, 0]) }")
-ed('AboardView.swift', "        let head = state.origin + state.rotation.act(spot + up) - up\n", "        var head = state.origin + state.rotation.act(spot + up) - up\n        if let at = Demo.at, Demo.off > 0 { head = at + [Demo.off * 0.8, 1.5, Demo.off * 0.6] }\n")
+ed('AboardView.swift', "        let head = state.origin + state.rotation.act(spot + up) - up\n", "        var head = state.origin + state.rotation.act(spot + up) - up\n        Demo.mine = state.origin; Demo.show(in: regatta.group)\n        if let at = Demo.at, Demo.off > 0 { head = at + [Demo.off * 0.8, 1.5, Demo.off * 0.6] }\n")
 ed('Isles.swift', "model.together.status != nil", "model.together.status != nil || Demo.isles")
 ed('AboardView.swift', "eye: s.origin + s.rotation.act(spot + [0, 1.5, 0])", "eye: Demo.off > 0 && Demo.at != nil ? Demo.at! + [Demo.off * 0.8, 3, Demo.off * 0.6] : s.origin + s.rotation.act(spot + [0, 1.5, 0])")
 (B / 'Demo.swift').write_text('''
 import SwiftUI
+import RealityKit
+import UIKit
 import simd
-@MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false; static var follow: Int?; static var begun = false }
+@MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false; static var follow: Int?; static var begun = false; static var mine: SIMD3<Float>?
+    static let swatches = Entity(); static var made = false
+    /// A row of plates by the thing looked at, one for each way of making a texture: unlit above, lit below.
+    static func show(in group: Entity) {
+        if !made { made = true; group.addChild(swatches); Task { await fill() } }
+        guard let at, off > 0 else { return }
+        let to = simd_normalize(SIMD3<Float>(off * 0.8, 0, off * 0.6))
+        swatches.position = at + to * (off - 7) + [0, 0.6, 0]
+        swatches.orientation = simd_quatf(angle: atan2(to.x, to.z), axis: [0, 1, 0])
+    }
+    static func fill() async {
+        guard let image = Cloth.image(battens: 3) else { return }
+        let url = URL.temporaryDirectory.appending(path: "cloth.png")
+        try? UIImage(cgImage: image).pngData()?.write(to: url)
+        let ways: [TextureResource?] = [
+            try? TextureResource(image: image, options: .init(semantic: .color)),
+            try? TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none)),
+            try? await TextureResource(contentsOf: url, options: .init(semantic: .color)),
+            nil]
+        for (i, tex) in ways.enumerated() {
+            var a = UnlitMaterial(color: .white), b = PhysicallyBasedMaterial()
+            if let tex { a.color = .init(tint: .white, texture: .init(tex)); b.baseColor = .init(tint: .white, texture: .init(tex)) } else { b.baseColor = .init(tint: .white) }
+            for (j, m) in ([a, b] as [any RealityKit.Material]).enumerated() {
+                let e = ModelEntity(mesh: .generatePlane(width: 0.7, height: 0.9), materials: [m])
+                e.position = [Float(i) * 0.8 - 1.2, Float(1 - j), 0]
+                swatches.addChild(e)
+            }
+        }
+    }
+}
 struct DemoView: View {
     @Environment(AppModel.self) private var model
     let n = Int(ProcessInfo.processInfo.environment["OTHERS"] ?? "3") ?? 3
@@ -32,13 +63,15 @@ struct DemoView: View {
             await nap(25); model.startSailing(); await nap(4); model.racing.begin(); await nap(4); await shot("panel")
             Task { while true { if let k = Demo.follow { Demo.at = where_(k) }; await nap(0.05) } }
             dismissWindow(id: "panel"); await nap(3); await shot("helm")
-            Demo.follow = 8; Demo.off = 12; await nap(3); await shot("mark")
+            Demo.follow = 7; Demo.off = 14; await nap(3); await shot("own")
+            Demo.follow = 8; Demo.off = 12; await nap(3); await nap(0.1)
             Demo.follow = 9; Demo.off = 16; await nap(3); await shot("signal")
             if n > 0 { Demo.follow = 0; Demo.off = 20; await nap(3); await shot("other"); Demo.follow = 1; Demo.off = 0; await nap(3); await shot("fleet") }
-            await nap(15); Demo.follow = 9; Demo.off = 16; await nap(3); await shot("late"); mark("end")
+            await nap(15); Demo.follow = 9; Demo.off = 16; await nap(3); await shot("late"); Demo.follow = 7; Demo.off = 14; await nap(3); await shot("ownlate"); mark("end")
         } }
     }
     func where_(_ k: Int) -> SIMD3<Float>? {
+        if k == 7 { return Demo.mine }
         if k == 9 { return model.physics.raceView()?.boat }
         if k == 8 { return model.physics.raceView()?.buoys[0].at }
         let n = model.physics.otherBoats().count; let now = model.physics.othersNow(n); return k < now.count ? now[k].origin : nil
