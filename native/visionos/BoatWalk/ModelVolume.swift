@@ -6,11 +6,13 @@ import SwiftUI
 struct ModelVolume: View {
     static let size = SIMD3<Float>(0.9, 0.7, 0.9)            // the volume's, metres (BoatWalkApp); what goes outside it isn't drawn
     static let zooms: ClosedRange<Float> = 0.5...10
+    static let deck: Float = 0.14                            // about how far up from her keel to her masthead the deck is
 
     @Environment(AppModel.self) private var model
     @State private var stage = Entity()                      // the volume, its middle at the origin
     @State private var holder = Entity()                     // the boat, turned, zoomed and moved
     @State private var pose = Self.start
+    @State private var lift: Float = 0                       // from her deck up to the middle of her, mast and all, unzoomed
     @State private var drag: (pose: Transform, from: CGSize)?
     @State private var hands: (pose: Transform, about: SIMD3<Float>)?
 
@@ -30,7 +32,7 @@ struct ModelVolume: View {
                 Button("Zoom in", systemImage: "plus.magnifyingglass") { zoom(by: 1.4) }
                 Button("Roll left", systemImage: "rotate.left") { turn(simd_quatf(angle: .pi / 12, axis: [0, 0, 1])) }
                 Button("Roll right", systemImage: "rotate.right") { turn(simd_quatf(angle: -.pi / 12, axis: [0, 0, 1])) }
-                Button("Start again", systemImage: "arrow.counterclockwise") { show(Self.start, over: 0.3) }
+                Button("Start again", systemImage: "arrow.counterclockwise") { show(zoomed(Self.start, by: 1), over: 0.3) }
             }
         }
         .task(id: model.boatID) { await load() }
@@ -66,7 +68,7 @@ struct ModelVolume: View {
                     let axis = SIMD3<Double>(-r.axis.x, r.axis.y, -r.axis.z), angle = Float(r.angle.radians)
                     if abs(angle) > 0.001, simd_length(axis) > 0.5 { next = Self.turned(next, by: simd_quatf(angle: angle, axis: simd_normalize(SIMD3<Float>(axis)))) }
                 }
-                show(Self.zoomed(next, by: Float(value.first?.magnification ?? 1), about: h.about))
+                show(zoomed(next, by: Float(value.first?.magnification ?? 1), about: h.about))
             }
             .onEnded { _ in hands = nil; drag = nil }
     }
@@ -76,17 +78,26 @@ struct ModelVolume: View {
         Transform(scale: t.scale, rotation: simd_normalize(q * t.rotation), translation: q.act(t.translation))
     }
 
-    private static func zoomed(_ t: Transform, by k: Float, about p: SIMD3<Float>) -> Transform {
-        let scale = min(max(t.scale.x * k, zooms.lowerBound), zooms.upperBound), by = scale / t.scale.x
-        // no further from the middle than there is more of her to see, so she comes back to it as she gets small
-        var at = p + (t.translation - p) * by
-        let reach = 0.8 * max(scale - 1, 0), far = simd_length(at)
-        if far > reach { at *= reach / max(far, 0.0001) }
-        return Transform(scale: .init(repeating: scale), rotation: t.rotation, translation: at)
+    /// Zoomed about a spot, or (nil) about what is in the middle of the volume.
+    private func zoomed(_ t: Transform, by k: Float, about p: SIMD3<Float>? = nil) -> Transform {
+        var next = t
+        next.scale = .init(repeating: min(max(t.scale.x * k, Self.zooms.lowerBound), Self.zooms.upperBound))
+        let by = next.scale.x / t.scale.x
+        // moved from her own place by no more than there is of her to see, so she comes back to it as she gets small
+        var moved = p.map { $0 + (t.translation - $0) * by - home(next) } ?? (t.translation - home(t)) * by
+        let reach = 0.8 * max(next.scale.x - 1, 0), far = simd_length(moved)
+        if far > reach { moved *= reach / max(far, 0.0001) }
+        next.translation = home(next) + moved
+        return next
+    }
+
+    /// Where her deck goes: low in the volume while the whole of her is in it, mast and all, and to the middle as she's zoomed.
+    private func home(_ t: Transform) -> SIMD3<Float> {
+        t.rotation.act([0, -lift * t.scale.x * min(max((2.5 - t.scale.x) / 1.5, 0), 1), 0])
     }
 
     private func turn(_ q: simd_quatf) { show(Self.turned(pose, by: q), over: 0.2) }
-    private func zoom(by k: Float) { show(Self.zoomed(pose, by: k, about: .zero), over: 0.2) }
+    private func zoom(by k: Float) { show(zoomed(pose, by: k), over: 0.2) }
 
     private func show(_ t: Transform, over seconds: Double = 0) {
         pose = t
@@ -101,11 +112,12 @@ struct ModelVolume: View {
         let fit = min(0.8 / max(bounds.extents.x, bounds.extents.z, 0.01), 0.42 / max(bounds.extents.y, 0.01))   // mast tops included
         let inner = Entity()
         inner.addChild(entity)
-        entity.position = -bounds.center
+        entity.position = -SIMD3<Float>(bounds.center.x, bounds.min.y + Self.deck * bounds.extents.y, bounds.center.z)     // her deck at the holder's origin
         inner.scale = .init(repeating: fit)
         holder.addChild(inner)
-        show(Self.start)
+        lift = (0.5 - Self.deck) * bounds.extents.y * fit
+        show(zoomed(Self.start, by: 1))
         holder.components.set(InputTargetComponent())
-        holder.components.set(CollisionComponent(shapes: [.generateBox(size: bounds.extents * fit)]))
+        holder.components.set(CollisionComponent(shapes: [.generateBox(size: bounds.extents * fit).offsetBy(translation: [0, lift, 0])]))
     }
 }

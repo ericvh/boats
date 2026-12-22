@@ -370,13 +370,10 @@ struct AboardView: View {
         guard current != nil else { return }
         if model.sailing != (sails != nil) { rig() }
         if let place = model.place {
-            // her floor near the height the place gives, and only there: a ray that misses a raised helm's floor would
-            // go on down to the saloon's
-            let ground = floor(below: place.point + [0, 0.4, 0], depth: 0.75)?.y ?? place.y
             let steer = model.boat?.steer
-            let at = place.id == steer?.id ? steer ?? place : place      // the floor as listed, for a seat may stand behind the wheel
+            let at = place.id == steer?.id ? steer ?? place : place
             facing = at.heading * .pi / 180
-            spot = [at.t, ground, -at.s]
+            spot = [at.t, ground(at.point), -at.s]
         } else if let bounds = current?.visualBounds(relativeTo: pose) {
             // no places listed: the middle of her, on whatever is there
             let c = bounds.center
@@ -386,7 +383,19 @@ struct AboardView: View {
         place()
     }
 
-    /// The first surface straight down from `origin` (boat space), ignoring the sails.
+    /// The height of the floor at a listed place: the surface nearest the height it gives, or that height where there is
+    /// none within 30 cm. So a seat behind the wheel isn't stood on, a miss doesn't go on down to the saloon under a raised
+    /// helm, and nor does a winch handle count that was made this moment and isn't where it belongs until the next frame.
+    private func ground(_ p: SIMD3<Float>) -> Float {
+        guard let scene = pose.scene else { return p.y }
+        let start = pose.convert(position: p + [0, 0.35, 0], to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)
+        let heights = scene.raycast(origin: start, direction: down, length: 0.65, query: .all)
+            .filter { Control.of($0.entity, below: pose) == nil }
+            .map { pose.convert(position: $0.position, from: nil).y }
+            .filter { abs($0 - p.y) < 0.3 }
+        return heights.min { abs($0 - p.y) < abs($1 - p.y) } ?? p.y
+    }
+
     /// The top of the winch a sheet comes to, on its axis: sheeting.js gives where the sheet reaches the drum, so look
     /// down on the model within a drum's reach of there and take the middle of the highest surface, the winch's top.
     /// Where nothing like a winch stands there (a sheet led to a block on the transom, beside the outboard), nil.
@@ -423,6 +432,7 @@ struct AboardView: View {
         return out
     }
 
+    /// The first surface straight down from `origin` (boat space), ignoring the sails.
     private func floor(below origin: SIMD3<Float>, depth: Float) -> SIMD3<Float>? {
         guard let scene = pose.scene else { return nil }
         let start = pose.convert(position: origin, to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)
