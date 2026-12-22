@@ -28,6 +28,11 @@ struct SailState {
     // a symmetric spinnaker: the corner its pole (or tack line) holds to windward, boat space, and the pole's side (-1 port .. 1 starboard)
     var hold: SIMD3<Float> = .zero
     var poleSide: Float = 0
+    // the daggerboards, port and starboard, or a swing keel (both the same): how far down now, and wanted, 0 up .. 1 down
+    var boards: SIMD2<Float> = [1, 1], boardsWanted: SIMD2<Float> = [1, 1]
+    var throttle: Double = 0                  // the engines: -1 full astern .. 1 full ahead
+    var carried: SIMD2<Float> = .zero         // how far the current has carried the water, world x and z, metres
+    var sog: Double = 0, cog: Double = 0      // speed (kn) and course over the ground
 
     init() {}
     init?(_ v: [Double]) {
@@ -49,6 +54,10 @@ struct SailState {
             mainWind = f[37]; jibWind = f[38]; aback = f[39]
         }
         if v.count >= 44 { hold = [f[40], f[41], -f[42]]; poleSide = f[43] }
+        if v.count >= 53 {
+            boards = [f[44], f[45]]; boardsWanted = [f[46], f[47]]; throttle = v[48]
+            carried = [f[49], f[50]]; sog = v[51]; cog = v[52]
+        }
     }
 }
 
@@ -114,6 +123,43 @@ struct SailPlan {
     var jibSelf: (s: Float, half: Float, bow: Float)?   // a self-tacker's track across the boat: at s + bow * t * t, out to half either side
 }
 
+/// The wind's direction and gusts, the current, and how she is loaded: what a boat puts to sea in besides the wind's
+/// strength and the sea (sim.js start).
+struct Conditions {
+    var from: Double = 0                       // where the wind blows from, degrees clockwise from north
+    var gust: Double = 0.5                     // 0 none, 0.5 some, 1.1 squally, as the web page has them
+    var current: Double = 0, currentTo: Double = 90    // knots, and the way it runs, degrees
+    var loaded = false                         // for a passage: full tanks, a crew of four and stores
+}
+
+/// Her engines, and her daggerboards or swing keel, from sim.js gear().
+struct Gear {
+    struct Boards {
+        var name: String
+        var two: Bool                          // one in each hull, raised and lowered apart
+        var up: Float, down: Float             // how deep they reach, metres below the waterline
+        var c: Float, s: Float, chord: Float, root: Float      // the blade: off the centreline, forward of the stern, its chord, and the hull's bottom
+        /// How deep a board reaches when it is this far down (0...1).
+        func depth(_ k: Float) -> Float { up + (down - up) * k }
+    }
+    var engines = 0
+    var boards: Boards?
+}
+
+/// What the web page's Model view shows of a boat, from sim.js about(): her figures and her polar diagram.
+struct About {
+    struct Figure: Identifiable { var id: String { name }; let name: String, value: String, note: String }
+    struct Polars {
+        var tws: [Double], twa: [Double]       // the wind speeds (knots) and angles (degrees) of the table
+        var speed: [[Double]], sail: [[String]]        // [wind speed][angle]: her speed, knots, and her headsail for it
+        var step: Double, rim: Double          // the diagram's rings: one every step knots, out to rim
+    }
+    var loads = false                          // she can be loaded for a passage
+    var sink: Float = 0                        // how much deeper she floats so, metres
+    var figures: [Figure] = []
+    var polars: Polars?
+}
+
 /// The web simulator's own physics (src/sail: Boat, Weather, Crew), run in JavaScriptCore.
 @MainActor
 final class Physics {
@@ -140,8 +186,9 @@ final class Physics {
     func canSail(_ id: String) -> Bool { ids.contains(id) }
 
     /// sea: "flat", "sheltered", "bay" or "open" (sim.js start).
-    func start(_ id: String, tws: Double, twa: Double, sea: String) -> Bool {
-        sim?.invokeMethod("start", withArguments: [id, tws, twa, sea])?.toBool() ?? false
+    func start(_ id: String, tws: Double, twa: Double, sea: String, _ c: Conditions = .init()) -> Bool {
+        let more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded]
+        return sim?.invokeMethod("start", withArguments: [id, tws, twa, sea, more])?.toBool() ?? false
     }
 
     /// The waves for a sea centred at (x, z) in the world: their significant height, and for each wave kx, kz,
@@ -200,6 +247,38 @@ final class Physics {
     func holdWind(_ twa: Double? = nil) { _ = sim?.invokeMethod("holdWind", withArguments: twa.map { [$0] } ?? []) }
     func nudge(_ degrees: Double) { _ = sim?.invokeMethod("nudge", withArguments: [degrees]) }
     func tack() { _ = sim?.invokeMethod("tack", withArguments: []) }
+    /// Turn the wind to blow from here, degrees; the waves turn with it.
+    func wind(from: Double) { _ = sim?.invokeMethod("windFrom", withArguments: [from]) }
+    func gusts(_ g: Double) { _ = sim?.invokeMethod("gusts", withArguments: [g]) }
+    /// The current: knots, and the way it runs, degrees.
+    func current(_ knots: Double, to: Double) { _ = sim?.invokeMethod("current", withArguments: [knots, to]) }
+    /// The engines: -1 full astern .. 1 full ahead, 0 stopped.
+    func throttle(_ t: Double) { _ = sim?.invokeMethod("throttle", withArguments: [t]) }
+    /// Lower (1) or raise (0) a daggerboard, 0 port or 1 starboard; nil: both, or a swing keel.
+    func board(_ which: Int?, to v: Double) { _ = sim?.invokeMethod("board", withArguments: [which.map { $0 as Any } ?? NSNull(), v]) }
+
+    func gear() -> Gear? {
+        guard let r = sim?.invokeMethod("gear", withArguments: [])?.toDictionary() else { return nil }
+        var g = Gear(engines: (r["engines"] as? NSNumber)?.intValue ?? 0)
+        if let b = r["boards"] as? [String: Any] {
+            let f = { (key: String) in Float(b[key] as? Double ?? 0) }
+            g.boards = .init(name: b["name"] as? String ?? "Daggerboards", two: b["two"] as? Bool ?? false, up: f("up"), down: f("down"),
+                             c: f("c"), s: f("s"), chord: f("chord"), root: f("root"))
+        }
+        return g
+    }
+
+    /// Her figures and polars, as she comes or loaded for a passage. loa, beam: her model's, if known (metres).
+    func about(_ id: String, loaded: Bool, loa: Double, beam: Double) -> About? {
+        guard let r = sim?.invokeMethod("about", withArguments: [id, loaded, loa, beam])?.toDictionary() else { return nil }
+        var a = About(loads: r["loads"] as? Bool ?? false, sink: Float(r["sink"] as? Double ?? 0))
+        a.figures = (r["figures"] as? [[String]] ?? []).filter { $0.count == 3 }.map { .init(name: $0[0], value: $0[1], note: $0[2]) }
+        if let p = r["polars"] as? [String: Any], let tws = p["tws"] as? [Double], let twa = p["twa"] as? [Double],
+           let speed = p["speed"] as? [[Double]], let sail = p["sail"] as? [[String]], let step = p["step"] as? Double, let rim = p["rim"] as? Double {
+            a.polars = .init(tws: tws, twa: twa, speed: speed, sail: sail, step: step, rim: rim)
+        }
+        return a
+    }
     func wind(_ knots: Double) { _ = sim?.invokeMethod("wind", withArguments: [knots]) }
 
     /// Trim by hand: which "main" or "jib", by degrees (+ eases, - sheets in). The crew stops trimming.

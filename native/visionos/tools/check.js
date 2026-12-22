@@ -3,7 +3,7 @@
 // Any failure throws, so the bundler, and the Xcode build that runs it, stops.
 const fail = (id, what) => { throw new Error(`${id}: ${what}`); };
 const ids = Sim.ids();
-let kites = 0;
+let kites = 0, boards = 0, loads = 0;
 if (ids.length === 0) fail('Sim', 'no boats');
 for (const id of ids) {
   if (!Sim.start(id, 14, 60, 'bay')) fail(id, 'start() refused her');
@@ -27,6 +27,26 @@ for (const id of ids) {
     if (!Array.from(v).every(Number.isFinite) || !(Math.abs(v[40]) > 0.3) || !(v[11] > 1)) fail(id, `the spinnaker: held at ${v[40]}, ${v[11]} kn`);
     kites++;
   }
+  // the panel's other settings: a westerly with a current under her, the engines, the boards, and loaded for a passage
+  const A = Sim.about(id), run = (n) => { for (let i = 0; i < 60 * n; i++) v = Sim.step(1 / 60); };
+  if (!A || A.figures.length < 6 || !A.polars || A.polars.sail.some((r) => r.some((n) => !n))) fail(id, 'about() has no figures or polars');
+  if (!Sim.start(id, 12, 90, 'flat', { from: 270, gust: 0, kn: 2, to: 0 })) fail(id, 'start() refused a westerly');
+  run(20);
+  const off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  if (off(v[12], 180) > 25 || !(Math.abs(v[15]) > 65)) fail(id, `beam on to a westerly she heads ${v[12]}, ${v[15]} off the wind`);
+  if (Math.abs(v[50] + 20 * 2 * 0.514444) > 0.1 || !(v[51] < v[11] - 1)) fail(id, `a foul current of 2 kn: carried ${v[50]} m, ${v[11]} kn in the water, ${v[51]} over the ground`);
+  Sim.windFrom(300); Sim.current(0, 0); Sim.gusts(0.5); run(40);
+  if (off(v[12], 210) > 25) fail(id, `the wind has gone round to 300 and she heads ${v[12]}`);
+  const G = Sim.gear();
+  if (G.engines) { Sim.throttle(-0.5); run(1); if (v[48] !== -0.5) fail(id, `half astern gave ${v[48]}`); Sim.throttle(0); }
+  if (G.boards) { Sim.board(G.boards.two ? 0 : null, 0); run(25); if (v[44] > 0.01 || (G.boards.two && v[45] < 0.99)) fail(id, `the boards are at ${v[44]} and ${v[45]}`); boards++; }
+  if (A.loads) {
+    const L = Sim.about(id, true);
+    if (!(L.sink > 0) || !L.polars || L.polars.speed === A.polars.speed) fail(id, 'loaded, she is as light as before');
+    if (!Sim.start(id, 14, 60, 'bay', { loaded: true })) fail(id, 'start() refused her loaded');
+    run(5); if (!(v[11] > 0.5) || !v.every(Number.isFinite)) fail(id, `loaded, she is not sailing: ${v[11]} kn`);
+    loads++;
+  }
   Sim.stop();
 }
-print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers`);
+print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers, ${boards} with boards to raise, ${loads} loaded for a passage`);

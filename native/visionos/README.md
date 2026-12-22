@@ -39,7 +39,13 @@ apart (`tools/export.py`, below), in two ways:
   light air. Reefing, furling and hoisting show as they happen: the main comes down the mast and
   gathers on the boom, and the headsail rolls up from the clew. A spinnaker isn't flown from its
   pole yet; it sets like the other headsails.
-  It remembers the boat, the wind and sea, and the sound and readout switches between launches.
+  The panel's *Weather* has the rest of the web page's: where the wind blows from, its gusts, and a current, which carries
+  the water, its waves and ripples, and her with it; with one running, the panel shows her speed and course over the ground.
+  *Engines and boards* runs her engines, and lowers or raises her daggerboards or swing keel, which move as `sail/rig.js`
+  moves them (`Boards.swift`). *Load* sails a cruising boat loaded for a passage: she floats deeper, moored or sailing, and
+  changing it under way starts her again. *Polars and figures* opens the Model view's two panes, as she is loaded; slide a
+  pinch over the diagram to read her speed at a point.
+  It remembers the boat and how each is loaded, the wind, current and sea, and the sound and readout switches between launches.
   *Headsail* on the panel sets the sail you choose, as the web page's Sails page does, or leaves it to
   the crew. A symmetric spinnaker flies as `sail/rig.js` flies it: its tack held out to windward on the
   pole, with the guy, lift and downhaul in blue, or on a catamaran between her bows on two tack lines;
@@ -70,10 +76,10 @@ apart (`tools/export.py`, below), in two ways:
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, the boards, engines and their sound, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the engines' sound, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
-the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too but don't move yet.
+the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
 
 An app on the headset gets no JIT for JavaScriptCore, so the physics runs interpreted: on this Mac
 that takes about 0.25 ms a frame in open water (0.18 ms on flat water), against 0.04 ms with the

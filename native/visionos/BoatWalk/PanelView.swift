@@ -27,7 +27,10 @@ struct PanelView: View {
                 }
                 if model.aboard && model.canSail {
                     sailSection
+                    WeatherSection()
+                    if model.sailing { EnginesAndBoards() }
                 }
+                AboutSection()
                 if let boat = model.boat, !boat.places.isEmpty {
                     Section {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {

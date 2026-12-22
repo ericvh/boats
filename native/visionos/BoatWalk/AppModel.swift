@@ -15,11 +15,13 @@ struct Place: Codable, Identifiable, Hashable, Sendable {
     var point: SIMD3<Float> { [t, y, -s] }
 }
 
-/// A moving piece's own data, from the boat's code (Kit.as): a wheel's centre [t, y, s], radius and tilt; a rudder's stock.
+/// A moving piece's own data, from the boat's code (Kit.as): a wheel's centre [t, y, s], radius and tilt; a rudder's stock;
+/// a daggerboard's top and (if the model has the whole of it) tip, as modelled; the pin a swing keel hangs from (root).
 struct PartInfo: Codable, Hashable, Sendable {
     let at: [Float]?
     let r: Float?
     let tilt: Float?
+    let top: Float?, tip: Float?, root: Float?
     /// `at` in boat space (x to starboard, y up, -z forward).
     var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
 }
@@ -33,6 +35,12 @@ struct ScreenInfo: Codable, Hashable, Sendable {
     let read: String?
 }
 
+/// Her length overall and beam, metres, from the boat's code (spec).
+struct HullInfo: Codable, Hashable, Sendable {
+    let loa: Double?
+    let beam: Double?
+}
+
 /// One bundled boat: Boats/<id>.usdz and Boats/<id>.json, written by tools/convert.py.
 struct Boat: Codable, Identifiable, Hashable, Sendable {
     let id: String
@@ -40,6 +48,7 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     let places: [Place]
     let parts: [String: PartInfo]?
     let screens: [ScreenInfo]?
+    let hull: HullInfo?
 
     var modelURL: URL? { Bundle.main.url(forResource: id, withExtension: "usdz", subdirectory: "Boats") }
 
@@ -51,7 +60,8 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// The settings kept between launches, as the web page keeps its own: the boat, the wind and sea, sound and the readout.
+/// The settings kept between launches, as the web page keeps its own: the boat and how she is loaded, the wind, current and sea,
+/// sound and the readout.
 enum Saved {
     private static let d = UserDefaults.standard
     static func set(_ v: Any, _ key: String) { d.set(v, forKey: "boatwalk." + key) }
@@ -81,6 +91,19 @@ final class AppModel {
     /// How far the wind has blown over open water, which sets the waves, as the web page's ?sea=; or flat water.
     var seaKind = Saved.string("sea") ?? "bay" { didSet { Saved.set(seaKind, "sea") } }
     static let seas = [("flat", "Flat"), ("sheltered", "Sheltered"), ("bay", "Bay"), ("open", "Open sea")]
+    /// Where the wind blows from, how gusty it is, and the current, as the web page's Weather page sets them.
+    var windFrom: Double = Saved.double("from") ?? 0 { didSet { Saved.set(windFrom, "from") } }
+    var gust: Double = Saved.double("gust") ?? 0.5 { didSet { Saved.set(gust, "gust") } }
+    static let gusts = [(0.0, "None"), (0.5, "Some"), (1.1, "Squally")]
+    var current: Double = Saved.double("current") ?? 0 { didSet { Saved.set(current, "current") } }
+    var currentTo: Double = Saved.double("currentTo") ?? 90 { didSet { Saved.set(currentTo, "currentTo") } }
+    /// Her engines and boards; the throttle and the boards as they're set, which the readout keeps in step with the physics.
+    var gear = Gear()
+    var throttle: Double = 0
+    var boards: SIMD2<Float> = [1, 1]
+    /// Loaded for a passage, kept for each boat; and her figures and polars so.
+    var loaded = false
+    var about: About?
     /// The waves' significant height (m), refreshed with the readout.
     var waveHeight: Double = 0
     var handHelm = false
@@ -109,6 +132,7 @@ final class AppModel {
         let saved = Saved.string("boat"), first = boats.first { $0.id == saved } ?? boats.first { $0.id == "cruisingcat51" } ?? boats.first
         boatID = first?.id ?? ""
         placeID = first?.places.first?.id
+        look()
     }
 
     var boat: Boat? { boats.first { $0.id == boatID } }
@@ -120,12 +144,29 @@ final class AppModel {
         if sailing { stopSailing() }
         boatID = id
         placeID = boat?.places.first?.id
+        look()
         standRequest += 1
         if wasSailing { startSailing() }
     }
 
+    /// Read how this boat was last loaded, and her figures and polars so.
+    private func look() {
+        loaded = Saved.bool("loaded." + boatID) ?? false
+        about = physics.about(boatID, loaded: loaded, loa: boat?.hull?.loa ?? 0, beam: boat?.hull?.beam ?? 0)
+    }
+
+    /// Load her for a passage, or go back to light ship. Under way, she starts again, as on the web page.
+    func load(_ on: Bool) {
+        guard on != loaded else { return }
+        Saved.set(on, "loaded." + boatID)
+        look()
+        if sailing { let at = placeID; stopSailing(); startSailing(); if let at { placeID = at } }
+        standRequest += 1
+    }
+
     func startSailing() {
-        guard physics.start(boatID, tws: windKnots, twa: 60, sea: seaKind) else {
+        let c = Conditions(from: windFrom, gust: gust, current: current, currentTo: currentTo, loaded: loaded)
+        guard physics.start(boatID, tws: windKnots, twa: 60, sea: seaKind, c) else {
             status = physics.error ?? "The simulator has no physics for this boat."
             return
         }
@@ -134,6 +175,9 @@ final class AppModel {
         crewTrims = true
         headsails = physics.headsails()?.names ?? []
         sailChoice = -2
+        gear = physics.gear() ?? Gear()
+        throttle = 0
+        boards = [1, 1]
         sailing = true
         // stand at the helm, if she has one, to sail her
         if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
@@ -162,6 +206,33 @@ final class AppModel {
     func setWind(_ knots: Double) {
         windKnots = knots
         if sailing { physics.wind(knots) }
+    }
+
+    func setWind(from degrees: Double) {
+        windFrom = Compass.wrap(degrees)
+        if sailing { physics.wind(from: windFrom) }
+    }
+
+    func setGust(_ g: Double) {
+        gust = g
+        if sailing { physics.gusts(g) }
+    }
+
+    func setCurrent(_ knots: Double, to degrees: Double) {
+        current = knots
+        currentTo = Compass.wrap(degrees)
+        if sailing { physics.current(knots, to: currentTo) }
+    }
+
+    func setThrottle(_ t: Double) {
+        throttle = t
+        physics.throttle(t)
+    }
+
+    /// Lower (1) or raise (0) a daggerboard, 0 port or 1 starboard; nil: both, or a swing keel.
+    func setBoard(_ which: Int?, to v: Float) {
+        for i in which.map({ [$0] }) ?? [0, 1] { boards[i] = v }
+        physics.board(which, to: Double(v))
     }
 
     func trimByCrew(_ on: Bool) {
