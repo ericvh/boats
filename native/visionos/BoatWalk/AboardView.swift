@@ -12,6 +12,7 @@ import SwiftUI
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
 ///         │  └ sails
 ///         ├ sea         round you at y = 0, moved in whole tiles of ripples; the physics' waves on it (Sea.swift)
+///         ├ regatta     the other boats, the marks and the signal boat (Regatta.swift)
 ///         ├ sky, sun
 struct AboardView: View {
     @Environment(AppModel.self) private var model
@@ -35,6 +36,7 @@ struct AboardView: View {
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
+    @State private var regatta = Regatta()               // the other boats, and the race
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
     var body: some View {
@@ -43,6 +45,7 @@ struct AboardView: View {
             pose.name = "pose"
             content.add(world)
             world.addChild(pose)
+            world.addChild(regatta.group)
             let mat = await Scenery.seaMaterial()
             let water: Entity
             if let s = Sea(material: mat) { waves = s; water = s.entity } else { water = await Scenery.sea() }
@@ -67,10 +70,18 @@ struct AboardView: View {
                 line.isEnabled = model.sailing && model.readoutOn
                 content.add(line)
             }
+            if let line = attachments.entity(for: "race") {
+                line.position = [-0.05, 1.38, -0.85]
+                line.components.set(BillboardComponent())
+                line.isEnabled = model.sailing
+                content.add(line)
+            }
         } update: { _, attachments in
             attachments.entity(for: "panel")?.isEnabled = !model.panelShown
             attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
+            attachments.entity(for: "race")?.isEnabled = model.sailing
         } attachments: {
+            Attachment(id: "race") { RaceLine(racing: model.racing) }
             Attachment(id: "readout") {
                 let r = model.readout
                 HStack(spacing: 14) {
@@ -119,7 +130,7 @@ struct AboardView: View {
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
         .onChange(of: model.soundOn) { _, on in sounds?.on = on }
-        .onChange(of: model.sailing) { _, on in if !on { state = SailState(); place() } }
+        .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); place() } }
         .onDisappear {
             model.aboard = false
             model.timing.cancel()
@@ -141,6 +152,9 @@ struct AboardView: View {
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
         waves = model.physics.wavesMs
+        model.racing.tick(dt)
+        model.together.tick(dt, model)
+        regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.update(s, dt: Float(dt))
         instruments?.update(s, dt: Float(dt))
         shown += dt
