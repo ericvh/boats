@@ -37,7 +37,7 @@ jobs:
           xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" >/dev/null
           APP=$(find dd/Build/Products -name BoatWalk.app -maxdepth 3 | head -1); xcrun simctl install "$D" "$APP"; xcrun simctl launch "$D" io.github.ericvh.boats.walk || say "launch failed"
           C=$(xcrun simctl get_app_container "$D" io.github.ericvh.boats.walk data); was=
-          for i in $(seq 1 150); do
+          for i in $(seq 1 420); do
             now=$(cat "$C/Documents/shot" 2>/dev/null || true)
             if [ "$now" != "$was" ]; then was=$now; [ "$now" = end ] && break
               xcrun simctl io "$D" screenshot "$now.png" >/dev/null 2>&1; sips -Z 1400 -s format jpeg "$now.png" --out "$now.jpg" >/dev/null

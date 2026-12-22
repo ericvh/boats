@@ -25,14 +25,14 @@ struct DemoView: View {
             model.choose(boat: "mono25")
             await nap(5)
             if case .opened = await openImmersiveSpace(id: "aboard") { model.aboard = true } else { mark("no-space") }
-            await nap(25); model.startSailing(); await nap(4); model.racing.begin(); await nap(4); mark("panel"); await nap(15)
+            await nap(25); model.startSailing(); await nap(4); model.racing.begin(); await nap(4); mark("panel"); await nap(6)
             Task { while true { if let k = follow { Demo.at = where_(k) }; await nap(0.05) } }
-            dismissWindow(id: "panel"); await nap(4); mark("helm"); await nap(12)
-            follow = 9; Demo.off = 16; await nap(3); mark("signal"); await nap(12)
-            follow = 0; Demo.off = 20; await nap(3); mark("other"); await nap(12)
-            follow = 1; Demo.off = 0; await nap(3); mark("fleet"); await nap(12)
-            follow = 8; Demo.off = 12; await nap(3); mark("mark"); await nap(12)
-            follow = nil; Demo.off = 0; Demo.isles = true; Demo.at = [-1250, 0, -1500]; await nap(4); mark("isle"); await nap(12); mark("end")
+            dismissWindow(id: "panel"); await nap(4); mark("helm"); await nap(8)
+            follow = 9; Demo.off = 16; await nap(3); mark("signal"); await nap(8)
+            follow = 0; Demo.off = 20; await nap(3); mark("other"); await nap(8)
+            follow = 1; Demo.off = 0; await nap(3); mark("fleet"); await nap(8)
+            follow = 8; Demo.off = 12; await nap(3); mark("mark"); await nap(8)
+            follow = nil; Demo.off = 0; Demo.isles = true; Demo.at = [-1250, 0, -1500]; await nap(4); mark("isle"); await nap(8); mark("end")
         }
     }
     @State private var follow: Int?
