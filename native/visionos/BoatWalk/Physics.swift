@@ -117,7 +117,7 @@ struct SailPlan {
 @MainActor
 final class Physics {
     private let context = JSContext()!
-    private var sim: JSValue?
+    private(set) var sim: JSValue?                // Racing.swift asks it for the other boats and the race
     private(set) var error: String?
     private(set) var ids: Set<String> = []
 
@@ -159,8 +159,10 @@ final class Physics {
         return SailState(out.map(\.doubleValue))
     }
 
-    func sailPlan() -> SailPlan? {
-        guard let r = sim?.invokeMethod("rig", withArguments: [])?.toDictionary(),
+    func sailPlan() -> SailPlan? { sailPlan(sim?.invokeMethod("rig", withArguments: [])) }
+    /// A boat's sails from what sim.js rig() gives for her.
+    func sailPlan(_ rig: JSValue?) -> SailPlan? {
+        guard let rig, rig.isObject, let r = rig.toDictionary(),
               let main = r["main"] as? [String: Any] else { return nil }
         let v = { (a: Any?) -> SIMD2<Float> in let a = a as? [Double]; return SIMD2(Float(a?[0] ?? 0), Float(a?[1] ?? 0)) }
         var plan = SailPlan(neck: v(main["neck"]), head: v(main["head"]), clew: v(main["clew"]))

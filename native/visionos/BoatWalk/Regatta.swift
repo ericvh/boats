@@ -1,0 +1,165 @@
+import RealityKit
+import simd
+import UIKit
+
+/// What sails with you and what the race committee has in the water, drawn from sim/fleet.js: the other boats (here),
+/// the marks, line, signal boat and flags (Marks.swift), and the committee's horn (Horn.swift).
+/// `group` hangs on AboardView's world, so everything in it is in the physics' own coordinates.
+@MainActor
+final class Regatta {
+    let group = Entity()
+    private var others: [Other] = []
+    private var fleet = -1                     // the RaceModel.fleet these were made for
+    private var models: [String: Entity] = [:] // one of each boat, loaded once and cloned
+    private let marks = Marks()
+    private let horn = Horn()
+    private var frame = 0
+
+    /// One of the other boats: her model where the physics has her, her own sails on it, and her name over her.
+    private final class Other {
+        let info: OtherBoat, pose = Entity(), label: Entity
+        var sails: Sails?, spars = Spars(nil), rigged = -2, model: Entity?
+        init(_ info: OtherBoat) { self.info = info; label = Nameplate.make(info.name) }
+    }
+
+    init() {
+        group.name = "regatta"
+        group.addChild(marks.group)
+        group.addChild(horn.entity)
+    }
+
+    /// Each frame while sailing. eye: where your eyes are, in the world.
+    func update(_ model: AppModel, dt: Double, eye: SIMD3<Float>, sky: Entity) {
+        let racing = model.racing
+        frame += 1
+        if fleet != racing.fleet { fleet = racing.fleet; launch(model, sky: sky) }
+        let now = model.physics.othersNow(others.count)
+        if now.count == others.count {
+            for (i, o) in others.enumerated() { show(o, i, now[i], model, eye: eye, sky: sky) }
+        }
+        let view = racing.status == nil ? nil : model.physics.raceView()
+        marks.update(view, face: racing.status?.face ?? [], aids: racing.aids, wind: Float(model.readout.tws), eye: eye, sky: sky)
+        let sounds = racing.sounds
+        racing.sounds = []
+        if model.soundOn { for s in sounds { horn.sound(s, from: view?.boat, eye: eye) } }
+    }
+
+    /// Back on the mooring, or ashore: nobody else, and no race.
+    func clear() {
+        for o in others { o.pose.removeFromParent(); o.label.removeFromParent() }
+        others = []
+        fleet = -1
+        marks.update(nil, face: [], aids: false, wind: 0, eye: .zero, sky: nil)
+        horn.stop()
+    }
+
+    // MARK: the other boats
+
+    private func launch(_ model: AppModel, sky: Entity) {
+        for o in others { o.pose.removeFromParent(); o.label.removeFromParent() }
+        others = model.physics.otherBoats().map(Other.init)
+        for o in others {
+            o.pose.isEnabled = false
+            o.label.isEnabled = false
+            group.addChild(o.pose)
+            group.addChild(o.label)
+            guard let boat = model.boats.first(where: { $0.id == o.info.boat }) else { continue }
+            Task { await build(o, boat, sky: sky) }
+        }
+    }
+
+    private func build(_ o: Other, _ boat: Boat, sky: Entity) async {
+        if models[boat.id] == nil {
+            guard let e = try? await Scenery.loadBoat(boat, collide: false) else { return }
+            models[boat.id] = models[boat.id] ?? e           // another of the same may have come in meanwhile
+        }
+        guard let e = models[boat.id]?.clone(recursive: true), others.contains(where: { $0 === o }) else { return }
+        Scenery.receiveSky(e, from: sky)
+        o.pose.addChild(e)
+        o.model = e
+        o.rigged = -2                                        // her spars are on the model: rig her afresh
+    }
+
+    private func show(_ o: Other, _ i: Int, _ s: SailState, _ model: AppModel, eye: SIMD3<Float>, sky: Entity) {
+        guard let hull = o.model else { return }
+        if o.rigged != s.headsail || o.sails == nil {
+            o.sails?.group.removeFromParent()
+            guard let plan = model.physics.otherPlan(i) else { return }
+            let sails = Sails(plan: plan)
+            o.pose.addChild(sails.group)
+            Scenery.receiveSky(sails.group, from: sky)
+            o.sails = sails
+            o.spars = Spars(hull, plan: plan, parts: model.boats.first { $0.id == o.info.boat }?.parts)
+            o.rigged = s.headsail
+        }
+        let far = simd_distance(eye, s.origin)
+        if far < 150 || (frame + i) % 6 == 0 {               // far off, her cloth needn't move every frame
+            o.sails?.update(s)
+            o.spars.update(s, sailing: true, clew: o.sails?.jibClew)
+        }
+        Far.place(o.pose, at: s.origin, turned: s.rotation, eye: eye)
+        o.pose.isEnabled = true
+        o.label.isEnabled = true
+        Nameplate.place(o.label, at: s.origin + s.rotation.act([0, o.info.top + 2.5, 0]), eye: eye)
+    }
+}
+
+/// The sea and the sky end some 560 m off (Sea.reach), but a course runs further. Anything beyond that is drawn at the edge, smaller by as
+/// much as it is brought nearer, so that it looks just as big, and in the same direction, as it would where it is.
+@MainActor
+enum Far {
+    static let edge: Float = 500
+    static func shrink(_ p: SIMD3<Float>, eye: SIMD3<Float>) -> Float {
+        let d = simd_distance(p, eye)
+        return d > edge ? edge / d : 1
+    }
+    static func place(_ e: Entity, at p: SIMD3<Float>, turned q: simd_quatf, eye: SIMD3<Float>) {
+        let k = shrink(p, eye: eye)
+        e.position = eye + (p - eye) * k
+        e.orientation = q
+        e.scale = .init(repeating: k)
+    }
+}
+
+/// A name floating over a boat, the same size however far off she is.
+@MainActor
+enum Nameplate {
+    static func make(_ name: String) -> Entity {
+        let size = CGSize(width: 512, height: 96)
+        let image = Paint.image(size) { _ in
+            let font = UIFont.systemFont(ofSize: 50, weight: .semibold)
+            let shadow = NSShadow()
+            shadow.shadowColor = UIColor(red: 0.03, green: 0.055, blue: 0.08, alpha: 0.9)
+            shadow.shadowBlurRadius = 8
+            let text = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: UIColor.white, .shadow: shadow])
+            let s = text.size()
+            text.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2))
+        }
+        var mat = UnlitMaterial()
+        if let image, let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {
+            mat.color = .init(tint: .white, texture: .init(tex))
+        }
+        mat.blending = .transparent(opacity: 1)
+        let e = Entity(), plate = ModelEntity(mesh: .generatePlane(width: 1, height: 96 / 512), materials: [mat])
+        e.name = "name"
+        e.addChild(plate)
+        e.components.set(BillboardComponent())
+        return e
+    }
+
+    static func place(_ e: Entity, at p: SIMD3<Float>, eye: SIMD3<Float>) {
+        let k = Far.shrink(p, eye: eye), at = eye + (p - eye) * k
+        e.position = at
+        e.scale = .init(repeating: max(simd_distance(at, eye), 1) * 0.13)
+    }
+}
+
+/// Pictures for textures, drawn as on a canvas: y runs down.
+enum Paint {
+    static func image(_ size: CGSize, opaque: Bool = false, _ draw: (CGContext) -> Void) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = opaque
+        return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }.cgImage
+    }
+}

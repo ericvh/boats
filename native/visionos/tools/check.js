@@ -29,4 +29,15 @@ for (const id of ids) {
   }
   Sim.stop();
 }
+// other boats, and a race begun among them (sim/fleet.js; fleet.check.js sails whole races)
+{
+  Sim.start('mono25', 12, 60, 'bay'); Sim.muster(3, true, ids);
+  if (Sim.race('W1', 'short', 'one', 'P')) fail('racing', 'the race was refused');
+  for (let i = 0; i < 600; i++) Sim.step(1 / 60);
+  const list = Sim.others(), now = Sim.othersNow(), v = Sim.raceView(), S = Sim.raceStatus();
+  if (list.length !== 3 || now.length !== 3 * 44 || !now.every(Number.isFinite)) fail('racing', `${list.length} other boats gave ${now.length} values`);
+  if (!list.every((b, i) => ids.includes(b.boat) && Sim.otherRig(i).main)) fail('racing', 'an other boat has no rig');
+  if (!v || v.length !== 49 || !v.every(Number.isFinite) || !S || S.order.length !== 4 || !Sim.heard().some((e) => e.sounds)) fail('racing', 'the committee is not there');
+  Sim.stop();
+}
 print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers`);

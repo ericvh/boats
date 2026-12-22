@@ -8,6 +8,7 @@ import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
+import { Fleet, choices } from './fleet.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -16,7 +17,7 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null;
+let boat = null, wx = null, crew = null, fleet = null;
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
@@ -36,14 +37,15 @@ export function start(id, tws = 12, twa = 60, sea = 'bay') {
   boat._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0);
   crew.prepare(tws);
   crew.holdWind(twa);
+  fleet = new Fleet(boat, crew, wx);
   return true;
 }
 
-export function stop() { boat = wx = crew = null; }
+export function stop() { boat = wx = crew = fleet = null; }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
-export function rig() {
-  if (!boat) return null;
+export function rig() { return boat && rigOf(boat); }
+function rigOf(boat) {
   const S = boat.spec, J = S.headsails?.[boat.c.headsail];                     // the one set now: the crew changes them with the wind
   // the traveller as sail/rig.js has it: half its track (m), and the most it lets the boom off with the sheet hard in (degrees)
   const W = sheeting(boat), own = W.main, track = own ? own.track : S.mono ? (S.fit?.track ?? 0.3) : S.hull.c * 0.75;
@@ -72,7 +74,7 @@ export function rig() {
 }
 
 /**
- * Move on by dt seconds, in steps of 1/60 s as the web app does. wheel: -1..1 to steer by hand, or null to leave the helm to the pilot.
+ * Move on by dt seconds, in steps of 1/60 s or less as the web app does. wheel: -1..1 to steer by hand, or null to leave the helm to the pilot.
  * Returns, flat for speed: the model's origin x, y, z (stern, centreline, waterline), her rotation as a quaternion x, y, z, w,
  * boom and jib angles (degrees, + to starboard), the side each sail sets on (-1 port, 1 starboard), boat speed (kn), heading,
  * heel (+ to starboard), true wind speed and angle, apparent wind speed and angle, the wheel (-1..1), mainsail up (0..1), headsail out (0..1);
@@ -90,8 +92,11 @@ export function rig() {
 export function step(dt, wheel) {
   if (!boat) return null;
   if (wheel != null && boat.c.helm === 'hand') boat.wheel = Math.max(-1, Math.min(1, wheel));
-  const n = Math.max(1, Math.round(Math.min(dt, 0.1) / STEP));
-  for (let i = 0; i < n; i++) { wx.step(STEP); crew.update(STEP); boat.step(STEP, wx); }
+  const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
+  for (let i = 0; i < n; i++) { wx.step(h); crew.update(h); boat.step(h, wx); fleet.step(h); }
+  return stateOf(boat);
+}
+function stateOf(boat) {
   const o = boat.origin(), q = boat.q, u = boat.out, sink = boat.spec.sink || 0, M = boat.sails.main, J = boat.sails.jib;
   const sh = boat.shape || { main: { depth: 1, twist: 0 }, jib: { depth: 1, twist: 0 } }, aws = M.aws ?? u.aws * 0.51, B = boat.battens;
   const aback = B.full && M.bent != null ? Math.abs((M.fill > 0 ? B.full : 0) - M.bent) : 0;      // as sail/rig.js works it out
@@ -208,3 +213,27 @@ export function waves(cx, cz) {
   wx.waves.forEach((c, i) => { const o = 1 + i * 4; _waves[o] = c.kx; _waves[o + 1] = c.kz; _waves[o + 2] = c.a; _waves[o + 3] = (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU; });
   return _waves;
 }
+
+// ---------------------------------------------------------------- other boats, and racing them (fleet.js)
+
+/** Put n other boats in the water near her, like her or (mixed) of those in `ids` nearest her in size. */
+export function muster(n, mixed, ids) { if (fleet) fleet.muster(n, !!mixed, ids); }
+/** Each of the other boats: { id, name, boat (which model), top (her masthead's height, m) }. */
+export function others() { return fleet ? fleet.others.map((e) => ({ id: e.id, name: e.name, boat: e.boat.id, top: e.boat.spec.main.head[0] })) : []; }
+/** How they lie now: what step() returns for yours, for each in turn, end to end. */
+export function othersNow() { if (!fleet) return []; const out = []; for (const e of fleet.others) for (const v of stateOf(e.boat)) out.push(v); return out; }
+/** rig() for the i-th of them. */
+export function otherRig(i) { const e = fleet?.others[i]; return e ? rigOf(e.boat) : null; }
+
+/** What there is to choose from in laying a race. */
+export function raceChoices() { return choices(); }
+/** Lay a course and begin the sequence: card, beat, start and prep as raceChoices has them. Returns why not, or ''. */
+export function race(card, beat, start, prep) { return fleet ? fleet.begin({ card, beat, start, prep }) : ''; }
+/** Ask the committee to 'skip' to the next signal, 'postpone', 'resume', 'abandon', or 'stop': take the course away. */
+export function raceAsk(what) { fleet?.ask(what); }
+/** What the committee has in the water, flat (fleet.js view), or null. */
+export function raceView() { return fleet ? fleet.view() : null; }
+/** The race in words, for the panel (fleet.js status), or null. */
+export function raceStatus() { return fleet ? fleet.status() : null; }
+/** What there is to say and hear since this was last asked: [{ text, secs, level } or { sounds: [[when, how long], ...], far } or { bump }]. */
+export function heard() { return fleet ? fleet.heard() : []; }
