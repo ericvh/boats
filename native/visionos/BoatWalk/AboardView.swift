@@ -233,6 +233,7 @@ struct AboardView: View {
             if let list = boat.screens, !list.isEmpty {
                 let i = Instruments(list)
                 pose.addChild(i.group)
+                Scenery.receiveSky(i.group, from: world)
                 instruments = i
             }
             spars = Spars(entity, parts: boat.parts)

@@ -364,7 +364,7 @@ water. The other boats have fixed keels.
 
 The boats' own displays are live: chart plotters, the instruments round each
 helm and nav station, the Performance cat 54s' television and the laptop on the Performance
-cat 46's desk. The Monohull 25 has none. Point at one and pull the trigger (or look
+cat 46's desk. The Monohull 25 has a small chart plotter. Point at one and pull the trigger (or look
 and pinch, or click) to use it:
 
 - Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
@@ -373,6 +373,9 @@ and pinch, or click) to use it:
   minutes, and in a race the course, the line and the laylines (green on starboard
   tack, red on port). It warns when the water gets shallow.
 - Small displays show one reading; each press steps to the next.
+
+The Monohull 25's bulkhead compass and the Performance cat 52's at the helm turn with
+her heading: read it at the amber line.
 
 What each screen shows is this simulator's own layout, not a copy of any maker's.
 In VR an extra instrument panel floats at helms with fewer than two screens of
