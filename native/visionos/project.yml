@@ -10,6 +10,24 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
+# your signing team, from Team.xcconfig if you've made one (HEADSET.md); git ignores that file
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+schemes:
+  BoatWalk:
+    build:
+      targets:
+        BoatWalk: all
+    run:
+      config: Debug
+  BoatWalk Measure:                             # for frame times on the headset: optimised, and no debugger attached
+    build:
+      targets:
+        BoatWalk: all
+    run:
+      config: Release
+      debugEnabled: false
 targets:
   BoatWalk:
     type: application

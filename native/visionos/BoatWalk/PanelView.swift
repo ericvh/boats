@@ -44,6 +44,7 @@ struct PanelView: View {
                         Text(model.aboard ? "Or pinch while looking at any deck or floor to stand there." : "Go aboard to stand in these places.")
                     }
                 }
+                if model.aboard { TimingSection() }
                 if !model.status.isEmpty {
                     Section { Text(model.status).font(.footnote).foregroundStyle(.secondary) }
                 }

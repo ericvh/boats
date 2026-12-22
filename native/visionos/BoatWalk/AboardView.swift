@@ -121,6 +121,7 @@ struct AboardView: View {
         .onChange(of: model.sailing) { _, on in if !on { state = SailState(); place() } }
         .onDisappear {
             model.aboard = false
+            model.timing.cancel()
             if model.sailing { model.stopSailing() }
         }
     }
@@ -128,13 +129,17 @@ struct AboardView: View {
     // MARK: each frame
 
     private func tick(_ dt: TimeInterval) {
-        guard model.sailing else { return }
         let t0 = CACurrentMediaTime()
+        var step = 0.0, waves = 0.0
+        defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
+        guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
+        step = ms
         state = s
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
+        waves = model.physics.wavesMs
         sounds?.update(s, dt: Float(dt))
         instruments?.update(s, dt: Float(dt))
         shown += dt
