@@ -24,13 +24,14 @@ import simd
         swatches.position = at + to * (off - 7) + [0, 0.6, 0]
         swatches.orientation = simd_quatf(angle: atan2(to.x, to.z), axis: [0, 1, 0])
     }
+    static func now(_ image: CGImage) -> TextureResource? { try? TextureResource(image: image, options: .init(semantic: .color)) }
     static func fill() async {
         guard let image = Cloth.image(battens: 3) else { return }
         let url = URL.temporaryDirectory.appending(path: "cloth.png")
         try? UIImage(cgImage: image).pngData()?.write(to: url)
         let ways: [TextureResource?] = [
             try? await TextureResource(image: image, options: .init(semantic: .color)),
-            try? await TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none)),
+            now(image),
             try? await TextureResource(contentsOf: url, options: .init(semantic: .color)),
             nil]
         for (i, tex) in ways.enumerated() {

@@ -140,11 +140,10 @@ enum Nameplate {
             text.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2))
         } }
         var mat = UnlitMaterial()
-        if let tex = Paint.texture("name \(name)", picture) {
-            mat.color = .init(tint: .white, texture: .init(tex))
-        }
         mat.blending = .transparent(opacity: .init(floatLiteral: 1))
         let e = Entity(), plate = ModelEntity(mesh: .generatePlane(width: 1, height: 96 / 512), materials: [mat])
+        plate.isEnabled = false                    // until the name is on it
+        Paint.put("name \(name)", on: plate, picture)
         e.name = "name"
         e.addChild(plate)
         e.components.set(BillboardComponent())
@@ -167,12 +166,29 @@ enum Paint {
         return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }.cgImage
     }
 
-    /// The texture for a picture, made once and kept: every boat's sails and flags of a kind share one.
-    @MainActor static func texture(_ key: String, _ draw: () -> CGImage?) -> TextureResource? {
-        if let had = kept[key] { return had }
-        guard let image = draw(), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return nil }
-        kept[key] = tex
-        return tex
+    /// Put a picture on a thing, as the colour of its material, once its texture is ready. Each texture is made once and kept:
+    /// every boat's sails and flags of a kind share one. They are made with the initialiser that waits for the renderer: those from
+    /// the one that doesn't turned black after a minute or so, all at once, in the visionOS 26 simulator.
+    @MainActor static func put(_ key: String, on e: ModelEntity, _ draw: @escaping @MainActor () -> CGImage?) {
+        wanted[ObjectIdentifier(e)] = key
+        let making = kept[key] ?? Task { @MainActor in
+            guard let image = draw() else { return nil }
+            return try? await TextureResource(image: image, options: .init(semantic: .color))
+        }
+        kept[key] = making
+        Task { @MainActor in
+            guard let tex = await making.value, wanted[ObjectIdentifier(e)] == key else { return }      // or another has been put on it since
+            wanted[ObjectIdentifier(e)] = nil
+            if var m = e.model?.materials.first as? PhysicallyBasedMaterial {
+                m.baseColor = .init(tint: .white, texture: .init(tex))
+                e.model?.materials = [m]
+            } else if var m = e.model?.materials.first as? UnlitMaterial {
+                m.color = .init(tint: .white, texture: .init(tex))
+                e.model?.materials = [m]
+            }
+            e.isEnabled = true
+        }
     }
-    @MainActor private static var kept: [String: TextureResource] = [:]
+    @MainActor private static var kept: [String: Task<TextureResource?, Never>] = [:]
+    @MainActor private static var wanted: [ObjectIdentifier: String] = [:]
 }
