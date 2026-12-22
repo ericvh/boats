@@ -71,8 +71,9 @@ try:
     hi = (a.read() or "").split(" ")
     ok("the first in is told so", a.status.startswith(b"HTTP/1.1 101") and hi[:2] == ["hi", "1"] and hi[3] == "1" and abs(int(hi[2]) - time.time() * 1000) < 2000, " ".join(hi))
     b = Sailor("abcd2345")
+    hi_b = b.read()                     # she is in the room once she is greeted, not when the line opens: so one at a time
     c = Sailor("abcd2345")
-    ok("the others are named", (b.read() or "").split(" ")[3:] == ["1", "1"] and (c.read() or "").split(" ")[3:] == ["1", "1,2"] and a.read() == "in 2" and a.read() == "in 3" and b.read() == "in 3")
+    ok("the others are named", (hi_b or "").split(" ")[3:] == ["1", "1"] and (c.read() or "").split(" ")[3:] == ["1", "1,2"] and a.read() == "in 2" and a.read() == "in 3" and b.read() == "in 3")
     a.send("ping 12345")
     pong = (a.read() or "").split(" ")
     ok("the time, on asking", pong[:2] == ["pong", "12345"] and abs(int(pong[2]) - time.time() * 1000) < 2000 and b.read(0.2) is None)
@@ -95,8 +96,11 @@ try:
     d = Sailor("abcd2345")
     ok("a number is used again", (d.read() or "").split(" ")[1::2] == ["1", "2"])
     ok("only this server's own pages", Sailor("abcd2345", "https://evil.example").status.startswith(b"HTTP/1.0 403"))
-    crowd = [Sailor("full2345") for _ in range(11)]
-    ok("ten is the most", all((s.read() or "").startswith("hi ") for s in crowd[:10]) and crowd[10].read() == ("closed", 4001))
+    crowd, greeted = [], []
+    for _ in range(11):
+        crowd.append(Sailor("full2345"))
+        greeted.append(crowd[-1].read())
+    ok("ten is the most", all(str(g).startswith("hi ") for g in greeted[:10]) and greeted[10] == ("closed", 4001))
     c.send("x" * 20000)
     ok("too big a message ends it", c.read() == "in 1" and c.read() == ("closed", 4002) and b.read() == "in 1" and b.read() == "out 3 2")
     http = socket.create_connection(("127.0.0.1", PORT), timeout=3)

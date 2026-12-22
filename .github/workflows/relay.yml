@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:
