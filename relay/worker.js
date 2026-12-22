@@ -9,8 +9,8 @@
 
 const MOST = 10, BIG = 16384, BURST = 120, RATE = 60;        // boats in a room; bytes in a message; messages at once, and a second
 const ROOM = /^\/relay\/([A-Za-z0-9]{4,16})$/;
-/** Pages that may use this relay: the published site, and a working copy on this computer or network. */
-const ALLOWED = [/^https:\/\/ericvh\.github\.io$/, /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/];
+/** Who may use this relay: the published site, a working copy on this computer or network, and the native app (native/visionos, Together.swift). */
+const ALLOWED = [/^https:\/\/ericvh\.github\.io$/, /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/, /^boatwalk:\/\/app$/];
 
 export default {
   async fetch(request, env) {

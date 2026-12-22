@@ -43,16 +43,19 @@ class Entry {
 export class Fleet {
   /** boat, crew: yours; wx: the weather all of them have. random: 0..1. */
   constructor(boat, crew, wx, random = Math.random) {
-    Object.assign(this, { wx, random, mine: new Entry(1, 'You', boat, crew), others: [], pairs: new Map(), events: [], clock: 0, look: 0, now: 0, up: Object.fromEntries(FLAGS.map((f) => [f, 0])), ride: [0, 0, 0], _w: {}, _v: [] });
+    Object.assign(this, { wx, random, room: null, mine: new Entry(1, 'You', boat, crew), others: [], pairs: new Map(), events: [], clock: 0, look: 0, now: 0, up: Object.fromEntries(FLAGS.map((f) => [f, 0])), ride: [0, 0, 0], _w: {}, _v: [] });
+    this.mine.race.depthAt = (x, z) => (wx.bed ? -wx.bed(x, z) : DEEP);      // sailing together there are islands
   }
   get race() { return this.mine.race; }
   get all() { return [this.mine, ...this.others]; }
 
   // ------------------------------------------------------------- the boats
 
+  /** Sailing with other people (together.js), or null. */
+  get people() { return this.room?.on ? this.room : null; }
   /** Put n other boats in the water near you: boats like yours, or (mixed) those of `ids` nearest her in size, one hull or two as she has. A race that is on is taken away. */
   muster(n, mixed, ids) {
-    this.stop(); this.pairs.clear(); const me = this.mine.boat, like = ids.filter((id) => SAILING[id] && !!SAILING[id].mono === !!me.spec.mono).sort((a, b) => Math.abs(SAILING[a].lwl - me.spec.lwl) - Math.abs(SAILING[b].lwl - me.spec.lwl));
+    if (this.people) return; this.stop(); this.pairs.clear(); const me = this.mine.boat, like = ids.filter((id) => SAILING[id] && !!SAILING[id].mono === !!me.spec.mono).sort((a, b) => Math.abs(SAILING[a].lwl - me.spec.lwl) - Math.abs(SAILING[b].lwl - me.spec.lwl));
     const count = Math.max(0, Math.min(MOST, Math.round(n))), hulls = new Map([[me.polar, me.hull]]), f = this.wx.from * DEG;
     this.others = Array.from({ length: count }, (_, i) => {
       const id = mixed && like.length ? like[i % like.length] : me.id, spec = fitted(id, {}), b = new Boat(id, spec, { hull: hulls.get(spec.polar || id) }), crew = new Crew(b), e = new Entry(i + 2, NAMES[i], b, crew); hulls.set(b.polar, b.hull);
@@ -78,6 +81,7 @@ export class Fleet {
 
   /** Lay a course to windward of you and begin the sequence. how: { card, beat, start, prep }. Returns why not, or ''. */
   begin(how) {
+    if (this.people) return this.people.begin(how);
     const R = this.race, all = this.all.map((e) => e.boat.spec.lwl), b = this.mine.boat; this.stop();
     if (!CARD[how.card] || !BEATS[how.beat] || !STARTS[how.start] || !PREPS[how.prep]) return 'There is no such race.';
     const no = R.begin(b, this.wx.from, Math.max(2, this.wx.tws / KN), { ...how, fleet: all.length > 1 ? all.reduce((a, l) => a + l * 1.35, 0) : 0, longest: Math.max(...all) }); if (no) return no; this.now = R.t;
@@ -86,13 +90,14 @@ export class Fleet {
   }
   /** What the committee is asked to do: 'skip', 'postpone', 'resume', 'abandon' or 'stop' (take the course away). */
   ask(what) {
+    if (this.people) return this.people.ask(what);
     const R = this.race; if (what === 'stop') return this.stop(); if (!R.on || !['skip', 'postpone', 'resume', 'abandon'].includes(what)) return;
     R[what](); if (what !== 'skip') for (const e of this.others) { e.race[what](); e.race.events.length = 0; }
   }
   stop() { for (const e of this.all) e.race.stop(); this.events.length = 0; }
 
   _judge(dt) {
-    const R = this.race; if (!R.on) return; const running = !R.over && !R.postponed; R.step(dt, this.mine.boat); this.now = running || R.postponed ? R.t : this.now + dt;      // her race's clock stops when she finishes; the others sail on by this one
+    const R = this.race; if (!R.on) return; const running = !R.over && !R.postponed; R.step(dt, this.mine.boat, this.people?.at); this.now = running || R.postponed ? R.t : this.now + dt;      // her race's clock stops when she finishes; the others sail on by this one
     this._pass(R.events.splice(0));
     for (const e of this.others) {
       const r = e.race, was = r.over, out = r.code; r.step(dt, e.boat, this.now);
@@ -106,6 +111,7 @@ export class Fleet {
 
   /** Everyone in the race in order, as the web page's fleet has it (race.js standings). */
   standings() {
+    if (this.people) return this.people.standings();
     const R = this.race; if (!R.on) return [];
     return standings(this.all.filter((e) => e.race.on).map((e) => { const r = e.race; return { id: e.id, name: e.name, boat: e.boat.id, me: e === this.mine, next: r.next, dist: Math.round(r.view?.dist || 0), time: r.over && r.time ? r.time : null, code: r.code || '', owed: r.penalty?.left || 0, of: r.over && r.time && Number.isFinite(r.ofPar) ? r.ofPar : null }; }), R.course.legs);
   }
@@ -166,9 +172,9 @@ export class Fleet {
   status() {
     const R = this.race; if (!R.on) return null; const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     return {
-      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
+      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, runs: !this.people || this.people.net.isHost, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
       flags: [...R.flags].join(', '), log: R.log.slice(-4), legs: R.over && !R.code ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}.` : R.code && R.why ? `${R.why}.` : '',
-      order: this.others.length ? this.standings().map((r) => ({ id: r.id, name: r.name, text: r.text, me: r.me })) : [],
+      order: this.others.length || this.people ? this.standings().map((r) => ({ id: r.id, name: r.name, text: r.text, me: r.me })) : [],
     };
   }
   /** What there is to hear and say since this was last asked. */

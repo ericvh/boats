@@ -92,12 +92,13 @@ final class Marks {
         }
         for s in [Float(-1), 1] {
             let at = { (q: SIMD3<Float>, y: Float, k: Float) -> SIMD3<Float> in [s * h * q.y * k, y, z(q.x)] }
-            strip(st.map { [at($0, $0.z, 1), at($0, $0.z * 0.55, 0.97), at($0, 0.16, 0.9 - 0.25 * $0.x)] }, white)
-            strip(st.map { [at($0, 0.16, 0.9 - 0.25 * $0.x), at($0, -0.12, 0.84 - 0.35 * $0.x), at($0, -0.5, 0.2)] }, navy)
-            strip(st.map { [at($0, $0.z + 0.06, 1.02), at($0, $0.z - 0.06, 1.02)] }, navy)
+            let along = s > 0 ? st : st.reversed()                               // so that both sides face outwards
+            strip(along.map { [at($0, $0.z, 1), at($0, $0.z * 0.55, 0.97), at($0, 0.16, 0.9 - 0.25 * $0.x)] }, white)
+            strip(along.map { [at($0, 0.16, 0.9 - 0.25 * $0.x), at($0, -0.12, 0.84 - 0.35 * $0.x), at($0, -0.5, 0.2)] }, navy)
+            strip(along.map { [at($0, $0.z + 0.06, 1.02), at($0, $0.z - 0.06, 1.02)] }, navy)
         }
         strip(st.map { q in [[-h * q.y, q.z - 0.02, z(q.x)], [h * q.y, q.z - 0.02, z(q.x)]] }, grey)
-        strip([[[-h * 0.88, 1, z(0)], [h * 0.88, 1, z(0)]], [[-h * 0.75, -0.4, z(0)], [h * 0.75, -0.4, z(0)]]], white)
+        strip([[[-h * 0.75, -0.4, z(0)], [h * 0.75, -0.4, z(0)]], [[-h * 0.88, 1, z(0)], [h * 0.88, 1, z(0)]]], white)
         let box = { (size: SIMD3<Float>, at: SIMD3<Float>, mat: PhysicallyBasedMaterial) in
             let e = ModelEntity(mesh: .generateBox(size: size), materials: [mat])
             e.position = at
@@ -163,13 +164,13 @@ final class Marks {
     /// A round shape from its outline, [radius, height] from the bottom up.
     static func lathe(_ outline: [SIMD2<Float>], around n: Int = 20) -> MeshResource? {
         strip((0...n).map { i in
-            let a = Float(i) / Float(n) * 2 * .pi
+            let a = -Float(i) / Float(n) * 2 * .pi
             return outline.map { [$0.x * sin(a), $0.y, $0.x * cos(a)] }
         })
     }
 
-    /// A surface through rows of points, smooth across them.
-    static func strip(_ rows: [[SIMD3<Float>]]) -> MeshResource? {
+    /// A surface through rows of points, smooth across them, seen from the side where going along a row and then to the next turns left.
+    static func strip(_ rows: [[SIMD3<Float>]], uv: [SIMD2<Float>]? = nil) -> MeshResource? {
         guard let n = rows.first?.count, n > 1, rows.count > 1 else { return nil }
         let points = rows.flatMap { $0 }
         var normals = [SIMD3<Float>](repeating: .zero, count: points.count), indices: [UInt32] = []
@@ -186,6 +187,7 @@ final class Marks {
         var d = MeshDescriptor(name: "strip")
         d.positions = MeshBuffers.Positions(points)
         d.normals = MeshBuffers.Normals(normals.map { simd_length($0) > 1e-9 ? simd_normalize($0) : [0, 1, 0] })
+        if let uv { d.textureCoordinates = MeshBuffers.TextureCoordinates(uv) }
         d.primitives = .triangles(indices)
         return try? MeshResource.generate(from: [d])
     }

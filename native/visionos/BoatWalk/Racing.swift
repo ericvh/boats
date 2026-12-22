@@ -49,7 +49,11 @@ final class RaceModel {
         fleet += 1
     }
 
-    private func muster() {
+    /// The boats to draw are others now: people have come or gone (Together.swift).
+    func changed() { fleet += 1 }
+
+    /// Put your own choice of boats back in the water.
+    func muster() {
         guard let physics else { return }
         physics.muster(others, mixed: mixed, ids: ids)
         fleet += 1
@@ -98,6 +102,7 @@ struct RaceStatus: Equatable {
     struct Row: Equatable, Identifiable { var id: Int, name: String, text: String, me: Bool }
     var text = "", course = "", bias = "", flags = "", legs = ""
     var over = false, postponed = false, before = false, canSkip = false
+    var runs = true                            // you are the race committee, not somebody you sail with
     var face: [String] = []                    // the signal boat's course board, two lines
     var log: [String] = []
     var order: [Row] = []
@@ -186,7 +191,7 @@ extension Physics {
         let text = { (k: String) in d[k] as? String ?? "" }, yes = { (k: String) in (d[k] as? NSNumber)?.boolValue ?? false }
         var s = RaceStatus()
         s.text = text("text"); s.course = text("course"); s.bias = text("bias"); s.flags = text("flags"); s.legs = text("legs")
-        s.over = yes("over"); s.postponed = yes("postponed"); s.before = yes("before"); s.canSkip = yes("canSkip")
+        s.over = yes("over"); s.postponed = yes("postponed"); s.before = yes("before"); s.canSkip = yes("canSkip"); s.runs = yes("runs")
         s.face = d["face"] as? [String] ?? []
         s.log = d["log"] as? [String] ?? []
         s.order = (d["order"] as? [[String: Any]] ?? []).compactMap { r in

@@ -147,6 +147,7 @@ struct AboardView: View {
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
         model.racing.tick(dt)
+        model.together.tick(dt, model)
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.update(s, dt: Float(dt))
         instruments?.update(s, dt: Float(dt))

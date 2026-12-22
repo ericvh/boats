@@ -77,6 +77,7 @@ final class AppModel {
     // Sailing: the web simulator's physics, run in JavaScriptCore.
     let physics = Physics()
     let racing = RaceModel()               // the other boats, and racing them (Racing.swift)
+    let together = TogetherModel()         // sailing with other people (Together.swift)
     var sailing = false
     var windKnots: Double = Saved.double("wind") ?? 14 { didSet { Saved.set(windKnots, "wind") } }
     /// How far the wind has blown over open water, which sets the waves, as the web page's ?sea=; or flat water.
@@ -111,12 +112,13 @@ final class AppModel {
     var canSail: Bool { physics.canSail(boatID) }
 
     func choose(boat id: String) {
-        let wasSailing = sailing
+        let wasSailing = sailing, room = together.status?.room
         if sailing { stopSailing() }
         boatID = id
         placeID = boat?.places.first?.id
         standRequest += 1
         if wasSailing { startSailing() }
+        if let room, sailing { together.join(room, self) }          // the others see you in your new boat
     }
 
     func startSailing() {
@@ -138,6 +140,7 @@ final class AppModel {
     func stopSailing() {
         physics.stop()
         racing.comeIn()
+        together.comeIn()
         sailing = false
         readout = SailState()
         waveHeight = 0

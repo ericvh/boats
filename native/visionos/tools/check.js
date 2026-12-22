@@ -40,4 +40,16 @@ for (const id of ids) {
   if (!v || v.length !== 49 || !v.every(Number.isFinite) || !S || S.order.length !== 4 || !Sim.heard().some((e) => e.sounds)) fail('racing', 'the committee is not there');
   Sim.stop();
 }
+// and a room to sail with other people in (sim/together.js; together.check.js puts two boats in one)
+{
+  Sim.start('mono25', 12, 60, 'bay');
+  if (Sim.together('', [1, 2, 3, 4, 5, 6, 7, 8], { name: 'You' }, ids)) fail('together', 'no room was opened');
+  const [n, kind, url] = Sim.roomOut()[0]; if (kind !== 'open' || !/^wss:.*\/relay\/[a-z2-9]{8}$/.test(url)) fail('together', `asked for ${kind} ${url}`);
+  Sim.roomHear(n, 'open', ''); Sim.roomHear(n, 'text', `hi 1 ${Date.now()} 1 `);
+  for (let i = 0; i < 120; i++) Sim.step(1 / 60);
+  const S = Sim.roomStatus(), out = Sim.roomOut();
+  if (!S || !S.host || S.state !== 'on' || !out.some((m) => m[1] === 'data' && m[2].length === 224) || !out.some((m) => m[1] === 'text' && /"k":"world"/.test(m[2]))) fail('together', `the room is ${JSON.stringify(S)}`);
+  Sim.leaveRoom(); if (Sim.roomStatus() || Sim.isles().length !== 5) fail('together', 'the room is still there');
+  Sim.stop();
+}
 print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers`);

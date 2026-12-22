@@ -13,6 +13,7 @@ final class Regatta {
     private var models: [String: Entity] = [:] // one of each boat, loaded once and cloned
     private let marks = Marks()
     private let horn = Horn()
+    private let isles = Isles()
     private var frame = 0
 
     /// One of the other boats: her model where the physics has her, her own sails on it, and her name over her.
@@ -26,6 +27,7 @@ final class Regatta {
         group.name = "regatta"
         group.addChild(marks.group)
         group.addChild(horn.entity)
+        group.addChild(isles.group)
     }
 
     /// Each frame while sailing. eye: where your eyes are, in the world.
@@ -39,6 +41,7 @@ final class Regatta {
         }
         let view = racing.status == nil ? nil : model.physics.raceView()
         marks.update(view, face: racing.status?.face ?? [], aids: racing.aids, wind: Float(model.readout.tws), eye: eye, sky: sky)
+        isles.update(model, eye: eye, sky: sky)
         let sounds = racing.sounds
         racing.sounds = []
         if model.soundOn { for s in sounds { horn.sound(s, from: view?.boat, eye: eye) } }
@@ -50,6 +53,7 @@ final class Regatta {
         others = []
         fleet = -1
         marks.update(nil, face: [], aids: false, wind: 0, eye: .zero, sky: nil)
+        isles.group.isEnabled = false
         horn.stop()
     }
 

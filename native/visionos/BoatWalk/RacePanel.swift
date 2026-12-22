@@ -4,14 +4,17 @@ import SwiftUI
 /// and once one is on, how it goes and what the committee can be asked to do.
 struct RaceSection: View {
     @Bindable var racing: RaceModel
+    let room: RoomStatus?                      // the people you sail with, or nil
 
     var body: some View {
         Section {
-            Picker("Other boats", selection: $racing.others) {
-                Text("None").tag(0)
-                ForEach(1...RaceModel.most, id: \.self) { Text("\($0)").tag($0) }
+            if room == nil {
+                Picker("Other boats", selection: $racing.others) {
+                    Text("None").tag(0)
+                    ForEach(1...RaceModel.most, id: \.self) { Text("\($0)").tag($0) }
+                }
             }
-            if racing.others > 0 {
+            if room == nil, racing.others > 0 {
                 Picker("Which", selection: $racing.mixed) {
                     Text("The same as yours").tag(false)
                     Text("A mixture").tag(true)
@@ -22,12 +25,15 @@ struct RaceSection: View {
                 Label(racing.said, systemImage: "megaphone").font(.callout)
             }
             if let s = racing.status { race(s) }
-            if racing.status == nil || racing.status?.over == true { card }
+            if let room, !room.host {
+                if room.declined { Button("Join the race again") { racing.ask("join") }.buttonStyle(.borderedProminent) }
+                if racing.status == nil, !room.declined { Text("\(room.leader) lays the course for everyone.").font(.callout).foregroundStyle(.secondary) }
+            } else if racing.status == nil || racing.status?.over == true { card }
             Toggle("Aids: a beam over the next mark, a band along the line", isOn: $racing.aids).font(.callout)
         } header: {
-            Text("Other boats and racing")
+            Text(room == nil ? "Other boats and racing" : "Racing")
         } footer: {
-            Text("The other boats sail on the same physics, wind and waves as yours, and keep to the racing rules: whoever is in the wrong when two touch owes two turns, or is out if there was damage. Changing the other boats takes a race away.")
+            Text(room != nil ? "One course for everyone in the room. Whoever is in the wrong when two boats touch owes two turns, or is out if there was damage." : "The other boats sail on the same physics, wind and waves as yours, and keep to the racing rules: whoever is in the wrong when two touch owes two turns, or is out if there was damage. Changing the other boats takes a race away.")
         }
     }
 
@@ -49,7 +55,7 @@ struct RaceSection: View {
         }
         if let last = s.log.last { Text("Last: \(last)").font(.footnote).foregroundStyle(.secondary) }
         HStack {
-            if !s.over {
+            if !s.over, s.runs {
                 if s.postponed {
                     Button("Take AP down") { racing.ask("resume") }.buttonStyle(.borderedProminent)
                 } else if s.before {
@@ -59,7 +65,7 @@ struct RaceSection: View {
                     Button("Abandon") { racing.ask("abandon") }.buttonStyle(.bordered)
                 }
             }
-            Button("Take the course away") { racing.ask("stop") }.buttonStyle(.bordered)
+            Button(s.runs ? "Take the course away" : "Leave the race") { racing.ask("stop") }.buttonStyle(.bordered)
         }
     }
 
