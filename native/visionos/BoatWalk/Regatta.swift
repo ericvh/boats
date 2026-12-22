@@ -17,7 +17,7 @@ final class Regatta {
     private var frame = 0
 
     /// One of the other boats: her model where the physics has her, her own sails on it, and her name over her.
-    private final class Other {
+    @MainActor private final class Other {
         let info: OtherBoat, pose = Entity(), label: Entity
         var sails: Sails?, spars = Spars(nil), rigged = -2, model: Entity?
         init(_ info: OtherBoat) { self.info = info; label = Nameplate.make(info.name) }
