@@ -137,7 +137,7 @@ final class Marks {
 
     /// The course board: the course on one line, where mark 1 bears and how far on the other.
     private func write(_ face: [String]) {
-        guard face.count == 2, let image = Paint.image(CGSize(width: 512, height: 256), opaque: true, { g in
+        guard face.count == 2, let tex = Paint.texture("board \(face)", { Paint.image(CGSize(width: 512, height: 256), opaque: true) { g in
             g.setFillColor(UIColor(red: 0.063, green: 0.078, blue: 0.094, alpha: 1).cgColor)
             g.fill(CGRect(x: 0, y: 0, width: 512, height: 256))
             for (text, size, y) in [(face[0], CGFloat(130), CGFloat(84)), (face[1], 66, 200)] {
@@ -145,7 +145,7 @@ final class Marks {
                 let s = t.size()
                 t.draw(at: CGPoint(x: 256 - s.width / 2, y: y - s.height / 2))
             }
-        }), let tex = Paint.texture(image) else { return }
+        } }) else { return }
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .white, texture: .init(tex))
         mat.roughness = 0.8
@@ -233,8 +233,7 @@ final class Flag {
         d.textureCoordinates = MeshBuffers.TextureCoordinates(uv)
         d.primitives = .triangles(indices)
         guard let mesh = try? MeshResource.generate(from: [d]),
-              let image = Paint.image(CGSize(width: 192, height: 144), opaque: true, { g in g.scaleBy(x: 2, y: 2); Self.draw(id, g) }),
-              let tex = Paint.texture(image) else { return nil }
+              let tex = Paint.texture("flag \(id)", { Paint.image(CGSize(width: 192, height: 144), opaque: true) { g in g.scaleBy(x: 2, y: 2); Self.draw(id, g) } }) else { return nil }
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .white, texture: .init(tex))
         mat.roughness = 0.9

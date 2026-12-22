@@ -1,4 +1,3 @@
-import Metal
 import RealityKit
 import simd
 import UIKit
@@ -131,7 +130,7 @@ enum Far {
 enum Nameplate {
     static func make(_ name: String) -> Entity {
         let size = CGSize(width: 512, height: 96)
-        let image = Paint.image(size) { _ in
+        let picture = { Paint.image(size) { _ in
             let font = UIFont.systemFont(ofSize: 50, weight: .semibold)
             let shadow = NSShadow()
             shadow.shadowColor = UIColor(red: 0.03, green: 0.055, blue: 0.08, alpha: 0.9)
@@ -139,9 +138,9 @@ enum Nameplate {
             let text = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: UIColor.white, .shadow: shadow])
             let s = text.size()
             text.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2))
-        }
+        } }
         var mat = UnlitMaterial()
-        if let image, let tex = Paint.texture(image) {
+        if let tex = Paint.texture("name \(name)", picture) {
             mat.color = .init(tint: .white, texture: .init(tex))
         }
         mat.blending = .transparent(opacity: .init(floatLiteral: 1))
@@ -168,24 +167,12 @@ enum Paint {
         return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }.cgImage
     }
 
-    /// A texture of it with every smaller size drawn here. Left to RealityKit the smaller ones can come out blank, and then a sail or
-    /// a flag that is near looks right, but from a hundred metres it is black, and a name is not there at all.
-    @MainActor static func texture(_ image: CGImage) -> TextureResource? {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        var levels: [TextureResource.Contents.MipmapLevel] = [], from = image, w = image.width, h = image.height
-        while true {
-            guard let g = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            g.interpolationQuality = .high
-            g.draw(from, in: CGRect(x: 0, y: 0, width: w, height: h))
-            guard let px = g.data, let small = g.makeImage() else { return nil }
-            levels.append(.mip(data: Data(bytes: px, count: w * 4 * h), bytesPerRow: w * 4))
-            if w == 1, h == 1 { break }
-            from = small
-            w = max(1, w / 2)
-            h = max(1, h / 2)
-        }
-        return try? TextureResource(dimensions: .dimensions(width: image.width, height: image.height), format: .raw(pixelFormat: .rgba8Unorm_srgb),
-                                    contents: .init(mipmapLevels: levels))
+    /// The texture for a picture, made once and kept: every boat's sails and flags of a kind share one.
+    @MainActor static func texture(_ key: String, _ draw: () -> CGImage?) -> TextureResource? {
+        if let had = kept[key] { return had }
+        guard let image = draw(), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return nil }
+        kept[key] = tex
+        return tex
     }
+    @MainActor private static var kept: [String: TextureResource] = [:]
 }
