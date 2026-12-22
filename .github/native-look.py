@@ -15,13 +15,14 @@ import RealityKit
 import UIKit
 import simd
 @MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false; static var follow: Int?; static var begun = false; static var mine: SIMD3<Float>?
+    static var home: SIMD3<Float>?
     static let swatches = Entity(); static var made = false
     /// A row of plates by the thing looked at, one for each way of making a texture: unlit above, lit below.
     static func show(in group: Entity) {
         if !made { made = true; group.addChild(swatches); Task { await fill() } }
-        guard let at, off > 0 else { return }
-        let to = simd_normalize(SIMD3<Float>(off * 0.8, 0, off * 0.6))
-        swatches.position = at + to * (off - 7) + [0, 0.6, 0]
+        guard let home else { return }              // they stay by the signal boat
+        let to = simd_normalize(SIMD3<Float>(0.8, 0, 0.6))
+        swatches.position = home + to * 9 + [0, 0.6, 0]
         swatches.orientation = simd_quatf(angle: atan2(to.x, to.z), axis: [0, 1, 0])
     }
     static func now(_ image: CGImage) -> TextureResource? { try? TextureResource(image: image, options: .init(semantic: .color)) }
@@ -31,9 +32,9 @@ import simd
         try? UIImage(cgImage: image).pngData()?.write(to: url)
         let ways: [TextureResource?] = [
             try? await TextureResource(image: image, options: .init(semantic: .color)),
-            now(image),
+            Paint.texture(image),
             try? await TextureResource(contentsOf: url, options: .init(semantic: .color)),
-            nil]
+            try? await TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none))]
         for (i, tex) in ways.enumerated() {
             var a = UnlitMaterial(color: .white), b = PhysicallyBasedMaterial()
             if let tex { a.color = .init(tint: .white, texture: .init(tex)); b.baseColor = .init(tint: .white, texture: .init(tex)) } else { b.baseColor = .init(tint: .white) }
@@ -62,7 +63,7 @@ struct DemoView: View {
             await nap(5)
             if case .opened = await openImmersiveSpace(id: "aboard") { model.aboard = true } else { mark("no-space") }
             await nap(25); model.startSailing(); await nap(4); model.racing.begin(); await nap(4); await shot("panel")
-            Task { while true { if let k = Demo.follow { Demo.at = where_(k) }; await nap(0.05) } }
+            Task { while true { if let k = Demo.follow { Demo.at = where_(k) }; if Demo.home == nil { Demo.home = where_(9) }; await nap(0.05) } }
             dismissWindow(id: "panel"); await nap(3); await shot("helm")
             Demo.follow = 7; Demo.off = 14; await nap(3); await shot("own")
             Demo.follow = 8; Demo.off = 12; await nap(3); await nap(0.1)
