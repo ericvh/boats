@@ -23,7 +23,7 @@ const READ = { // name, value, unit, colour
   vmg: (v) => ['VMG wind', v.vmg.toFixed(1), 'kn', C.ink], heel: (v) => ['Heel', `${Math.abs(v.heel).toFixed(0)}°`, Math.abs(v.heel) < 0.5 ? '' : v.heel < 0 ? 'P' : 'S', C.ink],
   tide: (v, a) => ['Tide', `${a.tide.level < -0.05 ? '−' : '+'}${Math.abs(a.tide.level).toFixed(1)}`, a.tide.on ? (a.tide.rising ? 'm ↑' : 'm ↓') : 'm', C.ink],
   leeway: (v) => ['Leeway', `${Math.abs(v.leeway).toFixed(0)}°`, '', C.ink],
-  polar: (v, a) => { const p = polarSpeed(a.boat.polar, Math.max(3, v.tws), v.twa); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
+  polar: (v, a) => { const p = polarSpeed(a.boat.polar, Math.max(3, v.tws), v.twa, a.boat.spec.headsails[a.boat.c.headsail]?.kind === 'symmetric'); return ['Of polar', p > 0.5 && Math.abs(v.twa) > 32 ? `${Math.round((100 * v.bsp) / p)}` : '–', '%', C.ink]; },
 };
 const ORDER = ['bsp', 'depth', 'aws', 'awa', 'tws', 'twa', 'hdg', 'sog', 'cog', 'vmg', 'heel', 'tide'];
 const depth = (a) => { const d = a.boat.depth ?? 40; return !a.place && d >= 39.9 ? '40+' : Math.max(0, d).toFixed(d < 10 ? 1 : 0); };

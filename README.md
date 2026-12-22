@@ -213,11 +213,12 @@ Every boat but the Monohull 26, sport and the Dinghy 15, which are built round a
 set a symmetric spinnaker: *Trim → Symmetric spinnaker*. It is the sail for running.
 It pulls well dead before the wind, where an asymmetric or gennaker hides behind
 the main, and loses to them on a reach. The crew never picks it for you, and the
-polars leave it out, so *Of polar* can read over 100% with it up.
+polars keep its speeds apart: *Of polar* counts them only while it is up.
 
 - **Pole (the guy).** On a monohull a pole holds the windward corner out. Keep it
   square to the apparent wind: the *Trim* page shows where that is. Too far aft and
   the luff curls; too far forward and the sail hides behind the main and stalls.
+  It stops short of the shrouds: at 61° on the Monohull 25, 75° on the others.
   Keys: **I** aft, Shift+I forward.
 - **Pole height (the topping lift).** Keep its end level with the clew. Higher opens
   the luff, lower closes it. Keys: **Y** up, Shift+Y down.
@@ -231,6 +232,25 @@ With *Crew trims* on, the crew does all of this. Force coefficients are ORC's fo
 symmetric spinnaker on a pole. Each sail's size is the one ORC assumes when none
 has been measured, not the builder's, and the cost of a badly set pole is this
 project's own estimate.
+
+### Wing on wing
+
+Dead downwind the main hides a jib or genoa on its own side. A whisker pole holds the
+headsail out on the other side, in clear wind. Every boat carries one, between the mast
+and the clew; it slides to the length needed and stops short of the shrouds.
+
+- *Trim → Whisker pole*, or **I** while a jib or genoa is set: *Crew decides* (as you
+  start), *Out* or *Stowed*. Left to it, the crew rigs the pole once the apparent wind
+  has been aft of about 150° for five seconds, and takes it down when you come up past 140°.
+- In a gybe the pole comes down, the headsail crosses, and it goes up on the other side.
+- Held out too close to the wind, the sail falls in.
+- Sailing together, the others see your pole too.
+- It suits jibs and genoas only. Code 0s, gennakers and spinnakers are set without it.
+
+A poled-out headsail pulls as hard as ORC's jib does in clear air. How much one loses
+behind the main is taken from the gap between ORC's tables for a spinnaker tacked on
+the centreline and one on a pole. The pole's length, the angles and the seconds it
+takes are this project's estimates, and few catamarans carry one in real life.
 
 ### Her look
 
@@ -830,12 +850,15 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 sailing tests: 9 of 17 fall inside the reported range, and all are within 17% of
 the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
-figures; the Cruising cat 51 upwind in 12 knots, the Performance cat 54 and the Cruising cat 50
-reaching are about 12% fast (the Cruising cat 50 was tested loaded with ten aboard, at an
-angle not stated); the Performance cat 50 is 7% fast at 80 degrees apparent; and the
-Performance cat 52 is 8% slow close reaching (but that was the daggerboard version).
+figures; the Cruising cat 51 upwind in 12 knots and the Performance cat 54
+reaching are about 12% fast; the Performance cat 50 is 7% fast at 80 degrees apparent and
+6% slow at 120; and the Performance cat 52 is 8% slow close reaching (but that was the
+daggerboard version). The Cruising cat 50 is sailed here as her reviewers had her, with ten
+aboard; the angle they sailed is not stated.
 Review speeds are themselves rough, taken in whatever sea was running, and the
-sails carried are not always stated.
+sails carried are not always stated. The fast ones have not been slowed to
+suit: against the certificates and the builder's figures below, the physics comes
+out slow, not fast.
 
 `tests/run.sh calibrate.js [every nth point] [boat] [--fail]` puts it in one table, with no page:
 for each boat, the published tests against the speed the physics settles to, and the stored
@@ -849,6 +872,10 @@ slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
 Monohull 54, A about 3% slow against a sister boat's. Against the Performance cat builder's
 VPP the Performance cat 50 and 46 come out about 10% slow on average, and about 20%
 slow reaching in 16 to 20 knots.
+
+Both comparisons were made before asymmetric spinnakers were given ORC's figures for one tacked
+on the centreline. That moves the Monohull 26, sport and the Performance cat 50 and 46 only
+from about 150° down: 1% slower on average over all angles, but about 10% slower at 165°.
 
 Keelboat hulls use the ORC VPP's friction line and form factor. Catamaran hulls
 take their form factor from the Southampton catamaran tank series, and a

@@ -281,14 +281,18 @@ export class Rig {
     const K = spec.headsails.find((h) => h.pole); this.kite = null;
     if (K) {
       const blue = new THREE.MeshStandardMaterial({ color: 0x2f5fa8, roughness: 0.9 }), P = K.pole, k = this.kite = { i: spec.headsails.indexOf(K), P, guys: [8, 3, 3].map((n) => new Rope(blue, this.r, n, this.group)) };
-      if (P.beam) k.bows = [-1, 1].map((sd) => deckAt(sd * P.beam, K.tack[1] - 0.45, K.tack[0] + 0.5, spec.hull.deck - 0.4));
+      if (P.beam) k.bows = [-1, 1].map((sd) => deckAt(sd * P.beam, this.sheeting.guy ?? K.tack[1] - 0.45, K.tack[0] + 0.5, spec.hull.deck - 0.4));
       else {
         k.pole = new THREE.Mesh(new THREE.CapsuleGeometry(clamp(P.len * 0.009, 0.028, 0.055), 1, 4, 14), new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.35, metalness: 0.7 })); k.pole.castShadow = true; k.pole.frustumCulled = false; this.group.add(k.pole);
         k.down = deckAt(0, P.s + P.len * 0.55, K.tack[0] - 0.2, spec.hull.deck - 0.2); k.lift = new THREE.Vector3(0, mix(K.tack[0], K.head[0], 0.4), -P.s - 0.3);
-        const s = F.shroud ? F.shroud[2] - 0.5 : M.neck[1] - 0.5, hd = spec.hull.deckHalf, half = hd.reduce((m, [x, t], i) => (i && x >= s && hd[i - 1][0] < s ? mix(hd[i - 1][1], t, (s - hd[i - 1][0]) / (x - hd[i - 1][0])) : m), hd[0][1]);
+        const s = this.sheeting.guy ?? (F.shroud ? F.shroud[2] - 0.5 : M.neck[1] - 0.5), hd = spec.hull.deckHalf, half = hd.reduce((m, [x, t], i) => (i && x >= s && hd[i - 1][0] < s ? mix(hd[i - 1][1], t, (s - hd[i - 1][0]) / (x - hd[i - 1][0])) : m), hd[0][1]);
         k.rail = [-1, 1].map((sd) => deckAt(sd * (half - 0.08), s, spec.hull.deck + 1.2, spec.hull.deck - 0.1).add(new THREE.Vector3(0, 0.12, 0)));       // the guy is hauled down to the rail at her widest, then runs aft
       }
     }
+
+    // the whisker pole for a jib or genoa: it slides out to the clew
+    const R = 0.0065 * (spec.main.neck[1] > 6 ? 5 : 3.4), alloy = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.35, metalness: 0.7 }), tube = (r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 14), alloy); m.castShadow = true; m.frustumCulled = false; m.visible = false; this.group.add(m); return m; };
+    this.whisker = { tubes: [tube(R * 1.25), tube(R)], lift: new Rope(rope, this.r, 1, this.group) };
 
     this.tails = spec.headsails.map((h) => [-1, 1].map((sd) => { const W = this.sheeting[h.id]; return W?.car ? (sd < 0 && W.port ? W.port : (W.stbd || []).map(([t, y, s]) => [sd * t, y, s])).map(bv) : []; }));
 
@@ -380,7 +384,7 @@ export class Rig {
       if (i === set) s.update(dt, { angle: boat.jib, side: js.side, luff: js.luff, stall: js.stall, draw: boat.unfurled, flat: boat.shape?.jib.depth ?? 1, twist: boat.shape?.jib.twist ?? 0, wind: js.aws ?? aws, hold: s.h && boat.poleEnd(s.h) });
       else if (s.ends) s.ends = null;
     });
-    this._trysail(dt, boat, aws); this._jury(dt, boat, aws); this._pole(set, Math.abs(boat.poleSide) > 0.9);
+    this._trysail(dt, boat, aws); this._jury(dt, boat, aws); this._pole(set, Math.abs(boat.poleSide) > 0.9); this._whisker(set, boat);
     for (const [name, p] of Object.entries(parts)) if (name.startsWith('jibStow')) p.group.visible = !down && !(set >= 0 && S.headsails[set].kind !== 'storm' && (name === 'jibStow' ? set === 0 || S.mono : name === `jibStow_${S.headsails[set].id}`));
     this.car.visible = this.drum.visible = false; this.fittings.set([], 0);
     const aft = (c.lead || 0) * (S.lwl < 6 ? 0.18 : S.mono ? 0.25 : 0.45), moved = { p: 0, s: 0 };
@@ -471,6 +475,16 @@ export class Rig {
     const foot = new THREE.Vector3(0, s.h.tack[0], -k.P.s), L = foot.distanceTo(T); k.pole.position.lerpVectors(foot, T, 0.5); k.pole.scale.set(1, L, 1); k.pole.quaternion.setFromUnitVectors(UP, _d.subVectors(T, foot).normalize());
     if (held) k.guys[0].set([T, k.rail[win], this.leads[set][win], ...this.tails[set][win]]); else k.guys[0].hide();       // let go while it is gybed
     k.guys[1].set([T, k.lift]); k.guys[2].set([T, k.down]);
+  }
+
+  /** The whisker pole: up from the foot of the mast to the clew as it is rigged, then with the clew wherever the sail goes. */
+  _whisker(set, boat) {
+    const W = this.whisker, P = boat.whisker, on = set >= 0 && P.out > 0.02 && P.side !== 0 && !this.heads[set].h; for (const m of W.tubes) m.visible = on; if (!on) return W.lift.hide();
+    const h = this.spec.headsails[set], there = boat.wing && boat.jib * P.side > 0 ? Math.abs(boat.jib) : 0, [m, e] = boat.whiskerAt(h, Math.max(there, boat.whiskerMin(h)), P.side), k = clamp(P.out / 0.6, 0, 1), up = k * k * (3 - 2 * k);
+    const foot = new THREE.Vector3(m[0], m[1], -m[2]), end = new THREE.Vector3(e[0], e[1], -e[2]); if (there) this.heads[set].clew3(end);
+    const start = _b.set(0, h.tack[0] + 0.35 - m[1], -(h.tack[1] - m[2]) * 0.8); _d.subVectors(end, foot).lerp(start, 1 - up); end.copy(foot).add(_d.clone());       // swung round from pointing at the bow
+    const mid = foot.clone().lerp(end, 0.55), butt = foot.clone().lerp(end, 0.02); stretch(W.tubes[0], butt, mid, 1); stretch(W.tubes[1], mid, end, 1); for (const t of W.tubes) t.scale.x = t.scale.z = 1;
+    W.line = [foot, end]; W.lift.set([foot.clone().lerp(end, 0.9), new THREE.Vector3(0, mix(h.tack[0], h.head[0], 0.45), -m[2])]);
   }
 
   /** For tests/clearance.js: the ropes by name. */

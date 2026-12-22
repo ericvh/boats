@@ -148,10 +148,11 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
     check(`${id} runs faster under a symmetric spinnaker`, k > o + 0.1, `${k.toFixed(2)} against ${o.toFixed(2)} kn at 170 deg`); }
   { const k = at('mono48', 90, 'symmetric').bsp, g = at('mono48', 90, 'gennaker').bsp; check('but the gennaker is the faster sail on a reach', g > k + 0.1, `${g.toFixed(2)} against ${k.toFixed(2)} kn`); }
   const ride = (id, set) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 210, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: 150, headsail: SAILING[id].headsails.findIndex((h) => h.pole) }); sail(b, wx, 50); if (set) { b.c.autoTrim = false; set(b.c); sail(b, wx, 40); } return [b, wx]; };
-  const [good] = ride('mono25', () => {}), [fore] = ride('mono25', (c) => { c.pole = 5; }), [aft] = ride('mono25', (c) => { c.pole = 75; });
+  const [good] = ride('mono48', () => {}), [fore] = ride('mono48', (c) => { c.pole = 5; }), [aft] = ride('mono48', (c) => { c.pole = 75; });
   check('a pole square to the wind is faster than one too far forward or aft', good.out.bsp > fore.out.bsp + 0.05 && good.out.bsp > aft.out.bsp + 0.05, `${good.out.bsp.toFixed(2)} kn, forward ${fore.out.bsp.toFixed(2)}, aft ${aft.out.bsp.toFixed(2)}`);
   check('and pulled too far aft the luff curls', aft.sails.jib.luff > good.sails.jib.luff + 0.1, `luff ${good.sails.jib.luff.toFixed(2)} to ${aft.sails.jib.luff.toFixed(2)}`);
   for (const id of ['mono25', 'cruisingcat48']) { const [b, wx] = ride(id), from = b.poleSide; b.c.target = -150; let passed = false; sail(b, wx, 60, () => { if (Math.abs(b.poleSide) < 0.1) passed = true; }); check(`${id} gybes her spinnaker on to the other side`, from === 1 && b.poleSide === -1 && passed && Math.abs(b.out.twa + 150) < 6 && !b.wild, `${b.out.twa.toFixed(0)} deg`); }
+  { const [b] = ride('mono25', (c) => { c.pole = 90; }); check('a pole stops short of the shrouds', b.pole === 61 && SAILING.mono48.headsails.find((h) => h.pole).pole.max === 75, `${b.pole.toFixed(0)} deg`); }
   check('only the two sprit boats go without', Object.keys(SAILING).filter((k) => !SAILING[k].headsails.some((h) => h.pole)).join() === 'mono26,dinghy15');
   const K = SAILING.mono25.headsails.find((h) => h.pole), T = (h) => checkSailing({ ...TEMPLATE, headsails: [TEMPLATE.headsails[0], h] }); check('an imported boat may bring one, if its pole is described', T(K) === null && T({ ...K, pole: undefined }) !== null); }
 
@@ -174,6 +175,17 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   { const R = gale('mono48', 50); R.b.damage.on = true; R.run(120); check('storm sails stand 50 knots', !R.b.damage.any); R.b.damage.tear('trysail', 0.4); R.run(100); check('and a torn trysail is taken down and patched', R.b.damage.trysail.patched); R.b.damage.dismast(); R.run(2); check('with the mast down there is no trysail', R.b.tryUp === 0 && !R.b.c.trysail); }
   { const R = gale('dinghy15', 45); check('the dinghy has neither drogue nor storm jib to set', R.crew.stream(R.wx, 'drogue') !== null && R.crew.storm === -1 && !R.crew.gale); R.run(5); }
 }
+
+// whisker poles: wing on wing
+{ const run = (id, { target = 172, whisker = null, tws = 12, set = 0, seconds = 60 } = {}) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 360 - target, speed: 3 }); Object.assign(b.c, { helm: 'wind', target, headsail: set, whisker }); sail(b, wx, seconds); return [b, wx]; };
+  for (const id of ['mono25', 'mono48', 'cruisingcat48', 'perfcat54']) { const [off] = run(id, { whisker: false }), [on] = run(id);
+    check(`${id} runs faster wing on wing`, on.wing === -Math.sign(on.boom) && on.jib * on.boom < 0 && off.jib * off.boom > 0 && on.out.bsp > off.out.bsp + 0.1, `${on.out.bsp.toFixed(2)} against ${off.out.bsp.toFixed(2)} kn`); }
+  { const [b, wx] = run('mono25'), from = b.wing; let down = false; b.c.target = -172; sail(b, wx, 60, () => { if (b.whisker.out === 0) down = true; }); check('in a gybe the pole comes down and goes up the other side', from && b.wing === -from && down && b.jib * b.boom < 0 && !b.wild);
+    b.c.target = -100; sail(b, wx, 40); check('and is stowed when she comes up to a reach', b.whisker.out === 0 && !b.wing && b.jib * b.boom > 0 && b.sails.jib.luff < 0.2); }
+  { const [b] = run('mono25', { target: 120, whisker: true }); check('held out too close to the wind, the sail falls in', b.wing && b.sails.jib.luff > 0.5, `${b.out.awa.toFixed(0)} deg apparent, luff ${b.sails.jib.luff.toFixed(2)}`); }
+  { const b = new Boat('mono25', SAILING.mono25), J = SAILING.mono25.headsails[1], [m, e] = b.whiskerAt(J, b.whiskerMin(J), 1), a = Math.atan2(e[0], e[2] - m[2]) * 180 / Math.PI; check('a whisker pole stops short of the shrouds', a <= 61 && a > 55, `${a.toFixed(0)} deg`); }
+  check('a light sail is not poled out', !run('mono48', { set: 1, whisker: true })[0].wing);
+  check('a limit that makes no sense is refused', checkSailing({ ...TEMPLATE, poleMax: 61 }) === null && checkSailing({ ...TEMPLATE, whiskerMax: 200 }) !== null); }
 
 // seas that cross, seas as reported, and currents
 { const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });
@@ -381,6 +393,11 @@ for (const id of Object.keys(SAILING)) {
 // a headsail change called off half way leaves the old sail set, not rolled up
 { const b = new Boat('perfcat54', SAILING.perfcat54), wx = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }), crew = new Crew(b); b.reset({ heading: 300, speed: 4 }); b._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.prepare(12); crew.holdWind(60); crew.autoSail = false;
   const was = b.c.headsail, run = (s) => { for (let i = 0; i < s * 60; i++) { wx.step(1 / 60); crew.update(1 / 60); b.step(1 / 60, wx); } }; run(5); crew.want = was ? 0 : 1; run(2); const part = b.unfurled; crew.want = was; run(40); check('a headsail change called off half way rolls the old sail out again', part < 0.98 && part > 0.03 && b.unfurled > 0.8 && b.c.headsail === was, `${part.toFixed(2)} to ${b.unfurled.toFixed(2)}`); }
+
+// "Of polar": steady sailing reads close to 100% between the points of the table too, and with a symmetric spinnaker up
+for (const [id, tws, angle, set] of [['mono26', 11, 67, 'jib'], ['mono54a', 14, 112, 'gennaker'], ['perfcat50', 14, 112, 'spinnaker'], ['cruisingcat51', 12, 150, 'symmetric'], ['mono48', 11, 158, 'symmetric'], ['mono25', 10, 142, 'symmetric']]) {
+  const r = settle(id, SAILING[id], { tws, angle, set, seconds: 70 }), of = (100 * r.bsp) / polarSpeed(id, tws, angle, set === 'symmetric'); check(`${id} settles on her polar, ${set}, ${tws} kn at ${angle}`, Math.abs(of - 100) < 4, `${of.toFixed(1)}%`);
+}
 
 // racing: the sequence, the start, the marks and the penalties (Racing Rules of Sailing 2025-2028)
 { const when = (s, p = 'P') => signals(s, p).map((q) => `${-q.t}:${q.sounds.map(([, l]) => (l > 1 ? 'L' : 's')).join('')}`).join(' ');

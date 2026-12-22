@@ -76,7 +76,7 @@ export class Hud {
       const x = i ? cx + 186 : cx - 206, y = 408, t = 88; g.fillStyle = 'rgba(255,255,255,.16)'; rr(g, x, y, 20, t, 6); g.fill(); g.fillStyle = b.spec.mono ? C.accent : i ? C.star : C.port; g.fillRect(x, y, 20, Math.max(4, t * b.boards[i])); g.fillStyle = '#fff'; g.fillRect(x - 4, y - 2 + t * b.c.boards[i], 28, 4);
     }
 
-    const pol = polarSpeed(b.polar, Math.max(3, v.tws), v.twa), side = (a) => (a < 0 ? ' P' : ' S'), cells = [
+    const pol = polarSpeed(b.polar, Math.max(3, v.tws), v.twa, b.spec.headsails[b.c.headsail]?.kind === 'symmetric'), side = (a) => (a < 0 ? ' P' : ' S'), cells = [
       ['Boat speed', v.bsp.toFixed(1), 'kn', C.accent], ['Apparent', v.aws.toFixed(0), 'kn', C.aw], ['App. angle', Math.abs(v.awa).toFixed(0) + '°', side(v.awa), C.aw],
       ['VMG wind', v.vmg.toFixed(1), 'kn', C.ink], ['True wind', v.tws.toFixed(0), 'kn', C.tw], ['True angle', Math.abs(v.twa).toFixed(0) + '°', side(v.twa), C.tw],
       ['Heading', String(Math.round((v.heading + 360) % 360) % 360).padStart(3, '0') + '°', '', C.ink], ['Heel', Math.abs(v.heel).toFixed(0) + '°', Math.abs(v.heel) < 0.5 ? '' : side(v.heel), C.ink],
@@ -87,7 +87,7 @@ export class Hud {
       g.fillStyle = C.dim; g.font = `500 22px ${FONT}`; g.fillText(name, x, y + 24); g.fillStyle = col; g.font = `700 62px ${FONT}`; g.fillText(val, x, y + 88); const wd = g.measureText(val).width; g.font = `600 24px ${FONT}`; g.fillText(unit, x + wd + 5, y + 88);
     });
     // status line
-    const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = b.damage.mast ? `Mast down${b.damage.jury > 0.5 ? ', jury sail' : ''}` : `${b.tryUp > 0.1 ? 'Trysail' : b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}` : ''}${b.drag.stowed ? '' : b.drag.held ? '. Sea anchor out' : '. Drogue out'}`;
+    const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = b.damage.mast ? `Mast down${b.damage.jury > 0.5 ? ', jury sail' : ''}` : `${b.tryUp > 0.1 ? 'Trysail' : b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}${b.wing ? ', poled out' : ''}` : ''}${b.drag.stowed ? '' : b.drag.held ? '. Sea anchor out' : '. Drogue out'}`;
     const helm = c.helm === 'hand' ? 'You have the helm' : c.helm === 'heading' ? `Pilot: ${String(Math.round(c.target)).padStart(3, '0')}°` : `Pilot: ${Math.round(Math.abs(c.target))}° to the wind`;
     g.fillStyle = tip ? [C.accent, C.warn, C.bad][tip[1]] : C.ink; g.font = `600 27px ${FONT}`; g.textAlign = 'left'; const note = tip ? tip[0] : helm; if (g.measureText(note).width < 560) g.fillText(note, 484, 446, 520);
     else { let size = 25, out; do { g.font = `600 ${--size}px ${FONT}`; out = ['']; for (const w of note.split(' ')) { const t = `${out.at(-1)} ${w}`.trim(); if (g.measureText(t).width <= 524) out[out.length - 1] = t; else out.push(w); } } while (out.length > 2 && size > 17); out.slice(0, 3).forEach((l, i) => g.fillText(l, 484, (out.length > 2 ? 420 : 428) + i * (size + 3), 526)); }      // a long one goes on two lines

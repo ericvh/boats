@@ -11,11 +11,12 @@
 //                its way aft, the winch or cleat last; with only stbd given, port (and carPort) is its mirror image. fitted: the
 //                car is the model's own (its pieces car_p and car_s), else one is drawn;
 //                winch: draw one too, where the model has none to take it. Every bend gets a block or a bullseye.
+// guy: where a symmetric spinnaker's guy is hauled down to the rail, or a catamaran's tack lines are made fast on her bows (s), if the usual place is in the way
 // The model's cars, named car_main, car_self, car_p and car_s with Kit.as, move with the controls.
 
 const quarter = (car, ...stbd) => ({ car, stbd });
 const arch = (s, y, block) => ({ block, drop: 0.13, ends: [[-0.25, y, s], [0.25, y, s]], track: 0 });
-const cat51 = { main: { block: 0.977, drop: 0.25, ends: [[0, 3.6, 1.56]], track: 1.3, over: { t: 1.62, y: 3.97 } }, code0: quarter([3.72, 2.14, 1.3], [3.08, 2.16, 2.7]) };
+const cat51 = { main: { block: 0.977, drop: 0.25, ends: [[0, 3.6, 1.56]], track: 1.3, over: { t: 1.62, y: 3.97 } }, code0: quarter([3.72, 2.14, 1.3], [3.08, 2.16, 2.7]), symmetric: quarter([3.3, 2.11, 2.9], [3.08, 2.16, 2.7]) };
 const perfcat54Sheets = {
   main: { block: 0.83, drop: 0.2, ends: [[-0.5, 3.76, 2.96], [0.5, 3.76, 2.96]], track: 0.8 },
   solent: { track: { y: 2.42, s: 9.545, half: 1.3 } },
@@ -27,6 +28,7 @@ const xq = (horse, over, hood = []) => ({
   jib: { track: { y: 2.1, s: 10.4, half: 1.2, bow: -0.05, over: { t: 1.8, y: 2.72 } } },
   genoa: { car: [2, 3.47, 6.2], stbd: [...hood, [-1.05, 4.2, 5.6]], carPort: [-2.2, 4.2, 6.33], port: [[-2.26, 4.2, 5.65]] },
   code65: quarter([3.69, 2.51, 3.7], [3.58, 2.58, 2.95]),
+  guy: 15,
 });
 const cat25 = { car: [1.17, 1.14, 2.785], stbd: [[0.89, 1.2, 1.58]], fitted: true };
 
@@ -60,7 +62,7 @@ export const SHEETING = {
   },
   mono54a: {
     main: { block: 1.02, drop: 0.1, ends: [[0, 3.14, 3.32]], track: 0.85 },
-    jib: { track: { y: 1.98, s: 10.72, half: 1.0, bow: -0.2 } }, gennaker: quarter([2.2, 1.48, 1.2], [2.02, 1.94, 2.18]),
+    jib: { track: { y: 1.98, s: 10.72, half: 1.0, bow: -0.2 } }, gennaker: quarter([2.2, 1.48, 1.2], [2.02, 1.94, 2.18]), guy: 9.45,
   },
   mono54b: {
     main: arch(5.75, 2.96, 0.638), jib: { track: { y: 2.19, s: 10.75, half: 0.8 } },

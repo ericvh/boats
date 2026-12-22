@@ -135,6 +135,7 @@ export function checkSailing(S) {
   if (!Array.isArray(S.headsails) || !S.headsails.length) return 'headsails must list at least one sail';
   for (const h of S.headsails) if (!h.id || !h.name || !KINDS.includes(h.kind) || !num(h.area, 1, 2000) || !pt(h.tack) || !pt(h.head) || !pt(h.clew)) return `headsail "${h.id || '?'}" needs id, name, kind (${KINDS.join(', ')}), area, tack, head and clew`;
   for (const h of S.headsails) if (h.kind === 'symmetric' && !(num(h.foot, 0.5, 60) && num(h.pole?.max, 10, 90) && (num(h.pole.beam, 0.5, 10) || (num(h.pole.len, 0.5, 30) && Number.isFinite(h.pole.s))))) return `headsail "${h.id}" needs foot and pole: { len, s, max } or { beam, max }`;
+  for (const k of ['poleMax', 'whiskerMax']) if (S[k] != null && !num(S[k], 10, 90)) return `${k} must be between 10 and 90 degrees`;
   const W = S.windage || {};
   if (!num(W.front, 0.1, 500) || !num(W.side, 0.1, 1000) || !Number.isFinite(W.y)) return 'windage needs front, side and y';
   const E = S.engine || {};

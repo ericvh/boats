@@ -1,7 +1,7 @@
 // What the person (or the crew, when asked) does with the boat's controls: pilot, tacks, sail changes.
 
 import { wrap, REEFS } from './boat.js';
-import { KINDS, bestPole, isLight } from './aero.js';
+import { KINDS, bestPole, isLight, canPole } from './aero.js';
 import { TWS, TWA, POLARS } from './polars.js';
 import { LIKE } from './specs.js';
 import { Anchor, Weigh, PickUp, Stream, Recover, canHook } from './jobs.js';
@@ -15,10 +15,17 @@ const working = (S) => S.headsails.filter((h) => h.kind !== 'storm').length;    
 const polars = (id) => POLARS[LIKE[id] || id];
 function cell(xs, x) { const v = clamp(x, xs[0], xs[xs.length - 1]); let i = 0; while (i < xs.length - 2 && v > xs[i + 1]) i++; return [i, (v - xs[i]) / (xs[i + 1] - xs[i])]; }
 
-/** Speed this boat should make (knots) from the polars worked out with the same physics on flat water. */
-export function polarSpeed(id, tws, twa) {
-  const P = polars(id).speed, a = Math.abs(twa), [i, f] = cell(TWS, tws), [j, g] = cell(TWA, a), at = (m, n) => P[m][n];
-  const v = (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+/** Smooth curve through the points of a table, without overshooting them (Fritsch and Butland's slopes). Only the points around x are read. */
+function curve(xs, ys, x) {
+  const [i, f] = cell(xs, x), h = (k) => xs[k + 1] - xs[k], d = (k) => (ys[k + 1] - ys[k]) / h(k), n = xs.length - 1;
+  const slope = (k) => { if (k === 0) return d(0); if (k === n) return d(n - 1); const p = d(k - 1), q = d(k), a = h(k - 1), b = h(k); return p * q <= 0 ? 0 : (3 * (a + b)) / ((2 * b + a) / p + (b + 2 * a) / q); };
+  const H = h(i), u = 1 - f; return ys[i] * u * u * (1 + 2 * f) + ys[i + 1] * f * f * (3 - 2 * f) + H * f * u * (slope(i) * u - slope(i + 1) * f);
+}
+
+/** Speed this boat should make (knots) from the polars worked out with the same physics on flat water. kite: with a symmetric spinnaker set. */
+export function polarSpeed(id, tws, twa, kite = false) {
+  const P = polars(id), a = Math.abs(twa), look = (T) => { const i = cell(TWS, tws)[0], v = []; for (let m = i - 1; m < i + 3; m++) v[m] = T[m] && curve(TWA, T[m], a); return curve(TWS, v, tws); };
+  const v = kite && P.kite ? Math.max(look(P.speed), look(P.kite)) : look(P.speed);
   return v * clamp(tws / TWS[0], 0, 1) * (a < TWA[0] ? clamp((a - 20) / (TWA[0] - 20), 0, 1) : 1);
 }
 /** Wind angles with the best progress upwind and downwind. */
@@ -61,6 +68,10 @@ export class Crew {
   flat(d) { const c = this.boat.c; c.autoTrim = false; c.flat = clamp(c.flat + d, 0.62, 1); for (const k of ['outhaul', 'backstay', 'cunningham']) c[k] = clamp(c[k] - d / 0.38, 0, 1); }
   /** The symmetric spinnaker, when it is the sail that is set. */
   get kite() { const h = this.boat.spec.headsails[this.boat.c.headsail]; return h?.pole ? h : null; }
+  /** A headsail that a whisker pole can hold out is set. */
+  get polable() { const h = this.boat.spec.headsails[this.boat.c.headsail]; return !!h && canPole(h.kind); }
+  /** Whisker pole: true out to windward, false stowed, null as the crew thinks best. No argument: the other way from now. */
+  whisker(v) { const b = this.boat; b.c.whisker = v === undefined ? !(b.whisker.out > 0.5) : v; }
   /** Pull on or ease one sail control: outhaul, backstay, cunningham, vang, poleUp (0..1), car, pole (degrees), lead (-1 aft .. 1 forward). */
   tune(k, d) { const b = this.boat, c = b.c; c.autoTrim = false; c[k] = k === 'pole' ? clamp(c.pole + d, 5, this.kite?.pole.max ?? 75) : k === 'car' ? clamp(c.car + d, 0, b.carMax) : clamp(c[k] + d, k === 'lead' ? -1 : 0, 1); }
   reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
@@ -118,6 +129,7 @@ export class Crew {
   makeSail() { const b = this.boat; if (b.damage.mast) return; this.job = null; this.autoSail = true; b.c.mainUp = 1; this._gale(this.tws ?? 10); b.c.trysail = this.gale > 1; this.want = this.gale ? this.storm : bestSail(b.polar, this.tws ?? 10, b.out.twa, working(b.spec)); }
 
   update(dt) {
+    const w = this.boat.whisker.out; if (w !== this._was) { this._out = this._was ?? 0; this._was = w; }                  // to tell a pole going up from one coming down
     const b = this.boat, c = b.c, o = b.out, k = Math.min(1, dt / 6);
     if (b.capsized) this.job = null; this.job?.update(dt); if (this.said && (this.saidT -= dt) < 0) this.said = null;
     if (this.tws == null) { this.tws = o.tws; this.twa = o.twa; this.aws = o.aws; }
@@ -178,6 +190,8 @@ export class Crew {
     if (!E.stowed && E.set) return [`Running to the drogue at ${o.bsp.toFixed(1)} kn`, 0];
     if (c.helm === 'wind' && Math.sign(o.twa) !== Math.sign(c.target) && Math.abs(c.target) < 170) return [a < 80 ? 'Tacking' : 'Gybing', 0];
     if (b.spec.trysail && !this.autoSail && gale && ((set && b.spec.headsails[c.headsail].kind !== 'storm') || (b.hoisted > 0.3 && c.reef < 3))) return ['Blowing a gale. Time for the storm sails: see the Storm page.', 1];
+    const P = b.whisker, up = b.wing && Math.abs(o.awa) < 138; if (up && c.whisker) return ['Too close to the wind for the whisker pole. Bear away, or take it down.', 1];
+    if (P.out > 0 && P.out < 1 && c.headsail === this.want) return [P.out > this._out ? 'Poling out the headsail' : 'Taking the whisker pole down', 0];
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
     if (a < 28 && !motoring && Math.abs(o.bsp) < 2.2) return ['Head to wind. Bear away to get going.', 1];
     if ((b.spec.mono ? Math.abs(o.heel) > 30 : b.load > 0.75)) return [`${b.spec.mono ? 'Heeling hard' : 'Windward hull is light'}. ${b.tryUp > 0.1 ? 'Ease the sheets, or run off.' : b.spec.mono ? 'Ease the main or reef.' : 'Ease the main and reef.'}`, 2];
@@ -190,6 +204,7 @@ export class Crew {
     if (K && set && this.aws > KINDS[K.kind].strong) return ['Too much wind for the spinnaker. Take it down.', 2];
     if (this.hasBoards && a < 80 && Math.max(...b.boards) < 0.35 && Math.abs(o.leeway) > 6 && !motoring) return [b.spec.mono ? 'Slipping sideways. Lower the keel.' : 'Slipping sideways. Lower a daggerboard.', 1];
     if (m.aback > 0.05 && b.aftUp > 0.5) return c.autoTrim ? ['Popping the battens across', 0] : ['The top battens have not popped across. Give the mainsheet a tug.', 1];
+    if (set && j.hid > 0.35 && c.whisker === false) return ['The main is hiding the headsail. Pole it out to windward.', 1];
     if (!c.autoTrim) {
       const off = K && set ? b.pole - bestPole(Math.abs(o.awa), K.pole.max) : 0, it = b.spec.mono ? 'pole' : 'tack';
       if (Math.abs(off) > 15) return [off > 0 ? `The ${it} is too far aft. Ease the guy.` : `The ${it} is too far forward. Pull the guy.`, 1];

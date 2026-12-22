@@ -49,7 +49,8 @@ apart (`tools/export.py`, below), in two ways:
   *Headsail* on the panel sets the sail you choose, as the web page's Sails page does, or leaves it to
   the crew. A symmetric spinnaker flies as `sail/rig.js` flies it: its tack held out to windward on the
   pole, with the guy, lift and downhaul in blue, or on a catamaran between her bows on two tack lines;
-  its clew out on the sheet; the two corners crossing over when she gybes.
+  its clew out on the sheet; the two corners crossing over when she gybes. Nearly dead before the wind the
+  crew holds a jib or genoa out to windward, as on the web page, but the whisker pole itself is not drawn yet.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
   the app has no chart yet). Pinch a number display for the next reading, or a big screen for the

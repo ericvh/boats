@@ -1,7 +1,7 @@
 // Sail aerodynamics.
 //
 // Best-trim lift and drag against apparent wind angle are the published tables of the Offshore Racing
-// Congress velocity prediction program (ORC VPP Documentation 2023, tables 5.1, 5.4, 5.7 to 5.9), the
+// Congress velocity prediction program (ORC VPP Documentation 2023, tables 5.1, 5.4, 5.6, 5.7 and 5.9), the
 // induced drag follows its effective-height method (5.4.3). Those tables assume perfect trim, so a
 // trim response is laid over them: ease too far and the sail luffs, sheet too hard and it stalls
 // towards flat-plate behaviour. That response curve is this project's own, not ORC's.
@@ -55,9 +55,9 @@ export const KINDS = {
     cl: table(FB, [-0.194, -0.078, 0.165, 0.601, 0.902, 1.028, 1.082, 1.14, 1.16, 1.185, 1.18, 1.17, 1.15, 1.125, 1.065, 0.92, 0.585, 0.45, 0.244, 0.035, 0, 0]),
     cd: table(FB, [0.049, 0.068, 0.087, 0.126, 0.184, 0.223, 0.252, 0.291, 0.315, 0.369, 0.422, 0.441, 0.466, 0.483, 0.512, 0.53, 0.54, 0.527, 0.473, 0.39, 0.318, 0.29]),
     trim: table([0, 35, 50, 70, 100, 130, 180], [18, 18, 28, 43, 65, 82, 92]) },
-  spinnaker: { strong: 18, kp: 0.02648, min: 25,                                         // asymmetric on a sprit
-    cl: table(SB, [0.01738, 0.69825, 0.89933, 1.04, 1.072, 1.075, 0.985, 0.84, 0.647, 0.36, 0.11, 0]),
-    cd: table(SB, [0.15405, 0.23925, 0.30877, 0.38852, 0.43624, 0.47713, 0.5453, 0.585, 0.62, 0.65, 0.65, 0.63954]),
+  spinnaker: { strong: 18, kp: 0.02648, min: 25,                                         // asymmetric tacked on the centreline: table 5.7
+    cl: table(SB, [0.01738, 0.69825, 0.89933, 1.04, 1.072, 1.075, 0.985, 0.805, 0.372, 0.1, 0.02, 0]),
+    cd: table(SB, [0.15405, 0.23925, 0.30877, 0.38852, 0.43624, 0.47713, 0.5453, 0.56574, 0.475, 0.352, 0.29, 0.262]),
     trim: table([0, 45, 60, 80, 110, 140, 180], [25, 25, 34, 48, 70, 85, 95]) },
   symmetric: { strong: 20, kp: 0.02639, min: 25,                                         // on a pole: ORC table 5.6
     cl: table(SB, [-0.0236, 0.65965, 0.86143, 0.9918, 1.026, 1.026, 0.92, 0.805, 0.635, 0.36, 0.11, 0]),
@@ -68,6 +68,20 @@ export const KINDS = {
 export const isLight = (kind) => kind === 'gennaker' || kind === 'spinnaker' || kind === 'symmetric';
 /** Best angle of a spinnaker pole, degrees round from dead ahead: square to the apparent wind, as far as the rig lets it go. */
 export const bestPole = (awa, max = 75) => Math.min(max, Math.max(5, awa - 90));
+
+/** Headsails a whisker pole can hold out to windward. */
+export const canPole = (kind) => kind === 'jib' || kind === 'genoa';
+/**
+ * What is left of a jib or genoa's pull when it hides behind the main. ORC's own jib table gives it clear air right round to dead
+ * downwind; the share lost here is the one between ORC's spinnaker tacked on the centreline and the same sail on a pole
+ * (tables 5.7 and 5.8), from the angle at which its jib blanketing (5.6.2) begins. The light sails' tables have it in them already.
+ */
+export const hidden = table([135, 155, 170, 180], [1, 0.55, 0.44, 0.41]);
+/** A headsail poled out to windward, angle degrees off the centreline: the wind meets it leech first and it pulls square to its cloth, as hard as ORC's jib does dead downwind. Too close to the wind it falls in. */
+export function poledForce(kind, awa, angle, out) {
+  const a = awa + angle - 180, fill = step(14, 42, a), C = KINDS[kind].cd(180) * fill;      // a: the wind against the cloth
+  out.cl = C * Math.cos(a * DEG); out.cd = 0.11 * (1 - fill) + C * Math.sin(Math.max(0, a) * DEG); out.luff = 1 - fill; out.stall = 0; out.lift = 1; out.alpha = a; return out;
+}
 
 /** Sheet angle (degrees) that trims a sail best at an apparent wind angle. */
 export const bestTrim = (kind, awa, max = 90) => Math.min(max, Math.max(KINDS[kind].min, KINDS[kind].trim(awa)));
