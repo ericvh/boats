@@ -103,6 +103,7 @@ export class Screens {
   _chart(s, g, X, Y, W, H, v) {
     const app = this.app, b = app.boat, K = app.race.view, live = K && !K.done, wide = W / H > 1.45, [bx, , bz] = b.p;
     const side = wide ? W * 0.25 : 0, foot = wide ? 0 : H * 0.2, w = W - side, h = H - foot, R = RANGES[s.range] * NM, k = Math.min(w, h) / 2 / R, turn = s.north ? 0 : -v.heading * DEG, cx = X + w / 2, cy = Y + h * (s.north ? 0.5 : 0.62), px = 1 / k, u = Math.min(W, H) / 400;
+    s.tf = { cx, cy, k, turn, bx, bz, X, Y, w, h };      // to turn a tap on the chart back into a spot on the water (spotAt)
     const put = (x, z) => { const dx = (x - bx) * k, dz = (z - bz) * k; return [cx + dx * Math.cos(turn) - dz * Math.sin(turn), cy + dx * Math.sin(turn) + dz * Math.cos(turn)]; };
     g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.fillStyle = '#e3edf4'; g.fillRect(X, Y, w, h);
     g.save(); g.translate(cx, cy); g.rotate(turn); g.scale(k, k); g.translate(-bx, -bz); g.lineJoin = 'round';
@@ -110,12 +111,17 @@ export class Screens {
     const T = app.track.pts; if (T.length > 1) { g.strokeStyle = '#b3402a'; g.lineWidth = 1.8 * u * px; g.setLineDash([5 * u * px, 3 * u * px]); g.beginPath(); T.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.lineTo(bx, bz); g.stroke(); g.setLineDash([]); }
     for (const o of app.others?.seen() || []) { const r = 5 * u * px; g.save(); g.translate(o.x, o.z); g.rotate(o.heading * DEG); g.fillStyle = '#1f5fa8'; g.beginPath(); g.moveTo(0, -1.7 * r); g.lineTo(r, 1.3 * r); g.lineTo(-r, 1.3 * r); g.closePath(); g.fill(); g.restore(); }      // boats sailing with you (others.js)
     if (K) {
-      g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.path.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); g.strokeStyle = '#d5501f'; g.lineWidth = 2.6 * u * px; g.beginPath(); g.moveTo(...K.ends[0]); g.lineTo(...K.ends[1]); g.stroke();      // and the starting line
+      g.strokeStyle = 'rgba(90,40,120,.5)'; g.lineWidth = 1.5 * u * px; g.beginPath(); K.path.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); g.strokeStyle = '#d5501f'; g.lineWidth = 2.6 * u * px; g.beginPath(); g.moveTo(...K.ends[0]); g.lineTo(...K.ends[1]); g.stroke(); if (K.fends) { g.strokeStyle = '#1f5fd5'; g.beginPath(); g.moveTo(...K.fends[0]); g.lineTo(...K.fends[1]); g.stroke(); }      // and a finish line of its own, blue      // and the starting line
       if (live) {
         const [mx, mz] = K.at, off = Math.abs(wrap(K.bearing - v.twd)), { up } = app.best();
         if (off < 80 && K.started) for (const [q, col] of [[-1, '#1d8f4d'], [1, '#cf3b30']]) { let a = (v.twd + q * up + 180) * DEG; const F = app.wx.flow, sp = Math.max(1, polarSpeed(b.polar, Math.max(3, v.tws), up) * 0.514444); a = Math.atan2(Math.sin(a) * sp - F[0], Math.cos(a) * sp + F[1]); g.strokeStyle = col; g.lineWidth = 2 * u * px; g.setLineDash([9 * u * px, 5 * u * px]); g.beginPath(); g.moveTo(mx, mz); g.lineTo(mx + Math.sin(a) * 1500, mz - Math.cos(a) * 1500); g.stroke(); } // laylines: green on starboard tack, red on port
         g.setLineDash([]); g.strokeStyle = '#a3159b'; g.lineWidth = 2.4 * u * px; g.beginPath(); g.moveTo(bx, bz); g.lineTo(mx, mz); g.stroke();
       }
+    }
+    const Pl = app.plan?.on && app.plan.route; if (Pl) for (const L of Pl.legs) {      // the race plan (plan.js): each leg the quickest way, a dot where she tacks or gybes
+      g.strokeStyle = L.blocked ? 'rgba(200,30,30,.8)' : 'rgba(255,255,255,.9)'; g.lineWidth = 5 * u * px; g.beginPath(); L.pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke();
+      g.strokeStyle = L.blocked ? '#c81e1e' : '#e0158a'; g.lineWidth = 2.6 * u * px; g.setLineDash(L.blocked ? [6 * u * px, 6 * u * px] : []); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#e0158a'; for (const [x, z] of L.pts.slice(1, -1)) { g.beginPath(); g.arc(x, z, 3.5 * u * px, 0, 7); g.fill(); }
     }
     g.restore();
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -124,7 +130,7 @@ export class Screens {
     for (const q of app.mooring?.list || []) { const [a, c] = put(...q.at); g.beginPath(); g.arc(a, c, 4 * u, 0, 7); g.fillStyle = q.boat ? '#1f5fae' : '#fff'; g.fill(); g.strokeStyle = '#1f5fae'; g.lineWidth = 1.5 * u; g.stroke(); }
     const A = b.tackle; if (A.anchored) { const [a, c] = put(...A.at); g.strokeStyle = A.dragging ? '#d5301f' : '#7a2a8a'; g.lineWidth = 1.5 * u; g.setLineDash([5 * u, 4 * u]); g.beginPath(); g.arc(a, c, (Math.sqrt(Math.max(1, A.out ** 2 - A.depth ** 2)) + b.spec.lwl + (A.ahead || 0)) * k, 0, 7); g.stroke(); g.setLineDash([]); g.fillStyle = g.strokeStyle; g.font = `700 ${18 * u}px ${FONT}`; g.fillText('⚓', a, c); }      // how far she can swing
     for (const q of app.buoys?.shown || []) { if (K?.used.includes(q.text)) continue; const [a, c] = put(...q.at); if (a < X || a > X + w || c < Y || c > Y + h) continue; g.beginPath(); g.arc(a, c, 5.5 * u, 0, 7); g.fillStyle = /^[A-Z]/.test(q.text) ? '#f4c81c' : '#f3f3ef'; g.fill(); g.strokeStyle = '#3a3a30'; g.lineWidth = u; g.stroke(); g.fillStyle = '#12202b'; g.font = `700 ${9 * u}px ${FONT}`; g.fillText(q.text, a, c + 0.5 * u); }      // a club's buoys (buoys.js)
-    if (K) for (const [q, name, r] of [...K.used.map((i) => [K.marks[i], `${i}`, 7]), [K.ends[0], '', 4], [K.ends[1], '⚑', 5]]) { const [a, c] = put(...q), next = !K.done && name === `${K.mark}`; g.beginPath(); g.arc(a, c, r * u, 0, 7); g.fillStyle = next ? '#ff6a1f' : name === '⚑' ? '#fff' : 'rgba(255,150,90,.9)'; g.fill(); g.strokeStyle = '#402010'; g.lineWidth = 1.5 * u; g.stroke(); g.fillStyle = '#12202b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${11 * u}px ${FONT}`; g.fillText(name, a, c + 0.5 * u); }
+    if (K) for (const [q, name, r] of [...K.used.map((i) => [K.marks[i], `${i}`, 7]), [K.ends[0], '', 4], [K.ends[1], '⚑', 5], ...(K.fends ? [[K.fends[0], 'F', 5], [K.fends[1], 'F', 5]] : [])]) { const [a, c] = put(...q), next = !K.done && name === `${K.mark}`; g.beginPath(); g.arc(a, c, r * u, 0, 7); g.fillStyle = next ? '#ff6a1f' : name === '⚑' ? '#fff' : 'rgba(255,150,90,.9)'; g.fill(); g.strokeStyle = '#402010'; g.lineWidth = 1.5 * u; g.stroke(); g.fillStyle = '#12202b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${11 * u}px ${FONT}`; g.fillText(name, a, c + 0.5 * u); }
     g.strokeStyle = 'rgba(40,60,80,.3)'; g.lineWidth = u; g.beginPath(); g.arc(cx, cy, R * k * 0.5, 0, 7); g.stroke();
     // own ship: bow line, and where she will be in two minutes over the ground
     const c = (v.cog * DEG) + turn, ahead = v.sog * 0.514444 * 120 * k; g.strokeStyle = '#0a7d5c'; g.lineWidth = 2.5 * u; g.setLineDash([6 * u, 4 * u]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(c) * ahead, cy - Math.cos(c) * ahead); g.stroke(); g.setLineDash([]);
@@ -133,6 +139,8 @@ export class Screens {
     const ax = X + w - 34 * u, ay = Y + 36 * u; g.save(); g.translate(ax, ay); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(0, 0, 26 * u, 0, 7); g.fill(); g.rotate(v.twd * DEG + turn); g.fillStyle = '#1b6fb0'; g.beginPath(); g.moveTo(0, 21 * u); g.lineTo(9 * u, 3 * u); g.lineTo(3 * u, 5 * u); g.lineTo(3 * u, -20 * u); g.lineTo(-3 * u, -20 * u); g.lineTo(-3 * u, 5 * u); g.lineTo(-9 * u, 3 * u); g.closePath(); g.fill(); g.restore();
     const nx = X + 24 * u, ny = Y + 30 * u; g.save(); g.translate(nx, ny); g.rotate(turn); g.fillStyle = '#12202b'; g.beginPath(); g.moveTo(0, -20 * u); g.lineTo(7 * u, 4 * u); g.lineTo(-7 * u, 4 * u); g.closePath(); g.fill(); g.font = `700 ${14 * u}px ${FONT}`; g.fillText('N', 0, 13 * u); g.restore();
     g.strokeStyle = g.fillStyle = '#12202b'; g.lineWidth = 2 * u; const sx = X + 12 * u, sy = Y + h - 12 * u, L = R * k * 0.5; g.beginPath(); g.moveTo(sx, sy - 5 * u); g.lineTo(sx, sy); g.lineTo(sx + L, sy); g.lineTo(sx + L, sy - 5 * u); g.stroke(); g.textAlign = 'left'; g.font = `600 ${13 * u}px ${FONT}`; g.fillText(R / 2 < 400 ? `${Math.round(R / 2)} m` : `${+(R / 2 / NM).toFixed(2)} NM`, sx + 5 * u, sy - 11 * u);
+    if (app.lineDrop) { const text = `Tap the chart where the ${app.lineDrop} line's ${app.lineDrop === 'start' ? 'signal boat' : 'finish boat'} end goes`; g.font = `700 ${13 * u}px ${FONT}`; g.textAlign = 'center'; const tw = g.measureText(text).width; g.fillStyle = 'rgba(213,80,31,.92)'; g.fillRect(X + w / 2 - tw / 2 - 8 * u, Y + h - 44 * u, tw + 16 * u, 24 * u); g.fillStyle = '#fff'; g.fillText(text, X + w / 2, Y + h - 32 * u); }
+    if (Pl) { const m = (t) => (Number.isFinite(t) ? `${Math.floor(t / 3600) ? `${Math.floor(t / 3600)}h ` : ''}${Math.floor((t % 3600) / 60)}m` : 'no way through'), text = `Plan, ${app.plan.name}: ${m(Pl.time)}, ${Pl.tacks} tacks, ${Pl.gybes} gybes`; g.font = `700 ${12 * u}px ${FONT}`; g.textAlign = 'left'; const tw = g.measureText(text).width; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(X + 8 * u, Y + 58 * u, tw + 12 * u, 20 * u); g.fillStyle = '#9a0f60'; g.fillText(text, X + 14 * u, Y + 68 * u); }
     const line = []; if (real) { const [la, lo] = real.toLatLon(bx, bz), dm = (q, a, c) => `${Math.floor(Math.abs(q))}°${((Math.abs(q) % 1) * 60).toFixed(2)}′${q < 0 ? c : a}`; line.push(`${dm(la, 'N', 'S')} ${dm(lo, 'E', 'W')}`); }
     if (app.current.kn > 0.05) line.push(`Current ${app.current.kn.toFixed(1)} kn ${pad(app.current.to)}`); if (app.tide.on) line.push(`Tide ${READ.tide(v, app).slice(1, 3).join(' ')}`);
     if (line.length) { g.fillStyle = '#12202b'; g.textAlign = 'right'; fit(g, line.join('   '), X + w - 8 * u, Y + h - 12 * u, 11.5 * u, w * 0.62, 600); }
@@ -148,7 +156,48 @@ export class Screens {
   raycast(ray, far = REACH) {
     const was = ray.far; ray.far = far; const h = this.list.length ? ray.intersectObjects(this.list.map((s) => s.mesh), false)[0] : null; ray.far = was; if (!h) return null;
     const s = h.object.userData.screen, x = h.uv.x * s.canvas.width, y = (1 - h.uv.y) * s.canvas.height, key = s.keys.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
-    return { point: h.point, distance: h.distance, act: key ? () => { key.act(); this.draw(s); } : null };
+    const drop = !key && this.app.lineDrop && s.page === 'chart' && spotAt(s, x, y);
+    return { point: h.point, distance: h.distance, act: key ? () => { key.act(); this.draw(s); } : drop ? () => { this.app.dropLine(drop); this.draw(s); } : null };
   }
 }
+/** The spot on the water [x, z] under a point (canvas pixels) of a screen's chart, or null off it. */
+function spotAt(s, x, y) {
+  const T = s.tf; if (!T || x < T.X || x > T.X + T.w || y < T.Y || y > T.Y + T.h) return null; const X = x - T.cx, Y = y - T.cy, c = Math.cos(T.turn), n = Math.sin(T.turn);
+  return [T.bx + (X * c + Y * n) / T.k, T.bz + (-X * n + Y * c) / T.k];
+}
 const _m = new THREE.Matrix4();
+
+/**
+ * The chart plotter on its own, over the view: the same chart as the boat's plotters, larger. F or the View page brings it
+ * up and puts it away; its bar zooms and turns it, and its pages are the boat's screens'. It also turns the boat's own plotters,
+ * where she has them, to the chart, which is all there is of it in a headset.
+ */
+export class ChartOverlay {
+  constructor(app) {
+    this.app = app; this.on = false; this.t = 0; const canvas = document.createElement('canvas'); canvas.id = 'chart-overlay'; canvas.hidden = true;
+    Object.assign(canvas.style, { position: 'fixed', right: '12px', top: '12px', width: 'min(62vw, 72vh)', aspectRatio: '1', zIndex: 20, borderRadius: '14px', boxShadow: '0 8px 28px rgba(0,0,0,.45)', cursor: 'pointer', touchAction: 'none' });
+    document.body.appendChild(canvas);
+    // in a headset: a plotter held low in front of you, for boats with none of their own (and every other)
+    this.tex = new THREE.CanvasTexture(canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false, depthTest: false, transparent: true }));
+    this.panel.position.set(-0.16, -0.2, -0.55); this.panel.rotation.set(-0.45, 0.3, 0); this.panel.renderOrder = 999; this.panel.visible = false; app.camera?.add(this.panel);
+    this.view = Object.assign(Object.create(Screens.prototype), { app, small: false });
+    this.s = { kind: 'chart', page: 'chart', range: 4, north: true, canvas, g: canvas.getContext('2d'), tex: {}, keys: [], age: 0 };
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * canvas.width, y = ((e.clientY - r.top) / r.height) * canvas.height;
+      const k = this.s.keys.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), at = !k && this.app.lineDrop && this.s.page === 'chart' && spotAt(this.s, x, y); if (k) k.act(); else if (at) this.app.dropLine(at); if (k || at) this.draw();
+    });
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.s.range = Math.max(0, Math.min(RANGES.length - 1, this.s.range + Math.sign(e.deltaY))); this.draw(); }, { passive: false });
+  }
+  toggle(on = !this.on) {
+    this.on = on; this.s.canvas.hidden = !on || !!this.app.player?.inXR; this.panel.visible = on && !!this.app.player?.inXR;
+    for (const q of this.app.screens?.list || []) if (q.kind !== 'num') { if (on) { q.was ??= q.page; q.page = 'chart'; } else if (q.was) { q.page = q.was; delete q.was; } q.age = 99; }
+    if (on) this.draw(); this.app.changed?.();
+  }
+  /** The boat's own screens are new when she changes: turn hers to the chart too. */
+  boat() { if (this.on) this.toggle(true); }
+  draw() {
+    const c = this.s.canvas, xr = !!this.app.player?.inXR, px = xr ? 900 : Math.round(Math.min(1100, c.getBoundingClientRect().width * (devicePixelRatio || 1)) || 800); if (c.width !== px) c.width = c.height = px;
+    if (this.app.hud?.v) { this.view.draw(this.s); this.tex.needsUpdate = true; }
+  }
+  update(dt) { const xr = !!this.app.player?.inXR; this.s.canvas.hidden = !this.on || xr; this.panel.visible = this.on && xr; if (!this.on) return; if ((this.t += dt) >= (xr ? 0.5 : 0.25)) { this.t = 0; this.draw(); } }
+}
