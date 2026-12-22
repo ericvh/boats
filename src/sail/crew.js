@@ -1,7 +1,7 @@
 // What the person (or the crew, when asked) does with the boat's controls: pilot, tacks, sail changes.
 
 import { wrap, REEFS } from './boat.js';
-import { KINDS, bestPole, isLight, canPole } from './aero.js';
+import { KINDS, bestPole, isLight } from './aero.js';
 import { TWS, TWA, POLARS } from './polars.js';
 import { LIKE } from './specs.js';
 import { Anchor, Weigh, PickUp, Stream, Recover, canHook } from './jobs.js';
@@ -69,9 +69,9 @@ export class Crew {
   /** The symmetric spinnaker, when it is the sail that is set. */
   get kite() { const h = this.boat.spec.headsails[this.boat.c.headsail]; return h?.pole ? h : null; }
   /** A headsail that a whisker pole can hold out is set. */
-  get polable() { const h = this.boat.spec.headsails[this.boat.c.headsail]; return !!h && canPole(h.kind); }
+  get polable() { const b = this.boat; return b.takesPole(b.spec.headsails[b.c.headsail]); }
   /** Whisker pole: true out to windward, false stowed, null as the crew thinks best. No argument: the other way from now. */
-  whisker(v) { const b = this.boat; b.c.whisker = v === undefined ? !(b.whisker.out > 0.5) : v; }
+  whisker(v) { const b = this.boat; if (b.spec.mono) b.c.whisker = v === undefined ? !(b.whisker.out > 0.5) : v; }
   /** Pull on or ease one sail control: outhaul, backstay, cunningham, vang, poleUp (0..1), car, pole (degrees), lead (-1 aft .. 1 forward). */
   tune(k, d) { const b = this.boat, c = b.c; c.autoTrim = false; c[k] = k === 'pole' ? clamp(c.pole + d, 5, this.kite?.pole.max ?? 75) : k === 'car' ? clamp(c.car + d, 0, b.carMax) : clamp(c[k] + d, k === 'lead' ? -1 : 0, 1); }
   reef(n) { const b = this.boat; b._reef(clamp(n, 0, REEFS.length - 1)); }
@@ -204,7 +204,7 @@ export class Crew {
     if (K && set && this.aws > KINDS[K.kind].strong) return ['Too much wind for the spinnaker. Take it down.', 2];
     if (this.hasBoards && a < 80 && Math.max(...b.boards) < 0.35 && Math.abs(o.leeway) > 6 && !motoring) return [b.spec.mono ? 'Slipping sideways. Lower the keel.' : 'Slipping sideways. Lower a daggerboard.', 1];
     if (m.aback > 0.05 && b.aftUp > 0.5) return c.autoTrim ? ['Popping the battens across', 0] : ['The top battens have not popped across. Give the mainsheet a tug.', 1];
-    if (set && j.hid > 0.35 && c.whisker === false) return ['The main is hiding the headsail. Pole it out to windward.', 1];
+    if (set && j.hid > 0.35 && c.whisker === false && this.polable) return ['The main is hiding the headsail. Pole it out to windward.', 1];
     if (!c.autoTrim) {
       const off = K && set ? b.pole - bestPole(Math.abs(o.awa), K.pole.max) : 0, it = b.spec.mono ? 'pole' : 'tack';
       if (Math.abs(off) > 15) return [off > 0 ? `The ${it} is too far aft. Ease the guy.` : `The ${it} is too far forward. Pull the guy.`, 1];

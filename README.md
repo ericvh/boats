@@ -236,8 +236,10 @@ project's own estimate.
 ### Wing on wing
 
 Dead downwind the main hides a jib or genoa on its own side. A whisker pole holds the
-headsail out on the other side, in clear wind. Every boat carries one, between the mast
-and the clew; it slides to the length needed and stops short of the shrouds.
+headsail out on the other side, in clear wind. The monohulls carry one, between the mast
+and the clew; it slides to the length needed and stops short of the shrouds. The catamarans
+do not, as few do in real life: on them the main hides the headsail on a run, so head up a
+little, or set a symmetric spinnaker.
 
 - *Trim → Whisker pole*, or **I** while a jib or genoa is set: *Crew decides* (as you
   start), *Out* or *Stowed*. Left to it, the crew rigs the pole once the apparent wind
@@ -250,7 +252,7 @@ and the clew; it slides to the length needed and stops short of the shrouds.
 A poled-out headsail pulls as hard as ORC's jib does in clear air. How much one loses
 behind the main is taken from the gap between ORC's tables for a spinnaker tacked on
 the centreline and one on a pole. The pole's length, the angles and the seconds it
-takes are this project's estimates, and few catamarans carry one in real life.
+takes are this project's estimates.
 
 ### Her look
 

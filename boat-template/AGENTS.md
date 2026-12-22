@@ -161,7 +161,8 @@ compare with the boat there most like yours (`mono25` is the monohull;
 - `poleMax`, `whiskerMax` (optional, degrees, 75 if left out): how far round from dead
   ahead a spinnaker pole and the whisker pole can go before they meet the shrouds.
   `symmetric(spec)` uses the first; the second is the first unless given. `poleStop` and
-  `whiskerStop` in `tests/clearance.js` measure them.
+  `whiskerStop` in `tests/clearance.js` measure them. Only a monohull (`mono: true`)
+  carries a whisker pole.
 - `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
   with nothing to flood, seconds for the cockpit to drain, the sill's height as a
   share of the cockpit's depth, and the pump in litres a second. Estimated if left out.

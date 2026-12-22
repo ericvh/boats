@@ -8,7 +8,7 @@
 // `loose` counts the lines whose lower end is further than 12 cm from anything on the boat.
 
 import * as THREE from 'three';
-import { bestTrim, bestPole, canPole } from '../src/sail/aero.js';
+import { bestTrim, bestPole } from '../src/sail/aero.js';
 
 const CELL = 0.3, ANGLES = { light: [60, 80, 100, 130, 160], code0: [40, 60, 80, 110], symmetric: [85, 110, 135, 160, 178], white: [25, 35, 50, 75, 100, 140, 170] };
 const key = (x, y, z) => (x + 200) * 1e6 + (y + 200) * 1e3 + (z + 200);
@@ -69,7 +69,7 @@ export function boat(app, { wind = 14 } = {}) {
     });
   } });
   // and poled out to windward
-  S.headsails.forEach((h, i) => { if (!canPole(h.kind)) return; b.c.headsail = i; b.c.mainSheet = S.main.boomMax; for (const side of [-1, 1]) for (const angle of new Set([b.whiskerMin(h), 88])) {
+  S.headsails.forEach((h, i) => { if (!b.takesPole(h)) return; b.c.headsail = i; b.c.mainSheet = S.main.boomMax; for (const side of [-1, 1]) for (const angle of new Set([b.whiskerMin(h), 88])) {
     b.boom = side * S.main.boomMax; b.jib = -side * angle; b.wing = -side; b.whisker = { out: 1, side: -side }; b.c.jibSheet = angle; Object.assign(b.sails.main, { side, luff: 0, stall: 0 }); Object.assign(b.sails.jib, { side: -side, luff: 0, stall: 0 }); g.update(0, b); const pose = `${h.id} poled ${-side * angle}`, add = (what, p, q) => { const r = cut(M, p, q); if (r) note(what, r, pose); };
     add('whisker pole', A.copy(g.whisker.line[0]).lerp(g.whisker.line[1], 0.1), g.whisker.line[1]);
     const sail = g.heads[i], P = sail.geometry.attributes.position, n = sail.nu + 1; for (let j = 0; j <= sail.nv; j++) for (let k = 1; k < sail.nu; k++) add(`${h.id} poled`, A.fromBufferAttribute(P, j * n + k), B.fromBufferAttribute(P, j * n + k + 1));
@@ -104,10 +104,10 @@ export function poleStop(app, { reach = 0.06 } = {}) {
   b.pole = keep.pole; b.poleSide = keep.side; b.c.poleUp = keep.up; return out;
 }
 
-/** Whisker poles: for each headsail, the closest angle she lets it be sheeted to (from poleMax or whiskerMax in her spec), and the sheet angles at which the pole would meet the boat. All of those must be less than min. */
+/** Whisker poles: for each headsail, the closest angle she lets it be sheeted to (from poleMax or whiskerMax in her spec), and the sheet angles at which the pole would meet the boat. All of those must be less than min. Empty for a catamaran, which carries none. */
 export function whiskerStop(app, { reach = 0.05 } = {}) {
   app.model.group.updateMatrixWorld(true); const M = solids(app), b = app.boat, out = {}, up = b.unfurled, A = new THREE.Vector3(), B = new THREE.Vector3(); b.unfurled = 1;
-  for (const h of b.spec.headsails.filter((x) => canPole(x.kind))) { const bad = [], mat = new Set(); let pole = 0; for (let a = 45; a <= 95; a += 0.25) { let hit = null; for (const side of [-1, 1]) for (const [dy, dz] of [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]]) { const [m, e] = b.whiskerAt(h, a, side), p = (f) => [m[0] + (e[0] - m[0]) * f, m[1] + (e[1] - m[1]) * f + dy, -(m[2] + (e[2] - m[2]) * f) + dz]; hit ||= cut(M, A.set(...p(0.1)), B.set(...p(1))); if (a === 88) pole = Math.hypot(e[0], e[1] - m[1], e[2] - m[2]); } if (hit) { bad.push(a); mat.add(hit.mat); } }
+  for (const h of b.spec.headsails.filter((x) => b.takesPole(x))) { const bad = [], mat = new Set(); let pole = 0; for (let a = 45; a <= 95; a += 0.25) { let hit = null; for (const side of [-1, 1]) for (const [dy, dz] of [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]]) { const [m, e] = b.whiskerAt(h, a, side), p = (f) => [m[0] + (e[0] - m[0]) * f, m[1] + (e[1] - m[1]) * f + dy, -(m[2] + (e[2] - m[2]) * f) + dz]; hit ||= cut(M, A.set(...p(0.1)), B.set(...p(1))); if (a === 88) pole = Math.hypot(e[0], e[1] - m[1], e[2] - m[2]); } if (hit) { bad.push(a); mat.add(hit.mat); } }
     out[h.id] = { min: b.whiskerMin(h), bad: bad.length ? [bad[0], bad.at(-1)] : null, mat: [...mat].join(' '), pole: +pole.toFixed(2) }; }
   b.unfurled = up; return out;
 }

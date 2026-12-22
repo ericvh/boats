@@ -7,7 +7,7 @@
 // Lengths in metres, areas in m2, masses in kg. Positions are boat coordinates:
 // s = forward of the stern, y = above the waterline (see src/boats/README.md).
 // main.boomMax is how far the boom swings before it meets the shrouds, less a degree or so (boomStop in tests/clearance.js).
-// poleMax, whiskerMax: the same for a spinnaker pole and for the whisker pole of a jib or genoa, degrees round from dead ahead (75 if not given).
+// poleMax, whiskerMax: the same for a spinnaker pole and for the whisker pole of a jib or genoa (monohulls only), degrees round from dead ahead (75 if not given).
 // The heights of the clews are set so that the sails clear the coachroof (tests/clearance.js); the physics does not use them.
 //
 // hull.wl / hull.yk / hull.sheer are the waterline half-breadth, canoe-body depth and deck height

@@ -74,7 +74,7 @@ export function wearPose(b, f, dt = 0) {
   c.headsail = clamp(Math.round(f[36]), -1, b.spec.headsails.length - 1); [c.car, c.lead, c.poleUp, c.mainSheet, c.jibSheet, c.vang, c.outhaul, c.backstay, c.cunningham, c.throttle[0], c.throttle[1]] = f.subarray(37, 48);
   D.main.torn = f[48]; D.trysail.torn = f[49]; D.heads.forEach((h, i) => { h.torn = i === c.headsail ? f[50] : 0; });
   const flags = f[FLAGS] | 0, down = f[MAST]; c.trysail = !!(flags & 2); b.capsized = !!(flags & 4); b.fast = !!(flags & 8);      // fast: aground, anchored or on a mooring
-  b.wing = flags & WING[0] ? -1 : flags & WING[1] ? 1 : 0; b.whisker.out = Math.abs(b.wing); b.whisker.side = b.wing;
+  b.wing = !b.takesPole(b.spec.headsails[c.headsail]) ? 0 : flags & WING[0] ? -1 : flags & WING[1] ? 1 : 0; b.whisker.out = Math.abs(b.wing); b.whisker.side = b.wing;
   if (!down) D.mast = null; else { D.mast ||= { side: Math.sign(down), t: 0, cutting: false, cut: 0, gone: 0, sail: !!(flags & 1) }; D.mast.cut = Math.abs(down) - 1; D.mast.t += dt; if (D.mast.cut >= 1) D.mast.gone += dt; }
   return b;
 }

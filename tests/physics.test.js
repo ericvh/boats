@@ -178,12 +178,16 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
 
 // whisker poles: wing on wing
 { const run = (id, { target = 172, whisker = null, tws = 12, set = 0, seconds = 60 } = {}) => { const b = new Boat(id, SAILING[id]), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.reset({ heading: 360 - target, speed: 3 }); Object.assign(b.c, { helm: 'wind', target, headsail: set, whisker }); sail(b, wx, seconds); return [b, wx]; };
-  for (const id of ['mono25', 'mono48', 'cruisingcat48', 'perfcat54']) { const [off] = run(id, { whisker: false }), [on] = run(id);
+  for (const id of ['mono25', 'mono48', 'mono60', 'dinghy15']) { const [off] = run(id, { whisker: false }), [on] = run(id);
     check(`${id} runs faster wing on wing`, on.wing === -Math.sign(on.boom) && on.jib * on.boom < 0 && off.jib * off.boom > 0 && on.out.bsp > off.out.bsp + 0.1, `${on.out.bsp.toFixed(2)} against ${off.out.bsp.toFixed(2)} kn`); }
   { const [b, wx] = run('mono25'), from = b.wing; let down = false; b.c.target = -172; sail(b, wx, 60, () => { if (b.whisker.out === 0) down = true; }); check('in a gybe the pole comes down and goes up the other side', from && b.wing === -from && down && b.jib * b.boom < 0 && !b.wild);
     b.c.target = -100; sail(b, wx, 40); check('and is stowed when she comes up to a reach', b.whisker.out === 0 && !b.wing && b.jib * b.boom > 0 && b.sails.jib.luff < 0.2); }
   { const [b] = run('mono25', { target: 120, whisker: true }); check('held out too close to the wind, the sail falls in', b.wing && b.sails.jib.luff > 0.5, `${b.out.awa.toFixed(0)} deg apparent, luff ${b.sails.jib.luff.toFixed(2)}`); }
   { const b = new Boat('mono25', SAILING.mono25), J = SAILING.mono25.headsails[1], [m, e] = b.whiskerAt(J, b.whiskerMin(J), 1), a = Math.atan2(e[0], e[2] - m[2]) * 180 / Math.PI; check('a whisker pole stops short of the shrouds', a <= 61 && a > 55, `${a.toFixed(0)} deg`); }
+  for (const id of Object.keys(SAILING).filter((k) => !SAILING[k].mono)) { const [no] = run(id, { whisker: false }), [out, wx] = run(id, { whisker: true }), crew = new Crew(out); crew.autoSail = false; crew.want = 0; out.c.whisker = false; crew.update(1 / 60); const say = crew.advice();
+    check(`${id} carries no whisker pole, even set to Out, and is not told to`, !crew.polable && out.whisker.out === 0 && !out.wing && out.jib * out.boom > 0 && Math.abs(out.out.bsp - no.out.bsp) < 0.01 && !/pol(e|ing)/i.test(say?.[0] || ''), `${out.out.bsp.toFixed(2)} kn, ${say?.[0] || 'no advice'}`); }
+  { const own = (S) => new Boat('own', S).takesPole(S.headsails[0]); check('an imported boat has one if she is a monohull', own(TEMPLATE) && !own(SAILING.cruisingcat48) && checkSailing(TEMPLATE) === null); }
+  { const [b] = run('mono48', { whisker: false }), crew = new Crew(b); crew.autoSail = false; crew.want = 0; crew.update(1 / 60); const say = crew.advice(); check('a monohull whose pole is stowed is told to use it', /Pole it out/.test(say?.[0] || ''), say?.[0]); }
   check('a light sail is not poled out', !run('mono48', { set: 1, whisker: true })[0].wing);
   check('a limit that makes no sense is refused', checkSailing({ ...TEMPLATE, poleMax: 61 }) === null && checkSailing({ ...TEMPLATE, whiskerMax: 200 }) !== null); }
 

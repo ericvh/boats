@@ -159,6 +159,8 @@ export class Boat {
     const x = this.poleSide * P.len * Math.sin(a); return [x, y - (1 - Math.abs(this.poleSide)) * 0.2 * P.len, P.s + Math.sqrt(P.len * P.len - x * x)];      // dipped under the forestay in a gybe
   }
 
+  /** Can a whisker pole hold headsail J out to windward? Only monohulls carry one. Everything to do with the pole asks here. */
+  takesPole(J) { return !!J && !!this.spec.mono && canPole(J.kind); }
   /** Where a whisker pole would hold the clew of headsail J with the sail at `angle` degrees: the foot on the mast and the end, as [t, y, s]. It slides in and out to suit. */
   whiskerAt(J, angle, side = this.whisker.side) {
     const M = this.spec.main, a = angle * DEG, foot = (J.tack[1] - J.clew[1]) * Math.sqrt(clamp(this.unfurled, 0, 1));
@@ -171,7 +173,7 @@ export class Boat {
   }
   /** The crew rig the pole, or take it down: to windward, across from the boom. Changing sides means down and up again. */
   _whisker(dt, J) {
-    const P = this.whisker, c = this.c, a = this.sails.jib.awa ?? Math.abs(this.out.awa || 0), can = J && canPole(J.kind) && this.unfurled > 0.3 && this.hoisted > 0.3;
+    const P = this.whisker, c = this.c, a = this.sails.jib.awa ?? Math.abs(this.out.awa || 0), can = this.takesPole(J) && this.unfurled > 0.3 && this.hoisted > 0.3;
     const run = this.auto.run = can && (a > 152 || (this.auto.on && a > 140)) ? Math.min(6, (this.auto.run || 0) + dt) : Math.max(0, (this.auto.run || 0) - 2 * dt);      // steady on a run for a while before it is worth it
     this.auto.on = run > (this.auto.on ? 0 : 5) && !this.wild;
     const want = can && (c.whisker ?? this.auto.on) && Math.abs(this.boom) > 15 ? -Math.sign(this.boom) : 0;
