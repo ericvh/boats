@@ -31,6 +31,7 @@ struct AboardView: View {
     @State private var cost: Double = 0                  // the physics' milliseconds a frame, smoothed; shown with the readout
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
+    @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
@@ -146,6 +147,8 @@ struct AboardView: View {
             model.readout = s
             if !model.handHelm { model.wheel = s.wheel }
             if model.crewTrims != s.crewTrims { model.crewTrims = s.crewTrims }
+            if model.throttle != s.throttle { model.throttle = s.throttle }
+            if model.boards != s.boardsWanted { model.boards = s.boardsWanted }
             let hint = model.physics.hint()
             if hint != model.hint { model.hint = hint }
         }
@@ -153,10 +156,12 @@ struct AboardView: View {
 
     /// Put the boat and her sails where the physics has her, then everything round you.
     private func place() {
-        pose.position = state.origin
+        // on the mooring she lies level, deeper when she's loaded; the physics' origin has that in it already
+        pose.position = model.sailing ? state.origin : [0, -(model.about?.sink ?? 0), 0]
         pose.orientation = state.rotation
         sails?.update(state)
         spars.update(state, sailing: model.sailing, clew: sails?.jibClew)
+        boards?.update(state)
         ropes?.update(state, clew: sails?.jibClew)
         follow()
     }
@@ -165,15 +170,15 @@ struct AboardView: View {
     /// it is your head that keeps its place in the boat when she heels, not your feet.
     private func follow() {
         let up: SIMD3<Float> = [0, 1.5, 0]
-        let head = state.origin + state.rotation.act(spot + up) - up
+        let head = pose.position + state.rotation.act(spot + up) - up
         let heading = Float(state.heading) * .pi / 180
         let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
         world.orientation = turn
         world.position = -turn.act(head)
-        // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water
+        // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water, which the current carries
         sky?.position = head
-        let tile = Scenery.rippleTile
-        sea?.position = [(head.x / tile).rounded() * tile, 0, (head.z / tile).rounded() * tile]
+        let tile = Scenery.rippleTile, c = state.carried
+        sea?.position = [((head.x - c.x) / tile).rounded() * tile + c.x, 0, ((head.z - c.y) / tile).rounded() * tile + c.y]
         // and its waves, as the physics has them about the sea's centre
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
@@ -198,6 +203,7 @@ struct AboardView: View {
             sails?.group.removeFromParent()
             handles?.group.removeFromParent(); handles = nil
             ropes?.group.removeFromParent(); ropes = nil
+            boards?.remove(); boards = nil
             sounds?.group.removeFromParent(); sounds = nil
             instruments?.group.removeFromParent(); instruments = nil
             pose.addChild(entity)
@@ -227,6 +233,7 @@ struct AboardView: View {
         sails?.group.removeFromParent(); sails = nil
         handles?.group.removeFromParent(); handles = nil
         ropes?.group.removeFromParent(); ropes = nil
+        boards?.remove(); boards = nil
         sounds?.group.removeFromParent(); sounds = nil
         rigged = -2
         guard model.sailing, let plan = model.physics.sailPlan() else {
@@ -244,6 +251,12 @@ struct AboardView: View {
             pose.addChild(r.group)
             Scenery.receiveSky(r.group, from: world)
             ropes = r
+        }
+        if let current, let b = model.gear.boards {
+            let k = Boards(b, boat: current, parts: model.boat?.parts)
+            pose.addChild(k.group)
+            Scenery.receiveSky(k.group, from: world)
+            boards = k
         }
         let noise = Sounds(plan: plan, winches: model.physics.winches())
         noise.on = model.soundOn
