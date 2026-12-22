@@ -61,6 +61,9 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
         return Place(id: at.id, label: at.label, t: wheel?.x ?? at.t, s: wheel.map { -$0.z - 0.58 } ?? at.s, y: at.y, heading: 0)
     }
 
+    /// Steered with a tiller: it is behind or beside you, where the headset can't see your hand on it.
+    var hasTiller: Bool { parts?["rudder"] != nil && !(parts ?? [:]).keys.contains { $0.hasPrefix("wheel") } }
+
     var modelURL: URL? { Bundle.main.url(forResource: id, withExtension: "usdz", subdirectory: "Boats") }
 
     static func bundled() -> [Boat] {
@@ -92,6 +95,12 @@ final class AppModel {
     var aboard = false
     var readoutOn = Saved.bool("readout") ?? true { didSet { Saved.set(readoutOn, "readout") } }   // the small heads-up readout while sailing
     var soundOn = Saved.bool("sound") ?? true { didSet { Saved.set(soundOn, "sound") } }            // her sounds while sailing (Sounds.swift)
+    /// A bar to steer by in front of you while sailing (HelmBar): on a boat with a tiller, until you say otherwise.
+    var helmBarChoice = Saved.bool("helmBar") { didSet { if let helmBarChoice { Saved.set(helmBarChoice, "helmBar") } } }
+    var helmBar: Bool {
+        get { helmBarChoice ?? boat?.hasTiller ?? false }
+        set { helmBarChoice = newValue }
+    }
     /// Go with her as she heels and pitches, so that she keeps still round you and the horizon tilts; or keep the horizon level.
     var heelWithBoat = Saved.bool("heelWithBoat") ?? true { didSet { Saved.set(heelWithBoat, "heelWithBoat") } }
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)

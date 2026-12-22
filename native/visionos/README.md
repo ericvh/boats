@@ -16,6 +16,8 @@ apart (`tools/export.py`, below), in two ways:
   the pilot holds her on the wind she's on. Flick it hard over the way she turns to tack (or, off the
   wind, to gybe) and let go, and the pilot takes her through onto the same angle on the other side,
   as the web page's *A* button does. The wheels spin and the tiller swings with the rudder.
+  The headset follows a hand only while it can see it, so a tiller behind you can't be held: *Steering bar* on the panel, on by
+  itself aboard a boat with a tiller, puts a helm in front of you to slide instead. If a hand is lost from sight at the wheel, the pilot takes her.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
   (`sail/sheeting.js`), found on the model by looking down for the winch's top; crank it clockwise
   to sheet in, the other way to ease. The panel has *Ease* and *Trim* for each sheet too, says

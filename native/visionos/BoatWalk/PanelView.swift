@@ -96,6 +96,8 @@ struct PanelView: View {
             .pickerStyle(.segmented)
             Toggle("Heel with the boat: she keeps still round you and the horizon tilts. Off, the horizon stays level", isOn: $model.heelWithBoat)
                 .font(.callout)
+            Toggle("Steering bar: steer in front of you, where the headset can see your hand", isOn: $model.helmBar)
+                .font(.callout)
             Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
                 .font(.callout)
             Toggle("Readout: her numbers in front of you, away from her screens", isOn: $model.readoutOn)

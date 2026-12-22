@@ -37,6 +37,8 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 - [ ] Close the panel, then the model, and open the app again: the panel is there. *Menu* under the model brings it too.
 - [ ] *Model on the table*: spin, tilt, zoom and roll her, by hand and with the buttons. The panel's button then puts her away, and brings her back.
 - [ ] Pinch the wheel and steer, let go, then flick it over to tack.
+- [ ] On the Monohull 25, steer by the bar in front of you; let go, and the pilot holds her. Take a hand off the wheel out of
+      sight while you're steering: the pilot takes her then too.
 - [ ] Crank a winch, slide the traveller, slide a headsail car.
 - [ ] Pinch an instrument screen: its page turns. (The simulator never hit one, #46.)
 - [ ] Sound: wind from the mast, water from each side, flogging from the sail, winch clicks. (Never heard yet, #45.)

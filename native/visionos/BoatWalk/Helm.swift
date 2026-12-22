@@ -1,5 +1,6 @@
 import Foundation
 import RealityKit
+import SwiftUI
 import simd
 
 /// What you can take hold of aboard to sail her by hand.
@@ -155,5 +156,38 @@ struct Grip {
         guard control == .wheel || control == .tiller, Date().timeIntervalSince(since) < 1 else { return false }
         let turn: Double = (abs(twa) < 90 ? 1 : -1) * (twa < 0 ? -1 : 1)   // + to starboard: a tack turns her bow to the wind, a gybe her stern
         return wheel * turn > 0.8 && (wheel - self.wheel) * turn > 0.5
+    }
+}
+
+/// Her helm in front of you: slide it the way she should turn, and let go for the pilot to hold her on the wind she's on.
+/// A pinch begins where you look, and a hand is followed only where the headset sees it, so a tiller behind you can't be held.
+struct HelmBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Text("Port").font(.caption)
+                Slider(value: $model.wheel, in: -1...1) { holding in model.takeHelm(holding) }
+                    .frame(width: 260)
+                Text("Starboard").font(.caption)
+            }
+            HStack(spacing: 10) {
+                Button("Come up") { sail { model.physics.nudge(-5) } }
+                Button("Tack or gybe") { sail { model.physics.tack() } }
+                Button("Bear away") { sail { model.physics.nudge(5) } }
+            }
+            .font(.caption)
+            .buttonStyle(.bordered)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .glassBackgroundEffect()
+    }
+
+    /// The buttons are orders to the pilot, who takes the helm for them.
+    private func sail(_ order: () -> Void) {
+        if model.handHelm { model.takeHelm(false) }
+        order()
     }
 }

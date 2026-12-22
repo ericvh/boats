@@ -41,6 +41,7 @@ struct AboardView: View {
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
+    @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var regatta = Regatta()               // the other boats, and the race
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
@@ -84,11 +85,20 @@ struct AboardView: View {
                 line.isEnabled = model.sailing
                 near.addChild(line)
             }
+            // her helm in front of you, lower than the readout, where the headset sees the hand that holds it
+            if let bar = attachments.entity(for: "helm") {
+                bar.position = [-0.05, 1.1, -0.7]
+                bar.components.set(BillboardComponent())
+                bar.isEnabled = model.sailing && model.helmBar
+                near.addChild(bar)
+            }
         } update: { _, attachments in
+            attachments.entity(for: "helm")?.isEnabled = model.sailing && model.helmBar
             attachments.entity(for: "panel")?.isEnabled = !model.panelShown
             attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
             attachments.entity(for: "race")?.isEnabled = model.sailing
         } attachments: {
+            Attachment(id: "helm") { HelmBar().environment(model) }
             Attachment(id: "race") { RaceLine(racing: model.racing) }
             Attachment(id: "readout") {
                 let r = model.readout
@@ -110,6 +120,7 @@ struct AboardView: View {
         }
         .gesture(
             DragGesture(minimumDistance: 0.003, coordinateSpace: .local).targetedToAnyEntity()
+                .updating($pinching) { _, on, _ in on = true }
                 .onChanged { value in
                     let p = value.convert(value.location3D, from: .local, to: pose)
                     hold(value.entity, at: p)
@@ -136,6 +147,12 @@ struct AboardView: View {
                 follow()
             }
         )
+        .onChange(of: pinching) { _, on in
+            // the headset lost sight of the hand, and the pinch was called off without an end: the pilot takes her from there
+            guard !on, let g = grip else { return }
+            grip = nil
+            if g.control == .wheel || g.control == .tiller, model.sailing, model.handHelm { model.takeHelm(false) }
+        }
         .task { await head.start() }
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
