@@ -4,7 +4,7 @@
 import { SAILING } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
-import { Net, packPose, readPose, wearPose, blendPose, relayFor, roomCode, cleanRoom, POSE, MOST } from '../src/sail/net.js';
+import { Net, packPose, readPose, wearPose, blendPose, relayFor, RELAY, roomCode, cleanRoom, POSE, MOST } from '../src/sail/net.js';
 import { worldKey, worldTag, packWorld, cleanWorld, followWorld, signature } from '../src/sail/world.js';
 import relay, { Room } from '../relay/worker.js';
 
@@ -39,7 +39,7 @@ const beat = (nets, secs, each) => { for (let t = 0; t < secs; t += 0.02) { run(
 
 // ---- rooms, hosts and the shared clock
 ok('a room code', /^[a-z2-9]{8}$/.test(roomCode((a) => a.map((_, i) => i * 37))) && cleanRoom('AbCd2345') === 'abcd2345' && cleanRoom('../x') === null);
-ok('the relay for a page', relayFor({ hostname: 'localhost', host: 'localhost:8790', protocol: 'http:' }) === 'ws://localhost:8790' && relayFor({ hostname: '192.168.1.20', host: '192.168.1.20:8443', protocol: 'https:' }) === 'wss://192.168.1.20:8443' && relayFor({ hostname: 'ericvh.github.io', host: 'ericvh.github.io', protocol: 'https:' }) === null && relayFor({ hostname: 'x.org', host: 'x.org', protocol: 'https:' }, 'wss://r.example.dev') === 'wss://r.example.dev');
+ok('the relay for a page', relayFor({ hostname: 'localhost', host: 'localhost:8790', protocol: 'http:' }) === 'ws://localhost:8790' && relayFor({ hostname: '192.168.1.20', host: '192.168.1.20:8443', protocol: 'https:' }) === 'wss://192.168.1.20:8443' && relayFor({ hostname: 'ericvh.github.io', host: 'ericvh.github.io', protocol: 'https:' }) === RELAY && /^wss:\/\//.test(RELAY) && relayFor({ hostname: 'x.org', host: 'x.org', protocol: 'https:' }, 'wss://r.example.dev') === 'wss://r.example.dev');
 const A = sailor(-4200, 20), B = sailor(73000, 45), C = sailor(650, 5), heard = [];
 A.join('ws://r', 'abcd2345'); beat([A], 1); B.join('ws://r', 'abcd2345'); beat([A, B], 0.5); C.join('ws://r', 'abcd2345'); B.on.text = (id, m) => heard.push([id, m]);
 beat([A, B, C], 6);
@@ -98,6 +98,8 @@ ok('charts by name', worldKey(null) === 'isles' && worldKey({ lat: 50.1234, lon:
   const room = new Room({ getWebSockets: () => all.filter((s) => s.open), acceptWebSocket: (s) => all.push(s) }), come = async () => { await room.fetch(); return made; };
   const env = { ROOMS: { idFromName: (x) => x, get: () => ({ fetch: () => 'in' }) } }, ask = (path, origin, up = 'websocket') => relay.fetch({ url: `https://r.example${path}`, headers: { get: (h) => ({ Upgrade: up, Origin: origin })[h] } }, env);
   ok('worker: who may come', (await ask('/relay/abcd2345', 'https://ericvh.github.io')) === 'in' && (await ask('/relay/abcd2345', 'http://localhost:8790')) === 'in' && (await ask('/relay/abcd2345', 'https://evil.example')).status === 403 && (await ask('/relay/a/b', 'https://ericvh.github.io')).status === 404 && (await ask('/relay/abcd2345', 'https://ericvh.github.io', null)).status === 426);
+  const home = await ask('/', '', null), page = await ask('/index.html', '', null);
+  ok('worker: its front page sends a browser to the boats', home.status === 302 && home.headers.Location === 'https://ericvh.github.io/boats/' && page.status === 302 && (await ask('/else', '', null)).status === 404);
   const a1 = await come(), a2 = await come(), a3 = await come();
   ok('worker: hello', /^hi 1 \d+ 1 $/.test(a1.got[0]) && /^hi 3 \d+ 1 1,2$/.test(a3.got[0]) && a1.got.slice(1).join() === 'in 2,in 3');
   room.webSocketMessage(a2, 'ping 42'); room.webSocketMessage(a2, '{"k":"me"}'); room.webSocketMessage(a3, new Uint8Array([9, 8]).buffer);

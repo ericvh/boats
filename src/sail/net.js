@@ -5,8 +5,8 @@
 // Every browser sails its own boat and tells the rest how she lies ten times a second (a "pose": binary, below).
 // Each draws the others a moment late, between two poses, so they move smoothly. Slower news goes as text (JSON).
 
-/** The published relay: 'wss://boats-relay.<account>.workers.dev'. Empty: only a working copy (serve.py) can sail together. */
-export const RELAY = '';
+/** The published relay: relay/worker.js at its own name (it also answers at wss://boats-relay.ericvh.workers.dev, which some networks block). Empty: only a working copy (serve.py) can sail together. */
+export const RELAY = 'wss://vyc.ageddon.com';
 export const MOST = 10;                       // boats in a room
 export const LATE = 0.15;                     // seconds behind that the others are drawn, so there is a pose either side to draw between
 const JUMP = 40;                              // metres between two poses that no boat sails

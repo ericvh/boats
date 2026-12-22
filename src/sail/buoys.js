@@ -35,11 +35,14 @@ export class Buoys {
     for (let r = 15; r <= 600; r += 15) for (let k = 0; k < 24; k++) { const a = (k / 24) * 2 * Math.PI, p = [q[0] + r * Math.cos(a), q[1] + r * Math.sin(a)]; if (depth(...p) >= 3) return p; }
     return q;
   }
-  /** Where the race round one of this club's courses finds its marks: { marks: { name: [x, z] }, start }, with A where the course has it; or null. */
-  forCourse(card) {
+  /** Where a club course's marks lie, and its lines: start, where the signal boat anchors; finish, where a finish line of its own lies, or null. startAt, finishAt: '' (the card's), a buoy's name, or '@x,z' dropped on the chart. */
+  forCourse(card, startAt = '', finishAt = '') {
     const K = clubCourse(card); if (!K || K.club !== this.club) return null; const at = Object.fromEntries(this.list.map((o) => [o.name, o.at]));
-    return { marks: { ...at, A: at[K.a] }, start: at[CLUBS[this.club].start] };
+    const spot = (v) => (!v ? null : v[0] === '@' ? v.slice(1).split(',').map(Number) : at[v] ? [...at[v]] : null);
+    return { marks: { ...at, A: at[K.a] }, start: spot(startAt) || at[CLUBS[this.club].start], finish: spot(finishAt) };
   }
+  /** The buoys a line may be laid at: their names, the club's first. */
+  get names() { return this.list.map((o) => o.name).filter((n) => !/^A[NS]$/.test(n)); }
   /** The buoys as they are just now, for the plotter: [{ text, at }], A only where it is. */
   get shown() { return this.list.filter((o) => o.mesh.visible).map((o) => ({ text: o.text, at: o.at, name: o.name })); }
 

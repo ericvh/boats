@@ -3,6 +3,11 @@ name = "boats-relay"
 main = "worker.js"
 compatibility_date = "2026-06-01"
 
+# Its address for the published site (RELAY in src/sail/net.js), besides boats-relay.<account>.workers.dev, which some networks
+# block: a name in a domain this Cloudflare account holds. Cloudflare makes the DNS record and certificate.
+routes = [{ pattern = "vyc.ageddon.com", custom_domain = true }]
+workers_dev = true              # keep the workers.dev address too: without this line, having a route turns it off
+
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
