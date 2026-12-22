@@ -46,7 +46,7 @@ jobs:
           open(sys.argv[1] + "/start.sh", "w").write(box["args"][0])
           open(sys.argv[1] + "/image", "w").write(box["image"])
           END
-          docker run -d --name turn --network host --user 65534:65534 --cap-drop ALL --read-only --tmpfs /tmp:mode=1777 -v "$RUNNER_TEMP/turn:/config:ro" \
+          docker run -d --name turn --network host --user 65534:65534 --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges --read-only --tmpfs /tmp:mode=1777 -v "$RUNNER_TEMP/turn:/config:ro" \
             -e TURN_SECRET -e POD_IP -e REAL_EXTERNAL_IP=203.0.113.5 --entrypoint /bin/sh "$(cat "$RUNNER_TEMP/turn/image")" /config/start.sh
           sleep 3; docker logs turn; docker ps --filter name=turn --format '{{.Status}}' | grep Up
       - name: Race two browsers over the relay as Cloudflare runs it

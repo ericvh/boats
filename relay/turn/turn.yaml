@@ -71,7 +71,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
+            capabilities: { drop: [ALL], add: [NET_BIND_SERVICE] }      # the image marks turnserver as having it, and it will not start without
           volumeMounts:
             - { name: config, mountPath: /config }
             - { name: tmp, mountPath: /tmp }
