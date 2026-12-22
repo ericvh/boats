@@ -1175,6 +1175,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
+  isles.js                                 the shape of the made-up islands (chart.js draws them)
   look.js                 her paint, name, logo and sail cloth (the Look page)
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
