@@ -187,6 +187,10 @@ function aftFaceFittings(K, M, C) {
   turned(K, at(0), [[0.062, 0], [0.062, 0.012], [0.05, 0.018], [0.05, 0.03]], M.black, { dir: n, seg: 20 });
   dial(K, C, 'compass', at(0.0305), n, 0.05);
   turned(K, at(0.0335), [[0.053, -0.004], [0.053, 0.003], [0.046, 0.006]], M.black, { dir: n, seg: 20 });
+  // and to port of it, a small chart plotter of the kind owners add (a retrofit, as the round instruments are), so the helm can see it
+  const q = (dt, dy) => [-t + dt, y + dy, aftFace(y + dy) - 0.006];
+  K.box(-t - 0.1, -t + 0.1, aftFace(y) - 0.004, aftFace(y) + 0.012, y - 0.075, y + 0.075, M.black);
+  K.quad([q(-0.088, -0.064), q(0.088, -0.064), q(0.088, 0.064), q(-0.088, 0.064)], M.black, { face: [0, n[1], -n[2]], screen: 'chart' });
   turned(K, [t, y, aftFace(y) + 0.037], [[0.045, 0], [0.045, 0.02], [0.036, 0.028], [0.001, 0.028]], M.black, { dir: [0, -0.573, 0.819], seg: 14 });
 }
 

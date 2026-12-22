@@ -61,6 +61,9 @@ export function buildDeck(K, M, C) {
   K.sheet(f, [[cockHalf(f), Y.cockpit], [cockHalf(f), deckY(f, cockHalf(f))], [hf, deckY(f, hf)], [hf, roofY(f, hf)], [hw, roofY(f, hw)], [hw, Y.cockpit]], M.gel2);
   K.sheet(f, [[-hw, Y.cockpit], [hw, Y.cockpit], [hw, Y.cockpit + 0.32], [-hw, Y.cockpit + 0.32]], M.gel2);   // the sill
   K.box(-hw, hw, f - 0.01, f + 0.02, Y.cockpit + 0.32, Y.cockpit + 0.34, C.trim, walk);
+  // a small chart plotter on the aft end of the trunk, to port of the companionway, where the helm can see it
+  K.box(-0.63, -0.39, f - 0.018, f, 0.77, 0.97, M.black);
+  K.quad([[-0.62, 0.78, f - 0.02], [-0.4, 0.78, f - 0.02], [-0.4, 0.96, f - 0.02], [-0.62, 0.96, f - 0.02]], M.black, { face: [0, 0, 1], screen: 'chart' });
   // companionway slides, and the moulded GRP sea hood slid forward, captive under two stainless cover plates
   const hy = roofY(S.hatch, hw), hz = roofY(S.hatch, 0);
   for (const sd of [-1, 1]) K.box(sd * hw, sd * (hw + 0.04), f, S.hatch + 0.55, hy - 0.005, hz + 0.035, M.gel);

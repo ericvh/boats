@@ -45,12 +45,13 @@ import { Crew, bestAngles } from './crew.js';
 import { Sound } from './sound.js';
 import { Hud } from './hud.js';
 import { Player } from './player.js';
-import { Screens, Track } from './screens.js';
+import { Screens, Track, ChartOverlay } from './screens.js';
 import { surf, onshore, AHEAD } from './surf.js';
 import { reef, coralAt } from './coral.js';
 import { share, shareLink } from './share.js';
 import { Net, relayFor, roomCode, cleanRoom, packPose, poseWorld } from './net.js';
 import { Others } from './others.js';
+import { planCourse, PLAN_BOAT, PLAN_NAME } from './plan.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from './world.js';
 
 Kit.split = true;                                        // keep booms, stowed sails and wheels as separate pieces
@@ -87,7 +88,7 @@ app.feedback = new Feedback(scene, 'simulator', () => ({
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.plotter = new ChartOverlay(app); app.plan = racePlan(); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -109,7 +110,7 @@ async function load(id) {
   Object.assign(app, { model: k.model, nav: k.nav, roof: k.roof, gear: k.gear, screens: k.screens, boat: new Boat(id, fitted(id, settings.boatOptions[id])) }); app.crew = new Crew(app.boat); seatCrew(); breakable(); spray.board(k.model, app.boat, k.roof); spray.u.uRoof.value = null;
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
-  restart();
+  restart(); app.plotter.boat();
   const steer = k.model.places.find((p) => p.id === (HELM[id] || 'helm')), w = k.gear.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
   app.player.boatChanged(w ? { ...steer, t: w.at.x, s: -w.at.z - 0.58, heading: 0 } : { ...steer, heading: 0 });   // square behind the wheel
   mountDials(steer);
@@ -182,11 +183,32 @@ app.clearWater = (again) => {
 };
 /** How much lower the water will get than it is now, metres. */
 function ebb() { const T = app.tide; return T.range ? T.level + T.range / 2 : T.curve ? T.level - Math.min(...T.curve.level) : 0; }
+/** Lay a club course's start or finish line on a spot tapped on the chart (app.lineDrop: 'start' or 'finish'), where there is water for it. */
+app.lineDrop = null;
+app.dropLine = ([x, z]) => {
+  const which = app.lineDrop; if (!which) return; if (depthAt(x, z) - ebb() < app.boat.spec.keel.draft + 1) return tell('There is not the water for a line there. Tap somewhere deeper.', 5, 1);
+  app.lineDrop = null; changeSettings({ [which === 'start' ? 'raceStartAt' : 'raceFinishAt']: `@${Math.round(x)},${Math.round(z)}` }); tell(`The ${which} line goes there. Race to lay it.`, 5); app.changed();
+};
 /** Lay a course by the race card and begin the starting sequence. */
+/** The race plan: the quickest way round the laid course for a Catalina 25 with the fin keel (plan.js), drawn on the plotters. Planned again when the course, the next mark or the wind changes. */
+function racePlan() {
+  const P = { on: false, route: null, name: PLAN_NAME, key: '', t: 0,
+    toggle(on = !P.on) { P.on = on; P.key = ''; if (on) { if (!app.plotter.on) app.plotter.toggle(true); P.make(); } else P.route = null; app.changed(); },
+    make() {
+      const R = app.race, C = R.course; if (!C) { P.route = null; return tell('Lay a course on the Race page, and the race plan will show the way round it.', 7); }
+      const b = app.boat, at = R.started ? [b.p[0], b.p[2]] : C.mid, rest = C.path.slice(R.started ? R.next + 1 : 1), tws = Math.max(2, wx.tws / KN);
+      P.route = planCourse(PLAN_BOAT, at, rest, wx.from, tws, R.depthAt); P.route.names = (R.started ? C.legs.slice(R.next) : C.legs).map(String).concat('Finish'); P.key = P.sig();
+    },
+    sig() { const C = app.race.course; return C ? `${C.mid}|${C.legs}|${app.race.started ? app.race.next : -1}|${Math.round(wx.from / 8)}|${Math.round(wx.tws / KN / 2)}` : ''; },
+    update(dt) { if (!P.on || (P.t += dt) < 2) return; P.t = 0; if (P.sig() !== P.key) P.make(); },
+  };
+  return P;
+}
+
 function startRace() {
   if (net.guest) return tell(`${leader()} runs the races while you sail together.`, 7);
   const s = settings, R = app.race, all = net.id ? [app.boat.spec.lwl, ...app.others.seen().map((o) => net.peers.get(o.id)?.me?.lwl || 0)] : [];
-  const how = { card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep, fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(0, ...all), ...(net.id ? { allow: [...s.raceAllow] } : {}) }, K = clubCourse(s.raceCard), at = K && app.buoys.forCourse(s.raceCard);
+  const how = { card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep, fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(0, ...all), ...(net.id ? { allow: [...s.raceAllow] } : {}) }, K = clubCourse(s.raceCard), at = K && app.buoys.forCourse(s.raceCard, s.raceStartAt, s.raceFinishAt);
   if (K && !at) return tell(`Course ${K.code} is on the ${CLUBS[K.club].name}'s course card: sail on ${CLUBS[K.club].where} to race it, or choose another course.`, 9, 1);
   const no = K ? R.beginAt(app.boat, wx.from, Math.max(2, wx.tws / KN), how, at) : R.begin(app.boat, wx.from, Math.max(2, wx.tws / KN), how); if (no) return tell(no, 8, 1);
   if (net.id) { const { fleet: _, longest: __, ...how } = R.how; shared = { n: Math.floor(net.now() / 100) % 1e9 || 1, t0: net.now() - R.t * 1000, w: worldTag(worldKey(app.place)), how, laid: R.laid, ap: false, off: false }; R.shared = true; R.n = shared.n; ran.clear(); } else shared = null;
@@ -504,7 +526,7 @@ renderer.setAnimationLoop((time, frame) => {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
   if (app.boat.damage.events.length) broken(); place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
   if (furnish()) renderer.shadowMap.needsUpdate = true;
-  sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
+  sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); app.plotter.update(dt); app.plan.update(dt); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
   renderer.render(scene, camera);
   fps = fps * 0.95 + 0.05 * (1 / Math.max(dt, 1e-3));
 });

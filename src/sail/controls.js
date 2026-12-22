@@ -84,11 +84,21 @@ export function rows(page, app) {
     if (guest) return [...last, ...fleet, F && !F.mine ? { label: `${who} has a race on`, items: [{ text: 'Join the race', big: true, act: go(() => app.raceDo('join')) }] } : { label: F ? `${who} runs this race` : `${who} runs the races while you sail together: when one is begun, you are in it`, items: R.on ? [{ text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [] }, aids];
     // a club's course card, where its buoys are out (buoys.js): its courses for the wind there is, or for every wind
     const club = app.buoys?.club, Cl = club && CLUBS[club], K = clubCourse(settings.raceCard), ours = !!Cl && K?.club === club, deg = (d) => String(Math.round(d) % 360).padStart(3, '0'), rows5 = (label, items) => Array.from({ length: Math.ceil(items.length / 5) }, (_, i) => ({ label: i ? '' : label, items: items.slice(i * 5, i * 5 + 5) }));
+    // where a club course's lines go: the card's, at a buoy, or on a spot tapped on the chart (app.dropLine)
+    const lineRows = (which, plain) => {
+      const key = which === 'start' ? 'raceStartAt' : 'raceFinishAt', v = settings[key], now = !v ? plain : v[0] === '@' ? 'a spot dropped on the chart' : `buoy ${v}`, dropping = app.lineDrop === which;
+      return rows5(`${which === 'start' ? 'Start line' : 'Finish line'}: ${now}${dropping ? '. Tap the chart plotter where it goes' : ''}`, [
+        { text: which === 'start' ? 'Card' : 'At start', on: !v, act: go(() => changeSettings({ [key]: '' })) },
+        { text: dropping ? 'Tapping…' : 'Tap chart', on: dropping || v[0] === '@', act: go(() => { app.lineDrop = dropping ? null : which; if (app.lineDrop && !app.plotter.on) app.plotter.toggle(true); }) },
+        ...app.buoys.names.map((n) => ({ text: n, on: v === n, act: go(() => changeSettings({ [key]: n })) })),
+      ]);
+    };
     const clubRows = !Cl ? [] : [
       { label: ours ? `${Cl.short} course ${K.code}: ${courseText(K)}, ${K.nm != null ? `${K.nm} NM` : 'no length on the card'}. For a wind from ${deg(K.wind[0])}° to ${deg(K.wind[1])}°; the card has the signal boat ${K.rc}${K.legs.includes('A') ? `, and A ${Cl.places[K.a]}` : ''}. Marks to port unless marked s` : `The ${Cl.name}'s buoys are out. Its course card has courses for each wind: this one is from ${deg(wx.from)}°`, items: [{ text: everyWind ? 'For this wind' : 'Every wind', act: go(() => { everyWind = !everyWind; }) }, ...(ours ? [{ text: 'A course to windward', act: go(() => changeSettings({ raceCard: 'W1' })) }] : [])] },
+      ...(ours ? lineRows('start', `the card's, off ${Cl.start}`) : []), ...(ours ? lineRows('finish', 'the start line') : []),
       ...groupsFor(club, everyWind ? null : wx.from).flatMap((g) => rows5(`Wind ${deg(g.wind[0])}°–${deg(g.wind[1])}°, the card's signal boat ${g.rc}`, Object.keys(g.courses).map((code) => ({ text: code, on: settings.raceCard === `${club}:${code}`, act: go(() => changeSettings({ raceCard: `${club}:${code}` })) })))),
     ];
-    const lays = ours ? `Starts off the club: the signal boat anchors on ${Cl.start}, the line square to the wind, and boats finish through it` : 'Lays a course to windward of you and begins the start';
+    const lays = ours ? `Starts off ${settings.raceStartAt ? (settings.raceStartAt[0] === '@' ? 'the spot you chose' : `buoy ${settings.raceStartAt}`) : `the club: the signal boat anchors on ${Cl.start}`}, the line square to the wind, and boats finish ${settings.raceFinishAt ? 'through a finish line of its own' : 'through it'}` : 'Lays a course to windward of you and begins the start';
     return [
       ...last, ...fleet, { label: app.net.id ? `${lays}, for every boat sailing with you` : lays, items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }] : [])] },
       ...clubRows, ...(ours ? [] : [pick(CARD[settings.raceCard] ? `Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}` : `Course ${cardName(settings.raceCard)}, on a club's card: choose one laid to windward here`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k]))]),
@@ -280,6 +290,8 @@ export function rows(page, app) {
     { label: 'Open the menu by turning a hand palm up and looking at it, in VR', items: [{ text: 'Palm up opens it', on: settings.palmMenu, act: go(() => changeSettings({ palmMenu: true })) }, { text: 'Only the Menu pill', on: !settings.palmMenu, act: go(() => changeSettings({ palmMenu: false })) }] },
     { label: 'Extra instrument panel at the helm, in VR', items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.hud.podOn === on, act: go(() => { app.hud.pod = on; }) })) },
     { label: 'When I let go of the helm', items: [{ text: 'Pilot takes over', on: crew.mate, act: go(() => { crew.mate = true; }) }, { text: 'Wheel stays put', on: !crew.mate, act: go(() => { crew.mate = false; }) }] },
+    { label: `Race plan on the plotters: the quickest way round the course for a ${app.plan.name}${P.inXR ? ' (left controller Y)' : ' (Shift F)'}`, items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.plan.on === on, act: go(() => app.plan.toggle(on)) })) },
+    { label: `Chart plotter${P.inXR ? ': in your hand, and on her own plotters where she has them' : ' over the view, and on her own plotters (F)'}${P.inXR ? ' (left controller Y)' : ''}`, items: [['Show', true], ['Hide', false]].map(([text, on]) => ({ text, on: app.plotter.on === on, act: go(() => app.plotter.toggle(on)) })) },
     { label: 'View', items: [{ text: 'Turn left', act: go(() => P.turn(-30)) }, { text: 'Turn right', act: go(() => P.turn(30)) }, { text: 'Sound', on: app.sound.on, act: go(() => app.sound.toggle()) }, { text: 'Start again', act: go(() => app.restart()) }] },
   ];
   for (let i = 0; i < places.length; i += 4) out.push({ label: i ? '' : 'Go to', items: places.slice(i, i + 4).map((p) => ({ text: p.label, on: P.place === p.id, act: go(() => P.goTo(p.id)) })) });
