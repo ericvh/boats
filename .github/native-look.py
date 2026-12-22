@@ -15,15 +15,17 @@ import simd
 @MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false; static var follow: Int?; static var begun = false }
 struct DemoView: View {
     @Environment(AppModel.self) private var model
+    let n = Int(ProcessInfo.processInfo.environment["OTHERS"] ?? "3") ?? 3
     @Environment(\\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\\.dismissWindow) private var dismissWindow
-    func mark(_ s: String) { try? s.write(to: URL.documentsDirectory.appending(path: "shot"), atomically: true, encoding: .utf8) }
+    func mb() -> Int { var i = task_vm_info_data_t(); var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { p in p.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint >> 20) }
+    func mark(_ s0: String) { let s = s0 == "end" ? s0 : "\\(s0)\\(n)-\\(mb())MB"; try? s.write(to: URL.documentsDirectory.appending(path: "shot"), atomically: true, encoding: .utf8) }
     func shot(_ s: String) async { mark(s); let f = URL.documentsDirectory.appending(path: "shot"); for _ in 0..<600 { if !FileManager.default.fileExists(atPath: f.path) { return }; await nap(0.1) } }
     func nap(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
     var body: some View {
         Form { RaceSection(racing: model.racing, room: model.together.status); RoomSection(model: model, room: model.together) }
         .onAppear { guard !Demo.begun else { return }; Demo.begun = true; Task { @MainActor in
-            model.racing.others = 3; model.racing.mixed = true; model.racing.start = "one"
+            model.racing.others = n; model.racing.mixed = true; model.racing.start = "one"
             model.choose(boat: "mono25")
             await nap(5)
             if case .opened = await openImmersiveSpace(id: "aboard") { model.aboard = true } else { mark("no-space") }
@@ -32,9 +34,8 @@ struct DemoView: View {
             dismissWindow(id: "panel"); await nap(3); await shot("helm")
             Demo.follow = 8; Demo.off = 12; await nap(3); await shot("mark")
             Demo.follow = 9; Demo.off = 16; await nap(3); await shot("signal")
-            Demo.follow = 9; Demo.off = 120; await nap(3); await shot("far")
-            Demo.follow = 0; Demo.off = 20; await nap(3); await shot("other")
-            Demo.follow = 1; Demo.off = 0; await nap(3); await shot("fleet"); mark("end")
+            if n > 0 { Demo.follow = 0; Demo.off = 20; await nap(3); await shot("other"); Demo.follow = 1; Demo.off = 0; await nap(3); await shot("fleet") }
+            await nap(15); Demo.follow = 9; Demo.off = 16; await nap(3); await shot("late"); mark("end")
         } }
     }
     func where_(_ k: Int) -> SIMD3<Float>? {
