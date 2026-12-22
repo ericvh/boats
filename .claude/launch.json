@@ -4,8 +4,33 @@
     {
       "name": "walkthrough",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["serve.py", "--port", "8790"],
+      "runtimeArgs": [
+        "serve.py",
+        "--port",
+        "8790"
+      ],
       "port": 8790
+    },
+    {
+      "name": "together",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "serve.py",
+        "--port",
+        "8793"
+      ],
+      "port": 8793
+    },
+    {
+      "name": "visionos-export",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "native/visionos/tools/export.py",
+        "--port",
+        "8795"
+      ],
+      "port": 8795
     }
   ]
 }
