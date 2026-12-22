@@ -29,8 +29,8 @@ import simd
         let url = URL.temporaryDirectory.appending(path: "cloth.png")
         try? UIImage(cgImage: image).pngData()?.write(to: url)
         let ways: [TextureResource?] = [
-            try? TextureResource(image: image, options: .init(semantic: .color)),
-            try? TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none)),
+            try? await TextureResource(image: image, options: .init(semantic: .color)),
+            try? await TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none)),
             try? await TextureResource(contentsOf: url, options: .init(semantic: .color)),
             nil]
         for (i, tex) in ways.enumerated() {
