@@ -118,6 +118,12 @@ the walkthrough's merged snapshots in `../../models` (where the boom can't swing
 converted boats and the Xcode project are all generated, so git ignores them. After changing a
 boat's code, export and convert again.
 
+**Boats from other repositories.** A checkout of [ayc-boats](https://github.com/ericvh/ayc-boats) beside this
+repository (`boats` and `ayc-boats` in one folder) is built in as well: the export page, `convert.py` and
+`bundle.py` all take its boats with the site's own (`tools/fleet.py`). Another fleet can be named with
+`FLEET=/path/to/fleet` in front of the command, several with `:` between them, and `FLEET=` leaves them all out.
+Export and convert again after getting or updating a fleet. Every boat adds a few megabytes to the app.
+
 The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` first, which rolls
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
 boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a module, or a boat

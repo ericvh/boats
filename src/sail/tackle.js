@@ -2,6 +2,7 @@
 // the mooring balls, and the black ball hoisted by day. Under water nothing is drawn: the sea hides it.
 
 import * as THREE from 'three';
+import { bowOf } from './specs.js';
 
 const UP = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 const LINKS = 260, SEG = 18, SIDES = 6;
@@ -93,8 +94,8 @@ export class TackleView {
     if (this.moorings) for (const q of this.moorings.list) { const far = Math.hypot(q.at[0] - ox, q.at[1] - oz); q.mesh.visible = far < 2500; if (!q.mesh.visible) continue; const tug = q.boat ? k.end.taut : 0, w = wx.water(q.at[0], q.at[1], this._w); q.mesh.position.set(q.at[0], w.h + app.tide.level + 0.1 - 0.12 * tug, q.at[1]); q.mesh.rotation.set(w.u * 0.15, 0, -w.w * 0.15); }
 
     // the black ball, hoisted forward by day at anchor (not asked of boats under 7 m)
-    this.shape.visible = k.anchored && S.lwl > 6.5 && app.sky.sunHeight > -1; if (this.shape.visible) { const J = S.headsails[0], s = (J.tack[1] + S.main.neck[1]) / 2, p = rel(k.point(0, S.hull.deck + 0.3 * (S.main.head[0] - S.hull.deck), s)); this.shape.position.set(...p); this.shape.scale.setScalar(small ? 0.6 : 1);
-      const up = S.hull.deck + 0.5 * (S.main.head[0] - S.hull.deck), top = rel(k.point(0, up, S.main.neck[1] + 0.2)), foot = rel(k.point(0, S.hull.deck + 0.1, J.tack[1] - 0.4)); this.halyard.along((f) => (f < 0.5 ? top.map((v, i) => v + (p[i] - v) * 2 * f) : p.map((v, i) => v + (foot[i] - v) * (2 * f - 1))), 0.005); }
+    this.shape.visible = k.anchored && S.lwl > 6.5 && app.sky.sunHeight > -1; if (this.shape.visible) { const s = (bowOf(S)[1] + S.main.neck[1]) / 2, p = rel(k.point(0, S.hull.deck + 0.3 * (S.main.head[0] - S.hull.deck), s)); this.shape.position.set(...p); this.shape.scale.setScalar(small ? 0.6 : 1);
+      const up = S.hull.deck + 0.5 * (S.main.head[0] - S.hull.deck), top = rel(k.point(0, up, S.main.neck[1] + 0.2)), foot = rel(k.point(0, S.hull.deck + 0.1, bowOf(S)[1] - 0.4)); this.halyard.along((f) => (f < 0.5 ? top.map((v, i) => v + (p[i] - v) * 2 * f) : p.map((v, i) => v + (foot[i] - v) * (2 * f - 1))), 0.005); }
     if (k.stowed) return;
 
     const size = S.displacement > 10000 ? 0.034 : 0.026, cord = S.displacement > 10000 ? 0.011 : S.displacement > 600 ? 0.007 : 0.005, e = k.end, bow = rel(k.bow);

@@ -5,6 +5,8 @@
 // The wind strengths, times and blows are estimates, set so that a crew who reef in time lose nothing. Off unless `on` is set: the
 // polars and the plain physics checks sail boats that do not break. Nothing here draws: see rig.js and wreck.js.
 
+import { bowOf } from './specs.js';
+
 const KN = 0.514444, G = 9.81, RHO = 1025;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 /** Apparent wind, knots, that each kind of sail will stand for as long as you like. */
@@ -60,7 +62,7 @@ export class Damage {
   juryRig() { if (!this.mast || this.fouled) return; this.juryUp = !this.juryUp; this.say(this.juryUp ? 'Setting up a jury rig: a scrap of sail on the stump.' : 'Taking in the jury sail.', 0); }
   /** The jury sail, shaped like an entry in spec.headsails: a storm jib or the like, from the stump down to the foredeck. */
   get jurySail() {
-    if (this._jury) return this._jury; const S = this.b.spec, [ny, ns] = S.main.neck, d = S.hull.deck + 0.5, top = this.stump - 0.25, J = S.headsails[0].tack[1] - ns, bow = ns + 0.9 * J, aft = ns - 0.25 * J;
+    if (this._jury) return this._jury; const S = this.b.spec, [ny, ns] = S.main.neck, d = S.hull.deck + 0.5, top = this.stump - 0.25, J = bowOf(S)[1] - ns, bow = ns + 0.9 * J, aft = ns - 0.25 * J;
     return (this._jury = { id: 'jury', name: 'Jury sail', kind: 'jib', tack: [d, bow], head: [top, ns + 0.15], clew: [d + 0.35, aft], area: 0.5 * (top - d) * (bow - aft) });
   }
   /** Everything mended, and a new mast if she needs one. */
@@ -109,6 +111,6 @@ export class Damage {
   push(F, T) {
     if (!this.mast) return; const b = this.b, S = b.spec, kg = S.kg, H = S.main.head[0] - S.main.neck[0], w = 0.016 * b.mass * G, up = b.toBody(0, w, 0), y = b.mast.y - kg;
     b._apply(F, T, up[0], up[1], up[2], 0, y, b.lcg - S.main.neck[1]); b._apply(F, T, -up[0], -up[1], -up[2], 0, S.hull.deck - kg, b.lcg - S.main.neck[1]);        // its weight, gone from up there
-    if (!this.fouled || this.mast.t < 1.5) return; const x = this.mast.side * (S.mono ? b.hull.bMax : S.hull.c + b.hull.bMax), v = b.v, k = 0.5 * RHO * 0.035 * H * Math.hypot(v[0], v[2]), dn = b.toBody(0, -0.5 * w, 0); b._apply(F, T, -k * v[0] + dn[0], dn[1], -k * v[2] + dn[2], x, -0.3 - kg, b.lcg - S.main.neck[1] + 0.15 * H);
+    if (!this.fouled || this.mast.t < 1.5) return; const x = this.mast.side * (S.mono ? b.hull.half : S.hull.c + b.hull.bMax), v = b.v, k = 0.5 * RHO * 0.035 * H * Math.hypot(v[0], v[2]), dn = b.toBody(0, -0.5 * w, 0); b._apply(F, T, -k * v[0] + dn[0], dn[1], -k * v[2] + dn[2], x, -0.3 - kg, b.lcg - S.main.neck[1] + 0.15 * H);
   }
 }

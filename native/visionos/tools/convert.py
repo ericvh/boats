@@ -74,6 +74,8 @@ def convert(glb, name):
         if 'Success' not in check: sys.exit(f'{boat}: usdchecker says\n{check}')
         shutil.copy(work / 'boat.usdz', OUT / f'{boat}.usdz')
     info = {'id': boat, 'name': name, 'places': places(boat)}
+    stand = EXPORTED / f'{boat}.places.json'               # a fleet's boat (tools/fleet.py): her name and places, from export.html
+    if glb.parent == EXPORTED and stand.exists() and not info['places']: info.update(json.loads(stand.read_text()))
     parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
     if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
     screens = EXPORTED / f'{boat}.screens.json'            # her instrument screens, from export.html
@@ -93,7 +95,7 @@ def main():
     if wanted: glbs = [g for g in glbs if g.stem in wanted]
     if not glbs: sys.exit(f'No models found in {EXPORTED} or {MODELS}')
     titles = names()
-    for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))
+    for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))        # a fleet's boat brings her own name
     # and the sailing physics, from the web simulator's own modules
     subprocess.run([sys.executable, '-I', str(HERE / 'bundle.py')], check=True)
 

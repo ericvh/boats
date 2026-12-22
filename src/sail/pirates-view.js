@@ -88,7 +88,7 @@ export function sailPirates(V, N, on, dt, ox, oz, stamps) {
 }
 
 export function runSkiffs(V, N, on, dt, ox, oz, stamps, b) {
-  const g = V._get('skiffs'), U = g.userData, C = V.app.wx.carried, L = U.line.geometry.attributes.position, half = b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax; fade(g, on);
+  const g = V._get('skiffs'), U = g.userData, C = V.app.wx.carried, L = U.line.geometry.attributes.position, half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax; fade(g, on);
   U.list.forEach(({ o }, i) => {
     const q = N.list[i]; o.visible = !!q; L.setXYZ(i * 2, 0, -90, 0); L.setXYZ(i * 2 + 1, 0, -90, 0); if (!q) return; const [y, pitch] = afloat(V, q.x, q.z, q.hd, 5), plane = ease((q.v - 3) / 6); o.position.set(q.x - ox, y + 0.16 * plane, q.z - oz); o.rotation.set(pitch + 0.085 * plane + 0.02 * Math.sin(V.time * 6 + i * 2) * plane, -q.hd * DEG, 0.03 * Math.sin(V.time * 2.3 + i), 'YXZ');
     const sx = Math.sin(q.hd * DEG), cz = -Math.cos(q.hd * DEG), k = clamp(q.v / 9, 0, 1) * on * dt * 60; stamps.push([q.x - sx * 3.6 - C[0], q.z - cz * 3.6 - C[1], 1.1, 0.4 * k]); for (const e of [-1, 1]) stamps.push([q.x - sx * 1 - cz * e - C[0], q.z - cz * 1 + sx * e - C[1], 0.7, 0.14 * k]); if (Math.random() < dt * 22 * clamp(q.v / 9, 0, 1) * on) V._spray(q.x + sx, q.z + cz, y, V.small ? 2 : 6, 0.9, 2.2, 0.35, ox, oz, 1.2);

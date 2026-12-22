@@ -994,6 +994,10 @@ panel), find *Boats from git*, and paste the repository's link:
 address that serves the raw files. `./boat-template/` imports the template from
 this site, to try it.
 
+A repository can also hold a whole fleet, with a `fleet.json`. The boats of Austin Yacht Club are one:
+paste `github.com/ericvh/ayc-boats` for all 39 (Pearson 26s, Ensigns, J/24s, trimarans, Nacras, Lasers and
+the rest), or `github.com/ericvh/ayc-boats#j24` for one of them.
+
 The boat's `boat.json` lists its files. They are fetched once and kept in the
 browser, so the boat stays as it was until you press *Update*; *Remove* takes it
 away. A boat with a sailing specification can also be sailed; one without
@@ -1003,7 +1007,7 @@ of the most similar boat here. Its specification can say where her sheets run
 page, so import only boats from people you trust.**
 
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
-makes its polars from the physics.
+makes its polars from the physics. `tests/run.sh fleet.check.js` checks how boats from outside are taken in.
 
 ### Keep a copy
 

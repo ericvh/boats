@@ -22,6 +22,7 @@ struct PartInfo: Codable, Hashable, Sendable {
     let r: Float?
     let tilt: Float?
     let top: Float?, tip: Float?, root: Float?
+    let length: Float?                          // a beach cat's tiller bar: from the rudder stocks forward to it
     /// `at` in boat space (x to starboard, y up, -z forward).
     var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
 }

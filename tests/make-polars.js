@@ -21,7 +21,7 @@ for (const [name, [id, spec]] of Object.entries(SAILING)) {
     const a = [], b = [], k = [];
     for (const angle of TWA) {
       let best = 0, which = 0;
-      spec.headsails.forEach((h, i) => {
+      (spec.headsails.length ? spec.headsails : [{ id: 'main', kind: 'jib' }]).forEach((h, i) => {      // a boat with a mainsail alone is tried with that
         if (h.kind === 'storm') return;                            // the crew sets that by the wind alone
         if (h.kind === 'symmetric') return;                       // set only when asked for
         if (angle < 52 && !['jib', 'genoa'].includes(h.kind)) return;
