@@ -193,9 +193,7 @@ final class SailCloth {
         let reach = max(abs(foot), P * 0.35, kite * 1.6) + 1.5, fwd = max(f.y, h.y, clew.y) + kite
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: nu * nv * 6, topology: .triangle,
                                                  bounds: BoundingBox(min: [-reach, min(f.x, clew.x) - 1, -fwd - reach], max: [reach, h.x + 1, -min(f.y, h.y, clew.y) + reach]))])
-        entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.cloth])
-        let n = kind == "main" ? battens.n : 0
-        Paint.put("cloth \(n)", on: entity) { Cloth.image(battens: n) }
+        entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(battens: kind == "main" ? battens.n : 0)])
     }
 
     private typealias Shape = (kind: String, f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>, P: Float, foot: Float, top: Float)
@@ -330,9 +328,13 @@ final class SailCloth {
     private func smooth(_ x: Float) -> Float { let u = min(max(x, 0), 1); return u * u * (3 - 2 * u) }
     private func belly(_ u: Float) -> Float { pow(u, 0.75) * pow(1 - u, 1.05) * 3.4 }      // fullest about 40% back from the luff
 
-    private static var cloth: PhysicallyBasedMaterial {
+    private static func material(battens: Int) -> PhysicallyBasedMaterial {
         var cloth = PhysicallyBasedMaterial()
-        cloth.baseColor = .init(tint: .init(red: 0.95, green: 0.95, blue: 0.93, alpha: 1))
+        if let tex = Paint.texture("cloth \(battens)", { Cloth.image(battens: battens) }) {
+            cloth.baseColor = .init(tint: .white, texture: .init(tex))
+        } else {
+            cloth.baseColor = .init(tint: .init(red: 0.95, green: 0.95, blue: 0.93, alpha: 1))
+        }
         cloth.roughness = 0.75
         cloth.faceCulling = .none
         cloth.sheen = .init(tint: .init(white: 0.4, alpha: 1))

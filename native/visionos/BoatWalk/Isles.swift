@@ -38,9 +38,11 @@ final class Isles {
                 for i in 0..<w { uv.append([(Float(i) + 0.5) / Float(w), v]) }
             }
             guard let mesh = Marks.strip(rows, uv: uv) else { continue }
-            let mat = Paint.plain(0.6, 0.6, 0.45, rough: 1)
+            var mat = Paint.plain(0.6, 0.6, 0.45, rough: 1)
+            if let image = Self.picture(isle.colours, w, h), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {
+                mat.baseColor = .init(tint: .white, texture: .init(tex))
+            }
             let e = ModelEntity(mesh: mesh, materials: [mat])
-            Paint.put("isle \(land.count)", on: e) { Self.picture(isle.colours, w, h) }
             e.name = "isle"
             group.addChild(e)
             land.append((isle, e))

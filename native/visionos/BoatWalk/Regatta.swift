@@ -1,4 +1,3 @@
-import Metal
 import RealityKit
 import simd
 import UIKit
@@ -141,9 +140,11 @@ enum Nameplate {
             text.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2))
         } }
         var mat = UnlitMaterial()
+        if let tex = Paint.texture("name \(name)", picture) {
+            mat.color = .init(tint: .white, texture: .init(tex))
+        }
         mat.blending = .transparent(opacity: .init(floatLiteral: 1))
         let e = Entity(), plate = ModelEntity(mesh: .generatePlane(width: 1, height: 96 / 512), materials: [mat])
-        Paint.put("name \(name)", on: plate, picture)
         e.name = "name"
         e.addChild(plate)
         e.components.set(BillboardComponent())
@@ -166,50 +167,12 @@ enum Paint {
         return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }.cgImage
     }
 
-    /// Put a picture on a thing, as the colour of its material. Each texture is made once and kept: every boat's sails and flags of
-    /// a kind share one.
-    @MainActor static func put(_ key: String, on e: ModelEntity, _ draw: () -> CGImage?) {
-        guard let tex = kept[key] ?? draw().flatMap(texture) else { return }
+    /// The texture for a picture, made once and kept: every boat's sails and flags of a kind share one.
+    @MainActor static func texture(_ key: String, _ draw: () -> CGImage?) -> TextureResource? {
+        if let had = kept[key] { return had }
+        guard let image = draw(), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return nil }
         kept[key] = tex
-        if var m = e.model?.materials.first as? PhysicallyBasedMaterial {
-            m.baseColor = .init(tint: .white, texture: .init(tex))
-            e.model?.materials = [m]
-        } else if var m = e.model?.materials.first as? UnlitMaterial {
-            m.color = .init(tint: .white, texture: .init(tex))
-            e.model?.materials = [m]
-        }
+        return tex
     }
     @MainActor private static var kept: [String: TextureResource] = [:]
-
-    /// A texture in memory of our own. RealityKit's own, made from an image, turned black in the visionOS 26 simulator once they had been
-    /// far off or out of sight for a while.
-    @MainActor static func texture(_ image: CGImage) -> TextureResource? {
-        let w = image.width, h = image.height, row = w * 4
-        guard let device, let queue, let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let pixels = device.makeBuffer(length: row * h, options: .storageModeShared),
-              let g = CGContext(data: pixels.contents(), width: w, height: h, bitsPerComponent: 8, bytesPerRow: row, space: space,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        g.clear(CGRect(x: 0, y: 0, width: w, height: h))
-        g.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        var d = LowLevelTexture.Descriptor()
-        d.textureType = .type2D
-        d.pixelFormat = .bgra8Unorm_srgb
-        d.width = w
-        d.height = h
-        d.depth = 1
-        d.arrayLength = 1
-        d.mipmapLevelCount = Int(log2(Double(max(w, h)))) + 1
-        d.textureUsage = [.shaderRead, .renderTarget]
-        guard let low = try? LowLevelTexture(descriptor: d), let commands = queue.makeCommandBuffer() else { return nil }
-        let to = low.replace(using: commands)
-        guard let blit = commands.makeBlitCommandEncoder() else { return nil }
-        blit.copy(from: pixels, sourceOffset: 0, sourceBytesPerRow: row, sourceBytesPerImage: row * h, sourceSize: MTLSize(width: w, height: h, depth: 1),
-                  to: to, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-        if to.mipmapLevelCount > 1 { blit.generateMipmaps(for: to) }
-        blit.endEncoding()
-        commands.commit()
-        return try? TextureResource(from: low)
-    }
-    @MainActor private static let device = MTLCreateSystemDefaultDevice()
-    @MainActor private static let queue = device?.makeCommandQueue()
 }
