@@ -121,6 +121,12 @@ final class AppModel {
     var readout = SailState()
     /// Milliseconds the physics took for the last frame, averaged.
     var physicsMs: Double = 0
+    /// Frame times aboard, measured when asked (Timing.swift), and what they were measured on.
+    let timing = Timing()
+    var conditions: String {
+        let what = sailing ? "sailing, \(Int(windKnots)) kn, \(seaKind) sea" : "moored"
+        return "\(boat?.name ?? boatID), \(what)"
+    }
 
     init() {
         let saved = Saved.string("boat"), first = boats.first { $0.id == saved } ?? boats.first { $0.id == "cruisingcat51" } ?? boats.first

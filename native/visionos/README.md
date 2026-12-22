@@ -110,6 +110,7 @@ broken physics. `python3 -I tools/bundle.py` does the same from the command line
 
 **Simulator:** choose the *Apple Vision Pro* simulator and press Run.
 
-**On your headset:** in Xcode, select the BoatWalk target → *Signing & Capabilities* and pick
+**On your headset:** [HEADSET.md](HEADSET.md) has the steps, how to keep your signing team through
+`xcodegen`, and the comparison with the web pages to fill in. In short: in Xcode, select the BoatWalk target → *Signing & Capabilities* and pick
 your team. On the Vision Pro, turn on Developer Mode (Settings → Privacy & Security), pair it with
 Xcode (Settings → General → Remote Devices), choose it as the run destination, and press Run.

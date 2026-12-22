@@ -1,0 +1,4 @@
+// Used by project.yml for every build. To sign for a headset, make Team.xcconfig beside this file, with one line:
+//     DEVELOPMENT_TEAM = ABCDE12345
+// Git ignores that file, and xcodegen keeps the team when it writes the project again.
+#include? "Team.xcconfig"
