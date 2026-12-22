@@ -39,9 +39,13 @@ async function open(i, url) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); browsers.push(b);      // a browser each, not a tab: a tab out of sight stops drawing
   const c = await b.newContext({ viewport: { width: 320, height: 200 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(); pages.push(p);
   p.on('pageerror', (e) => { errors.push(`${NAMES[i]}: ${e.message}`); log(NAMES[i], 'error', e.message); });
-  await p.goto(url); await p.waitForFunction(() => window.sim?.ready, null, { timeout: 120e3 }); return p;
+  await p.goto(url); await p.waitForFunction(() => window.sim?.ready, null, { timeout: 120e3 });
+  await p.evaluate(() => { const R = sim.renderer, draw = R.render.bind(R); let k = 0; R.render = (...a) => { if (k++ % 20 === 0) draw(...a); }; });      // with no graphics card, drawing every frame would hold the boat's own clock back (app.js takes at most 0.1 s a frame)
+  return p;
 }
 const name = (p, i) => p.evaluate(async (who) => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: who, raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'] }); }, NAMES[i]);
+/** How fast the boat's own time runs beside the clock on the wall: 1, or less if this computer cannot keep up. */
+const pace = async () => { const a = await each(() => [sim.wx.t, performance.now()]); await wait(5000); return (await each(() => [sim.wx.t, performance.now()])).map((b, i) => (b[0] - a[i][0]) / ((b[1] - a[i][1]) / 1000)); };
 const each = (f, x) => Promise.all(pages.map((p) => p.evaluate(f, x)));
 const table = () => sim.standings().map((r) => ({ who: r.me ? '' : r.name, place: r.place, time: r.time, code: r.code, text: r.text }));
 
@@ -56,6 +60,7 @@ try {
   for (const p of pages) await p.waitForFunction((n) => sim.others.seen().length === n - 1, n, { timeout: 90e3 });
   ok('everyone sees everyone', true, (await each(() => `${sim.others.seen().map((o) => `${o.name} ${o.far.toFixed(0)} m`)}, ${sim.net.lag.toFixed(0)} ms to the relay and back, ${sim.fps().toFixed(0)} frames a second`)).join('; '));
 
+  log(`the boats' time runs at ${(await pace()).map((v) => v.toFixed(2)).join(', ')} of real time`);
   await each(PILOT); await host.evaluate(() => sim.startRace());
   for (const p of pages) await p.waitForFunction(() => sim.race.on && sim.race.t < 0, null, { timeout: 15e3 });
   const clocks = await each(() => sim.net.now() - sim.fleetRace().t0 - Date.now()), marks = await each(() => JSON.stringify(sim.race.course.marks));
