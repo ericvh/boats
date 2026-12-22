@@ -45,6 +45,8 @@ struct AboardView: View {
     @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
     @State private var aim: SIMD3<Float>?                // the spot aboard you've pinched and not yet gone to, boat space
     @State private var marker = Marker()
+    @State private var bars: [Bar] = []                  // the menu bar and the steering bar
+    @State private var unclear = 0                       // frames until the bars are kept clear of the boat again
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var regatta = Regatta()               // the other boats, and the race
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
@@ -70,10 +72,9 @@ struct AboardView: View {
             // her numbers and the way to the panel, at the bottom of what you see: nearer than a wheel, so that the pinch is the
             // bar's, and drawn smaller for it. It stays put with you as the boat turns (the world turns round you), and faces you
             if let bar = attachments.entity(for: "menu") {
-                bar.position = [0, 1.25, -0.5]
-                bar.scale = .init(repeating: 0.67)
                 bar.components.set(BillboardComponent())
                 near.addChild(bar)
+                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.14))
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
@@ -86,11 +87,12 @@ struct AboardView: View {
             if let tag = attachments.entity(for: "go") { marker.carry(tag) }
             // her helm in front of you, just above her numbers, where the headset sees the hand that holds it
             if let bar = attachments.entity(for: "helm") {
-                bar.position = [0, 1.24, -0.75]
                 bar.components.set(BillboardComponent())
                 bar.isEnabled = model.sailing && model.helmBar
                 near.addChild(bar)
+                bars.append(Bar(entity: bar, home: [0, 1.24, -0.75], scale: 1, half: 0.18))
             }
+            clearBars()
         } update: { _, attachments in
             attachments.entity(for: "helm")?.isEnabled = model.sailing && model.helmBar
             attachments.entity(for: "race")?.isEnabled = model.sailing
@@ -176,6 +178,7 @@ struct AboardView: View {
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
         recentred()
         level()
+        if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -231,13 +234,49 @@ struct AboardView: View {
     private func bringHere() {
         if let floor = head.floor { foot = floor }
         near.position = [foot.x, near.position.y, foot.z]
+        unclear = 3                                         // once the boat's shapes have moved with her
+    }
+
+    /// Keep the bars where they can be pinched: whatever of the boat is nearer than a bar takes the pinch from it, so there it
+    /// comes in front of that, and smaller, to look the same from where your eyes are.
+    private func clearBars() {
+        let eyes: SIMD3<Float> = [0, 1.6, 0], from = near.convert(position: eyes, to: nil)
+        for bar in bars {
+            let to: SIMD3<Float> = bar.home - eyes
+            var k: Float = 1
+            for x in [-bar.half, 0, bar.half] {
+                let end = near.convert(position: bar.home + SIMD3<Float>(x, 0, 0), to: nil), far = simd_distance(from, end)
+                for hit in near.scene?.raycast(from: from, to: end, query: .all, relativeTo: nil) ?? [] where aboard(hit.entity) {
+                    k = min(k, simd_distance(from, hit.position) / far * 0.85)
+                }
+            }
+            k = max(k, 0.3 / simd_length(to))               // no nearer than eyes can be easy with
+            bar.entity.position = eyes + to * k
+            bar.entity.scale = .init(repeating: bar.scale * k)
+        }
+    }
+
+    private func aboard(_ entity: Entity) -> Bool {
+        var e: Entity? = entity
+        while let x = e { if x === pose { return true }; e = x.parent }
+        return false
+    }
+
+    /// On the mooring any deck can be pinched, to go there. Under way only what works her can, so that she never takes a pinch
+    /// from a bar in front of you, below or against a bulkhead.
+    private func pinchable() {
+        guard let current else { return }
+        if model.sailing { current.components.remove(InputTargetComponent.self) } else { current.components.set(InputTargetComponent()) }
+        for name in ["wheel", "wheel2", "rudder", "car_main", "car_p", "car_s"] {
+            current.findEntity(named: name)?.components.set(InputTargetComponent())
+        }
     }
 
     /// The readouts are laid out for eyes 1.6 m up; sit down and they come down with you, but don't bob as you move your head.
     private func level() {
         guard let eyes = head.height, eyes > 0.7 else { return }
         let to = min(eyes - 1.6, 0.4)
-        if abs(to - near.position.y) > 0.2 { near.position.y = to }
+        if abs(to - near.position.y) > 0.2 { near.position.y = to; unclear = 3 }
     }
 
     /// Holding the Digital Crown moves the room's origin to you, all at once: keep you on your spot.
@@ -407,6 +446,7 @@ struct AboardView: View {
     private func standAtPlace() {
         aim = nil
         guard current != nil else { return }
+        pinchable()
         if model.sailing != (sails != nil) { rig() }
         if let place = model.place {
             let steer = model.boat?.steer
@@ -478,6 +518,14 @@ struct AboardView: View {
         let hits = scene.raycast(origin: start, direction: down, length: depth, query: .nearest)
         return hits.first.map { pose.convert(position: $0.position, from: nil) }
     }
+}
+
+/// A bar that floats in front of you: where it goes in `near`, and how large, when nothing of the boat is in the way; half its width.
+private struct Bar {
+    let entity: Entity
+    let home: SIMD3<Float>
+    let scale: Float
+    let half: Float
 }
 
 /// Her numbers while she sails (with the readout on), and the menu: pinch the bar to bring the panel, or to hide it.

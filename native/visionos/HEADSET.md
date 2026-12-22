@@ -32,6 +32,7 @@ The physics runs without a JIT on the headset, so its time there is the figure t
       scene out by itself.)
 - [ ] Hide the panel, and bring it back with a pinch on the bar low in front of you; another pinch hides it. Her numbers
       can be read there without being in the way, standing and sitting.
+- [ ] In a tight cabin (Monohull 25, the V-berth), moored and under way, the bar can still be seen and pinched.
 - [ ] The helm button puts you behind the wheel, also after you've sat down or stepped away from where you came aboard.
 - [ ] Cast off: you're behind the wheel. She keeps still round you as she heels, and the horizon tilts; with *Heel with the
       boat* off, the horizon stays level.
