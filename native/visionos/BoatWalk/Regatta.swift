@@ -1,3 +1,4 @@
+import Metal
 import RealityKit
 import simd
 import UIKit
@@ -140,7 +141,7 @@ enum Nameplate {
             text.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2))
         }
         var mat = UnlitMaterial()
-        if let image, let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {
+        if let image, let tex = Paint.texture(image) {
             mat.color = .init(tint: .white, texture: .init(tex))
         }
         mat.blending = .transparent(opacity: .init(floatLiteral: 1))
@@ -165,5 +166,26 @@ enum Paint {
         format.scale = 1
         format.opaque = opaque
         return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }.cgImage
+    }
+
+    /// A texture of it with every smaller size drawn here. Left to RealityKit the smaller ones can come out blank, and then a sail or
+    /// a flag that is near looks right, but from a hundred metres it is black, and a name is not there at all.
+    @MainActor static func texture(_ image: CGImage) -> TextureResource? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var levels: [TextureResource.Contents.MipmapLevel] = [], from = image, w = image.width, h = image.height
+        while true {
+            guard let g = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            g.interpolationQuality = .high
+            g.draw(from, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let px = g.data, let small = g.makeImage() else { return nil }
+            levels.append(.mip(data: Data(bytes: px, count: w * 4 * h), bytesPerRow: w * 4))
+            if w == 1, h == 1 { break }
+            from = small
+            w = max(1, w / 2)
+            h = max(1, h / 2)
+        }
+        return try? TextureResource(dimensions: .dimensions(width: image.width, height: image.height), format: .raw(pixelFormat: .rgba8Unorm_srgb),
+                                    contents: .init(mipmapLevels: levels))
     }
 }

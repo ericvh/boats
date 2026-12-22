@@ -145,7 +145,7 @@ final class Marks {
                 let s = t.size()
                 t.draw(at: CGPoint(x: 256 - s.width / 2, y: y - s.height / 2))
             }
-        }), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return }
+        }), let tex = Paint.texture(image) else { return }
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .white, texture: .init(tex))
         mat.roughness = 0.8
@@ -234,7 +234,7 @@ final class Flag {
         d.primitives = .triangles(indices)
         guard let mesh = try? MeshResource.generate(from: [d]),
               let image = Paint.image(CGSize(width: 192, height: 144), opaque: true, { g in g.scaleBy(x: 2, y: 2); Self.draw(id, g) }),
-              let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return nil }
+              let tex = Paint.texture(image) else { return nil }
         var mat = PhysicallyBasedMaterial()
         mat.baseColor = .init(tint: .white, texture: .init(tex))
         mat.roughness = 0.9

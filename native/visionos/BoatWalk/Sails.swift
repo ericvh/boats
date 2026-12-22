@@ -330,7 +330,7 @@ final class SailCloth {
 
     private static func material(_ image: CGImage?) -> PhysicallyBasedMaterial {
         var cloth = PhysicallyBasedMaterial()
-        if let image, let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {
+        if let image, let tex = Paint.texture(image) {
             cloth.baseColor = .init(tint: .white, texture: .init(tex))
         } else {
             cloth.baseColor = .init(tint: .init(red: 0.95, green: 0.95, blue: 0.93, alpha: 1))
