@@ -1,4 +1,5 @@
-import AVFoundation
+import AudioToolbox
+import AVFAudio
 import RealityKit
 import simd
 
