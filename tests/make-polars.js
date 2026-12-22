@@ -13,12 +13,12 @@ const some = args.filter((a) => ALL[a]), dir = some.length ? null : args[0]?.rep
 const SAILING = dir ? { boat: ['boat', (await import(`../${dir}/sailing.js`)).SAILING] } : some.length ? Object.fromEntries(some.map((a) => [a, ALL[a]])) : ALL;
 const log = dir ? collect : some.length ? (line) => line.startsWith('  ') && (globalThis.print || console.log)(line) : globalThis.print || console.log, out = [];
 function collect(line) { out.push(line); }
-log('// Made by tests/make-polars.js from the simulator\'s own physics; do not edit by hand.\n// Boat speed in knots, best headsail for each wind, flat water. speed[wind][angle], sail[wind][angle] = index of the headsail.');
+log('// Made by tests/make-polars.js from the simulator\'s own physics; do not edit by hand.\n// Boat speed in knots, best headsail for each wind, flat water. speed[wind][angle], sail[wind][angle] = index of the headsail.\n// kite[wind][angle] = speed with the symmetric spinnaker, which she sets only when asked; 0 where it is not for use.');
 log(`export const TWS = ${JSON.stringify(TWS)}, TWA = ${JSON.stringify(TWA)};\nexport const POLARS = {`);
 for (const [name, [id, spec]] of Object.entries(SAILING)) {
-  const speed = [], pick = [];
+  const speed = [], pick = [], kite = [], K = spec.headsails.find((h) => h.kind === 'symmetric');
   for (const tws of TWS) {
-    const a = [], b = [];
+    const a = [], b = [], k = [];
     for (const angle of TWA) {
       let best = 0, which = 0;
       spec.headsails.forEach((h, i) => {
@@ -30,10 +30,11 @@ for (const [name, [id, spec]] of Object.entries(SAILING)) {
         if (Math.abs(Math.abs(r.twa) - angle) < 6 && r.bsp > best + 0.03) { best = r.bsp; which = i; }
       });
       a.push(+best.toFixed(2)); b.push(which);
+      if (K) { const r = angle < 75 ? null : settle(id, spec, { tws, angle, set: K.id, seconds: 70 }); k.push(r && !r.capsized && r.aws <= KINDS.symmetric.strong && Math.abs(Math.abs(r.twa) - angle) < 6 ? +r.bsp.toFixed(2) : 0); }
     }
-    speed.push(a); pick.push(b);
+    speed.push(a); pick.push(b); if (K) kite.push(k);
   }
-  log(`  ${name}: { speed: ${JSON.stringify(speed)}, sail: ${JSON.stringify(pick)} },`);
+  log(`  ${name}: { speed: ${JSON.stringify(speed)}, sail: ${JSON.stringify(pick)}${K ? `, kite: ${JSON.stringify(kite)}` : ''} },`);
 }
 log('};');
 if (dir) {   // one boat: its own file, exporting POLARS = { speed, sail }

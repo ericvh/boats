@@ -54,6 +54,10 @@ const id = 'mono26', a = new Boat(id, SAILING[id]), wx = new Weather({ tws: 12 *
 a.reset({ heading: 80, speed: 3 }); ghost.reset({}); a._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0);
 const one = readPose(packPose(a, 5, { world: tag, eta: 0.25, lights: 'deck' })), two = wearPose(ghost, one.f);
 ok('a pose there and back', one.t === 5 && one.f.length === POSE && Math.abs(two.p[0] - a.p[0]) < 1e-3 && Math.abs(two.heading - a.heading) < 0.01 && two.c.headsail === a.c.headsail && Math.abs(two.boom - a.boom) < 1e-4 && one.f[0] === tag && Math.abs(one.f[11] - 0.25) < 1e-6);
+{ const run = new Boat('mono48', SAILING.mono48), seen = new Boat('mono48', SAILING.mono48), air = new Weather({ tws: 12 * KN, from: 0, gust: 0, flat: true }); run.reset({ heading: 188, speed: 3 }); seen.reset({}); Object.assign(run.c, { helm: 'wind', target: 172, whisker: true }); for (let i = 0; i < 60 * 40; i++) { air.step(1 / 60); run.step(1 / 60, air); }
+  const f = readPose(packPose(run, 5, { state: 512 })).f, out = wearPose(seen, f), side = out.wing, flags = f[52]; run.wing = 0; const down = wearPose(seen, readPose(packPose(run, 6)).f);
+  ok('a headsail poled out is seen poled out, on her side, and stowed when it is', side !== 0 && side === -Math.sign(run.boom) && Math.sign(run.jib) === side && (flags & 0x3f0) === 512 && down.wing === 0 && down.whisker.out === 0, `side ${side}`);
+  const cat = new Boat('cruisingcat48', SAILING.cruisingcat48); cat.reset({}); wearPose(cat, f); ok('a catamaran is never seen with a whisker pole, whatever the pose says', (f[52] & 3072) !== 0 && cat.wing === 0 && cat.whisker.out === 0); }
 ok('nonsense is not a pose', readPose(new ArrayBuffer(12)) === null && readPose(new ArrayBuffer(8 + 4 * POSE)) === null);
 let worst = 0, n = 0; const f = new Float32Array(POSE), was = [];
 beat([A, B, C], 30, (net, i) => {

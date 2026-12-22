@@ -68,6 +68,13 @@ export function boat(app, { wind = 14 } = {}) {
       const L = p.distanceTo(q); if (L < 0.14) return; const r = cut(M, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); if (r) note(name === 'mainSheet' ? 'main sheet' : name === 'guy' ? 'guy' : `${h.id} ${n ? 'tail' : 'sheet'}`, r, pose);
     });
   } });
+  // and poled out to windward
+  S.headsails.forEach((h, i) => { if (!b.takesPole(h)) return; b.c.headsail = i; b.c.mainSheet = S.main.boomMax; for (const side of [-1, 1]) for (const angle of new Set([b.whiskerMin(h), 88])) {
+    b.boom = side * S.main.boomMax; b.jib = -side * angle; b.wing = -side; b.whisker = { out: 1, side: -side }; b.c.jibSheet = angle; Object.assign(b.sails.main, { side, luff: 0, stall: 0 }); Object.assign(b.sails.jib, { side: -side, luff: 0, stall: 0 }); g.update(0, b); const pose = `${h.id} poled ${-side * angle}`, add = (what, p, q) => { const r = cut(M, p, q); if (r) note(what, r, pose); };
+    add('whisker pole', A.copy(g.whisker.line[0]).lerp(g.whisker.line[1], 0.1), g.whisker.line[1]);
+    const sail = g.heads[i], P = sail.geometry.attributes.position, n = sail.nu + 1; for (let j = 0; j <= sail.nv; j++) for (let k = 1; k < sail.nu; k++) add(`${h.id} poled`, A.fromBufferAttribute(P, j * n + k), B.fromBufferAttribute(P, j * n + k + 1));
+    for (const rope of g.jibSheets) rope.points.forEach((p, m, all) => { const q = all[m + 1], L = q && p.distanceTo(q); if (L > 0.14) add(`${h.id} poled sheet`, A.copy(p).lerp(q, 0.06 / L), B.copy(q).lerp(p, 0.06 / L)); });
+  } }); b.wing = 0; b.whisker = { out: 0, side: 0 };
   // the trysail, with the mainsail stowed under it, and its sheets to the quarters
   if (g.trysail) for (const awa of ANGLES.white) for (const side of [-1, 1]) {
     b.hoisted = b.unfurled = 0; b.boom = 0; b.tryUp = 1; b.tryAng = side * bestTrim('trysail', awa); Object.assign(b.sails.main, { side, luff: 0, stall: 0, aws: 20 }); g.update(0, b); const pose = `trysail ${side * awa}`, sail = g.trysail, P = sail.geometry.attributes.position, nu = sail.nu, at = (j, k) => j * (nu + 1) + k;
@@ -77,6 +84,32 @@ export function boat(app, { wind = 14 } = {}) {
   b.tryUp = keep.tryUp; b.tryAng = keep.tryAng;
   Object.assign(b.c, { mainSheet: keep.sheet, jibSheet: keep.jib, car: keep.car, headsail: keep.head }); Object.assign(b, { boom: keep.boomNow, jib: keep.jibNow, hoisted: keep.up, unfurled: keep.un, reefNow: keep.reef }); app.ready = true;
   return Object.assign([...rows.values()].sort((x, y) => y.n - x.n), { loose: Object.fromEntries(loose) });
+}
+
+/** How far out (degrees) the boom can swing before it meets the boat, on each side: what stops it, and where. spec.main.boomMax must be less. */
+export function boomStop(app, { reach = 0.1 } = {}) {
+  app.model.group.updateMatrixWorld(true); const M = solids(app), m = app.boat.spec.main, [y0, s0] = m.neck, [y1, s1] = m.clew, L = s0 - s1, out = { max: m.boomMax }, A = new THREE.Vector3(), B = new THREE.Vector3();
+  for (const side of [-1, 1]) { let stop = null; for (let deg = 20; deg <= 100 && !stop; deg = +(deg + 0.1).toFixed(1)) for (const dy of [-reach, 0, reach]) { const p = (f) => [side * Math.sin(deg * Math.PI / 180) * L * f, y0 + (y1 - y0) * f + dy, -(s0 - Math.cos(deg * Math.PI / 180) * L * f)]; const r = cut(M, A.set(...p(0.12)), B.set(...p(1))); if (r) { stop = { deg, mat: r.mat, at: [r.at.x, r.at.y, -r.at.z].map((v) => +v.toFixed(2)) }; break; } } out[side < 0 ? 'port' : 'starboard'] = stop; }
+  return out;
+}
+
+/** The same for a monohull's spinnaker pole, at every height the topping lift gives it: spec's pole.max must be less. null: she has none. */
+export function poleStop(app, { reach = 0.06 } = {}) {
+  const b = app.boat, h = b.spec.headsails.find((x) => x.pole?.len); if (!h) return null;
+  app.model.group.updateMatrixWorld(true); const M = solids(app), P = h.pole, keep = { pole: b.pole, side: b.poleSide, up: b.c.poleUp }, out = { max: P.max }, A = new THREE.Vector3(), B = new THREE.Vector3(), foot = new THREE.Vector3(0, h.tack[0], -P.s), end = new THREE.Vector3(), off = new THREE.Vector3();
+  for (const side of [-1, 1]) { let stop = null; b.poleSide = side;
+    for (let deg = 5; deg <= 90 && !stop; deg = +(deg + 0.1).toFixed(1)) for (const up of [0, 0.25, 0.5, 0.75, 1]) { b.pole = deg; b.c.poleUp = up; const [x, y, s] = b.poleEnd(h); end.set(x, y, -s);
+      for (const [dy, dt] of [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]]) { off.set(dt * Math.cos(deg * Math.PI / 180), dy, side * dt * Math.sin(deg * Math.PI / 180)); const r = cut(M, A.copy(foot).lerp(end, 0.12).add(off), B.copy(end).add(off)); if (r) { stop = { deg, up, mat: r.mat, at: [r.at.x, r.at.y, -r.at.z].map((v) => +v.toFixed(2)) }; break; } } if (stop) break; }
+    out[side < 0 ? 'port' : 'starboard'] = stop; }
+  b.pole = keep.pole; b.poleSide = keep.side; b.c.poleUp = keep.up; return out;
+}
+
+/** Whisker poles: for each headsail, the closest angle she lets it be sheeted to (from poleMax or whiskerMax in her spec), and the sheet angles at which the pole would meet the boat. All of those must be less than min. Empty for a catamaran, which carries none. */
+export function whiskerStop(app, { reach = 0.05 } = {}) {
+  app.model.group.updateMatrixWorld(true); const M = solids(app), b = app.boat, out = {}, up = b.unfurled, A = new THREE.Vector3(), B = new THREE.Vector3(); b.unfurled = 1;
+  for (const h of b.spec.headsails.filter((x) => b.takesPole(x))) { const bad = [], mat = new Set(); let pole = 0; for (let a = 45; a <= 95; a += 0.25) { let hit = null; for (const side of [-1, 1]) for (const [dy, dz] of [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]]) { const [m, e] = b.whiskerAt(h, a, side), p = (f) => [m[0] + (e[0] - m[0]) * f, m[1] + (e[1] - m[1]) * f + dy, -(m[2] + (e[2] - m[2]) * f) + dz]; hit ||= cut(M, A.set(...p(0.1)), B.set(...p(1))); if (a === 88) pole = Math.hypot(e[0], e[1] - m[1], e[2] - m[2]); } if (hit) { bad.push(a); mat.add(hit.mat); } }
+    out[h.id] = { min: b.whiskerMin(h), bad: bad.length ? [bad[0], bad.at(-1)] : null, mat: [...mat].join(' '), pole: +pole.toFixed(2) }; }
+  b.unfurled = up; return out;
 }
 
 /** One row a boat: how many cuts by each sail and line. */

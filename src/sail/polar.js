@@ -7,9 +7,10 @@ import { Weather, KN } from './weather.js';
 const cache = new Map();
 
 /** Settled state at a true (or apparent) wind angle. set = headsail id; "power" keeps reefing to the crew's normal limits. */
-export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, waves = false, trace = null }) {
+export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, waves = false, aboard = 0, trace = null }) {
   const b = new Boat(id, spec, { hull: cache.get(spec.polar || id) });      // a version with another keel and weight (specs.js, `variants`) floats on her own lines
   cache.set(b.polar, b.hull);
+  if (aboard) b.setCrew({ n: aboard, kg: 80, at: 'middle' });
   const wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: !waves });
   b.reset({ heading: 360 - angle, speed: tws * 0.2 });             // starboard tack
   const i = spec.headsails.findIndex((h) => h.id === set);

@@ -6,6 +6,8 @@
 //
 // Lengths in metres, areas in m2, masses in kg. Positions are boat coordinates:
 // s = forward of the stern, y = above the waterline (see src/boats/README.md).
+// main.boomMax is how far the boom swings before it meets the shrouds, less a degree or so (boomStop in tests/clearance.js).
+// poleMax, whiskerMax: the same for a spinnaker pole and for the whisker pole of a jib or genoa (monohulls only), degrees round from dead ahead (75 if not given).
 // The heights of the clews are set so that the sails clear the coachroof (tests/clearance.js); the physics does not use them.
 //
 // hull.wl / hull.yk / hull.sheer are the waterline half-breadth, canoe-body depth and deck height
@@ -20,13 +22,13 @@ const sail = (id, name, kind, area, tack, head, clew, src) => ({ id, name, kind,
  * A symmetric spinnaker for a boat, of the size ORC assumes when none is measured (VPP 2023, 5.2.3): luff 0.95 of the hypotenuse of
  * hoist and pole, foot 1.8 poles, half width three quarters of that. All est. On a monohull the pole is as long as the foretriangle's
  * base and hangs on the mast; a catamaran needs none, her two bows hold the corner out, so the mast-to-bow distance stands for it.
- * pole: { len, s: the mast's front, max: how far round it goes, degrees } or { beam: each bow off the centreline, max }.
+ * pole: { len, s: the mast's front, max: how far round it goes before it meets the shrouds, degrees (spec.poleMax, else 75; poleStop in tests/clearance.js) } or { beam: each bow off the centreline, max }.
  */
 export function symmetric(S) {
   const jib = S.headsails[0], light = S.headsails.findLast((h) => ['code0', 'gennaker', 'spinnaker'].includes(h.kind)), head = light ? light.head : [jib.head[0] + 0.1, jib.head[1]], mast = S.main.neck[1] + 0.15;
   const bow = S.mono ? mast + (jib.tack[1] - mast) : S.hull.wl.at(-1)[0], len = S.mono ? bow - mast : Math.hypot(bow - mast, S.hull.c), y = S.mono ? S.main.neck[0] + 0.1 : S.hull.deck + 1.1;
   const area = 1.2 * len * 0.95 * Math.hypot(head[0] - S.hull.deck, len), foot = 1.55 * len;
-  return { ...sail('symmetric', 'Symmetric spinnaker', 'symmetric', +area.toFixed(area < 50 ? 1 : 0), [y, bow], head, [y + (S.mono ? 0 : 0.4), bow - foot], 'est'), foot, pole: S.mono ? { len, s: mast, max: 75 } : { beam: S.hull.c, max: 60 } };
+  return { ...sail('symmetric', 'Symmetric spinnaker', 'symmetric', +area.toFixed(area < 50 ? 1 : 0), [y, bow], head, [y + (S.mono ? 0 : 0.4), bow - foot], 'est'), foot, pole: S.mono ? { len, s: mast, max: S.poleMax ?? 75 } : { beam: S.hull.c, max: 60 } };
 }
 
 /**
@@ -66,7 +68,7 @@ export const SAILING = {
     kg: 1.5,                                                     // est
     keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },     // draft pub; stub keels pub (SAIL); chord est
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },                // est
-    main: { area: 95, neck: [4.4, 9.38], clew: [5.3, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    main: { area: 95, neck: [4.4, 9.38], clew: [5.3, 1.85], head: [22.9, 9.06], boomMax: 61 },     // area pub; rig model
     tackle: { roller: [1.91, 16.05] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
@@ -90,7 +92,7 @@ export const SAILING = {
     kg: 1.6,                                                     // est: the flybridge and hardtop sit high
     keel: { kind: 'fixed', draft: 1.3, chord: 3.3, s: 7.8 },
     rudder: { draft: 1.05, chord: 0.55, s: 1.1 },
-    main: { area: 95, neck: [5.65, 9.38], clew: [5.8, 1.85], head: [22.9, 9.06], boomMax: 72 },     // area pub; rig model
+    main: { area: 95, neck: [5.65, 9.38], clew: [5.8, 1.85], head: [22.9, 9.06], boomMax: 61 },     // area pub; rig model
     tackle: { roller: [1.91, 16.05] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 59, [1.95, 15.1], [21.4, 9.1], [4.1, 7.4], 'pub'),
@@ -111,7 +113,7 @@ export const SAILING = {
     kg: 1.5,
     keel: { kind: 'fixed', draft: 1.64, chord: 2.9, s: 7.4 },    // draft pub
     rudder: { draft: 1.1, chord: 0.55, s: 1.0 },
-    main: { area: 85, neck: [4.37, 9.08], clew: [5.05, 1.8], head: [22.0, 8.76], boomMax: 72 },    // area pub: YACHT
+    main: { area: 85, neck: [4.37, 9.08], clew: [5.05, 1.8], head: [22.0, 8.76], boomMax: 61 },    // area pub: YACHT
     tackle: { roller: [1.65, 14.35] },                       // model: bow roller
     headsails: [
       sail('genoa', 'Genoa', 'genoa', 49, [2.0, 14.12], [20.5, 8.8], [3.9, 7.2], 'pub'),
@@ -132,7 +134,7 @@ export const SAILING = {
     kg: 1.4,
     keel: { kind: 'board', draft: 2.35, draftUp: 0.6, chord: 0.78, s: 7.93 },   // draft pub; chord and position model
     rudder: { draft: 1.05, chord: 0.45, s: 0.8 },                // draft pub
-    main: { area: 99, neck: [3.95, 9.14], clew: [4.5, 1.65], head: [23.5, 8.64], boomMax: 70 },    // pub: Multihulls World
+    main: { area: 99, neck: [3.95, 9.14], clew: [4.5, 1.65], head: [23.5, 8.64], boomMax: 56 },    // pub: Multihulls World
     headsails: [
       sail('solent', 'Solent', 'jib', 45, [2.3, 15.1], [21.9, 8.7], [3.6, 8.9], 'pub'),
       sail('gennaker', 'Gennaker', 'gennaker', 169, [2.1, 17.1], [23.2, 8.66], [3.2, 3.6], 'pub'),
@@ -152,7 +154,7 @@ export const SAILING = {
     kg: 1.4,
     keel: { kind: 'board', draft: 2.27, draftUp: 0.7, chord: 0.85, s: 7.6 },    // draft pub
     rudder: { draft: 1.16, chord: 0.5, s: 0.9 },
-    main: { area: 99, neck: [3.76, 9.05], clew: [4.46, 1.45], head: [21.8, 7.91], boomMax: 70 },   // pub: builder
+    main: { area: 99, neck: [3.76, 9.05], clew: [4.46, 1.45], head: [21.8, 7.91], boomMax: 58 },   // pub: builder
     tackle: { roller: [1.53, 14.86] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 44, [1.9, 14.43], [19.9, 8.05], [3.0, 9.3], 'pub'),
@@ -175,7 +177,7 @@ export const SAILING = {
     kg: 1.35,
     keel: { kind: 'board', draft: 2.27, draftUp: 0.65, chord: 0.8, s: 7.33 },   // draft pub; case position model
     rudder: { draft: 1.14, chord: 0.48, s: 0.85 },
-    main: { area: 79.76, neck: [3.58, 8.7], clew: [4.23, 1.67], head: [20.9, 7.59], boomMax: 70 }, // pub: builder
+    main: { area: 79.76, neck: [3.58, 8.7], clew: [4.23, 1.67], head: [20.9, 7.59], boomMax: 56 }, // pub: builder
     tackle: { roller: [1.45, 13.95] },                       // model: bow roller
     headsails: [
       sail('jib', 'Self-tacking jib', 'jib', 40, [1.85, 13.4], [18.3, 7.75], [2.9, 8.7], 'pub'),
@@ -199,7 +201,7 @@ export const SAILING = {
     keel: { kind: 'fixed', draft: 1.56, chord: 2.6, s: 7.8 },    // draft pub; this version has mini-keels
     rudder: { draft: 1.35, chord: 0.5, s: 1.1 },
     // Two sail plans are listed for the Performance cat 52: 98.4 + 63.5 and 86.0 + 54.6 m2. The smaller is taken as the cruising build's.
-    main: { area: 86, neck: [3.92, 9.12], clew: [4.02, 2.2], head: [21.8, 7.87], boomMax: 70 },
+    main: { area: 86, neck: [3.92, 9.12], clew: [4.02, 2.2], head: [21.8, 7.87], boomMax: 63 },
     tackle: { roller: [1.52, 15.5] },                        // model: bow roller
     headsails: [
       sail('solent', 'Solent', 'genoa', 54.6, [3.0, 14.82], [19.98, 8.0], [3.15, 7.6], 'pub'),
@@ -254,7 +256,8 @@ export const SAILING = {
       wing: { polar: 'mono25_wing', displacement: 1996 + 160, kg: 0.12, keel: { kind: 'fixed', draft: 0.86, chord: 1.5, s: 3.7, plate: 1.3 } },
     } },
     rudder: { draft: 0.75, chord: 0.36, s: -0.22, tiller: true },
-    main: { area: 118.12 * ft2, neck: [2.45, 4.34], clew: [2.45, 1.42], head: [9.95, 4.36], boomMax: 80 },   // pub: P 7.52, E 2.92
+    poleMax: 61,                                                 // model: her forward lower shrouds stop it at 63
+    main: { area: 118.12 * ft2, neck: [2.45, 4.34], clew: [2.45, 1.42], head: [9.95, 4.36], boomMax: 72 },   // pub: P 7.52, E 2.92
     headsails: [
       sail('jib', '110% jib', 'jib', 152.25 * ft2 * 1.1, [1.35, 7.5], [9.8, 4.53], [1.55, 3.95], 'pub'),
       sail('genoa', '150% genoa', 'genoa', 152.25 * ft2 * 1.5, [1.35, 7.5], [9.8, 4.53], [1.5, 2.75], 'pub'),
@@ -307,7 +310,7 @@ export const SAILING = {
     unballasted: true, kg: -0.65,                                                   // est: stands for the crew hiking out; a dinghy has no ballast
     keel: { kind: 'board', draft: 0.79, draftUp: 0.3, chord: 0.3, s: 3.1 },   // draft pub; daggerboard
     rudder: { draft: 0.72, chord: 0.24, s: -0.12, tiller: true },             // est: kick-up blade
-    main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 85, battens: { n: 4, full: 2 } },     // area pub; spars est; battens est: the square head needs the top two right across
+    main: { area: 8.7, neck: [1.38, 3.42], clew: [1.38, 1.05], head: [6.55, 3.38], boomMax: 65, battens: { n: 4, full: 2 } },     // area pub; spars est; battens est: the square head needs the top two right across
     headsails: [
       sail('jib', 'Jib', 'jib', 3.7, [0.56, 4.42], [4.95, 3.44], [0.72, 2.75], 'pub'),
       sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 14.5, [0.58, 5.45], [5.35, 3.42], [1.0, 1.1], 'pub'),
@@ -493,7 +496,7 @@ export const LIKE = { perfcat54l: 'perfcat54' };
 
 /**
  * Published sailing tests, used to check the physics (tests/physics.test.js).
- * set: headsail carried; angle: true wind angle assumed where the review gives only words ("awa": true = apparent angle given).
+ * aboard: people on her, where the review gives a crowd. set: headsail carried; angle: true wind angle assumed where the review gives only words ("awa": true = apparent angle given).
  */
 export const TRIALS = [
   { boat: 'cruisingcat51', tws: 12, angle: 50, set: 'genoa', low: 5.7, high: 6.3, says: 'nearly 6 kn beating in 12 kn', src: 'SAIL' },
@@ -504,7 +507,7 @@ export const TRIALS = [
   { boat: 'perfcat50', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
   { boat: 'perfcat50', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
   { boat: 'perfcat52', tws: 15, angle: 65, set: 'solent', low: 9.2, high: 10.5, says: '10 kn close reaching in 14 to 16 kn (daggerboard version)', src: 'Cruising World' },
-  { boat: 'cruisingcat50', tws: 10, angle: 80, set: 'genoa', low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn', src: 'SAIL' },
+  { boat: 'cruisingcat50', tws: 10, angle: 80, set: 'genoa', aboard: 10, low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn, ten aboard', src: 'SAIL' },
   { boat: 'mono25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
   { boat: 'mono25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },
   { boat: 'mono48', tws: 17.5, angle: 52, set: 'genoa', low: 7.2, high: 7.8, says: '7.5 kn just over 50 deg true in 16 to 19 kn', src: 'Yachting World' },

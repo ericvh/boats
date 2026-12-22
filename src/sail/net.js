@@ -34,6 +34,7 @@ const STEPS = new Set([0, 36, MAST, FLAGS, LIGHTS]);      // numbers that change
 export const LAMPS = [null, 'deck', 'tricolour', 'anchor'];
 /** How a boat stands under the racing rules (rules.js), as her own browser sees it: bits of her pose's flags, which poseState reads back. */
 export const STATE = { capsized: 4, fast: 8, port: 16, tacking: 32, turning: 64, back: 128, astern: 256, racing: 512 };
+const WING = [1024, 2048];      // more of the same flags: a whisker pole holds her headsail out to port, or to starboard
 
 /** world: which chart she is on (world.js). eta: how high the water stands under her, on the sender's sea. lights: one of LAMPS. state: bits of STATE from `port` on. */
 export function packPose(b, t, { world = 0, eta = 0, lights = null, state = 0 } = {}) {
@@ -43,7 +44,7 @@ export function packPose(b, t, { world = 0, eta = 0, lights = null, state = 0 } 
     m.side, m.luff, m.stall, m.aws ?? NaN, j.side, j.luff, j.stall, j.aws ?? NaN, o.aws || 0, o.awa || 0, o.bsp || 0,
     c.headsail, c.car, c.lead, c.poleUp, c.mainSheet, c.jibSheet, c.vang, c.outhaul, c.backstay, c.cunningham, c.throttle[0], c.throttle[1],
     D.main.torn, D.trysail.torn, D.heads[c.headsail]?.torn || 0, M ? (M.side < 0 ? -1 : 1) * (1 + clamp(M.cut, 0, 1)) : 0,
-    (M?.sail ? 1 : 0) + (c.trysail ? 2 : 0) + (b.capsized ? 4 : 0) + (b.aground || b.tackle?.held ? 8 : 0) + (state & 0xfff0), Math.max(0, LAMPS.indexOf(lights))];
+    (M?.sail ? 1 : 0) + (c.trysail ? 2 : 0) + (b.capsized ? 4 : 0) + (b.aground || b.tackle?.held ? 8 : 0) + (state & 0x3f0) + (b.wing ? WING[b.wing < 0 ? 0 : 1] : 0), Math.max(0, LAMPS.indexOf(lights))];
   d.setFloat64(0, t); for (let i = 0; i < POSE; i++) d.setFloat32(8 + 4 * i, f[i]);
   return buf;
 }
@@ -73,6 +74,7 @@ export function wearPose(b, f, dt = 0) {
   c.headsail = clamp(Math.round(f[36]), -1, b.spec.headsails.length - 1); [c.car, c.lead, c.poleUp, c.mainSheet, c.jibSheet, c.vang, c.outhaul, c.backstay, c.cunningham, c.throttle[0], c.throttle[1]] = f.subarray(37, 48);
   D.main.torn = f[48]; D.trysail.torn = f[49]; D.heads.forEach((h, i) => { h.torn = i === c.headsail ? f[50] : 0; });
   const flags = f[FLAGS] | 0, down = f[MAST]; c.trysail = !!(flags & 2); b.capsized = !!(flags & 4); b.fast = !!(flags & 8);      // fast: aground, anchored or on a mooring
+  b.wing = !b.takesPole(b.spec.headsails[c.headsail]) ? 0 : flags & WING[0] ? -1 : flags & WING[1] ? 1 : 0; b.whisker.out = Math.abs(b.wing); b.whisker.side = b.wing;
   if (!down) D.mast = null; else { D.mast ||= { side: Math.sign(down), t: 0, cutting: false, cut: 0, gone: 0, sail: !!(flags & 1) }; D.mast.cut = Math.abs(down) - 1; D.mast.t += dt; if (D.mast.cut >= 1) D.mast.gone += dt; }
   return b;
 }

@@ -146,16 +146,23 @@ compare with the boat there most like yours (`mono25` is the monohull;
 - `keel`: `kind` is `fixed`, `swing` (add `draftUp`) or `board` (daggerboards,
   add `draftUp`); `draft`, mean `chord`, and `s` of its centre.
 - `main`: `area`, and `neck` (gooseneck), `clew`, `head` as `[y, s]`;
-  `boomMax` in degrees.
+  `boomMax` in degrees: how far the boom swings before it meets the shrouds
+  (`boomStop` in `tests/clearance.js` measures it).
 - `headsails`: each `{ id, name, kind, area, tack, head, clew }`. Kinds are
   `jib`, `genoa`, `code0`, `gennaker`, `spinnaker` (asymmetric), `symmetric`; the
   first is the working sail. A `symmetric` one goes last and also needs `foot`
   (metres between its clews when flying) and `pole`: `{ len, s, max }` on a
-  monohull (length, position of the mast's front, degrees it can be squared) or
+  monohull (length, position of the mast's front, degrees it can be squared before it meets the
+  shrouds: `poleStop` in `tests/clearance.js` measures it) or
   `{ beam, max }` on a catamaran (bow off the centreline). `symmetric(spec)` in
   `src/sail/specs.js` works one out from the rig.
 - Storm sails, a drogue and a sea anchor are worked out from the rest (`fitOut` in
   `src/sail/specs.js`): do not list them. An `unballasted` boat gets none.
+- `poleMax`, `whiskerMax` (optional, degrees, 75 if left out): how far round from dead
+  ahead a spinnaker pole and the whisker pole can go before they meet the shrouds.
+  `symmetric(spec)` uses the first; the second is the first unless given. `poleStop` and
+  `whiskerStop` in `tests/clearance.js` measure them. Only a monohull (`mono: true`)
+  carries a whisker pole.
 - `wet` (optional): `{ cabin, drain, sill, pump }`: `cabin: false` for an open boat
   with nothing to flood, seconds for the cockpit to drain, the sill's height as a
   share of the cockpit's depth, and the pump in litres a second. Estimated if left out.
