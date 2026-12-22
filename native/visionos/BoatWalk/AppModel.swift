@@ -86,6 +86,8 @@ final class AppModel {
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
     let physics = Physics()
+    let racing = RaceModel()               // the other boats, and racing them (Racing.swift)
+    let together = TogetherModel()         // sailing with other people (Together.swift)
     var sailing = false
     var windKnots: Double = Saved.double("wind") ?? 14 { didSet { Saved.set(windKnots, "wind") } }
     /// How far the wind has blown over open water, which sets the waves, as the web page's ?sea=; or flat water.
@@ -124,7 +126,7 @@ final class AppModel {
     /// Frame times aboard, measured when asked (Timing.swift), and what they were measured on.
     let timing = Timing()
     var conditions: String {
-        let what = sailing ? "sailing, \(Int(windKnots)) kn, \(seaKind) sea" : "moored"
+        let what = sailing ? "sailing, \(Int(windKnots)) kn, \(seaKind) sea, \(racing.others) other boats" : "moored"
         return "\(boat?.name ?? boatID), \(what)"
     }
 
@@ -136,17 +138,20 @@ final class AppModel {
     }
 
     var boat: Boat? { boats.first { $0.id == boatID } }
+    /// In somebody else's room, whose wind, sea and current everyone has.
+    var following: Bool { together.status.map { !$0.host } ?? false }
     var place: Place? { boat?.places.first { $0.id == placeID } }
     var canSail: Bool { physics.canSail(boatID) }
 
     func choose(boat id: String) {
-        let wasSailing = sailing
+        let wasSailing = sailing, room = together.status?.room
         if sailing { stopSailing() }
         boatID = id
         placeID = boat?.places.first?.id
         look()
         standRequest += 1
         if wasSailing { startSailing() }
+        if let room, sailing { together.join(room, self) }          // the others see you in your new boat
     }
 
     /// Read how this boat was last loaded, and her figures and polars so.
@@ -160,7 +165,13 @@ final class AppModel {
         guard on != loaded else { return }
         Saved.set(on, "loaded." + boatID)
         look()
-        if sailing { let at = placeID; stopSailing(); startSailing(); if let at { placeID = at } }
+        if sailing {
+            let at = placeID, room = together.status?.room
+            stopSailing()
+            startSailing()
+            if let at { placeID = at }
+            if let room, sailing { together.join(room, self) }
+        }
         standRequest += 1
     }
 
@@ -179,12 +190,15 @@ final class AppModel {
         throttle = 0
         boards = [1, 1]
         sailing = true
+        racing.putToSea(physics, ids: boats.map(\.id).filter(physics.canSail))
         // stand at the helm, if she has one, to sail her
         if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
     }
 
     func stopSailing() {
         physics.stop()
+        racing.comeIn()
+        together.comeIn()
         sailing = false
         readout = SailState()
         waveHeight = 0

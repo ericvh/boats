@@ -27,8 +27,12 @@ struct PanelView: View {
                 }
                 if model.aboard && model.canSail {
                     sailSection
-                    WeatherSection()
-                    if model.sailing { EnginesAndBoards() }
+                    if !model.following { WeatherSection() }
+                    if model.sailing {
+                        EnginesAndBoards()
+                        RoomSection(model: model, room: model.together)
+                        RaceSection(racing: model.racing, room: model.together.status)
+                    }
                 }
                 AboutSection()
                 if let boat = model.boat, !boat.places.isEmpty {

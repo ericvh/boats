@@ -72,12 +72,27 @@ apart (`tools/export.py`, below), in two ways:
   she heaves, pitches and rolls on exactly the water you see: `Sea.swift` sums them over a disc
   round you on the GPU, as `sail/sea.js`'s shader does, and keeps the water out of her hull by a
   map of her underside, made by casting rays up through her when she loads.
+  *Other boats* puts up to five more on the water, like yours or a mixture near her size. Each is
+  sailed on the same physics, in the same wind and waves, by a computer skipper (`sim/skipper.js`)
+  who beats, runs, keeps clear by the racing rules and does her penalty turns; the skippers aren't
+  perfect, and in a crowd they do sometimes touch. Her name floats over her.
+  *Race* lays the web page's course (`src/sail/race.js`): marks, a pin and a signal boat with her
+  board, flags and horn, the starting sequence, recalls, postponement, who was in the wrong when two
+  boats touch, penalty turns, and the finish and standings. The countdown or the next mark floats
+  above her numbers, and *Aids* adds a beam over the next mark and a band along the line.
+  *Sailing together* opens a room, or joins one by its code or link, with people in this app or in a
+  browser. It uses the web page's own relay, clock, shared wind and races (`src/sail/net.js`,
+  `world.js`, `meet.js`, through `sim/together.js`), so what the main README says of rooms holds here
+  too. In a room you sail among the web page's made-up islands, and can run aground on them; with a
+  host who is at a real place you aren't in sight of each other. The others see your boat without her
+  options or paint, and you see theirs so. The published relay has to have been published since
+  `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
   As in the web app's *steady horizon*, you turn with her heading but she heels and pitches round
   you. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
-night, the engines' sound, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the engines' sound, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
@@ -107,7 +122,9 @@ The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` firs
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
 boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a module, or a boat
 won't put to sea on the bundle, the build stops with the reason, so the app never carries stale or
-broken physics. `python3 -I tools/bundle.py` does the same from the command line.
+broken physics. `python3 -I tools/bundle.py` does the same from the command line. Two longer checks need
+only node: `node native/visionos/tools/fleet.check.js` sails whole races with computer skippers (about
+20 s), and `node native/visionos/tools/together.check.js` puts two boats in a room through `relay/worker.js`.
 
 **Simulator:** choose the *Apple Vision Pro* simulator and press Run.
 
