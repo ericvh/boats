@@ -36,7 +36,9 @@ def names():
 
 
 def places(boat):
-    """The PLACES list in src/boats/<id>/index.js: t to starboard, s forward of the stern, y rough floor, heading clockwise from the bow."""
+    """Her places to stand as export.html saved them; or, without those, the PLACES list in src/boats/<id>/index.js: t to starboard, s forward of the stern, y rough floor, heading clockwise from the bow."""
+    saved = EXPORTED / f'{boat}.places.json'
+    if saved.exists(): return json.loads(saved.read_text())
     src = REPO / 'src' / 'boats' / boat / 'index.js'
     if not src.exists(): return []
     m = re.search(r'PLACES\s*=\s*\[(.*?)\];', src.read_text(), re.S)
@@ -47,7 +49,11 @@ def places(boat):
         get = lambda k, pat: (re.search(rf'\b{k}\s*:\s*{pat}', body) or [None, None])[1]
         pid, label = get('id', r"'([^']*)'"), get('label', r"'([^']*)'")
         t, s = get('t', NUM), get('s', NUM)
-        if not (pid and label and t and s): continue
+        if not (pid and label): continue
+        # a height that is one of her code's constants can't be read here, and a guess puts you on the wrong deck
+        for k in ('t', 's', 'y', 'heading'):
+            if re.search(rf'\b{k}\s*:', body) and get(k, NUM + r'\s*(?:,|$)') is None:
+                sys.exit(f'{boat}: the {k} of her place "{pid}" is not a plain number; run export.py and export her again')
         out.append({'id': pid, 'label': label, 't': float(t), 's': float(s),
                     'y': float(get('y', NUM) or 1.2), 'heading': float(get('heading', NUM) or 0)})
     return out
