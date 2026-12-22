@@ -6,7 +6,7 @@
 // Each draws the others a moment late, between two poses, so they move smoothly. Slower news goes as text (JSON).
 
 /** The published relay: 'wss://boats-relay.<account>.workers.dev'. Empty: only a working copy (serve.py) can sail together. */
-export const RELAY = '';
+export const RELAY = 'wss://boats-relay.ericvh.workers.dev';
 export const MOST = 10;                       // boats in a room
 export const LATE = 0.15;                     // seconds behind that the others are drawn, so there is a pose either side to draw between
 const JUMP = 40;                              // metres between two poses that no boat sails
