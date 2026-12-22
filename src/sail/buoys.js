@@ -1,17 +1,17 @@
 // A club's buoys where they lie (coursecard.js), on the chart of a real place: there whether or not you race. The
-// club's own are yellow with a letter, the channel buoys white with an orange band and a number. Racing round one of
+// club's own are yellow with a letter, the channel buoys red (even) or green (odd) with a number. Racing round one of
 // the club's courses, the moving buoy A is where that course has it, and the signal boat sits on the starting mark.
 
 import * as THREE from 'three';
-import { CLUBS, clubAt, clubCourse } from './coursecard.js';
+import { CLUBS, clubAt, clubCourse, markColour } from './coursecard.js';
 
 const lathe = (pts) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 20);
 const BODY = lathe([[0, -0.6], [0.8, -0.55], [0.95, 0], [0.92, 1.9], [0.7, 2.25], [0, 2.35]]);
 
 function label(text, club) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = club ? '#f4c81c' : '#f3f3ef'; g.fillRect(0, 0, 512, 128); if (!club) { g.fillStyle = '#ef6a1a'; g.fillRect(0, 0, 512, 18); g.fillRect(0, 110, 512, 18); }
-  g.fillStyle = '#111'; g.font = '800 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [85, 256, 427]) g.fillText(text, x, 67);
+  g.fillStyle = markColour(text); g.fillRect(0, 0, 512, 128);
+  g.fillStyle = club ? '#111' : '#fff'; g.font = '800 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [85, 256, 427]) g.fillText(text, x, 67);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -22,10 +22,9 @@ export class Buoys {
   set(place) {
     for (const o of this.list) { this.group.remove(o.mesh); o.mesh.traverse((m) => { if (m.geometry !== BODY) m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); } this.list = [];
     this.club = clubAt(place); if (!this.club) return; const C = CLUBS[this.club], depth = this.app.race.depthAt;
-    const white = new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.5 }), yellow = new THREE.MeshStandardMaterial({ color: 0xf4c81c, roughness: 0.5 });
     for (const [name, [lat, lon]] of Object.entries(C.marks)) {
       const club = /^[A-Z]/.test(name), text = /^A[ANS]$/.test(name) ? 'A' : name, at = this._water(place.toXZ(lat, lon), depth), mesh = new THREE.Group();
-      const body = new THREE.Mesh(BODY, club ? yellow : white), band = new THREE.Mesh(new THREE.CylinderGeometry(0.935, 0.95, 0.8, 24, 1, true), new THREE.MeshStandardMaterial({ map: label(text, club), roughness: 0.6 }));
+      const body = new THREE.Mesh(BODY, new THREE.MeshStandardMaterial({ color: markColour(text), roughness: 0.5 })), band = new THREE.Mesh(new THREE.CylinderGeometry(0.935, 0.95, 0.8, 24, 1, true), new THREE.MeshStandardMaterial({ map: label(text, club), roughness: 0.6 }));
       band.position.y = 1.05; mesh.add(body, band); mesh.traverse((m) => { m.raycast = () => {}; }); mesh.name = `buoy ${name}`; this.group.add(mesh);
       this.list.push({ name, text, club, at, mesh, moves: text === 'A' && name !== 'AA' });
     }

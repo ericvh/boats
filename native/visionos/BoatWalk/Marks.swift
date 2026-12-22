@@ -22,9 +22,11 @@ final class Marks {
         group.isEnabled = false
         let orange = Paint.plain(1, 0.416, 0.122, rough: 0.6)
         let shape = Self.lathe([[0, -0.5], [0.75, -0.45], [0.95, 0], [0.85, 1.5], [0.6, 2.3], [0, 2.4]])
-        for _ in 0..<3 {
+        // the numbered marks alternate, as sail/coursecard.js markColour(): even red, odd green
+        let red = Paint.plain(0.847, 0.125, 0.173, rough: 0.6), green = Paint.plain(0.059, 0.616, 0.31, rough: 0.6)
+        for number in 1...3 {
             let b = Entity()
-            if let shape { b.addChild(ModelEntity(mesh: shape, materials: [orange])) }
+            if let shape { b.addChild(ModelEntity(mesh: shape, materials: [number % 2 == 0 ? red : green])) }
             buoys.append(b)
         }
         // the pin: a smaller buoy with a staff and an orange flag

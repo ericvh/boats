@@ -45,6 +45,9 @@ export const CLUBS = {
   },
 };
 
+/** The colour of a mark by its name: numbered marks alternate, even red and odd green, as channel buoys are numbered; a club's lettered buoys are yellow. */
+export const markColour = (name) => (!/^\d+$/.test(name) ? '#f4c81c' : name % 2 ? '#0f9d4f' : '#d8202c');
+
 /** A club's course by its code, 'ayc:B-1': { club, id, code, nm (null where the card has none), legs, sides ('p' or 's'), a (where A is), wind, rc }, or null. */
 export function clubCourse(card) {
   const m = /^([a-z]+):(.+)$/.exec(typeof card === 'string' ? card : ''), club = m && CLUBS[m[1]]; if (!club) return null;
