@@ -25,12 +25,17 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 
 ## Does it work?
 
-- [ ] Go aboard: the floor is at your feet, sizes feel right, and the horizon is level.
+- [ ] Go aboard: the floor is at your feet, sizes feel right, and on the mooring the horizon is level.
 - [ ] Every place button puts you on a floor, not in it or above it.
 - [ ] Pinch a deck to stand there. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
       scene out by itself.)
 - [ ] Hide the panel, and bring it back with *Panel*. The readout can be read without being in the way.
-- [ ] Cast off. Pinch the wheel and steer, let go, then flick it over to tack.
+- [ ] The helm button puts you behind the wheel, also after you've sat down or stepped away from where you came aboard.
+- [ ] Cast off: you're behind the wheel. She keeps still round you as she heels, and the horizon tilts; with *Heel with the
+      boat* off, the horizon stays level.
+- [ ] Hold the Digital Crown to recentre: you stay on your spot aboard.
+- [ ] *Model on the table*: spin, tilt, zoom and roll her, by hand and with the buttons.
+- [ ] Pinch the wheel and steer, let go, then flick it over to tack.
 - [ ] Crank a winch, slide the traveller, slide a headsail car.
 - [ ] Pinch an instrument screen: its page turns. (The simulator never hit one, #46.)
 - [ ] Sound: wind from the mast, water from each side, flogging from the sail, winch clicks. (Never heard yet, #45.)
