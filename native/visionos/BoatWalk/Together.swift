@@ -79,6 +79,9 @@ final class TogetherModel {
         guard model.sailing else { return }
         model.physics.wind(model.windKnots)
         model.physics.sea(model.seaKind)
+        model.physics.wind(from: model.windFrom)
+        model.physics.gusts(model.gust)
+        model.physics.current(model.current, to: model.currentTo)
         model.racing.muster()
     }
 

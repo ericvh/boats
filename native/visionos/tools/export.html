@@ -45,6 +45,9 @@ for (const entry of BOATS) {
     const screens = (out.screens || []).map(({ kind, pts, face, read }) => ({ kind, pts, face, ...(read ? { read } : {}) }));
     const r3 = await fetch(`/save/${entry.id}.screens.json`, { method: 'PUT', body: JSON.stringify(screens) });
     if (!r3.ok) throw new Error(`saving screens: ${r3.status}`);
+    // and her length overall and beam, for her figures (src/sail/particulars.js)
+    const r4 = await fetch(`/save/${entry.id}.hull.json`, { method: 'PUT', body: JSON.stringify({ loa: out.spec?.loa, beam: out.spec?.beam }) });
+    if (!r4.ok) throw new Error(`saving hull: ${r4.status}`);
     const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
     log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}${screens.length ? `  screens: ${screens.map((q) => q.kind).join(' ')}` : ''}`);
     done.push(entry.id);

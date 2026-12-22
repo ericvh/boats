@@ -10,6 +10,9 @@ import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
+import { stream } from '../../../src/sail/live.js';
+import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
+import { figures, rings } from '../../../src/sail/particulars.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -18,30 +21,36 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null, fleet = null, room = null;
+let boat = null, wx = null, crew = null, fleet = null, room = null, load = {}, flowing = { kn: 0, to: 90 };
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
 export function ids() { return Object.keys(SAILING); }
 
 /**
- * Put her on the water: wind of tws knots from the north, on a heading that makes twa degrees with it, the crew holding that angle.
+ * Put her on the water: wind of tws knots, on a heading that makes twa degrees with it, the crew holding that angle.
  * sea: 'flat', or how far the wind has blown over open water, as the web page's ?sea= ('sheltered', 'bay', 'open').
+ * more: from, where the wind blows from (degrees); gust, how gusty it is (0 none, 0.5 some, 1.1 squally, as the web page's
+ * Weather page has it); kn and to, the current's speed (knots) and the way it runs (degrees); loaded, for a passage (about().loads).
  */
-export function start(id, tws = 12, twa = 60, sea = 'bay') {
-  const spec = fitted(id, {});
+export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
+  const { from = 0, gust = 0.5, kn = 0, to = 90, loaded = false } = more, spec = fitted(id, chosen(loaded));
   if (!spec) return false;
-  wx = new Weather({ tws: tws * KN, from: 0, gust: 0.35, sea: sea === 'flat' ? 'bay' : sea, flat: sea === 'flat' });
+  wx = new Weather({ tws: tws * KN, from, gust, sea: sea === 'flat' ? 'bay' : sea, flat: sea === 'flat' });
+  current(kn, to);
   boat = new Boat(id, spec);
   crew = new Crew(boat);
-  boat.reset({ heading: (360 - twa) % 360, speed: 3 });
+  boat.reset({ heading: (from - twa + 720) % 360, speed: 3 });
   boat._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0);
   crew.prepare(tws);
   crew.holdWind(twa);
   fleet = new Fleet(boat, crew, wx);
-  room = null;
+  room = null; load = chosen(loaded);
   return true;
 }
+
+/** Her options as the web page's settings keep them. */
+const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
 export function stop() { boat = wx = crew = fleet = room = null; }
 
@@ -89,7 +98,10 @@ function rigOf(boat) {
  * for the headsail (the lead deepens it and twists it), the apparent wind on each sail (m/s), and how many of the main's
  * battens are still curved the old way after a tack in light air;
  * then, for a symmetric spinnaker, the corner its pole (or a catamaran's tack line) holds to windward, [t, y, s], and the pole's side
- * (-1 port .. 1 starboard, in between while the crew gybes it); zeros for any other sail.
+ * (-1 port .. 1 starboard, in between while the crew gybes it); zeros for any other sail;
+ * then how far down each daggerboard is now, port and starboard (0 up .. 1 down; a swing keel has both the same), how far down each
+ * is wanted, the engines' throttle (-1 full astern .. 1 full ahead), how far the current has carried the water, x and z (m), and
+ * her speed (kn) and course over the ground.
  */
 export function step(dt, wheel) {
   if (!boat) return null;
@@ -108,7 +120,8 @@ function stateOf(boat) {
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
     u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
     boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead,
-    boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback, hold[0], hold[1], hold[2], K?.pole ? boat.poleSide : 0];
+    boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback, hold[0], hold[1], hold[2], K?.pole ? boat.poleSide : 0,
+    boat.boards[0], boat.boards[1], boat.c.boards[0], boat.c.boards[1], boat.c.throttle[0], wx.carried[0], wx.carried[1], u.sog, u.cog];
 }
 
 /** Her headsails, as the web page's Sails page lists them; which one the crew wants set now (-1: none); and whether the crew picks. */
@@ -204,6 +217,45 @@ export function wind(tws) { if (wx && !room?.net.guest) { wx.tws = tws * KN; cre
 /** Change the sea: 'flat', 'sheltered', 'bay' or 'open'. The waves grow into it, or die away, over a minute or so. */
 export function sea(kind) { if (wx && !room?.net.guest) { wx.flat = kind === 'flat'; if (!wx.flat) wx.sea = kind; } }
 
+/** Turn the wind to blow from here (degrees); the waves turn with it, as when the web page's Weather page sets it. */
+export function windFrom(from) { if (wx && !room?.net.guest) wx.from = wx.waveFrom = ((from % 360) + 360) % 360; }
+
+/** How gusty the wind is: 0 none, 0.5 some, 1.1 squally. */
+export function gusts(g) { if (wx && !room?.net.guest) wx.gust = Math.max(0, g); }
+
+/** The current: kn knots, running towards `to` degrees. It carries the water, its waves and the boat with it. */
+export function current(kn, to) { if (!wx || room?.net.guest) return; flowing = { kn, to }; if (room?.on) room.app.setCurrent(kn, to); else wx.flow = stream(kn, to); }
+
+/** The engines, both together: -1 full astern .. 1 full ahead, 0 stopped. */
+export function throttle(t) { if (boat) boat.c.throttle = [t, t].map((v) => Math.max(-1, Math.min(1, v))); }
+
+/** Daggerboards, or a swing keel: which = 0 port, 1 starboard, null both; v = 1 down .. 0 up. */
+export function board(which, v) { crew?.board(which, v); }
+
+/**
+ * What she has to sail with besides her sails: engines, how many; and boards, or null if she has none to raise: name; two, one in
+ * each hull to raise apart; up and down, how deep they reach (m below the waterline); and for drawing the blade of a board of which
+ * the model has only the head: c, how far off the centreline, s, how far forward of the stern, chord, and root, the hull's bottom (m).
+ */
+export function gear() {
+  if (!boat) return null;
+  const S = boat.spec, K = S.keel;
+  return { engines: S.engine?.n || 0, boards: !crew.hasBoards ? null : { name: !S.mono ? 'Daggerboards' : K.kind === 'board' ? 'Daggerboard' : 'Swing keel', two: !S.mono, up: K.draftUp, down: K.draft, c: S.mono ? 0 : S.hull.c, s: K.s, chord: K.chord, root: boat.hull.tMax - 0.08 } };
+}
+
+/**
+ * What the web page's Model view shows of a boat, whether or not she is sailing: loads, whether she can be loaded for a passage;
+ * sink, how much deeper she floats as asked (m); figures, rows of [name, value, note]; and polars: each wind speed (tws, knots) and
+ * angle (twa), her speed there (speed[i][j], knots) and the headsail for it (sail[i][j], by name), and the diagram's rings, one every
+ * step knots out to rim; or null. loaded: as she is for a passage. loa, beam: her model's, if known (m).
+ */
+export function about(id, loaded = false, loa = 0, beam = 0) {
+  const spec = fitted(id, chosen(loaded)), P = spec && POLARS[spec.polar || LIKE[id] || id];
+  if (!spec) return null;
+  return { loads: !!spec.variants?.load, sink: spec.sink || 0, figures: figures(spec, { loa, beam }).map(([name, value, note]) => [name, value, note || '']),
+    polars: P ? { tws: TWS, twa: TWA, speed: P.speed, sail: P.sail.map((r) => r.map((k) => spec.headsails[k]?.name || '')), ...rings(P) } : null };
+}
+
 const _waves = new Array(1 + WAVES * 4).fill(0);
 /**
  * The waves as the sea's shader takes them (sail/sea.js), for a sea centred at (cx, cz): the significant wave height
@@ -252,7 +304,7 @@ export function heard() { return fleet ? fleet.heard() : []; }
  */
 export function together(code, bytes, who, models) {
   if (!fleet) return 'Set sail first.';
-  room?.leave(); room = fleet.room ||= new Together(fleet, models); sayWho(who.name, who.allow); return room.join(code, bytes, who.relay);
+  room?.leave(); room = fleet.room ||= new Together(fleet, models); sayWho(who.name, who.allow); room.opts = load; room.app.setCurrent(flowing.kn, flowing.to); return room.join(code, bytes, who.relay);
 }
 /** Your name, as the others see it, and what a race you host allows. */
 export function sayWho(name, allow) { if (room) Object.assign(room, { name: name || '', allow: allow || [] }); }

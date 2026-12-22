@@ -29,7 +29,7 @@ export class Together {
   /** fleet: yours (fleet.js), whose race and boat these are; models: ids of the boats the app can draw. clock: this device's time, ms. */
   constructor(fleet, models, clock = () => Date.now()) {
     const { wx } = fleet, boat = fleet.mine.boat;
-    Object.assign(this, { fleet, models: models.filter((id) => SAILING[id]), boat, crew: fleet.mine.crew, wx, name: '', allow: [], line: [], calls: 0, ws: null, timers: [], time: 0, list: new Map(), ran: new Map(), shared: null, declined: 0, f: new Float32Array(POSE), _w: {} });
+    Object.assign(this, { fleet, models: models.filter((id) => SAILING[id]), boat, crew: fleet.mine.crew, wx, name: '', allow: [], opts: {}, line: [], calls: 0, ws: null, timers: [], time: 0, list: new Map(), ran: new Map(), shared: null, declined: 0, f: new Float32Array(POSE), _w: {} });
     Object.assign(this, { slow: 0, told: '', sentWorld: '', sinceWorld: 9, sentRace: '', sinceRace: 9, sentRan: '', sinceRan: 9, up: 45, lead: 0, fresh: false, ruled: 0, where: '', key: '' });
     this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow };
     const app = (this.app = {      // as much of the web page's app as world.js and meet.js use
@@ -110,13 +110,13 @@ export class Together {
     }
     const run = this._myRun(), r = run ? JSON.stringify(run) : ''; if (r && (r !== this.sentRan || (this.sinceRan += 0.5) >= 2)) { this.sinceRan = 0; net.say(run); } this.sentRan = r;
   }
-  _me() { const b = this.boat, S = b.spec; return { k: 'me', name: this.name, boat: b.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: b.hull.bMax, lcg: b.lcg, kg: S.kg, mass: Math.round(b.mass / 50) * 50 }, opts: {}, look: null }; }
+  _me() { const b = this.boat, S = b.spec; return { k: 'me', name: this.name, boat: b.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: b.hull.bMax, lcg: b.lcg, kg: S.kg, mass: Math.round(b.mass / 50) * 50 }, opts: this.opts, look: null }; }
 
   /** The other boats as they are to be drawn: each a Boat nobody steps, wearing the pose her own sailor sends (sail/others.js). */
   _see(dt) {
-    const { net, list, f, wx } = this; for (const [id, o] of list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked) list.delete(id); }
+    const { net, list, f, wx } = this; for (const [id, o] of list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked || JSON.stringify(p.me.opts) !== o.opts) list.delete(id); }
     for (const p of net.peers.values()) {
-      if (!p.me) continue; let o = list.get(p.id); if (!o) { const id = this._standIn(p.me), b = id && new Boat(id, fitted(id, {})); if (!b) continue; b.reset({}); list.set(p.id, (o = { id: p.id, asked: p.me.boat, boat: b, seen: false })); }
+      if (!p.me) continue; let o = list.get(p.id); if (!o) { const id = this._standIn(p.me), b = id && new Boat(id, fitted(id, id === p.me.boat ? p.me.opts || {} : {})); if (!b) continue; b.reset({}); list.set(p.id, (o = { id: p.id, asked: p.me.boat, opts: JSON.stringify(p.me.opts), boat: b, seen: false })); }
       o.name = p.me.name || SAILING[p.me.boat]?.name || `Boat ${p.id}`; o.seen = !!net.sample(p, f) && poseWorld(f) === TAG; if (!o.seen) continue;
       const b = wearPose(o.boat, f, dt); b.p[1] += wx.water(b.p[0], b.p[2], this._w).h - poseEta(f); b.shape = shapeOf(b.c); b.sails.main.fill = b.sails.main.side;      // her own sea's height out, this one's in
     }

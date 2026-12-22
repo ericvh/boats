@@ -6,35 +6,17 @@
 import * as THREE from 'three';
 import { SAILING, LIKE, fitted } from './sail/specs.js';
 import { TWS, TWA, POLARS } from './sail/polars.js';
+import { figures, rings } from './sail/particulars.js';
 import { settings } from './settings.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const WIND = ['#2f9088', '#35a79b', '#3fbdae', '#5fcfbf', '#8cdccf', '#b9e9e0', '#eaf8f5'];      // one hue, lighter as the wind rises: a curve for each of TWS
 const el = (parent, tag, attrs = {}, text) => { const e = tag === 'svg' || parent?.namespaceURI === NS ? document.createElementNS(NS, tag) : document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent?.appendChild(e); return e; };
-const m = (v) => `${+v.toFixed(2)} m`, m2 = (v) => `${v < 100 ? v.toFixed(1) : Math.round(v)} m²`, kg = (v) => `${Math.round(v).toLocaleString('en')} kg`;
 
 /** What the simulator knows of a boat as her options are set: { spec, polars }, either of them null if it has none. entry: her line in the registry. */
 export function sailingOf(id, entry, chosen = settings.boatOptions[id]) {
   const spec = SAILING[id] ? fitted(id, chosen) : entry?.sailing || null;
   return { spec, polars: spec ? POLARS[spec.polar || LIKE[id] || id] || (entry?.polars?.speed ? entry.polars : null) : null };
-}
-
-/** Her figures as rows of [name, value, a note under it]. S: her sailing specification; hull: { loa, beam } from her model. */
-export function figures(S, hull = {}) {
-  const sails = S.headsails.filter((h) => h.kind !== 'storm'), up = S.main.area + sails[0].area, K = S.keel, sink = S.sink || 0;
-  return [
-    hull.loa && ['Length overall', m(hull.loa)],
-    hull.beam && ['Beam', m(hull.beam)],
-    S.lwl && ['Waterline', m(S.lwl)],
-    ['Draft', K.draftUp ? `${m(K.draftUp + sink).replace(' m', '')} to ${m(K.draft + sink)}` : m(K.draft + sink), K.draftUp ? (K.kind === 'swing' ? 'keel up, and down' : 'boards up, and down') : sink ? `${Math.round(sink * 100)} cm deeper than light` : ''],
-    ['Displacement', kg(S.displacement), S.weighed || ''],
-    S.tanks && ['Tanks', `${(S.tanks.fuel + S.tanks.water).toLocaleString('en')} l`, `${S.tanks.fuel} l of fuel, ${S.tanks.water} l of water`],
-    ['Mainsail', m2(S.main.area)],
-    ...sails.map((h) => [h.name, m2(h.area)]),
-    ['Sail area upwind', m2(up), `main and ${sails[0].name.toLowerCase()}`],
-    ['Sail area / displacement', (up / (S.displacement / 1025) ** (2 / 3)).toFixed(1), 'upwind sail area over her volume to the power ⅔'],
-    S.engine?.kw >= 1 && ['Engine', `${S.engine.n > 1 ? `${S.engine.n} × ` : ''}${S.engine.kw} kW`],
-  ].filter(Boolean);
 }
 
 /** Where a speed at a true wind angle falls on the diagram. */
@@ -43,7 +25,7 @@ const f = (v) => v.toFixed(1);
 
 /** A boat's polars laid out on the diagram, 212 by 300: the rings (every `step` knots out to `rim`) and each wind speed's points, Q. */
 function plot(P) {
-  const top = Math.max(...P.speed.flat()), step = top <= 9 ? 2 : top <= 14 ? 4 : 5, rim = Math.ceil(top / step) * step, G = { cx: 40, cy: 150, k: 132 / rim };
+  const { step, rim } = rings(P), G = { cx: 40, cy: 150, k: 132 / rim };
   return { step, rim, G, R: 132, Q: P.speed.map((row) => row.map((v, j) => at(G, TWA[j], v))) };
 }
 /** A smooth curve through the points Q, from point j to the next: its two handles and its end. */
