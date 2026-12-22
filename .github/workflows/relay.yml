@@ -41,7 +41,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
 
   published:
-    if: github.event_name != 'pull_request' || github.head_ref == 'claude/project-thread-8io4pw'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
