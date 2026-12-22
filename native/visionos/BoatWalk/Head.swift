@@ -24,4 +24,10 @@ final class Head {
         let at = device.originFromAnchorTransform.columns.3
         return [at.x, 0, at.z]
     }
+
+    /// How high your eyes are over the floor.
+    var height: Float? {
+        guard tracking.state == .running, let device = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), device.isTracked else { return nil }
+        return device.originFromAnchorTransform.columns.3.y
+    }
 }

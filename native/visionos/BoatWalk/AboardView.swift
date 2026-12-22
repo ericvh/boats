@@ -8,7 +8,7 @@ import SwiftUI
 /// "steady horizon": you turn with her heading only, and she heels and pitches round you.
 ///
 ///     stage (the room you're in)
-///      ├ near           round you: the panel's button and the readouts
+///      ├ near           round you: her numbers, which bring the panel, the race's line and the steering bar
 ///      └ world          turned and moved so that your place aboard is at the origin, facing the way it says
 ///         ├ pose        the boat where the physics has her (still, when moored)
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
@@ -19,6 +19,7 @@ import SwiftUI
 struct AboardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var world = Entity()
     @State private var near = Entity()
     @State private var head = Head()
@@ -66,20 +67,13 @@ struct AboardView: View {
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
-            // while the panel is hidden, a button a little below your eyes, in front and to the right, brings it back; it stays put
-            // with you as the boat turns (the world turns round you), and turns to face you
-            if let button = attachments.entity(for: "panel") {
-                button.position = [0.3, 1.35, -0.7]
-                button.components.set(BillboardComponent())
-                button.isEnabled = !model.panelShown
-                near.addChild(button)
-            }
-            // the heads-up readout: a line of the boat's numbers, a little below your eyes, for when you're away from her screens
-            if let line = attachments.entity(for: "readout") {
-                line.position = [-0.05, 1.28, -0.8]
-                line.components.set(BillboardComponent())
-                line.isEnabled = model.sailing && model.readoutOn
-                near.addChild(line)
+            // her numbers and the way to the panel, at the bottom of what you see: nearer than a wheel, so that the pinch is the
+            // bar's, and drawn smaller for it. It stays put with you as the boat turns (the world turns round you), and faces you
+            if let bar = attachments.entity(for: "menu") {
+                bar.position = [0, 1.25, -0.5]
+                bar.scale = .init(repeating: 0.67)
+                bar.components.set(BillboardComponent())
+                near.addChild(bar)
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
@@ -90,17 +84,15 @@ struct AboardView: View {
             // where a pinch on the deck would take you
             pose.addChild(marker.group)
             if let tag = attachments.entity(for: "go") { marker.carry(tag) }
-            // her helm in front of you, lower than the readout, where the headset sees the hand that holds it
+            // her helm in front of you, just above her numbers, where the headset sees the hand that holds it
             if let bar = attachments.entity(for: "helm") {
-                bar.position = [-0.05, 1.1, -0.7]
+                bar.position = [0, 1.24, -0.75]
                 bar.components.set(BillboardComponent())
                 bar.isEnabled = model.sailing && model.helmBar
                 near.addChild(bar)
             }
         } update: { _, attachments in
             attachments.entity(for: "helm")?.isEnabled = model.sailing && model.helmBar
-            attachments.entity(for: "panel")?.isEnabled = !model.panelShown
-            attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
             attachments.entity(for: "race")?.isEnabled = model.sailing
         } attachments: {
             Attachment(id: "go") {
@@ -113,22 +105,8 @@ struct AboardView: View {
             }
             Attachment(id: "helm") { HelmBar().environment(model) }
             Attachment(id: "race") { RaceLine(racing: model.racing) }
-            Attachment(id: "readout") {
-                let r = model.readout
-                HStack(spacing: 14) {
-                    Text(String(format: "%.1f kn", r.bsp)).foregroundStyle(Color(Reading.accent))
-                    Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
-                    Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
-                    Text(String(format: "%03.0f°  heel %.0f°", (r.heading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360), abs(r.heel)))
-                }
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .glassBackgroundEffect()
-            }
-            Attachment(id: "panel") {
-                Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow.panel() }
-                    .padding(6)
-                    .glassBackgroundEffect()
+            Attachment(id: "menu") {
+                MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
             }
         }
         .gesture(
@@ -197,6 +175,7 @@ struct AboardView: View {
         var step = 0.0, waves = 0.0
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
         recentred()
+        level()
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -251,7 +230,14 @@ struct AboardView: View {
     /// You've gone to another spot aboard: it comes to where you are in the room now, and the readouts with it.
     private func bringHere() {
         if let floor = head.floor { foot = floor }
-        near.position = foot
+        near.position = [foot.x, near.position.y, foot.z]
+    }
+
+    /// The readouts are laid out for eyes 1.6 m up; sit down and they come down with you, but don't bob as you move your head.
+    private func level() {
+        guard let eyes = head.height, eyes > 0.7 else { return }
+        let to = min(eyes - 1.6, 0.4)
+        if abs(to - near.position.y) > 0.2 { near.position.y = to }
     }
 
     /// Holding the Digital Crown moves the room's origin to you, all at once: keep you on your spot.
@@ -491,5 +477,32 @@ struct AboardView: View {
         let start = pose.convert(position: origin, to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)
         let hits = scene.raycast(origin: start, direction: down, length: depth, query: .nearest)
         return hits.first.map { pose.convert(position: $0.position, from: nil) }
+    }
+}
+
+/// Her numbers while she sails (with the readout on), and the menu: pinch the bar to bring the panel, or to hide it.
+private struct MenuBar: View {
+    @Environment(AppModel.self) private var model
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 14) {
+                if model.sailing && model.readoutOn {
+                    let r = model.readout
+                    Text(String(format: "%.1f kn", r.bsp)).foregroundStyle(Color(Reading.accent))
+                    Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
+                    Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
+                    Text(String(format: "%03.0f°  heel %.0f°", Compass.wrap(r.heading), abs(r.heel)))
+                }
+                Label(model.panelShown ? "Hide menu" : "Menu", systemImage: "list.bullet")
+            }
+            .font(.system(size: 17, weight: .semibold).monospacedDigit())
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .contentShape(.capsule)
+            .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .glassBackgroundEffect(in: .capsule)
     }
 }

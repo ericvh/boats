@@ -30,7 +30,8 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 - [ ] On the mooring, pinch a deck: a line and a ring show the spot, and a second pinch on the ring, or *Go here*, takes you.
       Under way, a pinch on the deck does nothing. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
       scene out by itself.)
-- [ ] Hide the panel, and bring it back with *Panel*. The readout can be read without being in the way.
+- [ ] Hide the panel, and bring it back with a pinch on the bar low in front of you; another pinch hides it. Her numbers
+      can be read there without being in the way, standing and sitting.
 - [ ] The helm button puts you behind the wheel, also after you've sat down or stepped away from where you came aboard.
 - [ ] Cast off: you're behind the wheel. She keeps still round you as she heels, and the horizon tilts; with *Heel with the
       boat* off, the horizon stays level.

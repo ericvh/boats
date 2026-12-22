@@ -63,11 +63,11 @@ struct PanelView: View {
             }
             .navigationTitle("Boat Walk")
             .toolbar {
-                // out of the way while you're aboard; the Panel button low in front of you brings it back
+                // out of the way while you're aboard; a pinch on the bar low in front of you brings it back
                 if model.aboard {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Hide the panel", systemImage: "rectangle.on.rectangle.slash") { dismissWindow(id: "panel") }
-                            .help("Hide the panel; pinch Panel, low in front of you, to bring it back")
+                            .help("Hide the panel; pinch the bar low in front of you to bring it back")
                     }
                 }
             }
@@ -102,7 +102,7 @@ struct PanelView: View {
                 .font(.callout)
             Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
                 .font(.callout)
-            Toggle("Readout: her numbers in front of you, away from her screens", isOn: $model.readoutOn)
+            Toggle("Readout: her numbers on the bar low in front of you, away from her screens", isOn: $model.readoutOn)
                 .font(.callout)
             if model.sailing {
                 let r = model.readout

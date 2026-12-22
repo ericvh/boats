@@ -8,7 +8,7 @@ apart (`tools/export.py`, below), in two ways:
   shadows. The place buttons are the walkthrough's own places, read from each boat's `PLACES`.
   Pinch while looking at any deck or floor, and a line and a ring show where you'd go;
   pinch the ring, or *Go here* over it, to go. While she sails that is off, and only the place buttons move you. The panel's button at its top right hides it
-  while you're aboard; pinch *Panel*, a little below your eyes and to the right, to bring it back.
+  while you're aboard; pinch the bar low in front of you to bring it back, and again to hide it.
 - **Sail:** once aboard, *Cast off and sail*. She sails on the web simulator's own physics: the
   Boat, Weather and Crew from `src/sail`, unchanged, run in JavaScriptCore (`tools/bundle.py` rolls
   them into one script, `sim/sim.js` is the small interface the app calls). Pick the wind; let the
@@ -57,7 +57,7 @@ apart (`tools/export.py`, below), in two ways:
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
   the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
-  other page. A line of her numbers floats a little below your eyes while she sails (*Readout* on the
+  other page. Her numbers are on the bar low in front of you while she sails (*Readout* on the
   panel turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
   She sounds as the web page's `sail/sound.js` makes her sound, from filtered noise with nothing
