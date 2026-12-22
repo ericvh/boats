@@ -632,6 +632,21 @@ How fast the rudder lets go, how much lift it loses and how hard a heeled hull t
 are this project's own estimates, not measurements. Not modelled: rolling to
 windward and gybing by accident, spinnakers collapsing and refilling, and broken gear.
 
+### Wakes
+
+Every boat leaves the waves her own hull would make: yours, and those of people you sail with. Waves run
+across her track and out along two arms, 19.5° either side of it, as behind any ship (Kelvin's
+pattern). They grow longer and higher as she speeds up, bend when she turns and run on past
+her when she stops. How high they are at each angle is worked out from her lines and her speed
+by thin-ship theory (Michell's), then scaled to carry off as much energy as her wave drag costs her. So a heavy
+monohull heaps up a bigger wake than a slim catamaran does, and a catamaran's two hulls each make a set, which add up in
+some places and cancel in others. Steep crests break white. Under each stern the water is churned white, thins to lace and stays
+smooth for a while after.
+
+How fast foam fades and how wide it spreads are this project's own estimates. Not modelled: a wake does not rock the boats that
+cross it, shoal water does not bend it, and it is drawn out to about 300 m. `tests/run.sh wake.check.js` checks the pattern
+and prints how big each boat's waves are at 3, 6, 9 and 12 knots.
+
 ### Spray and water aboard
 
 Where the sea stands higher than the edge of the deck, it comes aboard. It slows
@@ -1198,6 +1213,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
   sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
+  wake.js, wake-view.js   the waves and foam boats leave: how they are worked out; how they are drawn
   wet.js, spray.js        water over the decks and below; how it and the spray look
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
   drag.js                 the drogue and the sea anchor
@@ -1220,6 +1236,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
 tools/stamp.py          marks the published copy with its version
 tests/run.sh            the physics checks
 tests/hazards.check.js  how each boat takes each hazard
+tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/relay_check.py    the relay in serve.py, over real connections

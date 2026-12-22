@@ -47,7 +47,7 @@ On the web: enter VR, connect Safari's Web Inspector from the Mac (Develop → t
 
 Moored is the walkthrough, <https://ericvh.github.io/boats/?boat=cruisingcat51&place=helm>; sailing is the sailing page,
 <https://ericvh.github.io/boats/sail.html?boat=cruisingcat51&wind=14&sea=bay> (`cruisingcat54`; `mono25` with
-`wind=24&sea=open`). The web draws more: other boats at the marina, shore, spray and the wake. Bear that in mind if it is slower.
+`wind=24&sea=open`). The web draws more: other boats at the marina, shore and spray. Bear that in mind if it is slower.
 
 *Late* counts the gaps longer than one and a half times the usual one. Do the same run on both, looking the same way:
 
