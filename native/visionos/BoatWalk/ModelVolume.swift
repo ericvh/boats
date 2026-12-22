@@ -84,16 +84,23 @@ struct ModelVolume: View {
         next.scale = .init(repeating: min(max(t.scale.x * k, Self.zooms.lowerBound), Self.zooms.upperBound))
         let by = next.scale.x / t.scale.x
         // moved from her own place by no more than there is of her to see, so she comes back to it as she gets small
-        var moved = p.map { $0 + (t.translation - $0) * by - home(next) } ?? (t.translation - home(t)) * by
+        let place = home(next)
+        var moved: SIMD3<Float> = (t.translation - home(t)) * by
+        if let p {
+            let away: SIMD3<Float> = (t.translation - p) * by
+            moved = p + away - place
+        }
         let reach = 0.8 * max(next.scale.x - 1, 0), far = simd_length(moved)
         if far > reach { moved *= reach / max(far, 0.0001) }
-        next.translation = home(next) + moved
+        next.translation = place + moved
         return next
     }
 
     /// Where her deck goes: low in the volume while the whole of her is in it, mast and all, and to the middle as she's zoomed.
     private func home(_ t: Transform) -> SIMD3<Float> {
-        t.rotation.act([0, -lift * t.scale.x * min(max((2.5 - t.scale.x) / 1.5, 0), 1), 0])
+        let k = t.scale.x
+        let low: Float = min(max((2.5 - k) / 1.5, 0), 1)     // all the way down at full size and smaller, none at 2.5 times
+        return t.rotation.act(SIMD3<Float>(0, -lift * k * low, 0))
     }
 
     private func turn(_ q: simd_quatf) { show(Self.turned(pose, by: q), over: 0.2) }
@@ -112,12 +119,14 @@ struct ModelVolume: View {
         let fit = min(0.8 / max(bounds.extents.x, bounds.extents.z, 0.01), 0.42 / max(bounds.extents.y, 0.01))   // mast tops included
         let inner = Entity()
         inner.addChild(entity)
-        entity.position = -SIMD3<Float>(bounds.center.x, bounds.min.y + Self.deck * bounds.extents.y, bounds.center.z)     // her deck at the holder's origin
+        let deck: Float = bounds.min.y + Self.deck * bounds.extents.y
+        entity.position = SIMD3<Float>(-bounds.center.x, -deck, -bounds.center.z)     // her deck at the holder's origin
         inner.scale = .init(repeating: fit)
         holder.addChild(inner)
         lift = (0.5 - Self.deck) * bounds.extents.y * fit
         show(zoomed(Self.start, by: 1))
         holder.components.set(InputTargetComponent())
-        holder.components.set(CollisionComponent(shapes: [.generateBox(size: bounds.extents * fit).offsetBy(translation: [0, lift, 0])]))
+        let box = ShapeResource.generateBox(size: bounds.extents * fit).offsetBy(translation: [0, lift, 0])
+        holder.components.set(CollisionComponent(shapes: [box]))
     }
 }
