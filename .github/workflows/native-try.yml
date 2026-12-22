@@ -1,0 +1,25 @@
+name: Native try
+on:
+  push:
+    branches: [claude/project-thread-05xaln]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          brew install -q xcodegen >/dev/null 2>&1 || true
+          cd native/visionos
+          mkdir -p BoatWalk/Boats
+          python3 -I tools/bundle.py 2>&1 | tail -5 | while IFS= read -r l; do echo "::notice title=bundle::$l"; done
+          xcodegen
+          set +e
+          xcodebuild -project BoatWalk.xcodeproj -scheme BoatWalk -sdk xrsimulator -destination 'generic/platform=visionOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build > log.txt 2>&1
+          s=$?
+          grep -E "error:|BUILD (SUCC|FAIL)" log.txt | sort -u | head -9 | cut -c1-600 | while IFS= read -r l; do echo "::notice title=errors::$l"; done
+          grep -E "warning:" log.txt | grep -v appintents | sort -u | head -9 | cut -c1-400 | while IFS= read -r l; do echo "::warning title=warnings::$l"; done
+          exit $s
