@@ -84,7 +84,7 @@ def convert(glb, name):
     if glb.parent == EXPORTED and hull.exists(): info['hull'] = json.loads(hull.read_text())
     (OUT / f'{boat}.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
     size = (OUT / f'{boat}.usdz').stat().st_size / 1e6
-    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}  (from {glb.parent.relative_to(REPO)})')
+    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {info["name"]}  (from {glb.parent.relative_to(REPO)})')
 
 
 def main():
