@@ -422,6 +422,10 @@ with the link can join, so send it only to those you mean to sail with.
   `npx wrangler login --device` on a computer with no browser). A copy of the site at another
   address must be named in `ORIGINS` (`relay/wrangler.toml`) to be let in, or point `RELAY` at a
   relay of its own.
+- `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
+  from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
+  runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
+  from the published site over its own relay.
 
 ### Racing each other
 
@@ -1190,6 +1194,7 @@ tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/relay_check.py    the relay in serve.py, over real connections
+tests/together.mjs      a whole race between browsers, over a relay
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums

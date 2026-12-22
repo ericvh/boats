@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import QuartzCore
 import simd
 
 /// One step of the simulator, as sim/sim.js step() returns it.
@@ -166,6 +167,7 @@ final class Physics {
     private(set) var sim: JSValue?                // Racing.swift asks it for the other boats and the race
     private(set) var error: String?
     private(set) var ids: Set<String> = []
+    private(set) var wavesMs: Double = 0      // how long the last waves() took, for Timing.swift
 
     init() {
         context.exceptionHandler = { [weak self] _, exception in
@@ -192,6 +194,8 @@ final class Physics {
     /// The waves for a sea centred at (x, z) in the world: their significant height, and for each wave kx, kz,
     /// amplitude and phase at that centre, for SeaWaves.metal.
     func waves(x: Double, z: Double) -> (height: Double, waves: [SIMD4<Float>])? {
+        let t0 = CACurrentMediaTime()
+        defer { wavesMs = (CACurrentMediaTime() - t0) * 1000 }
         guard let v = sim?.invokeMethod("waves", withArguments: [x, z])?.toArray() as? [Double], v.count >= 5 else { return nil }
         let waves = stride(from: 1, to: v.count - 3, by: 4).map { SIMD4<Float>(Float(v[$0]), Float(v[$0 + 1]), Float(v[$0 + 2]), Float(v[$0 + 3])) }
         return (v[0], waves)

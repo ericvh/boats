@@ -2,4 +2,6 @@
 BoatWalk/Boats/
 BoatWalk/Info.plist
 BoatWalk.xcodeproj/
+# your own signing team (HEADSET.md)
+Team.xcconfig
 build/

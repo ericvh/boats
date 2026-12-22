@@ -1,0 +1,61 @@
+# Sails a whole race between two browsers over the relay for sailing together (tests/together.mjs). A pull request races over
+# relay/worker.js run here, as Cloudflare runs it; and has two browsers meet on the published site; main races from the published site, over the relay it uses.
+name: Relay
+
+on:
+  push:
+    branches: [main]
+    paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
+  pull_request:
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER: wrangler@4.176.2
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  here:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The relay in serve.py, and the line to it
+        run: |
+          python3 tests/relay_check.py
+          tests/run.sh net.check.js
+      - name: Get a browser
+        run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Race two browsers over the relay as Cloudflare runs it
+        run: |
+          (cd relay && nohup npx --yes "$WRANGLER" dev --port 8787 --ip 127.0.0.1 > "$RUNNER_TEMP/relay.log" 2>&1 &)
+          (nohup python3 serve.py --port 8790 > /dev/null 2>&1 &)
+          curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/ || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
+
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SITE: https://ericvh.github.io/boats
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get a browser
+        run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Wait until the site serves this line to the relay
+        if: github.event_name != 'pull_request'
+        run: |
+          for i in $(seq 40); do curl -fsS "$SITE/src/sail/net.js" | cmp -s - src/sail/net.js && exit 0; sleep 15; done
+          echo "::error::The published site does not have this src/sail/net.js after ten minutes."; exit 1
+      - name: Race two browsers from the published site (on a pull request, only have them meet there)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --page "$SITE/sail.html" ${{ github.event_name == 'pull_request' && '--quick' || '' }}
