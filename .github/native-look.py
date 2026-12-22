@@ -6,7 +6,7 @@ def ed(p, a, b):
 ed('BoatWalkApp.swift', "PanelView()\n                .environment(model)", "DemoView()\n                .environment(model)")
 ed('AboardView.swift', "        let heading = Float(state.heading) * .pi / 180\n        let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])",
    "        let heading = Float(state.heading) * .pi / 180\n        var turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])\n        if let at = Demo.at { let d = at - head; turn = simd_quatf(angle: atan2(d.x, -d.z), axis: [0, 1, 0]) }")
-ed('AboardView.swift', "        let head = state.origin + state.rotation.act(spot + up) - up\n", "        var head = state.origin + state.rotation.act(spot + up) - up\n        Demo.mine = state.origin; Demo.show(in: regatta.group)\n        if let at = Demo.at, Demo.off > 0 { head = at + [Demo.off * 0.8, 1.5, Demo.off * 0.6] }\n")
+ed('AboardView.swift', "        let head = pose.position + state.rotation.act(spot + up) - up\n", "        var head = pose.position + state.rotation.act(spot + up) - up\n        Demo.mine = state.origin; Demo.show(in: regatta.group)\n        if let at = Demo.at, Demo.off > 0 { head = at + [Demo.off * 0.8, 1.5, Demo.off * 0.6] }\n")
 ed('Isles.swift', "model.together.status != nil", "model.together.status != nil || Demo.isles")
 ed('AboardView.swift', "eye: s.origin + s.rotation.act(spot + [0, 1.5, 0])", "eye: Demo.off > 0 && Demo.at != nil ? Demo.at! + [Demo.off * 0.8, 3, Demo.off * 0.6] : s.origin + s.rotation.act(spot + [0, 1.5, 0])")
 (B / 'Demo.swift').write_text('''
