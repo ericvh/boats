@@ -415,10 +415,15 @@ with the link can join, so send it only to those you mean to sail with.
 - From `serve.py` there is nothing to set up: it is the relay too, for browsers on the same
   computer or the same Wi-Fi (headsets with `--https`).
 - The published site needs `relay/worker.js` running on Cloudflare, whose free plan is enough for
-  about five hours a day of a full room. With a Cloudflare account, `npx wrangler deploy` in `relay/`
-  prints an address; put it in `RELAY` in `src/sail/net.js` as `wss://…` and publish. Until then the
+  about five hours a day of a full room. The *Relay* workflow puts it there whenever it changes, with
+  a Cloudflare token kept as the repository secret `CLOUDFLARE_API_TOKEN` (it may edit Workers scripts
+  and read account settings). `npx wrangler deploy` in `relay/` does the same by hand. Either prints an
+  address, which goes in `RELAY` in `src/sail/net.js` as `wss://…`; while that is empty the
   Together page says there is no relay. A copy of the site at another address must be named in
   `ORIGINS` (`relay/wrangler.toml`) to be let in.
+- `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
+  from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
+  runs it too: on a pull request with the relay run on the spot, and on main from the published site.
 
 ### Racing each other
 
@@ -1186,6 +1191,7 @@ tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/relay_check.py    the relay in serve.py, over real connections
+tests/together.mjs      a whole race between browsers, over a relay
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums

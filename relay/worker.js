@@ -5,7 +5,7 @@
 // Text: "hi <you> <now ms> <host> <others,>" on joining, "in <id>", "out <id> <host>", "ping <x>" answered
 // "pong <x> <now ms>", anything else passed on as "<from> <text>". Binary: passed on behind one byte, <from>.
 //
-// To publish it: `npx wrangler deploy` in this folder, then put its address in RELAY in src/sail/net.js.
+// To publish it: .github/workflows/relay.yml does, or `npx wrangler deploy` in this folder. Its address goes in RELAY in src/sail/net.js.
 
 const MOST = 10, BIG = 16384, BURST = 120, RATE = 60;        // boats in a room; bytes in a message; messages at once, and a second
 const ROOM = /^\/relay\/([A-Za-z0-9]{4,16})$/;
