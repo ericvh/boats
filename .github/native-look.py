@@ -11,7 +11,7 @@ ed('Isles.swift', "model.together.status != nil", "model.together.status != nil 
 (B / 'Demo.swift').write_text('''
 import SwiftUI
 import simd
-@MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false }
+@MainActor enum Demo { static var at: SIMD3<Float>?; static var off: Float = 0; static var isles = false; static var follow: Int?; static var begun = false }
 struct DemoView: View {
     @Environment(AppModel.self) private var model
     @Environment(\\.openImmersiveSpace) private var openImmersiveSpace
@@ -20,22 +20,21 @@ struct DemoView: View {
     func nap(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
     var body: some View {
         Form { RaceSection(racing: model.racing, room: model.together.status); RoomSection(model: model, room: model.together) }
-        .task {
+        .onAppear { guard !Demo.begun else { return }; Demo.begun = true; Task { @MainActor in
             model.racing.others = 3; model.racing.mixed = true; model.racing.start = "one"
             model.choose(boat: "mono25")
             await nap(5)
             if case .opened = await openImmersiveSpace(id: "aboard") { model.aboard = true } else { mark("no-space") }
             await nap(25); model.startSailing(); await nap(4); model.racing.begin(); await nap(4); mark("panel"); await nap(6)
-            Task { while true { if let k = follow { Demo.at = where_(k) }; await nap(0.05) } }
-            dismissWindow(id: "panel"); await nap(4); mark("helm"); await nap(8)
-            follow = 9; Demo.off = 16; await nap(3); mark("signal"); await nap(8)
-            follow = 0; Demo.off = 20; await nap(3); mark("other"); await nap(8)
-            follow = 1; Demo.off = 0; await nap(3); mark("fleet"); await nap(8)
-            follow = 8; Demo.off = 12; await nap(3); mark("mark"); await nap(8)
-            follow = nil; Demo.off = 0; Demo.isles = true; Demo.at = [-1250, 0, -1500]; await nap(4); mark("isle"); await nap(8); mark("end")
-        }
+            Task { while true { if let k = Demo.follow { Demo.at = where_(k) }; await nap(0.05) } }
+            dismissWindow(id: "panel"); await nap(4); mark("helm"); await nap(10)
+            Demo.follow = 9; Demo.off = 16; await nap(3); mark("signal"); await nap(10)
+            Demo.follow = 0; Demo.off = 20; await nap(3); mark("other"); await nap(10)
+            Demo.follow = 1; Demo.off = 0; await nap(3); mark("fleet"); await nap(10)
+            Demo.follow = 8; Demo.off = 12; await nap(3); mark("mark"); await nap(10)
+            Demo.follow = nil; Demo.off = 0; Demo.isles = true; Demo.at = [-1250, 0, -1500]; await nap(4); mark("isle"); await nap(10); mark("end")
+        } }
     }
-    @State private var follow: Int?
     func where_(_ k: Int) -> SIMD3<Float>? {
         if k == 9 { return model.physics.raceView()?.boat }
         if k == 8 { return model.physics.raceView()?.buoys[0].at }
