@@ -51,7 +51,9 @@ struct PanelView: View {
                     } header: {
                         Text("Places")
                     } footer: {
-                        Text(model.aboard ? "Or pinch while looking at any deck or floor to stand there." : "Go aboard to stand in these places.")
+                        Text(!model.aboard ? "Go aboard to stand in these places."
+                             : model.sailing ? "While she sails, only these buttons move you: pinching the deck doesn't."
+                             : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go.")
                     }
                 }
                 if model.aboard { TimingSection() }

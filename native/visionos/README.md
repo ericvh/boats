@@ -6,7 +6,8 @@ apart (`tools/export.py`, below), in two ways:
 
 - **Go aboard:** a full immersive space at true scale, with a sky, the sea and a sun that casts
   shadows. The place buttons are the walkthrough's own places, read from each boat's `PLACES`.
-  Pinch while looking at any deck or floor to stand there. The panel's button at its top right hides it
+  Pinch while looking at any deck or floor, and a line and a ring show where you'd go;
+  pinch the ring, or *Go here* over it, to go. While she sails that is off, and only the place buttons move you. The panel's button at its top right hides it
   while you're aboard; pinch *Panel*, a little below your eyes and to the right, to bring it back.
 - **Sail:** once aboard, *Cast off and sail*. She sails on the web simulator's own physics: the
   Boat, Weather and Crew from `src/sail`, unchanged, run in JavaScriptCore (`tools/bundle.py` rolls

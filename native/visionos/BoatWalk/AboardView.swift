@@ -42,6 +42,8 @@ struct AboardView: View {
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
     @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
+    @State private var aim: SIMD3<Float>?                // the spot aboard you've pinched and not yet gone to, boat space
+    @State private var marker = Marker()
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var regatta = Regatta()               // the other boats, and the race
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
@@ -85,6 +87,9 @@ struct AboardView: View {
                 line.isEnabled = model.sailing
                 near.addChild(line)
             }
+            // where a pinch on the deck would take you
+            pose.addChild(marker.group)
+            if let tag = attachments.entity(for: "go") { marker.carry(tag) }
             // her helm in front of you, lower than the readout, where the headset sees the hand that holds it
             if let bar = attachments.entity(for: "helm") {
                 bar.position = [-0.05, 1.1, -0.7]
@@ -98,6 +103,14 @@ struct AboardView: View {
             attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
             attachments.entity(for: "race")?.isEnabled = model.sailing
         } attachments: {
+            Attachment(id: "go") {
+                HStack(spacing: 8) {
+                    Button("Go here", systemImage: "figure.walk") { go() }
+                    Button("Stay", systemImage: "xmark") { aim = nil }.labelStyle(.iconOnly)
+                }
+                .padding(8)
+                .glassBackgroundEffect()
+            }
             Attachment(id: "helm") { HelmBar().environment(model) }
             Attachment(id: "race") { RaceLine(racing: model.racing) }
             Attachment(id: "readout") {
@@ -138,13 +151,13 @@ struct AboardView: View {
             SpatialTapGesture().targetedToAnyEntity().onEnded { value in
                 if Control.of(value.entity, below: pose) != nil { return }     // a pinch on the wheel or a winch isn't a step
                 if instruments?.tap(value.entity) == true { return }            // nor one on a screen: that turns its page
-                // stand where you pinched, keeping the way you face
+                // under way a pinch is for working the boat, and one that missed would throw you across her: the panel's places move you
+                if model.sailing { return }
+                // the first pinch shows where you'd go, and a second one there takes you
                 let hit = value.convert(value.location3D, from: .local, to: .scene)
                 let p = pose.convert(position: hit, from: nil)
-                model.placeID = nil
-                spot = floor(below: p + [0, 0.4, 0], depth: 1.5) ?? p
-                bringHere()
-                follow()
+                if let aim, simd_length(SIMD2(p.x - aim.x, p.z - aim.z)) < Marker.radius + 0.1, abs(p.y - aim.y) < 0.5 { go(); return }
+                aim = floor(below: p + [0, 0.4, 0], depth: 1.5)
             }
         )
         .onChange(of: pinching) { _, on in
@@ -156,6 +169,16 @@ struct AboardView: View {
         .task { await head.start() }
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
+        .onChange(of: aim) { _, to in
+            guard let to else { marker.group.isEnabled = false; return }
+            let hand = pose.convert(position: (head.floor ?? foot) + [0, 1, 0], from: nil)
+            marker.show(from: hand, to: to)
+        }
+        .task(id: aim) {
+            guard aim != nil else { return }
+            try? await Task.sleep(for: .seconds(15))            // not taken up: it goes away by itself
+            if !Task.isCancelled { aim = nil }
+        }
         .onChange(of: model.soundOn) { _, on in sounds?.on = on }
         .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); place() } }
         .onDisappear {
@@ -215,6 +238,16 @@ struct AboardView: View {
         follow()
     }
 
+    /// Go to the spot the marker shows, keeping the way you face.
+    private func go() {
+        guard let to = aim, !model.sailing else { return }
+        aim = nil
+        model.placeID = nil
+        spot = to
+        bringHere()
+        follow()
+    }
+
     /// You've gone to another spot aboard: it comes to where you are in the room now, and the readouts with it.
     private func bringHere() {
         if let floor = head.floor { foot = floor }
@@ -266,6 +299,7 @@ struct AboardView: View {
     private func load() async {
         guard let boat = model.boat else { return }
         model.status = "Loading the \(boat.name)…"
+        aim = nil
         let started = Date()
         do {
             let entity = try await Scenery.loadBoat(boat, collide: true)
@@ -385,6 +419,7 @@ struct AboardView: View {
     }
 
     private func standAtPlace() {
+        aim = nil
         guard current != nil else { return }
         if model.sailing != (sails != nil) { rig() }
         if let place = model.place {

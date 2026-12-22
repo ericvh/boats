@@ -27,7 +27,8 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 
 - [ ] Go aboard: the floor is at your feet, sizes feel right, and on the mooring the horizon is level.
 - [ ] Every place button puts you on a floor, not in it or above it.
-- [ ] Pinch a deck to stand there. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
+- [ ] On the mooring, pinch a deck: a line and a ring show the spot, and a second pinch on the ring, or *Go here*, takes you.
+      Under way, a pinch on the deck does nothing. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
       scene out by itself.)
 - [ ] Hide the panel, and bring it back with *Panel*. The readout can be read without being in the way.
 - [ ] The helm button puts you behind the wheel, also after you've sat down or stepped away from where you came aboard.
