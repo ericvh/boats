@@ -1,15 +1,15 @@
-// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--boats n] [--shot file.png]
+// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--boats n] [--shot file.png] [--quick]
 // It opens a room as a sailor would, joins it from the invitation, sails everyone round the course to the finish, breaks one
 // boat's line on the way, and checks that all of them agree on how it came out. About ten minutes: a race takes as long as it takes.
 //
 // It needs Playwright and its Chromium. By default it opens the working copy, which serve.py must be serving at :8790 (and is the
 // relay for). --relay: another one, such as `npx wrangler dev` in relay/ (ws://localhost:8787). --page
-// https://ericvh.github.io/boats/sail.html tries the published site and the relay it uses. .github/workflows/relay.yml does both.
+// https://ericvh.github.io/boats/sail.html tries the published site and the relay it uses. --quick: only the meeting, not the race; half a minute. .github/workflows/relay.yml does both.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const arg = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? or : process.argv[i + 1]; };
-const page = arg('page', 'http://localhost:8790/sail.html'), relay = arg('relay', ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', '');
+const page = arg('page', 'http://localhost:8790/sail.html'), relay = arg('relay', ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick');
 const NAMES = ['Ann', 'Bea', 'Cat', 'Dee'], KINDS = ['mono25', 'mono25', 'mono26', 'perfcat46'], LONGEST = 20 * 60;      // seconds before giving the race up
 const T0 = Date.now(), secs = () => (Date.now() - T0) / 1000, log = (...a) => console.log(secs().toFixed(0).padStart(4), ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (what, pass, more = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };
@@ -58,9 +58,10 @@ try {
   ok('a room, and an invitation to it', link.includes(`with=${await host.evaluate(() => sim.net.room)}`), link);
   for (let i = 1; i < n; i++) { const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[i]); await name(await open(i, u.href), i); }
   for (const p of pages) await p.waitForFunction((n) => sim.others.seen().length === n - 1, n, { timeout: 90e3 });
-  ok('everyone sees everyone', true, (await each(() => `${sim.others.seen().map((o) => `${o.name} ${o.far.toFixed(0)} m`)}, ${sim.net.lag.toFixed(0)} ms to the relay and back, ${sim.fps().toFixed(0)} frames a second`)).join('; '));
+  ok('everyone sees everyone', true, `${await host.evaluate(() => sim.net.relay)}: ` + (await each(() => `${sim.others.seen().map((o) => `${o.name} ${o.far.toFixed(0)} m`)}, ${sim.net.lag.toFixed(0)} ms to the relay and back, ${sim.fps().toFixed(0)} frames a second`)).join('; '));
 
   log(`the boats' time runs at ${(await pace()).map((v) => v.toFixed(2)).join(', ')} of real time`);
+  if (quick) { await pages[1].evaluate(() => sim.net.ws.close()); await wait(2000); ok('a broken line mends', await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false)); } else {
   await each(PILOT); await host.evaluate(() => sim.startRace());
   for (const p of pages) await p.waitForFunction(() => sim.race.on && sim.race.t < 0, null, { timeout: 15e3 });
   const clocks = await each(() => sim.net.now() - sim.fleetRace().t0 - Date.now()), marks = await each(() => JSON.stringify(sim.race.course.marks));
@@ -78,6 +79,7 @@ try {
   ok('everyone finishes', over && ends[0].length === n && ends[0].every((r) => r.time != null), (await each(() => sim.race.result)).join('; '));
   ok('and all agree on the order', new Set(called).size === 1, called[0]);
   if (shot) await pages[0].screenshot({ path: shot });
+  }
   await browsers[0].close(); const rest = pages.slice(1), heirs = () => Promise.all(rest.map((p) => p.evaluate(() => [sim.net.id, sim.net.host, sim.net.peers.size]))); let left = [];      // not always the second boat: whoever's line broke has been here the shortest
   for (let k = 0; k < 30; k++) { await wait(500); left = await heirs(); if (left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.some((h) => h[0] === h[1])) break; }
   ok('the host goes, and one of the rest is host to all', left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.filter((h) => h[0] === h[1]).length === 1, `boat ${left[0][1]}`);

@@ -1,5 +1,5 @@
 # Sails a whole race between two browsers over the relay for sailing together (tests/together.mjs). A pull request races over
-# relay/worker.js run here, as Cloudflare runs it; main, from the published site over the relay it uses.
+# relay/worker.js run here, as Cloudflare runs it; and has two browsers meet on the published site; main races from the published site, over the relay it uses.
 name: Relay
 
 on:
@@ -41,7 +41,6 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
 
   published:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -54,8 +53,9 @@ jobs:
       - name: Get a browser
         run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
       - name: Wait until the site serves this line to the relay
+        if: github.event_name != 'pull_request'
         run: |
           for i in $(seq 40); do curl -fsS "$SITE/src/sail/net.js" | cmp -s - src/sail/net.js && exit 0; sleep 15; done
           echo "::error::The published site does not have this src/sail/net.js after ten minutes."; exit 1
-      - name: Race two browsers from the published site
-        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --page "$SITE/sail.html"
+      - name: Race two browsers from the published site (on a pull request, only have them meet there)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --page "$SITE/sail.html" ${{ github.event_name == 'pull_request' && '--quick' || '' }}
