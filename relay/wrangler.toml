@@ -3,9 +3,9 @@ name = "boats-relay"
 main = "worker.js"
 compatibility_date = "2026-06-01"
 
-# An address of its own instead of <name>.<account>.workers.dev, which some networks block: a name in a domain this
-# Cloudflare account holds. Cloudflare makes the DNS record and certificate; RELAY in src/sail/net.js is then wss://<that name>.
-# routes = [{ pattern = "vyc.ageddon.com", custom_domain = true }]
+# Its address for the published site (RELAY in src/sail/net.js), besides boats-relay.<account>.workers.dev, which some networks
+# block: a name in a domain this Cloudflare account holds. Cloudflare makes the DNS record and certificate.
+routes = [{ pattern = "vyc.ageddon.com", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "ROOMS"

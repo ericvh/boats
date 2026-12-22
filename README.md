@@ -414,8 +414,9 @@ with the link can join, so send it only to those you mean to sail with.
 
 - From `serve.py` there is nothing to set up: it is the relay too, for browsers on the same
   computer or the same Wi-Fi (headsets with `--https`).
-- The published site uses `relay/worker.js` running on Cloudflare at
-  `wss://boats-relay.ericvh.workers.dev` (`RELAY` in `src/sail/net.js`). The free plan is enough for
+- The published site uses `relay/worker.js` running on Cloudflare at `wss://vyc.ageddon.com`
+  (`RELAY` in `src/sail/net.js`). It answers at `wss://boats-relay.ericvh.workers.dev` too, but some
+  networks block `workers.dev`. The free plan is enough for
   about five hours a day of a full room. To publish a change to it, run `npx wrangler deploy` in
   `relay/` while signed in to that Cloudflare account (`npx wrangler login`, or
   `npx wrangler login --device` on a computer with no browser). A copy of the site at another
