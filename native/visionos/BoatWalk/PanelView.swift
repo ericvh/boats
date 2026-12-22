@@ -7,6 +7,7 @@ struct PanelView: View {
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var model = model
@@ -21,7 +22,7 @@ struct PanelView: View {
                             Task { await toggleAboard() }
                         }
                         .buttonStyle(.borderedProminent)
-                        Button("Model on the table") { openWindow(id: "model") }
+                        Button("Model on the table") { openWindow.model() }
                             .buttonStyle(.bordered)     // in a Form row, buttons without a style share one tap
                     }
                 }
@@ -68,6 +69,8 @@ struct PanelView: View {
             }
         }
         .onAppear { model.panelShown = true }
+        // the last window closed isn't taken away, only put in the background, with no onDisappear
+        .onChange(of: scenePhase) { _, phase in model.panelShown = phase != .background }
         .onDisappear { model.panelShown = false }
     }
 

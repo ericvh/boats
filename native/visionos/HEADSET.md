@@ -34,6 +34,7 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 - [ ] Cast off: you're behind the wheel. She keeps still round you as she heels, and the horizon tilts; with *Heel with the
       boat* off, the horizon stays level.
 - [ ] Hold the Digital Crown to recentre: you stay on your spot aboard.
+- [ ] Close the panel, then the model, and open the app again: the panel is there. *Menu* under the model brings it too.
 - [ ] *Model on the table*: spin, tilt, zoom and roll her, by hand and with the buttons.
 - [ ] Pinch the wheel and steer, let go, then flick it over to tack.
 - [ ] Crank a winch, slide the traveller, slide a headsail car.

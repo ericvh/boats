@@ -1,5 +1,6 @@
 import RealityKit
 import SwiftUI
+import UIKit
 
 /// The chosen boat small, in a volume. One hand turns her, side to side and up and down; two hands pulled apart or
 /// together zoom her about where you're looking, and turned, turn or roll her any way. The buttons do it with one pinch.
@@ -9,6 +10,7 @@ struct ModelVolume: View {
     static let deck: Float = 0.14                            // about how far up from her keel to her masthead the deck is
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var stage = Entity()                      // the volume, its middle at the origin
     @State private var holder = Entity()                     // the boat, turned, zoomed and moved
     @State private var pose = Self.start
@@ -28,6 +30,8 @@ struct ModelVolume: View {
         .simultaneousGesture(zooming)
         .toolbar {
             ToolbarItemGroup(placement: .bottomOrnament) {
+                Button("Menu", systemImage: "list.bullet") { openWindow.panel() }
+                    .labelStyle(.titleAndIcon)
                 Button("Zoom out", systemImage: "minus.magnifyingglass") { zoom(by: 1 / 1.4) }
                 Button("Zoom in", systemImage: "plus.magnifyingglass") { zoom(by: 1.4) }
                 Button("Roll left", systemImage: "rotate.left") { turn(simd_quatf(angle: .pi / 12, axis: [0, 0, 1])) }
@@ -36,6 +40,13 @@ struct ModelVolume: View {
             }
         }
         .task(id: model.boatID) { await load() }
+        // visionOS opens the app on whichever window was closed last: never leave this one without the way to the rest
+        .onAppear { bringPanel() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in bringPanel() }
+    }
+
+    private func bringPanel() {
+        if !model.panelShown, !model.aboard { openWindow.panel() }
     }
 
     private var turning: some Gesture {

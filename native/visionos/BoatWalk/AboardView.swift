@@ -103,7 +103,7 @@ struct AboardView: View {
                 .glassBackgroundEffect()
             }
             Attachment(id: "panel") {
-                Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow(id: "panel") }
+                Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow.panel() }
                     .padding(6)
                     .glassBackgroundEffect()
             }
@@ -146,6 +146,7 @@ struct AboardView: View {
             model.aboard = false
             model.timing.cancel()
             if model.sailing { model.stopSailing() }
+            if !model.panelShown { openWindow.panel() }         // hidden while you were aboard: there'd be no other way back in
         }
     }
 

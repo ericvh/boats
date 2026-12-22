@@ -93,7 +93,8 @@ apart (`tools/export.py`, below), in two ways:
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to spin and tilt her; pinch with
   both hands and pull apart to zoom in on the spot you're looking at, or turn your hands to roll her. The buttons under her
-  zoom, roll and put her back.
+  zoom, roll and put her back. *Menu* brings the panel back,
+  and it comes by itself whenever the app opens on the model.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
 night, the engines' sound, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
