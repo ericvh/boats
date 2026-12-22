@@ -414,16 +414,17 @@ with the link can join, so send it only to those you mean to sail with.
 
 - From `serve.py` there is nothing to set up: it is the relay too, for browsers on the same
   computer or the same Wi-Fi (headsets with `--https`).
-- The published site needs `relay/worker.js` running on Cloudflare, whose free plan is enough for
-  about five hours a day of a full room. The *Relay* workflow puts it there whenever it changes, with
-  a Cloudflare token kept as the repository secret `CLOUDFLARE_API_TOKEN` (it may edit Workers scripts
-  and read account settings). `npx wrangler deploy` in `relay/` does the same by hand. Either prints an
-  address, which goes in `RELAY` in `src/sail/net.js` as `wss://…`; while that is empty the
-  Together page says there is no relay. A copy of the site at another address must be named in
-  `ORIGINS` (`relay/wrangler.toml`) to be let in.
+- The published site uses `relay/worker.js` running on Cloudflare at
+  `wss://boats-relay.ericvh.workers.dev` (`RELAY` in `src/sail/net.js`). The free plan is enough for
+  about five hours a day of a full room. To publish a change to it, run `npx wrangler deploy` in
+  `relay/` while signed in to that Cloudflare account (`npx wrangler login`, or
+  `npx wrangler login --device` on a computer with no browser). A copy of the site at another
+  address must be named in `ORIGINS` (`relay/wrangler.toml`) to be let in, or point `RELAY` at a
+  relay of its own.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
   from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
-  runs it too: on a pull request with the relay run on the spot, and on main from the published site.
+  runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
+  from the published site over its own relay.
 
 ### Racing each other
 

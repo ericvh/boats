@@ -1,8 +1,5 @@
-# The relay for sailing together (relay/worker.js): puts it on Cloudflare, and sails a whole race over it between two
-# browsers (tests/together.mjs). A pull request races over the relay run here; main, over the published one from the published site.
-#
-# To deploy it needs one secret, CLOUDFLARE_API_TOKEN: a token that may edit Workers scripts and read the account's settings
-# (and CLOUDFLARE_ACCOUNT_ID, if the token can see more than one account). Without it the relay is left as it is.
+# Sails a whole race between two browsers over the relay for sailing together (tests/together.mjs). A pull request races over
+# relay/worker.js run here, as Cloudflare runs it; main, from the published site over the relay it uses.
 name: Relay
 
 on:
@@ -21,7 +18,7 @@ env:
   WRANGLER_SEND_METRICS: 'false'
 
 jobs:
-  try:
+  here:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -43,38 +40,12 @@ jobs:
           curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/ || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
 
-  deploy:
+  published:
     if: github.event_name != 'pull_request' || github.head_ref == 'claude/project-thread-8io4pw'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency: relay
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    outputs:
-      address: ${{ steps.deploy.outputs.address }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - id: deploy
-        name: Put the relay on Cloudflare
-        working-directory: relay
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::notice title=Relay::Not deployed: there is no CLOUDFLARE_API_TOKEN secret."; exit 0; fi
-          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
-          npx --yes "$WRANGLER" deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"; code=${PIPESTATUS[0]}
-          if [ "$code" != 0 ]; then echo "::error title=Relay::$(grep -m1 -A2 ERROR "$RUNNER_TEMP/deploy.log" | sed 's/\x1b\[[0-9;]*m//g' | tr '\n' ' ')"; exit "$code"; fi
-          at=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)
-          echo "address=${at/https/wss}" >> "$GITHUB_OUTPUT"
-          echo "::notice title=Relay::Deployed at ${at/https/wss}"
-
-  race:
-    needs: deploy
-    if: needs.deploy.outputs.address != ''
-    runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      SITE: https://ericvh.github.io/boats
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -82,17 +53,9 @@ jobs:
           node-version: 22
       - name: Get a browser
         run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
-      - name: Race two browsers over the published relay
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          ADDRESS: ${{ needs.deploy.outputs.address }}
-          SITE: https://ericvh.github.io/boats
+      - name: Wait until the site serves this line to the relay
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            (nohup python3 serve.py --port 8790 > /dev/null 2>&1 &) ; sleep 2
-            exec node tests/together.mjs --relay "$ADDRESS"
-          fi
-          grep -qF "RELAY = '$ADDRESS'" src/sail/net.js || { echo "::error title=Relay::RELAY in src/sail/net.js is not $ADDRESS, so the published site does not use this relay."; exit 1; }
-          for i in $(seq 40); do curl -fsS "$SITE/src/sail/net.js" | cmp -s - src/sail/net.js && break; sleep 15; done      # until this commit is what the site serves
-          curl -fsS "$SITE/src/sail/net.js" | cmp - src/sail/net.js
-          node tests/together.mjs --page "$SITE/sail.html"
+          for i in $(seq 40); do curl -fsS "$SITE/src/sail/net.js" | cmp -s - src/sail/net.js && exit 0; sleep 15; done
+          echo "::error::The published site does not have this src/sail/net.js after ten minutes."; exit 1
+      - name: Race two browsers from the published site
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --page "$SITE/sail.html"

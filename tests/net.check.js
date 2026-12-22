@@ -4,7 +4,7 @@
 import { SAILING } from '../src/sail/specs.js';
 import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
-import { Net, packPose, readPose, wearPose, blendPose, relayFor, roomCode, cleanRoom, POSE, MOST } from '../src/sail/net.js';
+import { Net, packPose, readPose, wearPose, blendPose, relayFor, RELAY, roomCode, cleanRoom, POSE, MOST } from '../src/sail/net.js';
 import { worldKey, worldTag, packWorld, cleanWorld, followWorld, signature } from '../src/sail/world.js';
 import relay, { Room } from '../relay/worker.js';
 
@@ -39,7 +39,7 @@ const beat = (nets, secs, each) => { for (let t = 0; t < secs; t += 0.02) { run(
 
 // ---- rooms, hosts and the shared clock
 ok('a room code', /^[a-z2-9]{8}$/.test(roomCode((a) => a.map((_, i) => i * 37))) && cleanRoom('AbCd2345') === 'abcd2345' && cleanRoom('../x') === null);
-ok('the relay for a page', relayFor({ hostname: 'localhost', host: 'localhost:8790', protocol: 'http:' }) === 'ws://localhost:8790' && relayFor({ hostname: '192.168.1.20', host: '192.168.1.20:8443', protocol: 'https:' }) === 'wss://192.168.1.20:8443' && relayFor({ hostname: 'ericvh.github.io', host: 'ericvh.github.io', protocol: 'https:' }) === null && relayFor({ hostname: 'x.org', host: 'x.org', protocol: 'https:' }, 'wss://r.example.dev') === 'wss://r.example.dev');
+ok('the relay for a page', relayFor({ hostname: 'localhost', host: 'localhost:8790', protocol: 'http:' }) === 'ws://localhost:8790' && relayFor({ hostname: '192.168.1.20', host: '192.168.1.20:8443', protocol: 'https:' }) === 'wss://192.168.1.20:8443' && relayFor({ hostname: 'ericvh.github.io', host: 'ericvh.github.io', protocol: 'https:' }) === RELAY && /^wss:\/\//.test(RELAY) && relayFor({ hostname: 'x.org', host: 'x.org', protocol: 'https:' }, 'wss://r.example.dev') === 'wss://r.example.dev');
 const A = sailor(-4200, 20), B = sailor(73000, 45), C = sailor(650, 5), heard = [];
 A.join('ws://r', 'abcd2345'); beat([A], 1); B.join('ws://r', 'abcd2345'); beat([A, B], 0.5); C.join('ws://r', 'abcd2345'); B.on.text = (id, m) => heard.push([id, m]);
 beat([A, B, C], 6);
