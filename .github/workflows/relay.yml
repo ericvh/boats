@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'src/sail/voice.js', 'tests/together.mjs', 'tests/voice.mjs', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,12 +33,33 @@ jobs:
           tests/run.sh net.check.js
       - name: Get a browser
         run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: The TURN server for voice, set up as relay/turn/turn.yaml has it
+        run: |
+          export TURN_SECRET=$(openssl rand -hex 32) POD_IP=$(hostname -I | awk '{print $1}')
+          echo "TURN_SECRET=$TURN_SECRET" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/turn"
+          python3 - "$RUNNER_TEMP/turn" <<'END'
+          import sys, yaml
+          all = {x["kind"]: x for x in yaml.safe_load_all(open("relay/turn/turn.yaml"))}
+          box = all["Deployment"]["spec"]["template"]["spec"]["containers"][0]
+          open(sys.argv[1] + "/turnserver.conf", "w").write(all["ConfigMap"]["data"]["turnserver.conf"])
+          open(sys.argv[1] + "/start.sh", "w").write(box["args"][0])
+          open(sys.argv[1] + "/image", "w").write(box["image"])
+          END
+          docker run -d --name turn --network host --user 65534:65534 --cap-drop ALL --read-only --tmpfs /tmp:mode=1777 -v "$RUNNER_TEMP/turn:/config:ro" \
+            -e TURN_SECRET -e POD_IP -e REAL_EXTERNAL_IP=203.0.113.5 --entrypoint /bin/sh "$(cat "$RUNNER_TEMP/turn/image")" /config/start.sh
+          sleep 3; docker logs turn; docker ps --filter name=turn --format '{{.Status}}' | grep Up
       - name: Race two browsers over the relay as Cloudflare runs it
         run: |
-          (cd relay && nohup npx --yes "$WRANGLER" dev --port 8787 --ip 127.0.0.1 > "$RUNNER_TEMP/relay.log" 2>&1 &)
+          (cd relay && nohup npx --yes "$WRANGLER" dev --port 8787 --ip 127.0.0.1 --var "TURN_SECRET:$TURN_SECRET" --var TURN_HOST:127.0.0.1 > "$RUNNER_TEMP/relay.log" 2>&1 &)
           (nohup python3 serve.py --port 8790 > /dev/null 2>&1 &)
           curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/ || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
+      - name: Two browsers talk, straight across and then only through the TURN server
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          node tests/voice.mjs --relay ws://localhost:8787
+          node tests/voice.mjs --relay ws://localhost:8787 --turn || { docker logs turn | tail -40; exit 1; }
 
   published:
     runs-on: ubuntu-latest

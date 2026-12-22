@@ -422,7 +422,21 @@ the link is put in the water beside you, in the boat the link names until they c
   touched whom and who was in the wrong (see *Racing each other*).
 - **One race.** A race the host begins is everyone's: see *Racing each other*.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
-  sees them. There is no voice.
+  sees them.
+
+**Voice.** The Radio button on the page, or *Turn voice on* on the Together page, asks for your
+microphone. Then there are two ways to be heard:
+
+- **Nearby.** While your microphone is open, boats around you hear you from where you lie, fainter and
+  duller with distance and not at all beyond 500 m. *Nearby boats hear me* shuts and opens it.
+- **Radio.** Hold the Radio button, or the full stop key, and everyone in the room hears you loud and
+  clear however far off they are, with the wind hushed under you. The button and the name over your boat
+  show who is on. In a headset, turn voice on before you go in; then hold the *Radio* pill beside *Menu*.
+
+Voice is off until you turn it on, and works only between those who have. Voices are encrypted and
+go straight from browser to browser, so the others in the room could learn your internet address.
+Where a network does not allow that they go through a TURN server, `relay/turn`, whose README says how
+to put it up on k3s. The Vision Pro app has no voice yet; the page in its Safari can.
 
 Each browser sails its own boat and tells the rest how she lies ten times a second; the others
 draw her about 0.15 s late, between two reports, so she moves smoothly. The waves are not sent.
@@ -444,6 +458,10 @@ with the link can join, so send it only to those you mean to sail with.
   `npx wrangler login --device` on a computer with no browser). A copy of the site at another
   address must be named in `ORIGINS` (`relay/wrangler.toml`) to be let in, or point `RELAY` at a
   relay of its own.
+- For voices the relay also introduces two browsers to each other, and gives them the way to the TURN
+  server if it has the secret for it (`TURN_HOST` in `relay/wrangler.toml` and `TURN_SECRET`). The voices
+  themselves never pass through it. `node tests/voice.mjs` has two browsers talk to each other, and with
+  `--turn` only by way of that server.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
   from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
   runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
@@ -1190,8 +1208,10 @@ src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
 src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
 src/sail/others.js      the other boats, drawn
+src/sail/voice.js       the others' voices: nearby, and by radio
 src/sail/world.js       one wind, sky, clock and chart for everyone in a room: the host's
 relay/worker.js         the relay for the published site, on Cloudflare (serve.py is the relay for a working copy)
+relay/turn/             the TURN server that carries voices where a network lets nothing straight through, on k3s
 src/sail/coral.js       where coral heads stand, for the keel and the picture alike
 src/sail/surf.js        what shoaling water does to the waves, likewise
   specs.js                each boat's sailing data, with where it came from
@@ -1224,6 +1244,7 @@ tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay
+tests/voice.mjs         voices between browsers
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums

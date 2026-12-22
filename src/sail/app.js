@@ -51,6 +51,7 @@ import { reef, coralAt } from './coral.js';
 import { share, shareLink } from './share.js';
 import { Net, relayFor, roomCode, cleanRoom, packPose, poseWorld } from './net.js';
 import { Others } from './others.js';
+import { Voice } from './voice.js';
 import { planCourse, PLAN_BOAT, PLAN_NAME } from './plan.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from './world.js';
 
@@ -312,27 +313,49 @@ const DEG = Math.PI / 180, net = new Net(), relay = relayFor(location, params.ge
 let told = '', sig = '', sentSig = '', slow = 0, sinceWorld = 9, flying = '', tried = '', nagged = -1e9, tagOf, tag = 0, lead = 0, fresh = false;
 let shared = null, declined = 0, sentRace = '', sinceRace = 9, sentRan = '', sinceRan = 9, closeHauled = 45;      // the race the room is sailing (race.js cleanShared), if any
 const ran = new Map();      // how each other boat is doing in it
-app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app, net);
+app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app, net); const voice = (app.voice = new Voice(net, sound)); let lined = 0;
 app.meet.mark = (id) => { const R = app.race, r = ran.get(id), m = R.course?.legs[R.next]; return shared && R.started && !R.over && m && r?.n === shared.n && R.n === shared.n && r.next === R.next ? (R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] } : null; };
 const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
 /** Who this is, for the others: a name, the boat, her options (which keel) and her paint (but not a logo of your own, which stays in this browser). */
 const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
+  if (net.id !== lined) { lined = net.id; voice.line(!!net.id); }
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
   if (net.isHost) fresh = false; if (net.id && lead !== net.host) { if (lead && net.isHost) tell('You now set the wind, the sky and the place for everyone.', 7); lead = net.host; } if (!net.id) lead = 0;
-  if (!net.room) { app.others.clear(); app.meet.clear(); ran.clear(); shared = null; declined = 0; }
+  if (!net.room) { voice.stop(); app.others.clear(); app.meet.clear(); ran.clear(); shared = null; declined = 0; }
   for (const id of ran.keys()) if (!net.peers.has(id)) ran.delete(id);
-  const url = new URL(location.href); if (net.room) url.searchParams.set('with', net.room); else url.searchParams.delete('with'); history.replaceState(null, '', url); app.changed();
+  const url = new URL(location.href); if (net.room) url.searchParams.set('with', net.room); else url.searchParams.delete('with'); history.replaceState(null, '', url); voice.on.change();
 };
-net.on.joined = () => { told = ''; sinceWorld = 9; sentRace = sentRan = ''; };
-net.on.left = (id, p) => tell(`${p?.me?.name || `Boat ${id}`} has left.`, 5);
+net.on.joined = () => { voice.joined(); told = ''; sinceWorld = 9; sentRace = sentRan = ''; };
+net.on.left = (id, p) => { voice.left(id); tell(`${p?.me?.name || `Boat ${id}`} has left.`, 5); };
 net.on.text = (id, m) => {
+  if (voice.hear(id, m)) return;
   if (m.k === 'world') { if (id === net.host && net.guest) { const w = cleanWorld(m); if (w) follow(w); } }
   else if (m.k === 'race') { if (id === net.host && net.guest) raceFrom(m); }
   else if (m.k === 'ran') { const r = cleanRan(m), was = ran.get(id), who = net.peers.get(id)?.me?.name || `Boat ${id}`; if (!r) return; ran.set(id, r); if (!shared || r.n !== shared.n || was?.n !== r.n) return; if (r.time != null && was.time == null) horn(FINISH); if (r.time != null && was.time == null && !r.code) tell(`${who} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') tell(`${who} is out of the race (${r.code}).`, 6); app.changed(); }
   else app.meet.hear(id, m);
 };
+
+/** The radio's button on the page (hold it, or the full stop key), and what voice has to say. In a headset it is a pill beside Menu (hud.js). */
+const mic = $('mic'), called = (id) => net.peers.get(id)?.me?.name || `Boat ${id}`; let invitedTo = 0;
+/** Who is on the radio, in words; '' for nobody. */
+app.onAir = () => (voice.talking ? 'You are on the radio' : voice.state === 'on' && voice.radio().length ? `${voice.radio().map(called).join(', ')} on the radio` : '');
+voice.on.say = (text) => tell(text, 8);
+voice.on.change = () => {
+  mic.hidden = !net.id || !Voice.can; mic.classList.toggle('on', voice.talking); mic.classList.toggle('heard', !voice.talking && !!app.onAir());
+  mic.textContent = voice.state === 'asking' ? 'Asking for the microphone…' : app.onAir() || (voice.state === 'on' ? 'Hold to talk on the radio' : 'Radio: turn voice on'); app.changed();
+  if (voice.state === 'off' && Voice.can && voice.them.size && invitedTo !== net.room) { invitedTo = net.room; tell(`${called([...voice.them.keys()][0])} has voice on. To hear and be heard, turn yours on with the Radio button or on the Together page.`, 9); }
+};
+mic.onpointerdown = (e) => { e.preventDefault(); if (voice.state === 'on') { mic.setPointerCapture(e.pointerId); voice.talk(true); } };
+mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = () => voice.talk(false);
+mic.onclick = () => { if (voice.state === 'off') voice.start(); }; mic.oncontextmenu = (e) => e.preventDefault();      // a long press is not a menu
+const _ear = new THREE.Vector3(), _turn = new THREE.Quaternion(), _from = new THREE.Vector3();
+/** Each frame: where the other boats' voices come from. The direction is from the eye; how loud goes by how far she is from this boat, not from a camera out over the water. */
+function voices() {
+  if (voice.state !== 'on') return; camera.getWorldPosition(_ear); camera.getWorldQuaternion(_turn).invert();
+  for (const id of voice.calls.keys()) { const o = app.others.list.get(id); if (!o?.seen) { voice.place(id, null); continue; } _from.copy(o.group.position); _from.y += 1.5; voice.place(id, _from.sub(_ear).applyQuaternion(_turn).toArray(), o.seen.far); }
+}
 
 // The race everyone sails: the host lays the course and makes the signals, each boat takes the same course and is
 // judged in her own browser (race.js), and all of them go by one clock, so the start is the same moment for all.
@@ -524,7 +547,7 @@ renderer.setAnimationLoop((time, frame) => {
   const now = performance.now(), dt = Math.min((now - timer) / 1000, 0.1); timer = now; if (!app.ready) return;
   app.player.update(dt, frame);
   const n = Math.max(1, Math.ceil(dt / STEP - 0.02)); for (let i = 0; i < n; i++) tick(dt / n);      // whole frames, so motion stays smooth at any refresh rate
-  if (app.boat.damage.events.length) broken(); place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]);
+  if (app.boat.damage.events.length) broken(); place(dt); outdoors(dt); app.player.pose(wx, app.boat.p[0], app.boat.p[2]); voices();
   if (furnish()) renderer.shadowMap.needsUpdate = true;
   sea.drawWake(renderer, stamps, dt); app.hud.update(dt); app.screens.update(dt, camera.getWorldPosition(_eye), camera.getWorldDirection(_look)); app.plotter.update(dt); app.plan.update(dt); sound.update(dt, app.boat, app.player.inside, sky.is.rain);
   renderer.render(scene, camera);

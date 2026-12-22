@@ -57,10 +57,12 @@ def working_copy():
 # Sailing together: what one browser in a room sends, the others get, with the sender's number in front.
 # It keeps nothing and knows nothing about sailing. relay/worker.js is the same thing for the published site;
 # src/sail/net.js is the other end. Text: "hi <you> <now ms> <host> <others,>" on joining, "in <id>", "out <id> <host>",
-# "ping <x>" answered "pong <x> <now ms>", anything else passed on as "<from> <text>". Binary: passed on behind one byte, <from>.
+# "ping <x>" answered "pong <x> <now ms>", "to <id> <text>" passed on to that one alone, "turn" answered with the servers voices need
+# (none: on one network browsers find each other), anything else passed on to all, as "<from> <text>". Binary: passed on behind one byte, <from>.
 
 MOST, BIG, BURST, RATE, WAITING = 10, 16384, 120, 60, 400      # boats in a room; bytes in a message; messages at once, and a second; most waiting to go out
 ROOM = re.compile(r"^/relay/([A-Za-z0-9]{4,16})$")
+TO = re.compile(rb"to (\d{1,2}) ")
 rooms, rooms_lock = {}, threading.Lock()
 
 
@@ -197,9 +199,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     me.post(10, data)
                 elif op == 1 and data.startswith(b"ping "):
                     me.post(1, b"pong " + data[5:] + b" " + str(int(time.time() * 1000)).encode())
+                elif op == 1 and data == b"turn":
+                    me.post(1, b'turn {"iceServers":[]}')
                 elif op in (1, 2):
                     with rooms_lock:
                         others = [s for s in room if s is not me]
+                    one = TO.match(data) if op == 1 else None
+                    if one:
+                        others, data = [s for s in others if s.id == int(one.group(1))], data[one.end():]
                     out = str(me.id).encode() + b" " + data if op == 1 else bytes([me.id]) + data
                     for s in others:
                         s.post(op, out)

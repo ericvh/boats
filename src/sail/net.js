@@ -86,7 +86,7 @@ export const poseWorld = (f) => f[0], poseEta = (f) => f[ETA], poseLights = (f) 
 export class Net {
   /** socket: makes a WebSocket; clock: this computer's time, ms; later: setTimeout. Given so the checks can run without a browser. */
   constructor({ socket = (url) => new WebSocket(url), clock = () => Date.now(), later = (f, ms) => setTimeout(f, ms) } = {}) {
-    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0 });
+    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0, wanted: [] });
     this.on = { change() {}, joined() {}, left() {}, text() {} };      // the roster or the state changed; a boat came; one went; text(id, message)
   }
   /** The time on the clock everyone in the room shares, ms. */
@@ -128,7 +128,8 @@ export class Net {
     else if (word === 'pong') {
       const [sent, theirs] = rest.split(' ').map(Number), lag = this.clock() - sent; if (!(lag >= 0)) return;
       if (lag <= this.lag) { this.lag = lag; this.skew = theirs - (sent + lag / 2); } else this.lag *= 1.05;      // the quickest answer is the truest; let an old one age, for clocks drift
-    } else {
+    } else if (word === 'turn') { let m = null; try { m = JSON.parse(rest); } catch { return; } const list = Array.isArray(m?.iceServers) ? m.iceServers : []; for (const done of this.wanted.splice(0)) done(list); }
+    else {
       const p = this.id && this._peer(+word); let m = null; if (!p) return; try { m = JSON.parse(rest); } catch { return; } if (!m || typeof m !== 'object') return;
       if (m.k === 'me') { p.me = cleanMe(m); this.on.change(); } else this.on.text(p.id, m);
     }
@@ -136,6 +137,10 @@ export class Net {
   _ping() { this.pings++; this.pinged = 0; this._send(`ping ${this.clock()}`); }
   _send(what) { try { if (this.ws?.readyState === 1) this.ws.send(what); } catch { /* closing */ } }
 
+  /** Tell one boat something, and nobody else. */
+  tellOne(id, message) { if (this.id) this._send(`to ${id} ${JSON.stringify(message)}`); }
+  /** The servers that help two browsers find a way to each other (voice.js), from the relay; null if it does not answer, being an older one. */
+  askTurn() { return new Promise((done) => { if (!this.id) return done(null); this.wanted.push(done); this._send('turn'); this.later(() => { if (this.wanted.includes(done)) { this.wanted = this.wanted.filter((f) => f !== done); done(null); } }, 5000); }); }
   /** Tell everyone something slow: who you are ({ k: 'me', ... }), or the world (world.js). */
   say(message) { if (this.id) this._send(JSON.stringify(message)); }
   /** Each frame. True when a pose is due; send it with pose(). */
