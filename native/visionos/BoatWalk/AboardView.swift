@@ -3,10 +3,12 @@ import RealityKit
 import SwiftUI
 
 /// Aboard at true scale, moored or sailing. The immersive space's origin is the floor where you stand,
-/// so everything else is moved round you. As in the web simulator's "steady horizon", you turn with
-/// the boat's heading but not with her heel: she heels and pitches round you, the horizon stays level.
+/// so everything else is moved round you. You go with the boat, heel, pitch and all: she keeps still round you
+/// and the horizon tilts, as the web simulator's "heel with boat" has it. With model.heelWithBoat off it is that page's
+/// "steady horizon": you turn with her heading only, and she heels and pitches round you.
 ///
-///     stage (you)
+///     stage (the room you're in)
+///      ├ near           round you: the panel's button and the readouts
 ///      └ world          turned and moved so that your place aboard is at the origin, facing the way it says
 ///         ├ pose        the boat where the physics has her (still, when moored)
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
@@ -18,6 +20,10 @@ struct AboardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @State private var world = Entity()
+    @State private var near = Entity()
+    @State private var head = Head()
+    @State private var foot: SIMD3<Float> = .zero        // where you are in the room: your spot aboard is brought here
+    @State private var lastFloor: SIMD3<Float>?          // where your head was over the floor, last frame
     @State private var pose = Entity()
     @State private var current: Entity?
     @State private var sails: Sails?
@@ -43,7 +49,9 @@ struct AboardView: View {
         RealityView { content, attachments in
             world.name = "world"
             pose.name = "pose"
+            near.name = "near"
             content.add(world)
+            content.add(near)
             world.addChild(pose)
             world.addChild(regatta.group)
             let mat = await Scenery.seaMaterial()
@@ -61,20 +69,20 @@ struct AboardView: View {
                 button.position = [0.3, 1.35, -0.7]
                 button.components.set(BillboardComponent())
                 button.isEnabled = !model.panelShown
-                content.add(button)
+                near.addChild(button)
             }
             // the heads-up readout: a line of the boat's numbers, a little below your eyes, for when you're away from her screens
             if let line = attachments.entity(for: "readout") {
                 line.position = [-0.05, 1.28, -0.8]
                 line.components.set(BillboardComponent())
                 line.isEnabled = model.sailing && model.readoutOn
-                content.add(line)
+                near.addChild(line)
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
                 line.components.set(BillboardComponent())
                 line.isEnabled = model.sailing
-                content.add(line)
+                near.addChild(line)
             }
         } update: { _, attachments in
             attachments.entity(for: "panel")?.isEnabled = !model.panelShown
@@ -124,14 +132,17 @@ struct AboardView: View {
                 let p = pose.convert(position: hit, from: nil)
                 model.placeID = nil
                 spot = floor(below: p + [0, 0.4, 0], depth: 1.5) ?? p
+                bringHere()
                 follow()
             }
         )
+        .task { await head.start() }
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
         .onChange(of: model.soundOn) { _, on in sounds?.on = on }
         .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); place() } }
         .onDisappear {
+            head.stop()
             model.aboard = false
             model.timing.cancel()
             if model.sailing { model.stopSailing() }
@@ -144,6 +155,7 @@ struct AboardView: View {
         let t0 = CACurrentMediaTime()
         var step = 0.0, waves = 0.0
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
+        recentred()
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -185,19 +197,41 @@ struct AboardView: View {
         follow()
     }
 
-    /// Turn and move the world so that your spot aboard is at the origin. As in the web app's headset view,
-    /// it is your head that keeps its place in the boat when she heels, not your feet.
+    /// You've gone to another spot aboard: it comes to where you are in the room now, and the readouts with it.
+    private func bringHere() {
+        if let floor = head.floor { foot = floor }
+        near.position = foot
+    }
+
+    /// Holding the Digital Crown moves the room's origin to you, all at once: keep you on your spot.
+    private func recentred() {
+        let floor = head.floor
+        defer { lastFloor = floor }
+        guard let floor, let lastFloor, simd_length(floor - lastFloor) > 0.4 else { return }
+        bringHere()
+        follow()
+    }
+
+    /// Turn and move the world so that your spot aboard is where you are. Going with her heel, her deck keeps still
+    /// under you and everything else tilts. With the horizon steady, as in the web app's headset view, it is your head
+    /// that keeps its place in the boat when she heels, not your feet.
     private func follow() {
         let up: SIMD3<Float> = [0, 1.5, 0]
-        let head = pose.position + state.rotation.act(spot + up) - up
+        let eyes = pose.position + state.rotation.act(spot + up) - up
         let heading = Float(state.heading) * .pi / 180
-        let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
-        world.orientation = turn
-        world.position = -turn.act(head)
+        if model.heelWithBoat {
+            let turn = simd_quatf(angle: facing, axis: [0, 1, 0]) * state.rotation.inverse
+            world.orientation = turn
+            world.position = foot - turn.act(pose.position + state.rotation.act(spot))
+        } else {
+            let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
+            world.orientation = turn
+            world.position = foot - turn.act(eyes)
+        }
         // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water, which the current carries
-        sky?.position = head
+        sky?.position = eyes
         let tile = Scenery.rippleTile, c = state.carried
-        sea?.position = [((head.x - c.x) / tile).rounded() * tile + c.x, 0, ((head.z - c.y) / tile).rounded() * tile + c.y]
+        sea?.position = [((eyes.x - c.x) / tile).rounded() * tile + c.x, 0, ((eyes.z - c.y) / tile).rounded() * tile + c.y]
         // and its waves, as the physics has them about the sea's centre
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
@@ -336,13 +370,19 @@ struct AboardView: View {
         guard current != nil else { return }
         if model.sailing != (sails != nil) { rig() }
         if let place = model.place {
-            facing = place.heading * .pi / 180
-            spot = floor(below: place.point + [0, 0.6, 0], depth: 2) ?? place.point
+            // her floor near the height the place gives, and only there: a ray that misses a raised helm's floor would
+            // go on down to the saloon's
+            let ground = floor(below: place.point + [0, 0.4, 0], depth: 0.75)?.y ?? place.y
+            let steer = model.boat?.steer
+            let at = place.id == steer?.id ? steer ?? place : place      // the floor as listed, for a seat may stand behind the wheel
+            facing = at.heading * .pi / 180
+            spot = [at.t, ground, -at.s]
         } else if let bounds = current?.visualBounds(relativeTo: pose) {
             // no places listed: the middle of her, on whatever is there
             let c = bounds.center
             spot = floor(below: [c.x, bounds.max.y, c.z], depth: bounds.extents.y + 1) ?? [c.x, 1, c.z]
         }
+        bringHere()
         place()
     }
 

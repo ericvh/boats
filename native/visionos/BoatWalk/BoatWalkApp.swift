@@ -18,7 +18,7 @@ struct BoatWalkApp: App {
                 .environment(model)
         }
         .windowStyle(.volumetric)
-        .defaultSize(width: 0.9, height: 0.45, depth: 0.9, in: .meters)
+        .defaultSize(width: CGFloat(ModelVolume.size.x), height: CGFloat(ModelVolume.size.y), depth: CGFloat(ModelVolume.size.z), in: .meters)
 
         // Aboard at true scale, with the sea and the sky all round.
         ImmersiveSpace(id: "aboard") {

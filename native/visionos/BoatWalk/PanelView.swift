@@ -89,6 +89,8 @@ struct PanelView: View {
                 ForEach(AppModel.seas, id: \.0) { Text($0.1).tag($0.0) }
             }
             .pickerStyle(.segmented)
+            Toggle("Heel with the boat: she keeps still round you and the horizon tilts. Off, the horizon stays level", isOn: $model.heelWithBoat)
+                .font(.callout)
             Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
                 .font(.callout)
             Toggle("Readout: her numbers in front of you, away from her screens", isOn: $model.readoutOn)
