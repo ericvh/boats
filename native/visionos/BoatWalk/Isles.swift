@@ -32,7 +32,11 @@ final class Isles {
             let w = isle.round + 1, h = isle.rings
             guard isle.points.count == w * h, isle.colours.count == w * h * 3 else { continue }
             let rows = (0..<h).map { Array(isle.points[($0 * w)..<(($0 + 1) * w)]) }
-            let uv = (0..<h).flatMap { j in (0..<w).map { i in SIMD2<Float>((Float(i) + 0.5) / Float(w), 1 - (Float(j) + 0.5) / Float(h)) } }
+            var uv: [SIMD2<Float>] = []
+            for j in 0..<h {
+                let v: Float = 1 - (Float(j) + 0.5) / Float(h)
+                for i in 0..<w { uv.append([(Float(i) + 0.5) / Float(w), v]) }
+            }
             guard let mesh = Marks.strip(rows, uv: uv) else { continue }
             var mat = Paint.plain(0.6, 0.6, 0.45, rough: 1)
             if let image = Self.picture(isle.colours, w, h), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {

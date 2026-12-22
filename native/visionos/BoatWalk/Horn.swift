@@ -1,4 +1,4 @@
-import AudioToolbox
+import AVFoundation
 import RealityKit
 import simd
 
@@ -75,9 +75,11 @@ final class Horn {
     nonisolated private static func knock(_ speed: Float) -> [Float] {
         let n = Int(0.6 * rate), loud = min(0.25 + speed * 0.25, 0.9)
         var low = Biquad.low(420, rate: rate)
-        return (0..<n).map { i in
-            let t = Float(i) / rate
-            return (sin(2 * .pi * (58 + 40 * exp(-t * 30)) * t) * exp(-t * 9) + low.run(Float.random(in: -1...1)) * 0.8 * exp(-t * 22)) * loud * min(t / 0.002, 1)
+        return (0..<n).map { (i: Int) -> Float in
+            let t = Float(i) / rate, pitch: Float = 58 + 40 * exp(-t * 30)
+            let thump: Float = sin(2 * Float.pi * pitch * t) * exp(-t * 9)
+            let crack: Float = low.run(Float.random(in: -1...1)) * 0.8 * exp(-t * 22)
+            return (thump + crack) * loud * min(t / 0.002, 1)
         }
     }
 
