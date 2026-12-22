@@ -89,7 +89,7 @@ apart (`tools/export.py`, below), in two ways:
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
   As in the web app's *steady horizon*, you turn with her heading but she heels and pitches round
   you. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
-  Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m.
+  Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps, weather,

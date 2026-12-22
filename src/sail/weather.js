@@ -73,6 +73,7 @@ export class Weather {
     this.live = null;                                            // the sea as reported: { own, swell }, each { hs, period, from } or null
     this.lee = null;                                             // shelter from the land: { own, swell, other }, each { open, length }
     this.shore = null;                                           // depth of the water at a place, where waves come in to a beach: surf.js
+    this.wash = null;                                            // while a boat is stepped, the waves other boats' wakes send under her: Wakes.rock (wake.js)
     this.odd = null;                                             // what else moves the water and the air: hazards.js
     this.flow = [0, 0]; this.carried = [0, 0];                   // the current, and how far it has carried the water (and its waves) so far
     this.seas = [];                                              // what is running now: { hs, len, from }, the wind's own sea first
@@ -150,8 +151,9 @@ export class Weather {
    *  less the more she meets it head on, since what a head sea costs her is counted as drag (boat.js); and qx, qz: the slope of all the waves, before anything else that moves the water. */
   water(x, z, out, bx, bz) {
     const x0 = x, z0 = z, push = bx != null; x -= this.carried[0]; z -= this.carried[1]; let h = 0, hd = 0, u = 0, w = 0, sx = 0, sz = 0, px = 0, pz = 0;
-    for (const c of this.waves) {
-      if (c.a < 1e-5) continue;
+    const E = this.wash, n = this.waves.length, all = n + (E ? E.length : 0);
+    for (let i = 0; i < all; i++) {
+      const c = i < n ? this.waves[i] : E[i - n]; if (c.a < 1e-5) continue;
       const p = c.kx * x + c.kz * z - c.w * this.t + c.phase, s = Math.sin(p) * c.a, co = Math.cos(p) * c.a;
       h += co; hd += c.w * s; u += (c.w * c.kx / c.k) * co; w += (c.w * c.kz / c.k) * co; const e = s * c.felt; sx -= c.kx * e; sz -= c.kz * e;
       if (push) { const g = (0.35 + (c.kx * bx + c.kz * bz) / c.k) / 0.7; if (g > 0) { const f = g < 1 ? e * g : e; px -= c.kx * f; pz -= c.kz * f; } }

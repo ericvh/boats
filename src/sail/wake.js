@@ -56,6 +56,9 @@ export class Shape {
   }
 }
 
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const FELT = 250, LOOK = 0.1;                        // metres: wakes from further off are too low to feel; seconds between working out what is under a boat
+
 /** Every wake on the water. Give it each boat each frame, then draw what `sources` and `trails` list. */
 export class Wakes {
   /** most: how many boats at once, up to SLOTS */
@@ -91,6 +94,43 @@ export class Wakes {
     if (this.now - T.laid >= clamp(T.U / 7, 0.2, 0.6)) { T.laid = this.now; T.head = (T.head + 1) % PAST; T.n = Math.min(PAST, T.n + 1); }      // the place at the head goes with her until the next is begun
     this._rows(T.shape, T.U); const o = (i * PAST + T.head) * STRIDE, h = (boat.heading * Math.PI) / 180, V = boat.hull.hullVol, press = (sd) => (boat.capsized ? 0.2 : boat.side?.[sd]?.vol != null ? clamp(boat.side[sd].vol / V, 0, 1.6) : 1), two = boat.hull.sides.length > 1;
     P[o] = x; P[o + 1] = z; P[o + 2] = T.U; P[o + 3] = this.now; P[o + 4] = Math.sin(h); P[o + 5] = -Math.cos(h); P[o + 6] = two ? press(-1) : 1; P[o + 7] = two ? press(1) : 1;
+  }
+  /**
+   * Work out the waves that the other boats' wakes send under this one, for her physics: boat.wash, a list like Weather's own waves.
+   * Near her each train is as good as a straight one, so it is enough to find which waves arrive where she is (from where on the
+   * track, at what angle) ten times a second; in between they run on by themselves. Call it each frame, after add.
+   */
+  rock(boat, wx, dt) {
+    const W = (boat.wash ||= []); for (const c of W) c.a += (c.want - c.a) * Math.min(1, dt / 0.5);      // nothing starts or stops at a stroke, as at the edge of an arm
+    boat.washDue ??= LOOK * ((this.turns = ((this.turns || 0) + 0.37) % 1)); if ((boat.washDue -= dt) > 0) return; boat.washDue = LOOK;      // not all the boats in one frame
+    for (const c of W) c.want = 0;
+    const x = boat.p[0] - wx.carried[0], z = boat.p[2] - wx.carried[1]; this.slots.forEach((T, i) => { if (T && T.boat !== boat && T.n >= 3 && Math.hypot(T.x - x, T.z - z) < FELT) this._arriving(T, i, x, z, wx, W); });
+    for (let i = W.length - 1; i >= 0; i--) if (!W[i].want && W[i].a < 5e-4) W.splice(i, 1);
+  }
+  /** The waves of one boat's wake that arrive at (x, z) now. For each of her sources, go back along her track to where a place's circle (see the top) passes through the spot. */
+  _arriving(T, slot, x, z, wx, W) {
+    const S = this.shapes[T.shape], P = this.past, widest = Math.cos(WIDEST), old = this.now - P[(slot * PAST + ((T.head - T.n + 1 + PAST) % PAST)) * STRIDE + 3];
+    S.sides.forEach((sd, j) => S.at.forEach((at, part) => {
+      const off = sd * Math.abs(S.x), fwd = at - T.boat.lcg; let was = 0, U0 = 0, t0 = 0, a0 = 0, b0 = 0, s0 = 0;
+      for (let i = 0; i < T.n; i++) {
+        const o = (slot * PAST + ((T.head - i + PAST) % PAST)) * STRIDE, hx = P[o + 4], hz = P[o + 5], dx = x - P[o] + hz * off - hx * fwd, dz = z - P[o + 1] - hx * off - hz * fwd, ahead = dx * hx + dz * hz, aside = dz * hx - dx * hz, U = P[o + 2], tau = this.now - P[o + 3], far = Math.hypot(ahead, aside), short = far * far - (U * tau * ahead) / 2;      // below 0: she is inside the circle
+        if (i && was < 0 !== short < 0) {
+          const f = was / (was - short), mix = (a, b) => a + (b - a) * f, a = mix(a0, ahead), b = mix(b0, aside), u = Math.max(0.6, mix(U0, U)), c = a / Math.max(1e-6, Math.hypot(a, b));
+          if (c > widest) this._train(W, (slot * 8 + j * 4 + part * 2 + (was < 0 ? 1 : 0)), T.shape, part, u, Math.max(0.01, mix(t0, tau)), Math.sign(b) * Math.acos(Math.min(1, c)), mix(s0, P[o + 6 + j]), hx, hz, x, z, wx, old);
+        }
+        was = short; U0 = U; t0 = tau; a0 = ahead; b0 = aside; s0 = P[o + 6 + j];
+      }
+    }));
+  }
+  /** One of them, as high as wake-view.js draws it. */
+  _train(W, key, shape, part, U, tau, th, press, hx, hz, x, z, wx, old) {
+    const c = U * Math.cos(th), k = G / (c * c), X = (G * tau) / U, sec = 1 / Math.cos(th), s3 = sec ** 3, a = Math.abs(th), v = Math.min(U / SPEED, SPEEDS - 2), r = Math.floor(v), i = Math.min((a / WIDEST) * (ANGLES - 1), ANGLES - 1.001), q = Math.floor(i), t = this.table;
+    const get = (n) => { const at = (s, g) => t[((shape * SPEEDS + s) * ANGLES + g) * 4 + part * 2 + n], row = (s) => at(s, q) + (at(s, q + 1) - at(s, q)) * (i - q); return row(r) + (row(r + 1) - row(r)) * (v - r); }, re = get(0), im = get(1);
+    const bend = X * s3 * (1 - 1.5 * Math.cos(th) ** 2), cusp = 1.4 * Math.pow(X * s3 * 3 * Math.cos(th) * Math.sin(a) + 1e-5, 0.6667), most = Math.max(Math.abs(bend), cusp, 3);
+    let size = Math.hypot(re, im) * Math.sqrt((2 * Math.PI) / most) * press * (1 - smooth(0.65, 0.97, tau / Math.max(0.1, old))) * Math.exp(-tau * k * 0.012) * (1 - smooth(WIDEST - 0.3, WIDEST, a)) * smooth(0.7, 1.3, U); size = Math.min(size, 0.42 / k) * smooth(1.5, 3, (2 * Math.PI) / k); if (size < 5e-4) return;      // waves shorter than 3 m or so do not move a boat
+    let w = W.find((e) => e.key === key); if (!w) W.push((w = { key, a: 0, want: 0 })); if (w.want > size) return;
+    const nx = hx * Math.cos(th) - hz * Math.sin(th), nz = hz * Math.cos(th) + hx * Math.sin(th), ph = X / (2 * Math.cos(th)) - Math.atan2(im, re) - (Math.PI / 4) * clamp(bend / cusp, -1, 1);
+    w.want = size; w.k = k; w.kx = nx * k; w.kz = nz * k; w.w = Math.sqrt(G * k); w.felt = Math.exp(-0.4 * k); w.phase = (-ph - w.kx * x - w.kz * z + w.w * wx.t) % (2 * Math.PI);
   }
   /** List what there is to draw within `reach` metres of (x, z). Eight numbers each: slot, its newest place, how many places, off her centreline (m); then
    * forward of her middle (m), the table's first row for her, 0 bow or 1 stern and 0 port or 1 starboard.

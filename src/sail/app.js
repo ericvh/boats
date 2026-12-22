@@ -156,7 +156,7 @@ function mountDials(steer) {
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart(spot) {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); sea.wakes.wakes.clear(); app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); sea.wakes.wakes.clear(); b.wash = null; app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
   wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
   b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
   if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
@@ -468,7 +468,7 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  stamps.length = 0; sea.wakes.wakes.step(dt); wakeStamps(b, dt); together(dt, ox, oz); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
+  stamps.length = 0; sea.wakes.wakes.step(dt); wakeStamps(b, dt); together(dt, ox, oz); sea.wakes.wakes.rock(b, wx, dt); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 

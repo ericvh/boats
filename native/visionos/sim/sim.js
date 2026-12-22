@@ -113,6 +113,7 @@ export function step(dt, wheel) {
   for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); crew.update(h); boat.step(h, wx); fleet.step(h); }
   room?.frame(t);
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
+  wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);
 }
 function stateOf(boat) {

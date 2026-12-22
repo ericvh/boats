@@ -643,8 +643,13 @@ monohull heaps up a bigger wake than a slim catamaran does, and a catamaran's tw
 some places and cancel in others. Steep crests break white. Under each stern the water is churned white, thins to lace and stays
 smooth for a while after.
 
-How fast foam fades and how wide it spreads are this project's own estimates. Not modelled: a wake does not rock the boats that
-cross it, shoal water does not bend it, and it is drawn out to about 300 m. `tests/run.sh wake.check.js` checks the pattern
+Cross another boat's wake and it lifts, pitches and rolls you, as the same waves would in the sea: a small boat much more than a big
+catamaran. A Monohull 48 passing 25 m off at 8 knots heaves a Monohull 25 about 14 cm and pitches her through 6°. Beyond 50 m or
+so there is little left to feel. Each sailor's own browser works out how the others' wakes rock them, so everyone sees it.
+Marks, buoys and sea life do not feel wakes.
+
+How fast foam fades and how wide it spreads are this project's own estimates. Not modelled: shoal water does not
+bend a wake, and it is drawn out to about 300 m. `tests/run.sh wake.check.js` checks the pattern
 and prints how big each boat's waves are at 3, 6, 9 and 12 knots.
 
 ### Spray and water aboard
