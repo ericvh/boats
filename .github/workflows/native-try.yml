@@ -3,11 +3,11 @@ on:
   push:
     branches: [claude/project-thread-m7k6zb]
 permissions:
-  contents: read
+  contents: write        # git blobs, for the pictures
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -23,3 +23,26 @@ jobs:
           grep -E "error:|BUILD (SUCC|FAIL)" log.txt | sort -u | head -9 | cut -c1-600 | while IFS= read -r l; do echo "::notice title=errors::$l"; done
           grep -E "warning:" log.txt | grep -v appintents | sort -u | head -9 | cut -c1-400 | while IFS= read -r l; do echo "::warning title=warnings::$l"; done
           exit $s
+      - name: Look
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          say() { echo "::notice title=look::$1"; }
+          python3 .github/native-look.py
+          cd native/visionos
+          python3 -I tools/convert.py mono25 cruisingcat51 perfcat50 2>&1 | tail -3 | while IFS= read -r l; do say "$l"; done
+          xcodegen >/dev/null
+          xcodebuild -project BoatWalk.xcodeproj -scheme BoatWalk -sdk xrsimulator -destination 'generic/platform=visionOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build > log2.txt 2>&1 || { grep error: log2.txt | sort -u | head -5 | while IFS= read -r l; do say "$l"; done; exit 1; }
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next((d['udid'] for k,v in json.load(sys.stdin)['devices'].items() if 'xrOS' in k or 'visionOS' in k for d in v), ''))")
+          [ -n "$D" ] || { say "no visionOS simulator: $(xcrun simctl list runtimes | tr '\n' ';')"; exit 1; }
+          xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" >/dev/null
+          APP=$(find dd/Build/Products -name BoatWalk.app -maxdepth 3 | head -1); xcrun simctl install "$D" "$APP"; xcrun simctl launch "$D" io.github.ericvh.boats.walk || say "launch failed"
+          C=$(xcrun simctl get_app_container "$D" io.github.ericvh.boats.walk data); was=
+          for i in $(seq 1 150); do
+            now=$(cat "$C/Documents/shot" 2>/dev/null || true)
+            if [ "$now" != "$was" ]; then was=$now; [ "$now" = end ] && break
+              xcrun simctl io "$D" screenshot "$now.png" >/dev/null 2>&1; sips -Z 1400 -s format jpeg "$now.png" --out "$now.jpg" >/dev/null
+              python3 -c "import base64,json,sys; print(json.dumps({'encoding':'base64','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" "$now.jpg" > b.json
+              say "shot $now $(gh api repos/$GITHUB_REPOSITORY/git/blobs --input b.json --jq .sha)"
+            fi; sleep 2
+          done
+          xcrun simctl spawn "$D" launchctl list | grep -q boats.walk && say "still running at the end" || say "the app has gone: $(ls ~/Library/Logs/DiagnosticReports | tail -2 | tr '\n' ' ')"

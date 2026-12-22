@@ -143,7 +143,7 @@ enum Nameplate {
         if let image, let tex = try? TextureResource(image: image, options: .init(semantic: .color)) {
             mat.color = .init(tint: .white, texture: .init(tex))
         }
-        mat.blending = .transparent(opacity: 1)
+        mat.blending = .transparent(opacity: .init(floatLiteral: 1))
         let e = Entity(), plate = ModelEntity(mesh: .generatePlane(width: 1, height: 96 / 512), materials: [mat])
         e.name = "name"
         e.addChild(plate)
