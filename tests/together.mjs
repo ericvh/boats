@@ -78,7 +78,9 @@ try {
   ok('everyone finishes', over && ends[0].length === n && ends[0].every((r) => r.time != null), (await each(() => sim.race.result)).join('; '));
   ok('and all agree on the order', new Set(called).size === 1, called[0]);
   if (shot) await pages[0].screenshot({ path: shot });
-  await browsers[0].close(); await pages[1].waitForFunction((n) => sim.net.isHost && sim.net.peers.size === n - 2, n, { timeout: 15e3 }).then(() => ok('the host goes, and the next is host', true), () => ok('the host goes, and the next is host', false));
+  await browsers[0].close(); const rest = pages.slice(1), heirs = () => Promise.all(rest.map((p) => p.evaluate(() => [sim.net.id, sim.net.host, sim.net.peers.size]))); let left = [];      // not always the second boat: whoever's line broke has been here the shortest
+  for (let k = 0; k < 30; k++) { await wait(500); left = await heirs(); if (left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.some((h) => h[0] === h[1])) break; }
+  ok('the host goes, and one of the rest is host to all', left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.filter((h) => h[0] === h[1]).length === 1, `boat ${left[0][1]}`);
   ok('no errors on any page', !errors.length, errors.join('; '));
 } catch (e) { ok('the race', false, e.stack); }
 if (bad) for (const [i, p] of pages.entries()) if (!p.isClosed()) console.log(NAMES[i], (await p.evaluate(() => window.said || []).catch(() => [])).map((x) => `\n     ${x}`).join(''));
