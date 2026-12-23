@@ -294,7 +294,7 @@ export class Rig {
     this.stack = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 4, 12).rotateX(Math.PI / 2), materials.canvas);
     this.stack.castShadow = true; this.stack.frustumCulled = false; this.group.add(this.stack);
     const rope = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0xb5483a, roughness: 0.9 });
-    this.r = spec.mono ? 0.005 : 0.008; this.sheeting = sheetingOf(model.id, spec, LIKE);
+    this.rope = rope; this.r = spec.mono ? 0.005 : 0.008; this.sheeting = sheetingOf(model.id, spec, LIKE);
     // a symmetric spinnaker is sheeted to the quarter like the boat's other light sail, unless it has an entry of its own; the guy or tack lines are blue
     const lead = spec.headsails.filter((h) => !h.pole && (isLight(h.kind) || h.kind === 'code0')).map((h) => this.sheeting[h.id]).filter(Boolean).at(-1); if (lead && !this.sheeting.symmetric) this.sheeting = { ...this.sheeting, symmetric: lead };
     this.mainSheet = [new Rope(rope, this.r, 2, this.group), new Rope(rope, this.r, 2, this.group)]; this.jibSheets = [new Rope(red, this.r, 14, this.group), new Rope(red, this.r, 14, this.group)];
@@ -408,6 +408,7 @@ export class Rig {
     // ---- boom and mainsail
     const gather = clamp(up * 4, 0, 1), angle = boat.boom * gather, a = angle * DEG;
     for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -this.pivot).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -this.pivot)); p.group.rotation.y = a; }
+    this.model.boomAt = a; this.model.extras?.swing(a, down);
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
     if (parts.mainStow) parts.mainStow.group.visible = stowed && !down;
     this.main.mesh.visible = up > 0.04;
@@ -418,6 +419,7 @@ export class Rig {
     this.stack.visible = !stowed || down;
     onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
     this.mainSheet.forEach((l, i) => {
+      for (const m of l.parts) m.material = this.model.extras?.sheet || this.rope;
       if (stowed) return l.hide();
       const W = this.sheeting.main, slide = Math.sign(angle) * this.track * clamp(c.car / boat.carMax, 0, 1), p = new THREE.Vector3(), q = new THREE.Vector3();
       onBoom(E * (W ? W.block : S.mono ? 1.02 : 0.93), -(W?.drop ?? 0.1), p); if (W) { q.copy(this.ends[i % this.ends.length]); if (this.ends.length < 2) q.x += i ? 0.03 : -0.03; } else q.copy(this.traveller).x += (i ? 1 : -1) * (S.mono ? 0.02 : 0.5);

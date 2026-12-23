@@ -25,6 +25,8 @@ check('a burgee keeps its design, and nonsense in it is dropped', burgee.shape =
 check('   a picture that is not one is refused', !cleanExtras({ burgee: { pic: 'https://example.com/a.png' } }).burgee.pic && !cleanExtras({ burgee: { art: '<b>' } }).burgee.art);
 check('   and others are not sent the sailor’s own picture', !JSON.stringify(extrasToTell({ burgee })).includes('data:') && burgee.pic === pic);
 
+const { german } = cleanExtras({ german: { s: 99, wide: 1.234, color: '#a8262a', high: 3 } }); check('a German mainsheet keeps its colour and where it runs, within limits', german.s === 20 && german.wide === 1.23 && german.color === '#a8262a' && !('high' in german));
+
 const file = asFile(rec, look), got = fromFile(file);
 check('a file brings back the same boat', got.rec.name === 'Salty Dog' && got.rec.id === null && JSON.stringify([got.rec.finish, got.rec.extras, got.look]) === JSON.stringify([rec.finish, rec.extras, look]));
 check('   and other files are refused, in words', /not one of these/.test(throws(() => fromFile('{}'))) && /not one of these/.test(throws(() => fromFile('x'))) && /newer/.test(throws(() => fromFile(file.replace('"version": 1', '"version": 2')))) && /not among/.test(throws(() => fromFile(file.replace('mono48', 'ark')))));
