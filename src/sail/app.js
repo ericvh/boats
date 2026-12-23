@@ -85,7 +85,7 @@ const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, m
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
   skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : depthAt(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
-  boat: { id: app.boat.id, name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
+  boat: { id: baseId(app.boat.id), name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
@@ -95,6 +95,9 @@ function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.flo
 afternoon();
 
 // ------------------------------------------------------------------- boats
+
+/** A boat of the visitor's own is only in this browser: what others are sent is the boat she is made from. */
+const baseId = (id) => BOATS.find((b) => b.id === id)?.base || id;
 
 const built = new Map(); let asked = 0;
 async function load(id) {
@@ -112,7 +115,7 @@ async function load(id) {
   app.look ||= new Look(app); scene.add(k.model.group); sea.setBoat(k.map, SAILING[id].hull.deck + (SAILING[id].mono ? 0.1 : 0.25));
   if (!app.hud) { app.player = new Player(app); app.hud = new Hud(app); }
   restart(); app.plotter.boat();
-  const steer = k.model.places.find((p) => p.id === (HELM[id] || 'helm')), w = k.gear.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
+  const steer = k.model.places.find((p) => p.id === (HELM[entry.base || id] || 'helm')), w = k.gear.wheels.reduce((a, b) => (!a || Math.abs(b.at.x - steer.t) < Math.abs(a.at.x - steer.t) ? b : a), null);
   app.player.boatChanged(w ? { ...steer, t: w.at.x, s: -w.at.z - 0.58, heading: 0 } : { ...steer, heading: 0 });   // square behind the wheel
   mountDials(steer);
   $('title').textContent = k.model.spec.name; $('boat').value = id; document.title = `Sailing the ${k.model.spec.name}`;
@@ -140,10 +143,10 @@ function broken() {
 
 function make(id, model) {
   const spec = SAILING[id]; model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model);
-  const gear = new Rig(model, spec, materials), screens = new Screens(app, model, quest), skip = new Set(); gear.group.add(screens.group);
+  const gear = new Rig(model, spec, model.materials || materials), screens = new Screens(app, model, quest), skip = new Set(); gear.group.add(screens.group);
   gear.group.traverse((m) => skip.add(m)); for (const p of Object.values(model.parts)) p.group.traverse((m) => skip.add(m));
   model.group.traverse((m) => { if (m.isMesh) m.frustumCulled = m.frustumCulled && !m.material.transparent; });
-  const map = hullMap(model.group, skip), nav = new NavLights(model, spec, skip); let over = null; const roof = () => (over ||= roofMap(model.group, new Set([...skip, ...nav.group.children]))); model.group.add(nav.group);
+  const map = hullMap(model.group, new Set([...skip, ...(model.extras?.group.children || [])])), nav = new NavLights(model, spec, skip); let over = null; const roof = () => (over ||= roofMap(model.group, new Set([...skip, ...nav.group.children]))); model.group.add(nav.group);
   return { model, gear, screens, map, nav, roof };
 }
 
@@ -317,7 +320,7 @@ app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app
 app.meet.mark = (id) => { const R = app.race, r = ran.get(id), m = R.course?.legs[R.next]; return shared && R.started && !R.over && m && r?.n === shared.n && R.n === shared.n && r.next === R.next ? (R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] } : null; };
 const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
 /** Who this is, for the others: a name, the boat, her options (which keel) and her paint (but not a logo of your own, which stays in this browser). */
-const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: S.mono ? B.hull.half : B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
+const mine = () => { const S = app.boat.spec, B = app.boat, own = BOATS.find((b) => b.id === B.id)?.custom; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: own?.base || B.id, dress: own ? { finish: own.finish, extras: own.extras } : null, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: S.mono ? B.hull.half : B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
@@ -426,7 +429,7 @@ app.together = {
   /** Open a room and hand over the link to it. */
   start() { if (!relay || net.room) return; enter(roomCode()); this.invite(); },
   leave() { net.leave(); say('You are sailing alone again.', 5); },
-  async invite() { if (!net.room) return; const how = await share(shareLink(location.href, app.boat.id, app.place, net.room), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
+  async invite() { if (!net.room) return; const how = await share(shareLink(location.href, baseId(app.boat.id), app.place, net.room), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
   /** Start again just to leeward of another boat. */
   alongside(id) {
     const o = app.others.seen().find((q) => q.id === id), f = wx.from * DEG; if (!o || stays()) return;
@@ -560,7 +563,7 @@ $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);
 $('share').onclick = async () => {
   if (!app.boat) return;
-  const { id } = app.boat, name = app.model.spec.name, p = app.place, how = await share(shareLink(location.href, id, p, net.room), `Sailing the ${name}${p ? ` at ${p.name}` : ''}`);
+  const id = baseId(app.boat.id), name = app.model.spec.name, p = app.place, how = await share(shareLink(location.href, id, p, net.room), `Sailing the ${name}${p ? ` at ${p.name}` : ''}`);
   const own = BOATS.find((b) => b.id === id)?.imported ? ` You imported this boat, so it opens only for someone who has imported it too.` : '';
   if (how === 'copied') say(`Link copied: the ${name}${p ? ` at ${p.name}` : ', among the made-up islands'}.${own}`, own ? 9 : 5); else if (own && how !== 'cancelled') say(own.trim(), 9);
 };

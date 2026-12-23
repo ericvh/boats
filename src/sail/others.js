@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SHUT, LARGE } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
+import { cleanCustom, dressed } from '../boats/custom.js';
 import { applyOptions } from '../options.js';
 import { SAILING, fitted } from './specs.js';
 import { Boat } from './boat.js';
@@ -28,7 +29,7 @@ function write(s, text) {
   g.font = '600 46px -apple-system, "Segoe UI", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = 9; g.strokeStyle = 'rgba(8,14,20,.8)'; g.strokeText(text, 256, 50, 490); g.fillStyle = '#fff'; g.fillText(text, 256, 50, 490); tex.needsUpdate = true;
 }
-const lookKey = (me) => JSON.stringify(me.look || null), optsKey = (me) => JSON.stringify(me.opts || null);
+const lookKey = (me) => JSON.stringify(me.look || null), optsKey = (me) => JSON.stringify(me.opts || null), dressKey = (me) => JSON.stringify(me.dress || null);
 /** Her options as her sailor has them (which keel), if the boat drawn is the one she sails: a stand-in comes as from the yard. */
 const optsOf = (me, id) => (id === me.boat && me.opts) || {};
 /** Those of her options that change how boat `id` sails, and so what is built for her (specs.js, `variants`). */
@@ -40,17 +41,17 @@ export class Others {
   /** The boat of this site's most like one that is not in this browser (imported from git by her sailor alone). */
   _standIn(me) {
     if (SAILING[me.boat] && BOATS.some((b) => b.id === me.boat)) return me.boat;
-    const mine = BOATS.filter((b) => SAILING[b.id] && !b.imported), kind = mine.filter((b) => !!SAILING[b.id].mono === me.mono);
+    const mine = BOATS.filter((b) => SAILING[b.id] && !b.imported && !b.custom), kind = mine.filter((b) => !!SAILING[b.id].mono === me.mono);
     return (kind.length ? kind : mine).sort((a, b) => Math.abs(SAILING[a.id].lwl - me.lwl) - Math.abs(SAILING[b.id].lwl - me.lwl))[0].id;
   }
 
   async _build(p) {
-    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), opts = optsOf(me, id), o = { ready: false, asked: me.boat, id, looks: lookKey(me), opts: optsKey(me), sails: sailsAs(id, opts), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
+    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), opts = optsOf(me, id), rec = id === me.boat && me.dress ? cleanCustom({ ...me.dress, base: id }) : null, o = { ready: false, asked: me.boat, dress: dressKey(me), id, looks: lookKey(me), opts: optsKey(me), sails: sailsAs(id, opts), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
     try {
       await new Promise((r) => setTimeout(r, 30));
-      const mats = { ...app.materials, antifoul: app.materials.antifoul.clone() }, spec = fitted(id, opts), model = (await entry.load()).build(mats);
+      const mats = { ...app.materials, antifoul: app.materials.antifoul.clone() }, spec = fitted(id, opts), model = (await (rec ? dressed(entry, rec) : entry.load())).build(mats);
       model.group.remove(model.navMesh); model.group.rotation.order = 'YXZ'; model.id = id; applyOptions(model, opts);
-      const gear = new Rig(model, spec, mats), skip = new Set(); gear.group.traverse((m) => skip.add(m)); for (const q of Object.values(model.parts)) q.group.traverse((m) => skip.add(m));
+      const gear = new Rig(model, spec, model.materials || mats), skip = new Set(); gear.group.traverse((m) => skip.add(m)); for (const q of Object.values(model.parts)) q.group.traverse((m) => skip.add(m));
       model.group.traverse((m) => { if (m.isMesh) m.frustumCulled = m.frustumCulled && !m.material.transparent; });
       const nav = new NavLights(model, spec, skip), F = model.furnishings; model.group.add(nav.group); if (F?.meshes.length) F.show(F.shut ? SHUT : LARGE);
       const boat = new Boat(id, spec); boat.reset({});
@@ -63,7 +64,7 @@ export class Others {
   /** Her paint, as her sailor has it: all but a logo of their own, which stays in their browser. */
   _look(me) { const s = cleanLook({ ...(me.look || {}), mine: undefined }); if (s.logo === 'Mine') s.logo = null; return s; }
   _scrap(o) {
-    if (!o.group) return; o.group.removeFromParent(); o.label.removeFromParent(); o.label.material.map.dispose(); o.label.material.dispose(); o.gear.dispose(); o.mats.antifoul.dispose(); o.model._paint?.tex?.dispose();
+    if (!o.group) return; o.group.removeFromParent(); o.label.removeFromParent(); o.label.material.map.dispose(); o.label.material.dispose(); o.gear.dispose(); o.mats.antifoul.dispose(); o.model.undress?.(); o.model._paint?.tex?.dispose();
     o.group.traverse((m) => { if (m.isMesh || m.isLine || m.isPoints) m.geometry?.dispose(); });
   }
   _drop(id) { const o = this.list.get(id); this.list.delete(id); if (o) this._scrap(o); }
@@ -75,7 +76,7 @@ export class Others {
    */
   update(dt, ox, oz, world, wake) {
     const { net, app, f } = this;
-    for (const [id, o] of this.list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked || o.sails !== sailsAs(o.id, optsOf(p.me, o.id))) this._drop(id); }      // gone, in another boat, or the same one with another keel: she is built again
+    for (const [id, o] of this.list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked || o.dress !== dressKey(p.me) || o.sails !== sailsAs(o.id, optsOf(p.me, o.id))) this._drop(id); }      // gone, in another boat, or the same one with another keel: she is built again
     for (const p of net.peers.values()) {
       if (!p.me) continue; const o = this.list.get(p.id);
       if (!o) { if (!this.building) this._build(p); continue; }

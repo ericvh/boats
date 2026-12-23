@@ -29,18 +29,33 @@ export const CLOTHS = {
   carbon: { name: 'Carbon membrane', base: '#2b2e33', line: 'rgba(200,205,210,.18)', scrim: 'rgba(120,128,138,.4)', lift: 1.0 },
   tanbark: { name: 'Tanbark', base: '#9a5a36', line: 'rgba(40,20,10,.3)', lift: 0.95 },
 };
+/** How a sail of two colours is cut: (g, W, H, a, b), the luff at the left and the head at the top. a is the cloth already there. */
+export const CUTS = {
+  plain: () => {},
+  panels: (g, W, H) => { for (let i = 0; i < 8; i += 2) g.fillRect(0, (i * H) / 8, W, H / 8); },
+  halves: (g, W, H) => g.fillRect(0, H / 2, W, H / 2),
+  head: (g, W, H) => g.fillRect(0, 0, W, H * 0.3),
+  radial: (g, W, H) => { for (let i = 0; i < 12; i += 2) { const p = (t) => { const x = t * (W * 2 + H * 1.4) - W * 0.2; return x < W ? [x, H * 0.0] : [W * 1.2, (x - W) * 0.8]; }; g.beginPath(); g.moveTo(0, H); g.lineTo(...p(i / 12)); g.lineTo(...p((i + 1) / 12)); g.fill(); } },
+  chevron: (g, W, H) => { for (let i = 0; i < 3; i++) { const y = H * (0.25 + i * 0.22); g.beginPath(); g.moveTo(0, y); g.lineTo(W / 2, y + H * 0.1); g.lineTo(W, y); g.lineTo(W, y + H * 0.09); g.lineTo(W / 2, y + H * 0.19); g.lineTo(0, y + H * 0.09); g.fill(); } },
+  sunrise: (g, W, H) => { for (let i = 0; i < 9; i++) { const q = (k) => -Math.PI + (k * Math.PI) / 9; if (i % 2) continue; g.beginPath(); g.moveTo(W / 2, H * 0.86); g.lineTo(W / 2 + Math.cos(q(i)) * H * 1.2, H * 0.86 + Math.sin(q(i)) * H * 1.2); g.lineTo(W / 2 + Math.cos(q(i + 1)) * H * 1.2, H * 0.86 + Math.sin(q(i + 1)) * H * 1.2); g.fill(); } g.beginPath(); g.ellipse(W / 2, H * 0.86, W * 0.24, H * 0.09, 0, 0, 7); g.fill(); g.fillRect(0, H * 0.86, W, H * 0.14); },
+  checks: (g, W, H) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) g.fillRect((i * W) / 4, (j * H) / 10, W / 4, H / 10); },
+};
+const dark = (hex) => { const v = parseInt(hex.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255) < 110; };
 /** Weights of cloth: how much a sail flutters when it luffs. */
 export const WEIGHTS = { light: 1.45, medium: 1, heavy: 0.65 };
 
 /**
- * Draw a sail's cloth. look (optional): { cloth, window, number, logo (an image), logoOn: 'hull' | 'main' | 'both' }.
+ * Draw a sail's cloth. look (optional): { cloth, window, number, logo (an image), logoOn: 'hull' | 'main' | 'both', and from the customizer
+ * sails and kite ({ a, b, cut }: colours of their own for the white and the light sails), decals with their pictures in art }.
  * A headsail may have a window: a clear panel low down, to see under it.
  */
 function drawCloth(c, kind, battens, look = {}) {
   const W = c.width, H = c.height, g = c.getContext('2d'), light = isLight(kind), gale = STORM.includes(kind), C = gale ? { base: '#f26a1b', line: 'rgba(90,30,0,.35)' } : CLOTHS[look.cloth] || CLOTHS.dacron;      // the racing rules ask for a highly visible colour
   g.clearRect(0, 0, W, H);
   g.fillStyle = light ? '#f6f7f7' : C.base; g.fillRect(0, 0, W, H);
-  if (light) { // a broad band of colour, so the big sails read from a distance
+  const own = gale ? null : light ? look.kite : look.sails;
+  if (own) { g.fillStyle = own.a; g.fillRect(0, 0, W, H); g.fillStyle = own.b; CUTS[own.cut](g, W, H); }
+  else if (light) { // a broad band of colour, so the big sails read from a distance
     g.fillStyle = '#1f7f93'; g.fillRect(0, H * 0.0, W, H * 0.2); g.fillStyle = '#f0b23c'; g.fillRect(0, H * 0.2, W, H * 0.06);
     if (kind === 'symmetric') for (const [x, y] of [[0, H], [W, H]]) { // the same either way round: radial panels from both clews
       g.fillStyle = '#1f7f93'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, H * 0.62); g.lineTo(Math.abs(x - W * 0.3), H * 0.7); g.closePath(); g.fill();
@@ -61,7 +76,7 @@ function drawCloth(c, kind, battens, look = {}) {
     const { n, full } = battens;
     for (let i = 1; i <= n; i++) { const y = H - battenAt(i, n) * H, x = i > n - full ? 0 : W * (1 - SHORT); g.fillStyle = 'rgba(60,66,72,.38)'; g.fillRect(x, y - 5, W - x, 10); g.fillStyle = 'rgba(60,66,72,.55)'; g.fillRect(W - 30, y - 9, 30, 18); }
     g.fillStyle = 'rgba(60,66,72,.5)'; for (const r of [0.2, 0.38, 0.55]) for (let k = 0; k < 6; k++) g.fillRect(30 + k * 88, H - r * H, 7, 13);
-    const ink = look.cloth === 'carbon' ? '#e9ecef' : '#1b2f4a';
+    const ink = (look.sails ? dark(look.sails.a) : look.cloth === 'carbon') ? '#e9ecef' : '#1b2f4a';
     if (look.logo && (look.logoOn === 'main' || look.logoOn === 'both')) { const s = W * 0.42, k = s / Math.max(look.logo.width, look.logo.height); g.drawImage(look.logo, W * 0.16, H * 0.3, look.logo.width * k, look.logo.height * k); }
     if (look.number) { g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 120; do g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`; while (g.measureText(look.number).width > W * 0.55 && --size > 30);
       // one for each side, as on a real sail: the other side's is drawn mirrored and lower, so that it reads from there
@@ -71,6 +86,8 @@ function drawCloth(c, kind, battens, look = {}) {
     g.clearRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16); g.fillStyle = 'rgba(200,215,225,.22)'; g.fillRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
     g.strokeStyle = 'rgba(60,66,72,.5)'; g.lineWidth = 6; g.strokeRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
   }
+  const place = kind === 'main' ? 'main' : light ? 'kite' : gale ? null : 'head';
+  (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (!c || d.on !== place) return; const s = (W * 0.42 * d.k) / Math.max(c.width, c.height); g.drawImage(c, W * d.f - (c.width * s) / 2, H * (1 - d.v) - (c.height * s * 0.8) / 2, c.width * s, c.height * s * 0.8); });
   g.strokeStyle = 'rgba(60,66,72,.35)'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
 }
 
@@ -268,7 +285,7 @@ export class Rig {
     this.fittings = new Fittings(this.car.material, this.car.scale.x, 12, this.group);
 
     // where the sheets come down to the boat: drop a plumb line on to the deck
-    const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !inPart(m, model)) solid.push(m); });
+    const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !m.userData.extra && !inPart(m, model)) solid.push(m); });
     const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
     model.group.updateMatrixWorld(true);
     // A monohull may give these in spec.fit (boat coordinates); otherwise they are the Monohull 25's.

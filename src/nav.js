@@ -336,6 +336,7 @@ export class Navigator {
       const r = el.getBoundingClientRect();
       this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
       // from outside, clicking another boat selects it
+      if (this.app.customizer?.pick(this.ray)) return;   // placing a decal
       if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
       const other = this.mode === 'orbit' && this.app.fleet.neighbourAt(this.ray);
       if (other) { this.app.selectBoat(other.id); return; }
