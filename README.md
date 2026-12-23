@@ -134,6 +134,41 @@ shown is that of all of them. From `serve.py`, which lets the browser keep nothi
 the line reads *Working copy*, with the commit, whether there are changes since,
 and when a file last changed.
 
+### My harbor
+
+Under the list of boats on both pages, *My harbor* says how many of them you have in. Open it and
+tick the boats you want, one by one or a group at a time. The others stay out of the lists, the
+headset menus and, in the walkthrough, the berths. The boats are grouped there and in every list:
+
+| Group | Which boats |
+|---|---|
+| Blue water | 13 m or more on the waterline, with one hull or two |
+| Keelboats | One hull with ballast, a swing keel included |
+| Multihulls | Smaller catamarans and trimarans |
+| Centerboards | One hull, no ballast, and a board |
+
+The group comes from the boat's sailing specification (`src/sail/groups.js`), so a boat from git
+gets hers without saying so; one that cannot be sailed is under *Other boats*. *Add the Austin
+Yacht Club boats* imports that fleet, to choose from with the rest.
+
+The choice is kept in the browser as the boats left out, so a new or newly imported boat is in
+until you take her out. A link to a boat that is not in your harbor still opens her, and she stays
+in for that visit. Sailing together, you see the others' boats whether or not they are in yours.
+`tests/run.sh harbor.check.js` checks all this.
+
+### The Austin Yacht Club boats alone
+
+<https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
+[ericvh/ayc-boats](https://github.com/ericvh/ayc-boats) and none of the boats above: the
+walkthrough there, and the simulator at `ayc/sail.html`. There is nothing to import, and
+*Boats from git* is left out. Settings (*My harbor* among them) and looks are shared with the main site in the same
+browser. `tools/club.py` makes it when publishing: the pages run the same scripts, and only
+their list of boats differs. It takes the fleet as it is on ayc-boats' `main` at that
+moment, so after a change there run the *Publish* workflow by hand (or push here).
+
+From a working copy, with `ayc-boats` checked out beside this repository, `python3 serve.py`
+serves it at <http://localhost:8790/ayc/>.
+
 ### Counting visits
 
 `src/visits.js` counts visits to the published site with Google Analytics: each
@@ -994,6 +1029,10 @@ panel), find *Boats from git*, and paste the repository's link:
 address that serves the raw files. `./boat-template/` imports the template from
 this site, to try it.
 
+A repository can also hold a whole fleet, with a `fleet.json`. The boats of Austin Yacht Club are one:
+paste `github.com/ericvh/ayc-boats` for all 39 (Pearson 26s, Ensigns, J/24s, trimarans, Nacras, Lasers and
+the rest), or `github.com/ericvh/ayc-boats#j24` for one of them.
+
 The boat's `boat.json` lists its files. They are fetched once and kept in the
 browser, so the boat stays as it was until you press *Update*; *Remove* takes it
 away. A boat with a sailing specification can also be sailed; one without
@@ -1003,7 +1042,7 @@ of the most similar boat here. Its specification can say where her sheets run
 page, so import only boats from people you trust.**
 
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
-makes its polars from the physics.
+makes its polars from the physics. `tests/run.sh fleet.check.js` checks how boats from outside are taken in.
 
 ### Keep a copy
 
@@ -1185,6 +1224,8 @@ src/kit.js              modelling toolkit (boxes, lofts, ribbons; merges by mate
 src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
+src/harbor.js           which of them the visitor wants to see (My harbor)
+src/sail/groups.js      blue water, keelboats, multihulls, centerboards: which is which
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
@@ -1218,7 +1259,9 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tools/stamp.py          marks the published copy with its version
+tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet

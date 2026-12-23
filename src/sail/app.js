@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
-import { BOATS } from '../boats/registry.js';
-import { SAILING, LIKE, fitOut, fitted } from './specs.js';
-import { POLARS } from './polars.js';
+import { BOATS, IMPORTS } from '../boats/registry.js';
+import { harbor, fillPicker, mountHarbor } from '../harbor.js';
+import { SAILING, fitted } from './specs.js';
+import { adopt } from './adopt.js';
 import { mountImporter } from '../boats/import-ui.js';
 import { mountBackup } from '../backup-ui.js';
 import { settings, changeSettings, onSettings } from '../settings.js';
@@ -80,7 +81,7 @@ const HELM = { perfcat54: 'wheel', perfcat54l: 'wheel', mono25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
 
-const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
+const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, harbor: [], boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
   skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : depthAt(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
@@ -116,7 +117,7 @@ async function load(id) {
   mountDials(steer);
   $('title').textContent = k.model.spec.name; $('boat').value = id; document.title = `Sailing the ${k.model.spec.name}`;
   const url = new URL(location.href); url.searchParams.set('boat', id); history.replaceState(null, '', url); $('walk').href = `./index.html?boat=${id}`;
-  app.ready = true; say(''); boatOpened(entry, 'simulator'); await app.look.load(); app.changed(); return true;
+  showHarbor(); app.ready = true; say(''); boatOpened(entry, 'simulator'); await app.look.load(); app.changed(); return true;
 }
 
 app.load = load;   // a design made for another boat changes boat (look.js)
@@ -316,7 +317,7 @@ app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app
 app.meet.mark = (id) => { const R = app.race, r = ran.get(id), m = R.course?.legs[R.next]; return shared && R.started && !R.over && m && r?.n === shared.n && R.n === shared.n && r.next === R.next ? (R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] } : null; };
 const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
 /** Who this is, for the others: a name, the boat, her options (which keel) and her paint (but not a logo of your own, which stays in this browser). */
-const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
+const mine = () => { const S = app.boat.spec, B = app.boat; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: B.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: S.mono ? B.hull.half : B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
@@ -541,15 +542,17 @@ function say(text, seconds = 0) { $('note').textContent = text; $('note').hidden
 /** Say something on the page and, for a headset, on the instruments. level: 0 to 2, how much it matters. */
 function tell(text, seconds = 6, level = 0) { say(text, seconds); if (app.crew) { app.crew.said = [text, level]; app.crew.saidT = seconds; } }
 function refresh() { if (!app.player) return; for (const b of $('views').children) b.classList.toggle('on', b.dataset.mode === app.player.mode); }
-/** An imported boat sails on its own SAILING spec, and its own polars if it brought them; if not, those of the most like it of the site's boats. */
-for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) {
-  SAILING[b.id] = fitOut({ ...b.sailing });
-  if (b.polars?.speed && b.polars?.sail) POLARS[b.id] = b.polars;
-  else LIKE[b.id] = Object.keys(POLARS).filter((id) => !!SAILING[id]?.mono === !!b.sailing.mono).sort((x, y) => Math.abs(SAILING[x].lwl - b.sailing.lwl) - Math.abs(SAILING[y].lwl - b.sailing.lwl))[0];
+/** A boat that is not in specs.js (imported, or of a fleet: tools/club.py) sails on its own SAILING spec, and its own polars if it brought them. */
+for (const b of BOATS) if (b.sailing && !SAILING[b.id]) adopt(b.id, b.sailing, b.polars);
+const sailed = BOATS.filter((b) => SAILING[b.id]);
+/** The boats of the visitor's harbor that can be sailed, for the lists on the page and in the menu. */
+function showHarbor() {
+  const now = harbor(app.boat?.id, sailed); if (app.harbor.length === now.length && now.every((b, i) => b === app.harbor[i])) return;
+  app.harbor = now; fillPicker($('boat'), now, app.boat?.id);
 }
-for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
-mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
-mountBackup($('imports'), { builtIn: BOATS, restored() { if (!app.boat) return; seatCrew(); app.clearWater(); applyOptions(app.model); app.look.load().then(() => app.changed()); } });
+showHarbor(); mountHarbor($('harbor'), sailed); onSettings(() => { showHarbor(); if (app.boat) app.changed(); });
+if (IMPORTS) mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+mountBackup($('imports'), { builtIn: BOATS, imports: IMPORTS, restored() { if (!app.boat) return; seatCrew(); app.clearWater(); applyOptions(app.model); app.look.load().then(() => app.changed()); } });
 mountDeveloper($('imports')); mountVisits($('imports')); countVR(renderer.xr);
 mountBuild($('build'), () => app.boat?.id || $('boat').value);
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
@@ -569,8 +572,8 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's WebXR emulator from a CDN
   const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js'), device = new IWER.XRDevice(IWER.metaQuest3); device.installRuntime({ forceInstall: true }); window.xrDevice = device;
 }
-const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'cruisingcat51'))) await load('cruisingcat51');
-const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not in this browser, so this is the ${app.model.spec.name}. If it was imported from git, import it under Settings.`, 12) : null;
+const wanted = params.get('boat'), first = (app.harbor[0] || sailed[0]).id; if (!(await load(BOATS.some((b) => b.id === wanted) && SAILING[wanted] ? wanted : first))) await load(first);
+const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not ${IMPORTS ? 'in this browser' : 'one of the boats here'}, so this is the ${app.model.spec.name}.${IMPORTS ? ' If it was imported from git, import it under Settings.' : ''}`, 12) : null;
 
 const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
 if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); } } else { missing?.(); invited(); }

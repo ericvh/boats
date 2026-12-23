@@ -11,6 +11,9 @@ certificate is not trusted; choose to visit the site anyway.
 
 If the usual port is busy, the next free one is used; open the address it prints.
 
+With a checkout of ericvh/ayc-boats beside this repository's, http://localhost:8790/ayc/
+is the version of the site with those boats alone (tools/club.py).
+
 It is also the relay for sailing together (see relay/worker.js for the published
 one): browsers that open the simulator from this server can share a room.
 """
@@ -32,8 +35,11 @@ import threading
 import time
 from pathlib import Path
 
+from tools import club
+
 ROOT = Path(__file__).resolve().parent
 CERT_DIR = ROOT / ".cert"
+CLUB, FLEET = "/ayc/", ROOT.parent / "ayc-boats"      # a fleet's version of the site, and the repository its boats are in
 
 
 PUBLISHED = ("index.html", "sail.html", "src", "vendor", "boat-template")
@@ -209,15 +215,40 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if any(part.startswith(".") for part in self.path.split("?")[0].split("/") if part):
             self.send_error(404)
             return None
-        if self.path.split("?")[0] == "/build.json":
+        path = self.path.split("?")[0]
+        if path in ("/build.json", f"{CLUB}build.json"):
             return self.send_build()
+        if path == CLUB.rstrip("/"):
+            self.send_response(302)
+            self.send_header("Location", CLUB)
+            self.end_headers()
+            return None
+        if path.startswith(CLUB) and (FLEET / "fleet.json").exists():
+            return self.send_club(path[len(CLUB):] or "index.html")
         return super().send_head()
+
+    def send_club(self, name):
+        """A file of the fleet's version of the site, made up as tools/club.py would for publishing."""
+        fleet = club.read(FLEET)
+        if name in club.PAGES:
+            return self.send_text("text/html; charset=utf-8", club.page((ROOT / name).read_text(), fleet))
+        if name == "registry.js":
+            return self.send_text("text/javascript", club.registry(fleet))
+        if name == "visits.html":
+            return self.send_text("text/html; charset=utf-8", (ROOT / name).read_text())
+        if name.startswith("fleet/") and name[len("fleet/"):] in club.files(fleet):
+            return self.send_text("text/javascript", (FLEET / name[len("fleet/"):]).read_text())
+        self.send_error(404)
+        return None
 
     def send_build(self):
         """What is being served, for the version the pages show: the commit, and when a file last changed."""
-        body = json.dumps(working_copy()).encode()
+        return self.send_text("application/json", json.dumps(working_copy()))
+
+    def send_text(self, kind, text):
+        body = text.encode()
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         return io.BytesIO(body)

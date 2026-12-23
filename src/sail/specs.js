@@ -52,7 +52,10 @@ export function stormSails(S) {
  */
 export const battensOf = (S) => { const B = S.main.battens ?? (S.mono ? { n: 4, full: 0 } : { n: 6, full: 6 }); return { n: B.n, full: B.full ?? 0 }; };
 /** Give a boat her storm sails: the jib last of her headsails, the trysail beside the main. An open dinghy goes home instead. */
-export function fitOut(S) { if (S.unballasted || S.trysail) return S; const W = stormSails(S); S.headsails = [...S.headsails, W.jib]; S.trysail = W.trysail; return S; }
+export function fitOut(S) { if (S.unballasted || S.trysail || !S.headsails.length) return S; const W = stormSails(S); S.headsails = [...S.headsails, W.jib]; S.trysail = W.trysail; return S; }
+
+/** Where the headstay meets the bow, [y, s]: the tack of her working headsail, or, on a boat with a mainsail alone, the deck just back from the stem. */
+export const bowOf = (S) => S.headsails[0]?.tack || [S.hull.deck, S.mono ? S.hull.deckHalf.at(-1)[0] - 0.1 : S.hull.wl.at(-1)[0]];
 
 export const SAILING = {
   cruisingcat51: {

@@ -10,9 +10,12 @@ Browsers keep every file for a while, each on its own, so a page could otherwise
 last version and some from this one. Here each page's import map gives every script an address that ends in a
 hash of its contents (kit.js?v=1a2b...): the version a page shows is then that of all its scripts, and
 scripts that have not changed need not be fetched again.
+
+A version of the site for one fleet (tools/club.py), in a folder of its own, is marked in the same way.
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -35,13 +38,18 @@ def replace_once(pattern, new, text, what):
 def main(site, number, commit="HEAD"):
     site = Path(site)
     build = {"number": int(number), "commit": git("rev-parse", "--short=7", commit), "time": int(git("log", "-1", "--format=%ct", commit))}
-    versioned = {}
-    for top in ("src", "vendor"):
-        for f in sorted((site / top).rglob("*.js")):
-            path = f"./{f.relative_to(site).as_posix()}"
-            versioned[path] = f"{path}?v={hashlib.sha256(f.read_bytes()).hexdigest()[:10]}"
 
-    def import_map(m):
+    def scripts(folder):
+        """Every script a page in this folder may ask for, by its path from there: the address it is to have."""
+        tops = [site / "src", site / "vendor"] + ([folder] if folder != site else [])
+        out = {}
+        for f in (f for top in tops for f in sorted(top.rglob("*.js"))):
+            path = os.path.relpath(f, folder).replace(os.sep, "/")
+            path = path if path.startswith("../") else f"./{path}"
+            out[path] = f"{path}?v={hashlib.sha256(f.read_bytes()).hexdigest()[:10]}"
+        return out
+
+    def import_map(m, versioned):
         imports = json.loads(m[2])["imports"]
         out = dict(versioned)
         for name, to in imports.items():
@@ -50,14 +58,17 @@ def main(site, number, commit="HEAD"):
                 out.update({name + path[len(to):]: v for path, v in versioned.items() if path.startswith(to)})
         return m[1] + json.dumps({"imports": out}, separators=(",", ":")) + m[3]
 
-    for page in PAGES:
-        html = (site / page).read_text()
+    folders = [site] + sorted(p.parent for p in site.glob("*/sail.html"))
+    for folder, name in ((d, p) for d in folders for p in PAGES):
+        file, versioned = folder / name, scripts(folder)
+        page, html = file.relative_to(site), file.read_text()
         html = replace_once(r'<meta name="build" content="">', f'<meta name="build" content="{build["number"]} {build["commit"]} {build["time"]}">', html, f"{page}: build tag")
-        html = replace_once(r'(<script type="importmap">)(.*?)(</script>)', import_map, html, f"{page}: import map")
+        html = replace_once(r'(<script type="importmap">)(.*?)(</script>)', lambda m: import_map(m, versioned), html, f"{page}: import map")
         html = replace_once(r'(<script type="module" src=")([^"]+)(")', lambda m: m[1] + versioned[m[2]] + m[3], html, f"{page}: main script")
-        (site / page).write_text(html)
-    (site / "build.json").write_text(json.dumps(build) + "\n")
-    print(f"Version {build['number']} ({build['commit']}), {len(versioned)} scripts")
+        file.write_text(html)
+    for folder in folders:
+        (folder / "build.json").write_text(json.dumps(build) + "\n")
+        print(f"Version {build['number']} ({build['commit']}), {len(scripts(folder))} scripts{'' if folder == site else f' for {folder.name}/'}")
 
 
 if __name__ == "__main__":

@@ -47,6 +47,23 @@ const areaBelow = (half) => { // area under y = 0 of a half-section
   return a;
 };
 
+/**
+ * The floats of a trimaran, as stations like the hull's own, on the side of the lone centre hull (0) but out at x. spec.hull.amas:
+ * { x: each float's centreline off the boat's, half: [[s, half-breadth], ...], keelLine: [[s, y], ...] with her upright, deck: the top's height }.
+ * Mostly clear of the water upright, the leeward one goes in as she heels, and that is what holds her up.
+ */
+function floats(spec) {
+  const A = spec.hull.amas; if (!A) return [];
+  const w = spline(A.half), k = spline(A.keelLine), n = 10, s0 = A.half[0][0], ds = (A.half.at(-1)[0] - s0) / n, out = [];
+  for (const sd of [-1, 1]) for (let i = 0; i < n; i++) {
+    const s = s0 + (i + 0.5) * ds, b = Math.max(0.01, w(s)), y0 = k(s), h = Math.max(0.05, A.deck - y0), c = sd * A.x;
+    const half = [0, 0.05, 0.15, 0.3, 0.5, 0.75, 1].map((v) => [b * Math.sqrt(1 - (1 - v) ** 3), y0 + h * v]);
+    const poly = [...half.map(([x, y]) => [c + x, y]), ...half.slice(1).reverse().map(([x, y]) => [c - x, y])];
+    out.push({ side: 0, ama: true, s, x: c, poly, ds, b: b * 0.7, T: Math.max(0.05, 0.4 * h), vol0: 2 * areaBelow(half) * ds });
+  }
+  return out;
+}
+
 /** Build the immersed geometry. The section depth is scaled so that the boat floats on its marks at the published displacement. */
 export function buildHull(spec) {
   const H = spec.hull, N = spec.mono ? 14 : 13;
@@ -56,7 +73,7 @@ export function buildHull(spec) {
   const ds = (s1 - s0) / N, sides = spec.mono ? [0] : [-1, 1];
   const K = spec.keel, sweep = 0.62 * 0.09 * K.chord * K.chord;                 // section area of a 9% foil
   const keelVol = sides.length * sweep * Math.max(0, K.draft - 0.5);
-  const target = spec.displacement / RHO - keelVol;
+  const amas = floats(spec), target = spec.displacement / RHO - keelVol - amas.reduce((v, q) => v + q.vol0, 0);
   const vol = (d) => { let v = 0; for (let i = 0; i < N; i++) v += 2 * areaBelow(halfSection(spec, s0 + (i + 0.5) * ds, d)) * ds; return v * sides.length; };
   let lo = 0.3, hi = 3;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (vol(m) < target) lo = m; else hi = m; }
@@ -79,7 +96,8 @@ export function buildHull(spec) {
     stations.push({ side: sd, s, x: c, poly, ds, b: bw, T: -half[0][1], vol0: a0 });
     lcb += a0 * s; vtot += a0; wetted += 2 * girth * ds; awp += 2 * bw * ds; bMax = Math.max(bMax, bw); tMax = Math.max(tMax, -half[0][1]);
   }
-  return { stations, sides, depth, lcb: lcb / vtot, volume: vtot, keelVol, wetted, awp, bMax, tMax, ds, s0, s1, hullVol: vtot / sides.length };
+  for (const q of amas) { stations.push(q); lcb += q.vol0 * q.s; vtot += q.vol0; }
+  return { stations, sides, half: amas.length ? spec.hull.amas.x + Math.max(...spec.hull.amas.half.map((q) => q[1])) : bMax, depth, lcb: lcb / vtot, volume: vtot, keelVol, wetted, awp, bMax, tMax, ds, s0, s1, hullVol: vtot / sides.length };
 }
 
 /**
