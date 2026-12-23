@@ -165,10 +165,14 @@ turning the model over while you work:
 | Tab | What it changes |
 |---|---|
 | Hull | Topsides, a pattern over them in a second colour, stripes, bottom paint, the name |
-| Decals | Up to eight pictures, words or a picture of your own, on the hull or a sail |
+| Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
 | Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number |
 | Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
 | Add-ons | Bimini, sprayhood, stern arch with solar panels, flag, fenders, paddleboards |
+
+Drag a decal from the panel on to the hull or a sail, and drag it, or the painted name, to where you
+want it; the wheel over it changes its size. The logos are in `src/sail/logos/`, listed in
+`src/sail/logos.js`, and belong to those they name.
 
 Save her under a name and she is in every list under *My boats*, here and in the simulator, and
 moored with the others. *Change this boat* opens her again. What you have not saved waits in the
@@ -1257,6 +1261,7 @@ src/boats/registry.js   the list of boats
 src/harbor.js           which of them the visitor wants to see (My harbor)
 src/boats/custom.js     the visitor's own boats: what is kept of them, and their files
 src/customize.js        the customizer's panel in the walkthrough
+src/sail/logos.js       the logos there are to put on a boat
 src/dress.js            puts another finish on a boat's surfaces
 src/extras.js           parts that can be added: bimini, sprayhood, arch, flag, fenders, boards
 src/sail/groups.js      blue water, keelboats, multihulls, centerboards: which is which

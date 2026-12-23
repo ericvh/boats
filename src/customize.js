@@ -136,7 +136,7 @@ export class Customizer {
     if (!this.on || this.armed == null) return false; const at = this.look.where(ray), i = this.armed;
     if (!at) { this.say('That missed the hull. Click her topsides.', true); return true; }
     this.armed = null; this.said = null; const s = this.look.s;
-    this.change('look', () => { if (typeof i === 'string') s[`${i}At`] = { ...at, k: s[`${i}At`]?.k ?? 1 }; else Object.assign(s.decals[i], at); });
+    this.change('look', () => { if (typeof i === 'string') s[`${i}At`] = { f: at.f, v: at.v, k: s[`${i}At`]?.k ?? 1 }; else Object.assign(s.decals[i], { f: at.f, v: at.v, on: 'hull' }); });
     return true;
   }
 
@@ -149,7 +149,7 @@ export class Customizer {
   _under(ray) {
     const at = this.on && this._spot(ray); if (!at) return null; const near = (q) => Math.abs(q.f - at.f) < Math.max(q.w / 2, 0.012) && Math.abs(q.v - at.v) < Math.max(q.h / 2, 0.06);
     if (at.on === 'hull') { const q = (this.model._paint?.items || []).filter((i) => i.sides.includes(at.side) && near(i)).pop(); return q ? { ...q, at } : null; }
-    const D = this.look.s.decals; for (let i = D.length - 1; i >= 0; i--) { const d = D[i], c = d.on === at.on && this._art(d); if (!c) continue; const s = (0.42 * d.k) / Math.max(c.width, c.height), q = { what: i, f: d.f, v: d.v, w: c.width * s, h: c.height * s * 0.4 }; if (near(q)) return { ...q, at }; }      // as rig.js draws them, on cloth twice as high as wide
+    const D = this.look.s.decals; for (let i = D.length - 1; i >= 0; i--) { const d = D[i], c = d.on === at.on && this._art(d); if (!c) continue; const [w, h] = at.sail.decal(d, c), q = { what: i, f: d.f, v: d.v, w: w / at.sail.span(d.v)[1], h: h / at.sail.P }; if (near(q)) return { ...q, at }; }
     return null;
   }
   _art(d) { return decalArt(d, this.look.images.get('Mine')); }

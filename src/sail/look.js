@@ -168,7 +168,7 @@ export class Look {
     const at = this.where(ray);
     if (!at) { this.note = `That missed the hull. Click or pinch the topsides where the ${what} should go.`; this.app.changed?.(); return true; }
     this.armed = null; this.note = `The ${what} is where you put it. "Find a clear spot" lets it choose again.`;
-    this.set({ [what + 'At']: { ...at, k: this._at(what).k ?? 1 } }); this.app.changed?.();
+    this.set({ [what + 'At']: { f: at.f, v: at.v, k: this._at(what).k ?? 1 } }); this.app.changed?.();
     return true;
   }
 

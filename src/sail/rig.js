@@ -49,7 +49,21 @@ export const WEIGHTS = { light: 1.45, medium: 1, heavy: 0.65 };
  * sails and kite ({ a, b, cut }: colours of their own for the white and the light sails), decals with their pictures in art }.
  * A headsail may have a window: a clear panel low down, to see under it.
  */
-function drawCloth(c, kind, battens, look = {}) {
+/**
+ * A decal on a sail, in its true proportions: the picture on the cloth is stretched to the sail's shape, wide at the foot and
+ * narrow at the head, so the decal is laid on it a strip at a time, each as much wider as the sail is narrower there.
+ */
+function stick(g, W, H, sail, d, c) {
+  const [mw, mh] = sail.decal(d, c), t = document.createElement('canvas'), n = Math.ceil(Math.hypot(c.width, c.height)), q = t.getContext('2d'), m = (n * Math.max(mw, mh)) / Math.max(c.width, c.height);      // the picture tilted, in a square n px or m metres across
+  t.width = t.height = n; q.translate(n / 2, n / 2); q.rotate((-(d.r || 0) * Math.PI) / 180); q.drawImage(c, -c.width / 2, -c.height / 2);
+  const [s0, w0] = sail.span(d.v), mid = s0 + d.f * w0, strips = 48;
+  for (let i = 0; i < strips; i++) {
+    const v = d.v + ((0.5 - (i + 0.5) / strips) * m) / sail.P; if (v < 0 || v > 0.99) continue; const [s, w] = sail.span(v);
+    g.drawImage(t, 0, (i * n) / strips, n, n / strips, ((mid - m / 2 - s) / w) * W, (1 - v) * H - (m / strips / sail.P) * H * 0.5, (m / w) * W, (m / strips / sail.P) * H + 0.6);
+  }
+}
+
+function drawCloth(c, kind, battens, look = {}, sail = null) {
   const W = c.width, H = c.height, g = c.getContext('2d'), light = isLight(kind), gale = STORM.includes(kind), C = gale ? { base: '#f26a1b', line: 'rgba(90,30,0,.35)' } : CLOTHS[look.cloth] || CLOTHS.dacron;      // the racing rules ask for a highly visible colour
   g.clearRect(0, 0, W, H);
   g.fillStyle = light ? '#f6f7f7' : C.base; g.fillRect(0, 0, W, H);
@@ -87,7 +101,7 @@ function drawCloth(c, kind, battens, look = {}) {
     g.strokeStyle = 'rgba(60,66,72,.5)'; g.lineWidth = 6; g.strokeRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
   }
   const place = kind === 'main' ? 'main' : light ? 'kite' : gale ? null : 'head';
-  (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (!c || d.on !== place) return; const s = (W * 0.42 * d.k) / Math.max(c.width, c.height); g.save(); g.translate(W * d.f, H * (1 - d.v)); g.scale(1, 0.8); g.rotate((-(d.r || 0) * Math.PI) / 180); g.drawImage(c, (-c.width * s) / 2, (-c.height * s) / 2, c.width * s, c.height * s); g.restore(); });
+  if (sail) (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (c && d.on === place) stick(g, W, H, sail, d, c); });
   g.strokeStyle = 'rgba(60,66,72,.35)'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
 }
 
@@ -165,7 +179,7 @@ class Sail {
   }
   /** Redraw the cloth for a new look (see drawCloth). */
   restyle(look) {
-    const map = this.mesh.material.map; drawCloth(map.image, this.kind, this.battens, look); map.needsUpdate = true;
+    const map = this.mesh.material.map; drawCloth(map.image, this.kind, this.battens, look, this); map.needsUpdate = true;
     const gale = STORM.includes(this.kind), clear = !!look.window && this.kind !== 'main' && !isLight(this.kind) && !gale;
     Object.assign(this.mesh.material, { transparent: clear, alphaTest: 0, emissiveIntensity: look.cloth === 'carbon' && !gale ? 0.03 : 0.1 }); this.mesh.material.needsUpdate = true;
     this.flutter = gale ? WEIGHTS.heavy : WEIGHTS[look.weight] ?? 1;
@@ -175,6 +189,10 @@ class Sail {
     const [f, h] = this.luff, C = this.throat; if (!C) return mix(f[1], h[1], v);
     const t = (C[0] - f[0]) / (h[0] - f[0]); return v < t ? mix(f[1], C[1], v / t) : mix(C[1], h[1], (v - t) / (1 - t));
   }
+  /** The sail laid flat, at fraction v of the way up: where its luff is, in metres towards the leech, and how wide it is. */
+  span(v) { return [-this._luff(v), Math.max(0.05, this._chord(v, this.round, this.top))]; }
+  /** How large a decal is on it, [width, height] in metres. */
+  decal(d, c) { const k = (0.36 * Math.abs(this.foot) * d.k) / Math.max(c.width, c.height); return [c.width * k, c.height * k]; }
   _chord(v, b, top) { // width of the flat sail at fraction v of the way up, fore and aft, from the luff to the leech
     const [f, h] = this.luff, leech = this.kind === 'main' ? mix(this.clew[1], h[1] - top * this.foot, v) : mix(this.clew[1], h[1], v);
     return Math.max(0, this._luff(v) - leech + b * this.foot * Math.sin(Math.PI * Math.pow(v, 0.9)));
@@ -237,6 +255,7 @@ class Sail {
  */
 class Kite extends Sail {
   constructor(h) { super(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 18, nv: 24 }); this.h = h; this.ends = null; }
+  span(v) { const w = Math.max(0.05, Math.pow(Math.max(0, 1 - Math.pow(v, 1.8)), 0.8) * this.h.foot); return [-w / 2, w]; }
   update(dt, { angle, side, luff, stall, draw, wind = 8, hold = [0, ...this.h.tack] }) {
     const { nu, nv, h } = this, P = this.geometry.attributes.position.array, a = angle * DEG, k = dt && this.ends ? 1 - Math.exp(-dt * 1.6) : 1; this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
     // where the corners want to be: one at the pole's end, the other out along the sail's angle, lifting as the sail fills
@@ -526,7 +545,7 @@ export class Rig {
     let best = null;
     for (const [s, on] of [[this.main, 'main'], ...this.heads.map((h, i) => [h, isLight(this.spec.headsails[i].kind) ? 'kite' : this.spec.headsails[i].kind === 'storm' ? null : 'head'])]) {
       if (!on || !s.mesh.visible) continue; s.mesh.geometry.boundingSphere = s.mesh.geometry.boundingBox = null; const hit = ray.intersectObject(s.mesh, false)[0];      // the cloth has moved since it was last measured
-      if (hit?.uv && (!best || hit.distance < best.far)) best = { on, f: hit.uv.x, v: hit.uv.y, far: hit.distance };
+      if (hit?.uv && (!best || hit.distance < best.far)) best = { on, sail: s, f: hit.uv.x, v: hit.uv.y, far: hit.distance };
     }
     return best;
   }
