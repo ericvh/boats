@@ -213,6 +213,29 @@ export const SAILING = {
     windage: { front: 17, side: 36, y: 1.7 },
     engine: { n: 2, kw: 28, sep: 2.87 },                         // pub: 2 x 38 hp (SAIL)
   },
+  // The 52 with her helm outside on the side deck, daggerboards and a self-tacking jib (model: ../boats/perfcat52aft/). Her hull lines are estimated.
+  perfcat52aft: {
+    displacement: 12800, lwl: 15.71,                             // pub: Yachting World (light ship)
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {
+      c: 2.86,
+      wl: [[0, 0.55], [1.5, 0.64], [3, 0.69], [5.4, 0.71], [7.4, 0.7], [9.2, 0.63], [10.5, 0.545], [11.8, 0.42], [12.9, 0.3], [13.9, 0.185], [14.9, 0.075], [15.5, 0.02], [15.73, 0.003]],
+      yk: [[0, -0.12], [1.5, -0.32], [3, -0.48], [5, -0.61], [7, -0.66], [9, -0.65], [11, -0.59], [13, -0.5], [15.2, -0.4], [15.73, -0.3]],
+      deck: 1.86,
+    },
+    kg: 1.35,
+    keel: { kind: 'board', draft: 2.3, draftUp: 0.66, chord: 0.85, s: 7.6 },    // draft pub
+    rudder: { draft: 1.07, chord: 0.48, s: 0.84 },               // draft pub (boards up)
+    main: { area: 95, neck: [3.62, 9.12], clew: [4.2, 1.75], head: [22.3, 7.98], boomMax: 58 },    // area pub: Yachting World
+    tackle: { roller: [1.5, 15.11] },                        // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 44.6, [1.92, 14.8], [20.4, 8.12], [3.0, 9.45], 'pub'),     // YACHT
+      sail('gennaker', 'Gennaker', 'gennaker', 140, [1.83, 15.85], [21.9, 8.12], [3.0, 3.1], 'pub'),    // SAIL, Multihulls World
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 211, [1.83, 15.9], [22.1, 8.0], [3.1, 1.3], 'pub'),
+    ],
+    windage: { front: 17, side: 35, y: 1.7 },
+    engine: { n: 2, kw: 37, sep: 2.86 },                         // pub: 2 x 50 hp
+  },
   cruisingcat50: {
     displacement: 16500, lwl: 15.24,                             // pub: builder; SAIL (50 ft)
     weighed: 'light ship: no crew, fuel, water or stores',
@@ -455,6 +478,7 @@ export const CRUISING = {
   perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },
   perfcat46: { light: 11900, fuel: 800, water: 780, max: 17550, sink: 0.081 },
   perfcat52: { light: 13000, fuel: 600, water: 500, max: 17500, sink: 0.052 },
+  perfcat52aft: { light: 12800, fuel: 550, water: 430, max: 15700, sink: 0.054 },
   cruisingcat50: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
   cruisingcat54: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
   mono48: { light: 13900, fuel: 250, water: 530, sink: 0.037 },
@@ -510,6 +534,9 @@ export const TRIALS = [
   { boat: 'perfcat50', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
   { boat: 'perfcat50', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
   { boat: 'perfcat52', tws: 15, angle: 65, set: 'solent', low: 9.2, high: 10.5, says: '10 kn close reaching in 14 to 16 kn (daggerboard version)', src: 'Cruising World' },
+  { boat: 'perfcat52aft', tws: 13.5, angle: 50, set: 'jib', low: 7.4, high: 8.0, says: 'about 7.7 kn at roughly 50 deg true in 12 to 15 kn, waves of 0.5 m', src: 'YACHT' },
+  { boat: 'perfcat52aft', tws: 15, angle: 120, set: 'gennaker', low: 9, high: 12, says: 'over 9 kn on average at 120 deg true in 15 kn, 11 to 12 with the gennaker drawing', src: 'Yachting World' },
+  { boat: 'perfcat52aft', tws: 12, angle: 150, set: 'spinnaker', low: 8, high: 9.5, says: '8 to 9.5 kn at 150 deg true in 12 kn, asymmetric spinnaker', src: 'Yachting World' },
   { boat: 'cruisingcat50', tws: 10, angle: 80, set: 'genoa', aboard: 10, low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn, ten aboard', src: 'SAIL' },
   { boat: 'mono25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
   { boat: 'mono25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },

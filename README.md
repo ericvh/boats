@@ -56,6 +56,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |
 | `perfcat46` | Performance cat 46 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from a sister boat's plan) | `src/boats/perfcat46/NOTES.md` |
 | `perfcat52` | Performance cat 52 | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/perfcat52/NOTES.md` |
+| `perfcat52aft` | Performance cat 52, aft helm | Another 52: wheel outside on the side deck, daggerboards, self-tacking jib; 3 cabins, owner's suite to starboard (positions estimated, no plan) | `src/boats/perfcat52aft/NOTES.md` |
 | `cruisingcat50` | Cruising cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat50/NOTES.md` |
 | `cruisingcat54` | Cruising cat 54 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat54/NOTES.md` |
 | `mono25` | Monohull 25 | Standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette); swing, fin or wing keel, chosen under Options | `src/boats/mono25/NOTES.md` |
@@ -66,7 +67,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `mono54b` | Monohull 54, B | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/mono54b/NOTES.md` |
 | `mono60` | Monohull 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/mono60/NOTES.md` |
 
-*Moored* (*Boats* in the headset menu) sets how all seventeen lie, and is remembered in
+*Moored* (*Boats* in the headset menu) sets how all the boats lie, and is remembered in
 this browser: in a *Line-up*, side by side with their sterns level; in a *Circle* with
 their bows facing out; or in a *Marina*, stern to on both sides of a floating dock. There
 is about 6 m of water between two catamarans (in the circle, at the sterns). In the marina
@@ -883,14 +884,14 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 
 ### How close is it
 
-`tests/run.sh` sails the boats against seventeen speeds reported in published
-sailing tests: 9 of 17 fall inside the reported range, and all are within 17% of
+`tests/run.sh` sails the boats against twenty speeds reported in published
+sailing tests: 11 of 20 fall inside the reported range, and all are within 17% of
 the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
 figures; the Cruising cat 51 upwind in 12 knots and the Performance cat 54
 reaching are about 12% fast; the Performance cat 50 is 7% fast at 80 degrees apparent and
 6% slow at 120; and the Performance cat 52 is 8% slow close reaching (but that was the
-daggerboard version). The Cruising cat 50 is sailed here as her reviewers had her, with ten
+daggerboard version). The Performance cat 52, aft helm is 16% fast upwind. The Cruising cat 50 is sailed here as her reviewers had her, with ten
 aboard; the angle they sailed is not stated.
 Review speeds are themselves rough, taken in whatever sea was running, and the
 sails carried are not always stated. The fast ones have not been slowed to
