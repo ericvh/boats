@@ -3,10 +3,11 @@
 // Sources (listed in NOTES.md):
 //  * Published: hull length 13.87 m (14.48 m with the sprit), waterline 13.42 m, beam 7.35 m, draft 1.65 m,
 //    mast height above water 22.9 m, light displacement 17.67 t, bridgedeck clearance 1.02 m (3 ft 4 in).
-//  * Published in words, by the reviews: which room is where, narrow waterlines under a step in the hull,
-//    high boxy topsides with one long window strip, the roof carried forward over the forward cockpit.
-//  * NOT published, so estimated here: every position within those outlines, and every height but the
-//    bridgedeck's and the mast's. No plan drawing could be opened when this was made.
+//  * Traced, about +-5 cm: bulkheads, stairs, berths, furniture and deck edges, from the builder's layout plan
+//    (small: 1 cm on it is about 25 cm), scaled on the hull length.
+//  * Traced, about +-10 cm: sheer, window strip, deckhouse, keel, rudder, mast, boom and forestay, from the builder's
+//    side profile.
+//  * Estimated: the hulls' sections, the levels inside, and the roof lounge, which the plan does not show.
 //
 // Coordinates: t to starboard, y above the waterline, s forward of the stern.
 
@@ -46,7 +47,7 @@ export const Do = spline([
 ]);
 
 /** Inner deck edge |t| of the free-standing bows (forward of the foredeck). */
-export const Di = spline([[11.6, 1.96], [12.0, 2.06], [12.6, 2.25], [13.2, 2.43], [13.7, 2.57], [13.87, 2.6]]);
+export const Di = spline([[11.9, 2.0], [12.2, 2.1], [12.6, 2.25], [13.2, 2.43], [13.7, 2.57], [13.87, 2.6]]);
 
 /** Waterline half-beam of one hull (estimated, with the depth below, to float the published weight). */
 export const wl = spline([
@@ -73,10 +74,12 @@ export const scoopTop = spline([[0, 0.31], [0.32, 0.32], [0.4, 0.5], [0.6, 0.53]
 
 /** Inboard reach of each hull's flare (sd: which hull): further in where a berth or a stair needs the room. */
 const WING = {
-  1: spline([[1.2, 1.5], [4.4, 1.5], [4.88, 1.04], [11.2, 1.02]]),
-  '-1': spline([[1.2, 1.5], [6.1, 1.5], [6.62, 1.04], [7.5, 1.04], [7.95, 1.5], [11.2, 1.5]]),
+  1: spline([[1.2, 1.5], [4.2, 1.5], [4.68, 1.18], [8.45, 1.18], [8.85, 0.42], [11.3, 0.42]]),
+  '-1': spline([[1.2, 1.5], [6.2, 1.5], [6.7, 1.16], [7.53, 1.16], [7.95, 1.6], [11.6, 1.7]]),
 };
 export const wingU = (s, sd) => WING[sd](s);
+/** Height of the flare's underside: higher under the forward berth, which reaches almost to the centreline. */
+export const wingY = (s, sd) => (sd > 0 ? lerp(Y.wing, 0.62, Math.min(1, Math.max(0, (s - 8.45) / 0.4))) : Y.wing);
 
 /** The step along the hull: its foot, its top, and how far it stands out. It dies away at both ends. */
 export const CHINE = [0.56, 0.62];
@@ -96,27 +99,27 @@ export const tOut = (s, y) => C + uOut(s, y);
 export const tLin = (s, y) => (y > 0 && y < CHINE[1] ? C + lerp(wl(s), uOut(s, CHINE[0]), Math.min(1, y / CHINE[0])) : tOut(s, y)) - 0.05;
 
 /** Foot of the deckhouse (|t| at station s): the inner edge of the side deck. */
-export const houseFoot = spline([[4.8, 2.78], [6.5, 2.77], [7.8, 2.72], [8.6, 2.64]]);
+export const houseFoot = spline([[4.6, 2.78], [6.5, 2.77], [8.1, 2.72], [8.95, 2.64]]);
 
 // The deckhouse and what lies ahead and astern of it.
-export const AFT = 4.8;                                   // after bulkhead, with the sliding doors
-export const FWD = 8.62;                                  // forward bulkhead, with the door to the forward cockpit
-export const MAST = [8.28, 7.86];                         // the mast's s at the roof and at its head
+export const AFT = 4.6;                                   // after bulkhead, with the sliding doors
+export const FWD = 8.97;                                  // forward bulkhead, with the door to the forward cockpit
+export const MAST = [7.75, 6.25];                         // the mast's s at the roof and at its head
 export const COAM = 1.86;                                 // inboard face of the cockpit coamings
-export const PIT = { s0: 8.66, s1: 10.72, half: 0.98 };   // forward cockpit: its floor between the sunbeds
-export const DECKEND = 11.62;                             // forward edge of the solid foredeck
-export const ROOF1 = 9.55;                                // forward edge of the roof, over the forward cockpit
-export const FDOOR = [-0.98, -0.32];                      // forward door (t range)
+export const PIT = { s0: 9.01, s1: 10.62, t0: -1.86, t1: 0.46, floor: [-1.0, -0.14] };   // forward cockpit, to port of the forward berth: the well, and its floor between the seats
+export const DECKEND = 11.97;                             // forward edge of the solid foredeck
+export const ROOF1 = 10.15;                               // forward edge of the roof, over the forward cockpit
+export const FDOOR = [-0.88, -0.22];                      // forward door (t range)
 
 // Room levels and the stairs, shared by the saloon and the hull rooms.
-export const SOLE = Y.hullSole, BED = Y.bed;
+export const SOLE = Y.hullSole, BED = Y.bed, VIP = 0.7;                       // sole, berths aft, the raised berth forward
 export const ALC = 1.53;                                  // alcove ceiling under the cockpit seats
 export const DOOR = 1.84;                                 // top of the hull doorways
 export const SIDE = 2.4;                                  // inner face of the saloon sides
 export const LEDGE = 2.09;                                // ledge round the saloon, just over the hull deckheads
 export const LOW = 2.0;                                   // headroom limit beneath the saloon's joinery
-const down = (u) => [0, 1, 2, 3, 4, 5].map((i) => +(u + i * 0.205).toFixed(3));
-export const PS = { s0: 6.72, s1: 7.4, us: down(1.1) };    // port stairs, amidships
-export const SA = { s0: 4.98, s1: 5.62, us: down(1.1) };   // starboard, to the owner's cabin
-export const SF = { s0: 7.18, s1: 7.8, us: down(1.1) };    // starboard, to the forward cabin
+const down = (u) => [0, 1, 2, 3, 4, 5].map((i) => +(u + i * 0.185).toFixed(3));
+export const PS = { s0: 6.8, s1: 7.43, us: down(1.24) };   // port stairs, amidships
+export const SA = { s0: 4.77, s1: 5.43, us: down(1.27) };  // starboard, to the owner's cabin
+export const SF = { s0: 7.79, s1: 8.42, us: down(1.27) };  // starboard, to the forward cabin
 export const ceilY = (s) => Math.min(sheer(s) - 0.1, LEDGE - 0.035);

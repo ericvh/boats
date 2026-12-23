@@ -42,8 +42,8 @@ export const SHEETING = {
     gennaker: quarter([3.49, 2.04, 3.1], [3.72, 1.95, 2.55]),
   },
   cruisingcat46b: {
-    main: { block: 0.95, drop: 0.2, ends: [[0, 3.69, 1.35]], track: 1.3, over: { t: -2.05, y: 4.2 } },
-    genoa: { car: [1.738, 3.608, 6.4], stbd: [[1.8, 3.66, 5.67], [1.84, 3.68, 5.32]], port: [[-0.15, 3.6, 6.08], [1.12, 3.66, 5.67], [1.27, 3.68, 5.21]], fitted: true },
+    main: { block: 0.95, drop: 0.2, ends: [[0, 3.69, 0.8]], track: 1.3 },
+    genoa: { car: [1.738, 3.608, 6.4], stbd: [[1.8, 3.66, 5.47], [1.84, 3.68, 5.12]], port: [[0.72, 3.6, 6.12], [1.12, 3.66, 5.47], [1.27, 3.68, 5.01]], fitted: true },
     code0: cat46b, gennaker: cat46b, symmetric: cat46b, guy: 12.2,
   },
   perfcat54: perfcat54Sheets,

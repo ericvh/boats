@@ -2,7 +2,7 @@
 // They are the Cruising cat 48's (../cruisingcat48/interior.js), set to this boat's lines; bed() is her own.
 // In the hulls, u is the distance from the boat centreline (|t|).
 
-import { SOLE, BED, CHINE, tLin, ceilY } from './lines.js';
+import { C, SOLE, BED, CHINE, wl, tLin, ceilY } from './lines.js';
 import { tap, filletAll, shrink, lid, tube, lathe, plate, rounded, pic, kick, pillow, drape, spot, solid, soft, fronts, upright } from '../cruisingcat48/parts.js';
 import { range, uniq } from '../cruisingcat50/util.js';
 
@@ -10,6 +10,9 @@ const PIPING = '#4a5560';          // on the bed linen
 
 /** Heights at which to follow the lining from y0 to y1, with the step along the hull among them. */
 const heights = (y0, y1) => uniq([...range(y0, y1, 0.2), ...CHINE.filter((y) => y > y0 && y < y1), CHINE[1] - 0.001].filter((y) => y >= y0 && y <= y1));
+
+/** Inboard wall of the hull rooms, following the hull as it grows fine forward. */
+export const inner = (s) => Math.max(1.88, C - wl(s) + 0.07);
 
 export function tools(K, M, sd) {
   const H = K.side(sd);
@@ -30,18 +33,18 @@ export function tools(K, M, sd) {
     },
     /** Ceiling ribbon under the side deck, from uIn to uOut (or the lining), with the joints of its panels every 0.6 m. */
     ceil(uIn, s0, s1, uOut, mat = M.liner) {
-      const ss = range(s0, s1, 0.4);
-      K.band(ss.map((s) => [sd * uIn, ceilY(s), s]), ss.map((s) => [sd * (uOut ?? tLin(s, ceilY(s)) + 0.03), ceilY(s), s]), mat, { face: [0, -1, 0] });
+      const ss = range(s0, s1, 0.4), u = (s) => (typeof uIn === 'number' ? uIn : uIn(s));
+      K.band(ss.map((s) => [sd * u(s), ceilY(s), s]), ss.map((s) => [sd * (uOut ?? tLin(s, ceilY(s)) + 0.03), ceilY(s), s]), mat, { face: [0, -1, 0] });
       for (let s = s0 + 0.6; s < s1 - 0.25; s += 0.6) {
         const i = Math.min(ss.length - 2, ss.findIndex((x) => x > s) - 1), f = (s - ss[i]) / (ss[i + 1] - ss[i]), y = ceilY(ss[i]) + (ceilY(ss[i + 1]) - ceilY(ss[i])) * f - 0.0015;
-        H.quad([[uIn, y, s], [uOut ?? tLin(s, y), y, s], [uOut ?? tLin(s, y), y, s + 0.006], [uIn, y, s + 0.006]], M.dim, { face: [0, -1, 0] });
+        H.quad([[u(s), y, s], [uOut ?? tLin(s, y), y, s], [uOut ?? tLin(s, y), y, s + 0.006], [u(s), y, s + 0.006]], M.dim, { face: [0, -1, 0] });
       }
     },
-    /** Fore-and-aft wall at constant u from y0 up to the deckhead (or a fixed y1). dir +1 faces outboard. */
+    /** Fore-and-aft wall at u (a number, or a function of s) from y0 up to the deckhead (or a fixed y1). dir +1 faces outboard. */
     wall(u, s0, s1, y0, y1, dir, mat) {
-      if (typeof y1 === 'number') return H.wallU(u, s0, s1, y0, y1, dir, mat);
-      const ss = range(s0, s1, 0.4);
-      return K.band(ss.map((s) => [sd * u, y0, s]), ss.map((s) => [sd * u, ceilY(s), s]), mat, { face: [sd * dir, 0, 0] });
+      if (typeof y1 === 'number' && typeof u === 'number') return H.wallU(u, s0, s1, y0, y1, dir, mat);
+      const ss = range(s0, s1, 0.4), at = (s) => sd * (typeof u === 'number' ? u : u(s));
+      return K.band(ss.map((s) => [at(s), y0, s]), ss.map((s) => [at(s), y1 ?? ceilY(s), s]), mat, { face: [sd * dir, 0, 0] });
     },
     /** Straight partition between two plan points [u, s]: matIn faces inboard, matOut outboard. lintel: leave a doorway below this height. */
     screen([ua, sa], [ub, sb], matIn, matOut, lintel) {
@@ -68,9 +71,9 @@ export function tools(K, M, sd) {
       K.band(ys.map((y) => [sd * uIn, y, s]), ys.map((y) => [sd * (tLin(s, y) + 0.008), y, s]), mat, { face: [0, 0, -dir] });   // world z points aft
     },
     /** Glass across a shower at s from u0 to u1, or out to the lining if u1 is left out. */
-    glass(s, u0, u1) {
-      const g = u1 ? [[u0, SOLE], [u1, SOLE], [u1, 1.82], [u0, 1.82]] : [[u0, 1.82], [u0, SOLE], ...heights(SOLE, 1.82).map((y) => [tLin(s, y) - 0.004, y])];
-      H.sheet(s, g, M.showerGlass); H.rod([u0, 1.82, s], [u1 ?? tLin(s, 1.82), 1.82, s], 0.01, M.steel, { seg: 6 }); H.rod([u1 ?? u0, SOLE, s], [u1 ?? u0, 1.82, s], 0.01, M.steel, { seg: 6 });
+    glass(s, u0, u1, y = SOLE) {
+      const g = u1 ? [[u0, y], [u1, y], [u1, 1.82], [u0, 1.82]] : [[u0, 1.82], [u0, y], ...heights(y, 1.82).map((yy) => [tLin(s, yy) - 0.004, yy])];
+      H.sheet(s, g, M.showerGlass); H.rod([u0, 1.82, s], [u1 ?? tLin(s, 1.82), 1.82, s], 0.01, M.steel, { seg: 6 }); H.rod([u1 ?? u0, y, s], [u1 ?? u0, 1.82, s], 0.01, M.steel, { seg: 6 });
     },
     lamp(u, s, y = ceilY(s)) { spot(K, M, sd * u, y - 0.001, s, 0.034); },
     /** Opening deck hatch seen from below: white trim, black frame with its two handles, daylight. */
@@ -97,9 +100,9 @@ export function tools(K, M, sd) {
     },
     /**
      * Athwartships double berth, head inboard at u0, foot at u1, tapering to the foot
-     * (f0..f1). Upholstered sides overhang an oak plinth that stops at uBase.
+     * (f0..f1), on a platform at height y. Upholstered sides overhang an oak plinth that stops at uBase.
      */
-    berth({ u0, u1, s0, s1, f0, f1, uBase, cloth, cushions = [], bolster = false }) {
+    berth({ u0, u1, s0, s1, f0, f1, uBase, cloth, cushions = [], bolster = false, y = BED }) {
       const shape = (d, uFrom = u0) => {
         const k = u1 - 0.75, a = Math.max(uFrom, u0), at = (u, x, y) => (u <= k ? x : x + ((y - x) * (u - k)) / (u1 - 0.12 - k));
         const L = [[a, at(a, s0, f0) - d]]; if (a < k) L.push([k, s0 - d]);
@@ -107,7 +110,7 @@ export function tools(K, M, sd) {
         L.push([a, at(a, s1, f1) + d]);
         return L;
       };
-      const yB = BED, yT = BED + 0.2, S = (d, uFrom) => shape(d, uFrom).map(([u, s]) => [sd * u, s]), run = (d, u) => { const L = shape(d, u); return [L[0][1], L[L.length - 1][1]]; };
+      const yB = y, yT = y + 0.2, S = (d, uFrom) => shape(d, uFrom).map(([u, s]) => [sd * u, s]), run = (d, u) => { const L = shape(d, u); return [L[0][1], L[L.length - 1][1]]; };
       if (uBase < u1) H.box(uBase - 0.02, u1 - 0.42, f0 + 0.05, f1 - 0.05, SOLE, yB, M.oak);
       soft(K, S(0), yB, yT + 0.012, M.fabricDark, 0.035);
       solid(K, S(-0.025), [[0, yT], [0, yT + 0.035], [0.012, yT + 0.055], [0.05, yT + 0.064]], M.linen, [0, 1]);
@@ -130,11 +133,13 @@ export function tools(K, M, sd) {
       for (const k of [-1, 1]) H.rbox(m + k * 0.4 - 0.33, m + k * 0.4 + 0.33, s0 + 0.1, s0 + 0.48, yT + 0.045, yT + 0.18, M.linen, 0.06);
       cushions.forEach((c, i) => pillow(K, M, c, sd * (u0 + 0.35 + (i * (u1 - u0 - 0.7)) / Math.max(1, cushions.length - 1)), yT + 0.06, s0 + 0.5, 0, i === 1 ? 0.38 : 0.42, 0.42, i === 1 ? 1.3 : 1));
     },
-    toilet(u0, s0, facingAft) {
-      const d = facingAft ? -1 : 1, b = facingAft ? s0 + 0.5 : s0 - 0.1, um = u0 + 0.18, pan = (k) => [[-0.17, 0], [-0.185, 0.2], [-0.15, 0.37], [-0.07, 0.45], [0.07, 0.45], [0.15, 0.37], [0.185, 0.2], [0.17, 0]].map(([x, z]) => [sd * (um + x * k), b + d * (0.08 + z * k)]);
-      solid(K, pan(1), [[0.07, SOLE], [0.05, SOLE + 0.16], [0.0, SOLE + 0.35], [0, SOLE + 0.385]], M.counter, [0, 1]);
-      solid(K, pan(1.02), [[0, SOLE + 0.39], [0, SOLE + 0.408], [0.02, SOLE + 0.418]], M.counter, [1, 1]);
-      H.rbox(um - 0.2, um + 0.2, Math.min(b, b + d * 0.12), Math.max(b, b + d * 0.12), SOLE, SOLE + 0.78, M.counter, 0.03); H.rod([um, SOLE + 0.78, b + d * 0.06], [um, SOLE + 0.787, b + d * 0.06], 0.026, M.steel, { seg: 10 });
+    /** Toilet backing on to s0 (facing forward), on to s0 + .5 (facingAft), or on to the inboard wall at u0 (facing outboard, 'out'). */
+    toilet(u0, s0, facing, y = SOLE) {
+      const out = facing === 'out', aft = facing === true, d = aft ? -1 : 1, b = aft ? s0 + 0.5 : s0 - 0.1, um = u0 + 0.18;
+      const at = (x, z) => (out ? [sd * (u0 + z), s0 + x] : [sd * (um + x), b + d * z]), pan = (k) => [[-0.17, 0], [-0.185, 0.2], [-0.15, 0.37], [-0.07, 0.45], [0.07, 0.45], [0.15, 0.37], [0.185, 0.2], [0.17, 0]].map(([x, z]) => at(x * k, 0.08 + z * k));
+      solid(K, pan(1), [[0.07, y], [0.05, y + 0.16], [0.0, y + 0.35], [0, y + 0.385]], M.counter, [0, 1]);
+      solid(K, pan(1.02), [[0, y + 0.39], [0, y + 0.408], [0.02, y + 0.418]], M.counter, [1, 1]);
+      const p = at(-0.2, 0), q = at(0.2, 0.12), m = at(0, 0.06); K.rbox(Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1]), y, y + 0.78, M.counter, 0.03); K.rod([m[0], y + 0.78, m[1]], [m[0], y + 0.787, m[1]], 0.026, M.steel, { seg: 10 });
     },
     roll(u, y, s, dir) { H.rod([u, y, s - 0.05], [u, y, s + 0.05], 0.05, M.linen, { seg: 12 }); H.rod([u - dir * 0.07, y, s + 0.065], [u, y, s + 0.065], 0.006, M.steel, { seg: 5 }); H.rod([u, y, s + 0.065], [u, y, s - 0.06], 0.006, M.steel, { seg: 5 }); },
     /** Washbasin unit against the hull side: two greige drawers with steel lips, basin, mixer, soap. */

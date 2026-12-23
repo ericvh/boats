@@ -136,14 +136,14 @@ export const SAILING = {
       deck: 2.12,
     },
     kg: 1.6,                                                     // est
-    keel: { kind: 'fixed', draft: 1.65, chord: 2.9, s: 6.9 },    // draft pub; stub keels pub; chord and position est
-    rudder: { draft: 1.15, chord: 0.55, s: 1.0 },                // est
-    main: { area: 86.5, neck: [5.2, 8.04], clew: [5.45, 1.25], head: [22.55, 7.7], boomMax: 60 },    // area pub: YACHT; rig est within the published mast height
-    tackle: { roller: [1.75, 13.35] },                       // model: bow roller
+    keel: { kind: 'fixed', draft: 1.65, chord: 3.3, s: 6.4 },    // draft pub; chord traced; s is a third of the way aft of its raked leading edge, where a fin lifts: with its middle (5.75) she has 2 degrees of lee helm
+    rudder: { draft: 1.44, chord: 0.52, s: 0.8 },                // traced
+    main: { area: 86.5, neck: [4.72, 7.44], clew: [5.2, 0.65], head: [22.5, 6.1], boomMax: 55 },    // area pub: YACHT; rig traced
+    tackle: { roller: [1.75, 13.7] },                        // model: bow roller
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 57.9, [2.15, 13.1], [21.1, 8.08], [4.5, 6.3], 'pub'),
-      sail('code0', 'Code 0', 'code0', 79, [2.15, 14.4], [21.9, 7.75], [4.4, 6.2], 'pub'),
-      sail('gennaker', 'Gennaker', 'gennaker', 198, [2.15, 14.4], [22.3, 7.75], [3.6, 2.2], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 57.9, [2.15, 13.45], [19.8, 6.8], [4.95, 6.6], 'pub'),
+      sail('code0', 'Code 0', 'code0', 79, [2.15, 14.4], [21.6, 6.5], [4.4, 5.8], 'pub'),
+      sail('gennaker', 'Gennaker', 'gennaker', 198, [2.15, 14.4], [22.0, 6.5], [3.6, 2.2], 'pub'),
     ],
     windage: { front: 23, side: 41, y: 2.3 },                    // est from the model
     engine: { n: 2, kw: 33, sep: 2.62 },                     // pub: 2 x 45 hp

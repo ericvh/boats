@@ -1,24 +1,24 @@
 // Hulls and their lining, bridgedeck, side decks, transom steps, swim platform, foredeck and trampoline.
-// Everything here is estimated within the published outline (lines.js) and what the reviews say of it in words.
+// The fins, the window strip and the deck edges are traced (lines.js); the sections under water are estimated.
 
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
 import {
-  SPEC, C, Y, Do, Di, wl, yk, sheer, scoopTop, STEPS, stepY, TOPSTEP, wingU, CHINE, uOut, tOut, tLin, houseFoot, COAM, PIT, AFT, FWD, DECKEND,
+  SPEC, C, Y, Do, Di, wl, yk, sheer, scoopTop, STEPS, stepY, TOPSTEP, wingU, wingY, CHINE, uOut, tOut, tLin, houseFoot, COAM, PIT, AFT, FWD, DECKEND,
 } from './lines.js';
 import { tube, plate, rounded, cleat, block, hatch } from '../cruisingcat48/parts.js';
 import { fin, RUDDER, range, uniq } from '../cruisingcat50/util.js';
 
 const KI = 9;                                            // rows on the inboard side above the waterline
 const NB = 5;                                            // rows per side below it
-const NOSE = 11.1;                                       // where the bridgedeck's raked front starts, at its foot
-export const STRIP = [2.3, 11.0], WIN_Y = [1.08, 1.52];  // the one long window strip along each hull
+const NOSE = 11.3;                                       // where the bridgedeck's raked front starts, at its foot
+export const STRIP = [2.55, 12.1], WIN_Y = [1.08, 1.52];  // the one long window strip along each hull
 const IN_Y = [1.14, 1.47];                               // the panes seen from inside are shorter
 export const PITW = 2.05;                                // outer edge of the sunbeds, where the side deck begins
 
 const within = (list, a, b) => list.some(([w0, w1]) => a >= w0 - 1e-6 && b <= w1 + 1e-6);
 /** The ends of the window strip are raked: the sill reaches further aft than the head, and less far forward. */
-const rake = (s, k) => (k ? 1 : -1) * (0.13 * smooth(1.6, STRIP[0], s) * (1 - smooth(STRIP[0], 3.2, s)) - 0.2 * smooth(9.6, STRIP[1], s) * (1 - smooth(STRIP[1], 11.9, s)));
+const rake = (s, k) => (k ? 1 : -1) * (0.13 * smooth(1.7, STRIP[0], s) * (1 - smooth(STRIP[0], 3.4, s)) - 0.2 * smooth(10.7, STRIP[1], s) * (1 - smooth(STRIP[1], 13, s)));
 
 /** Rows up the topsides: boot top, stripe, the foot and the top of the step, the window strip, the deck edge. */
 function outLevels(sh) {
@@ -28,9 +28,9 @@ function outLevels(sh) {
 
 /** Point on the inboard skin above the waterline, f = 0 (waterline) .. 1 (top). */
 function inboard(s, f, sd) {
-  const w = wl(s), uW = wingU(s, sd), n = f * KI, i = Math.min(KI - 1, Math.floor(n + 1e-6)), g = n - i;
+  const w = wl(s), uW = wingU(s, sd), yW = wingY(s, sd), n = f * KI, i = Math.min(KI - 1, Math.floor(n + 1e-6)), g = n - i;
   // under the bridgedeck the hull flares in to a "wing", which the berths sit on, then goes up to the bridgedeck
-  const A = [[-w, 0], [-(w + 0.05), 0.13], [-(w + 0.06), 0.26], [-lerp(w + 0.06, C - uW, 0.5), 0.4], [-(C - uW), Y.wing], [-(C - uW), 0.6], [-(C - uW), 0.7], [-(C - uW), 0.8], [-(C - uW), 0.92], [-(C - uW), Y.under]];
+  const A = [[-w, 0], [-(w + 0.05), 0.13], [-(w + 0.06), 0.26], [-lerp(w + 0.06, C - uW, 0.5), yW - 0.1], ...[0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => [-(C - uW), lerp(yW, Y.under, q)])];
   let u = lerp(A[i][0], A[i + 1][0], g), y = lerp(A[i][1], A[i + 1][1], g);
   const bow = Math.min(1, Math.max(0, (s - NOSE) / (DECKEND - NOSE))), stern = 1 - smooth(TOPSTEP - 0.2, TOPSTEP + 0.04, s);
   if (bow > 0) {                                         // free-standing bows: straight up to the inner deck edge
@@ -53,13 +53,13 @@ const deckInner = (s) => (s <= AFT ? COAM : s <= FWD ? houseFoot(s) : s <= DECKE
 
 /** What the inside of each hull is lined with, and the panes that let one see out. */
 const LINING = {
-  '-1': { from: 2.25, to: 10.2, wet: [[4.92, 6.2]], panes: [[2.6, 3.9], [5.1, 5.5], [6.6, 7.35], [7.95, 9.3]] },
-  1: { from: 2.25, to: 11.05, wet: [[5.72, 7.1], [10.25, 11.05]], panes: [[2.6, 4.0], [4.3, 4.9], [6.05, 6.45], [8.85, 10.0], [10.45, 10.8]] },
+  '-1': { from: 2.2, to: 11.6, wet: [[4.72, 6.46]], panes: [[2.75, 3.4], [3.5, 4.1], [5.55, 6.05], [9.4, 10.8]] },
+  1: { from: 2.2, to: 12.4, wet: [[6.62, 8.6], [11.14, 12.4]], panes: [[2.75, 3.4], [3.5, 4.1], [4.95, 5.6], [6.8, 7.3], [9.35, 10.8], [11.35, 11.7]] },
 };
 const WAINSCOT = 0.96;
 
 export function buildHulls(K, M) {
-  const st = uniq([...range(0, 13.6, 0.22), 0.32, 0.4, 0.6, 0.68, 0.88, 0.96, TOPSTEP, 1.24, ...STRIP, NOSE, 11.23, 11.36, 11.49, DECKEND, 13.42, 13.7, 13.8, 13.87]);
+  const st = uniq([...range(0, 13.6, 0.22), 0.32, 0.4, 0.6, 0.68, 0.88, 0.96, TOPSTEP, 1.24, ...STRIP, NOSE, NOSE + 0.2, NOSE + 0.42, NOSE + 0.55, DECKEND, 13.42, 13.7, 13.8, 13.87]);
   const jOut = KI + 2 * NB + 1;
   for (const sd of [-1, 1]) {
     // ---- outer skin
@@ -67,7 +67,7 @@ export function buildHulls(K, M) {
       const row = [];
       for (let j = KI; j >= 1; j--) row.push([...inboard(s, j / KI, sd), s]);
       for (let j = 0; j <= 2 * NB; j++) { const a = (Math.PI * j) / (2 * NB); row.push([-wl(s) * Math.cos(a), yk(s) * Math.sin(a), s]); }
-      outLevels(sheer(s)).forEach((y, k) => { const q = (k === 5 || k === 6) && s > 1.6 && s < 11.9 ? s + rake(s, k === 6) : s; row.push([uOut(q, y), y, q]); });
+      outLevels(sheer(s)).forEach((y, k) => { const q = (k === 5 || k === 6) && s > 1.7 && s < 13 ? s + rake(s, k === 6) : s; row.push([uOut(q, y), y, q]); });
       return row.map(([u, y, q]) => new THREE.Vector3(sd * (C + u), y, -q));
     });
     const flip = sd < 0, win = (i, j) => j === jOut + 5 && within([STRIP], st[i], st[i + 1]), wet = (j) => j >= KI - 1 && j < jOut, line = (j) => j === jOut + 1;
@@ -79,8 +79,8 @@ export function buildHulls(K, M) {
     K.grid(P, M.gel, { flip, only: (i, j) => j > jOut + 3 && !win(i, j) });
     K.grid(P, M.hullGlassOut, { flip, only: win });
     fan(K, P[0], M.gel);
-    fin(K, sd * C, { root: [5.45, 8.6], tip: [5.65, 8.1], y0: -0.55, y1: -SPEC.draft, thick: 0.28 }, M.antifoul);                  // stub keels, made to break away (published)
-    fin(K, sd * C, { root: [0.7, 1.32], tip: [0.8, 1.3], y0: -0.22, y1: -1.15, thick: 0.075, corners: RUDDER }, M.antifoul);
+    fin(K, sd * C, { root: [3.95, 8.1], tip: [4.1, 6.7], y0: -0.55, y1: -SPEC.draft, thick: 0.28 }, M.antifoul);                  // stub keels, made to break away (published)
+    fin(K, sd * C, { root: [0.45, 1.1], tip: [0.6, 1.0], y0: -0.18, y1: -1.44, thick: 0.075, corners: RUDDER }, M.antifoul);
     K.rod([sd * C, -0.45, 2.55], [sd * C, -0.86, 2.5], 0.07, M.antifoul, { seg: 10 }); K.rod([sd * C, -0.84, 2.62], [sd * C, -0.84, 2.2], 0.055, M.antifoul, { seg: 10, r2: 0.035 });   // saildrive, folding propeller
     for (const d of [-1, 1]) K.rod([sd * C, -0.84, 2.24], [sd * C, -0.84 + d * 0.05, 1.98], 0.03, M.steel, { seg: 6, r2: 0.012 });
     topsides(K, M, sd);
@@ -101,7 +101,7 @@ export function buildHulls(K, M) {
     const ds = uniq([...range(2.2, 13.87, 0.3), AFT, AFT + 1e-4, FWD, FWD + 1e-4, DECKEND, DECKEND + 1e-4, 13.7, 13.8]);
     K.band(ds.map((s) => [sd * deckInner(s), sheer(s), s]), ds.map((s) => [sd * Do(s), sheer(s), s]), M.gel, { walk: true, face: [0, 1, 0] });
     const pad = (s) => (s <= AFT ? 2.62 : s <= FWD ? houseFoot(s) + 0.08 : s <= DECKEND ? PITW + 0.1 : Di(s) + 0.07);
-    for (const [a, b] of [[2.32, 3.45], [3.5, 4.75], [4.85, 6.2], [6.25, 7.4], [7.45, 8.6], [8.68, 9.75], [9.8, 10.7], [10.75, DECKEND - 0.02], [11.68, 12.9]]) {
+    for (const [a, b] of [[2.32, 3.45], [3.5, 4.75], [4.85, 6.2], [6.25, 7.4], [7.45, 8.95], [9.03, 10.0], [10.05, 11.05], [11.1, DECKEND - 0.02], [12.03, 13.1]]) {
       const ps = range(a, b, 0.3); K.band(ps.map((s) => [sd * pad(s), sheer(s) + 0.004, s]), ps.map((s) => [sd * (Do(s) - 0.16), sheer(s) + 0.004, s]), M.nonskid, { face: [0, 1, 0] });
     }
     const tr = range(2.2, 13.7, 0.5), rail = (d, y) => tr.map((s) => [sd * (Do(s) - d), sheer(s) + y, s]);                          // toe rail
@@ -112,10 +112,10 @@ export function buildHulls(K, M) {
   }
 
   // ---- bridgedeck: underside, raked front, after face
-  const us = [TOPSTEP - 0.1, 3, 4.6, 5, 7.7, 8.05, NOSE];
+  const us = [TOPSTEP - 0.1, 3, 4.2, 4.45, 4.68, 6.2, 6.7, 7.53, 7.95, 8.45, 8.65, 8.85, NOSE];
   K.band(us.map((s) => [-wingU(s, -1), Y.under, s]), us.map((s) => [wingU(s, 1), Y.under, s]), M.gel, { face: [0, -1, 0] });
-  const nose = [NOSE, 11.23, 11.36, 11.49, DECKEND].map((s) => { const [u, y] = inboard(s, 1, 1); return [C + u, y, s]; });
-  K.band(nose.map(([t, y, s]) => [-t, y, s]), nose.map(([t, y, s]) => [t, y, s]), M.gel2, { face: [0, 0, -1] });
+  const nose = (sd) => [NOSE, NOSE + 0.2, NOSE + 0.42, NOSE + 0.55, DECKEND].map((s) => { const [u, y] = inboard(s, 1, sd); return [sd * (C + u), y, s]; });
+  K.band(nose(-1), nose(1), M.gel2, { face: [0, 0, -1] });
   K.sheet(TOPSTEP - 0.1, [[-1.9, 0.92], [-1.5, Y.wing], [-1.5, Y.under], [1.5, Y.under], [1.5, Y.wing], [1.9, 0.92], [1.9, Y.sole - 0.02], [-1.9, Y.sole - 0.02]], M.gel2);
 
   platform(K, M);
@@ -171,7 +171,7 @@ function lifelines(K, M, sd) {
   const s = 2.95; K.rod([sd * (Do(s) - 0.12), sheer(s), s], [sd * (Do(s) - 0.12), sheer(s) + 0.05, s], 0.01, M.steel, { seg: 6 }); block(K, M, sd * (Do(s) - 0.12), sheer(s) + 0.09, s, 0.045);      // turning block for the Code 0 and gennaker sheets
   for (const [a, m] of [[7.9, M.steel], [8.2, M.steel]]) { K.rod([sd * 3.45, sheer(a), a], [sd * 3.45, sheer(a) + 0.006, a], 0.04, m, { seg: 12 }); K.box(sd * 3.43, sd * 3.47, a - 0.004, a + 0.004, sheer(a) + 0.006, sheer(a) + 0.008, M.black); }   // fillers
   // deck hatches over the cabins
-  const list = sd > 0 ? [[2.92, 3.42, 2.7, 3.2], [3.0, 3.35, 5.05, 5.4], [3.0, 3.35, 6.2, 6.55], [2.6, 3.1, 8.75, 9.25], [2.5, 2.85, 10.38, 10.68]] : [[2.92, 3.42, 2.7, 3.2], [3.0, 3.35, 5.0, 5.35], [2.95, 3.35, 6.9, 7.3], [2.6, 3.1, 8.75, 9.25]];
+  const list = sd > 0 ? [[2.92, 3.42, 2.7, 3.2], [3.0, 3.35, 5.05, 5.4], [3.0, 3.35, 6.95, 7.3], [2.6, 3.1, 9.85, 10.35], [2.45, 2.75, 11.35, 11.65]] : [[2.92, 3.42, 2.7, 3.2], [3.0, 3.35, 5.6, 5.95], [2.95, 3.35, 7.0, 7.35], [2.6, 3.1, 9.85, 10.35]];
   for (const [a, b, c, d] of list) hatch(K, M, Math.min(sd * a, sd * b), Math.max(sd * a, sd * b), c, d, (x) => sheer(x) + 0.005);
 }
 
@@ -183,33 +183,29 @@ function platform(K, M) {
   for (const sd of [-1, 1]) { K.pipe([[sd * 1.3, yp - 0.08, 0.2], [sd * 1.3, 0.66, TOPSTEP - 0.1]], 0.035, M.alu, { seg: 8 }); K.rod([sd * 1.45, yp - 0.08, 0.5], [sd * 1.45, 0.8, TOPSTEP - 0.1], 0.025, M.steel, { seg: 8 }); }
 }
 
-/** Solid foredeck with its lockers, the small trampoline, the beam, and the sprit (on the test boats) with the anchor's roller. */
+/** Solid foredeck, the small trampoline, the beam, and the sprit (on the test boats) with the anchor's roller. */
 function foredeck(K, M) {
-  const yd = (s) => sheer(s), a = PIT.s1, b = DECKEND, yN = (s) => sheer(s) - 0.06;
-  K.band([a, 11.2, b].map((s) => [-PITW, yd(s), s]), [a, 11.2, b].map((s) => [PITW, yd(s), s]), M.gel, { walk: true, face: [0, 1, 0] });
-  for (const [p, q] of [[-1.95, -1.02], [-0.98, -0.42], [0.42, 0.98], [1.02, 1.95]]) {                                             // locker lids in non-skid
-    plate(K, [p, yd(a) + 0.004, a + 0.1], [1, 0, 0], [0, 0, 1], rounded(0, q - p, 0, 0.7, 0.05), -0.012, M.gel); K.box(p + 0.05, q - 0.05, a + 0.15, a + 0.75, yd(a) + 0.004, yd(a) + 0.008, M.nonskid);
-    K.box((p + q) / 2 - 0.05, (p + q) / 2 + 0.05, a + 0.11, a + 0.14, yd(a) + 0.004, yd(a) + 0.014, M.steel);
-  }
+  const yd = (s) => sheer(s), a = 11.2, b = DECKEND, yN = (s) => sheer(s) - 0.06;
+  K.band([PIT.s1, 11.3, b].map((s) => [-PITW, yd(s), s]), [PIT.s1, 11.3, b].map((s) => [PITW, yd(s), s]), M.gel, { walk: true, face: [0, 1, 0] });
   plate(K, [-0.36, yd(a) + 0.004, a + 0.08], [1, 0, 0], [0, 0, 1], rounded(0, 0.72, 0, 0.76, 0.04), -0.02, M.gel);                       // windlass locker on the centreline
   K.rod([0.14, yd(a) + 0.02, a + 0.45], [0.14, yd(a) + 0.17, a + 0.45], 0.07, M.steel, { seg: 14, r2: 0.055 }); K.rbox(-0.14, 0.08, a + 0.36, a + 0.54, yd(a) + 0.02, yd(a) + 0.13, M.steel, 0.02);
   for (const sd of [-1, 1]) {
-    const ts = [DECKEND - 0.06, 11.8, 12.1, 12.5, 12.98];
+    const ts = [DECKEND - 0.06, 12.15, 12.45, 12.85, 13.33];
     K.band(ts.map((s) => [sd * 0.2, yN(s), s]), ts.map((s) => [sd * (Di(s) - 0.03), yN(s), s]), M.net, { walk: true, face: [0, 1, 0] });
-    K.pipe([...ts.map((s) => [sd * (Di(s) - 0.05), yN(s), s]), [sd * 0.22, yN(12.98), 12.96], [sd * 0.22, yN(b), b]], 0.007, M.rope, { seg: 4 });
-    for (let k = 0; k < 10; k++) { const t = sd * (0.32 + k * 0.215); K.rod([t, yN(13), 12.95], [t + sd * 0.07, yN(13) + 0.02, 13.06], 0.004, M.rope, { seg: 4 }); }
-    K.rod([sd * 2.36, yN(13.1), 13.1], [0, yN(13.1) + 0.36, 13.12], 0.007, M.steel, { seg: 5 }); K.rod([sd * 2.5, yN(13.4) - 0.7, 13.45], [0, yN(14.3) - 0.02, 14.38], 0.006, M.steel, { seg: 5 });          // striker wires; sprit's stays
+    K.pipe([...ts.map((s) => [sd * (Di(s) - 0.05), yN(s), s]), [sd * 0.22, yN(13.33), 13.31], [sd * 0.22, yN(b), b]], 0.007, M.rope, { seg: 4 });
+    for (let k = 0; k < 10; k++) { const t = sd * (0.32 + k * 0.215); K.rod([t, yN(13.3), 13.3], [t + sd * 0.07, yN(13.3) + 0.02, 13.41], 0.004, M.rope, { seg: 4 }); }
+    K.rod([sd * 2.36, yN(13.45), 13.45], [0, yN(13.45) + 0.36, 13.47], 0.007, M.steel, { seg: 5 }); K.rod([sd * 2.5, yN(13.4) - 0.7, 13.6], [0, yN(14.3) - 0.02, 14.38], 0.006, M.steel, { seg: 5 });          // striker wires; sprit's stays
   }
-  K.box(-0.2, 0.2, DECKEND - 0.05, 13.1, yN(12.3) - 0.13, yN(12.3) + 0.015, M.gel, { walk: true });                                       // longeron
-  K.rod([-2.45, yN(13.1), 13.1], [2.45, yN(13.1), 13.1], 0.095, M.alu, { seg: 14 });                                                       // forward beam
+  K.box(-0.2, 0.2, DECKEND - 0.05, 13.45, yN(12.3) - 0.13, yN(12.3) + 0.015, M.gel, { walk: true });                                       // longeron
+  K.rod([-2.52, yN(13.45), 13.45], [2.52, yN(13.45), 13.45], 0.095, M.alu, { seg: 14 });                                                       // forward beam
   K.rod([0, yN(13), 12.4], [0, yN(13) + 0.07, 14.42], 0.055, M.black, { seg: 12 }); K.rod([0, yN(13) + 0.07, 14.42], [0, yN(13) + 0.07, 14.46], 0.06, M.steel, { seg: 12 });
   K.rod([0, yN(13) + 0.02, 14.38], [0, yN(13) + 0.17, 14.38], 0.012, M.steel, { seg: 6 });
-  for (const t of [-0.07, 0.07]) K.box(t - 0.01, t + 0.01, 12.95, 13.42, yN(13) - 0.34, yN(13) - 0.1, M.steel); K.rod([-0.07, yN(13) - 0.3, 13.36], [0.07, yN(13) - 0.3, 13.36], 0.045, M.black, { seg: 12 });
-  K.rod([0, yN(13) - 0.24, 13.3], [0, yN(13) - 0.2, 11.7], 0.012, M.steel, { seg: 6 });
+  for (const t of [-0.07, 0.07]) K.box(t - 0.01, t + 0.01, 13.3, 13.77, yN(13) - 0.34, yN(13) - 0.1, M.steel); K.rod([-0.07, yN(13) - 0.3, 13.71], [0.07, yN(13) - 0.3, 13.71], 0.045, M.black, { seg: 12 });
+  K.rod([0, yN(13) - 0.24, 13.65], [0, yN(13) - 0.2, 12.05], 0.012, M.steel, { seg: 6 });
   const zinc = M.satin(0x8d9397), y = yN(13) - 0.22;
   K.as('anchor', () => {                                                                                                                 // apart, so the simulator can let it go
-    plate(K, [-0.015, y, 13.5], [0, 0, -1], [0, 1, 0], [[-0.06, -0.16], [0.62, -0.1], [0.62, -0.05], [0.02, -0.02], [-0.08, -0.06]], -0.03, zinc);
-    for (const k of [-1, 1]) plate(K, [0, y - 0.11, 13.5], [k * 0.16, -0.1, -0.26], [0, -0.06, 0.1], [[0, -0.02], [0.3, 0], [0.02, 0.12]], 0.012, zinc);
+    plate(K, [-0.015, y, 13.85], [0, 0, -1], [0, 1, 0], [[-0.06, -0.16], [0.62, -0.1], [0.62, -0.05], [0.02, -0.02], [-0.08, -0.06]], -0.03, zinc);
+    for (const k of [-1, 1]) plate(K, [0, y - 0.11, 13.85], [k * 0.16, -0.1, -0.26], [0, -0.06, 0.1], [[0, -0.02], [0.3, 0], [0.02, 0.12]], 0.012, zinc);
   });
 }
 
