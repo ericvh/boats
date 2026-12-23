@@ -22,7 +22,7 @@ final class Isles {
         if land.isEmpty { build(model.physics, sky: sky) }
         for (isle, e) in land {
             // as Far does, but by her furthest shore, so that no part of her is beyond the sky
-            let at = isle.at - [0, Float(now.level), 0]                  // the sea is always at 0 here, so the tide lifts and lowers the land
+            let at = isle.at - [0, Float(now.level), 0]           // the sea is always at 0 here, so the tide lifts and lowers the land
             let k = min(1, 540 / (simd_distance(eye, at) + isle.reach))
             e.position = eye + (at - eye) * k
             e.scale = .init(repeating: k)

@@ -32,21 +32,17 @@ struct DemoView: View {
             if case .opened = await openImmersiveSpace(id: "aboard") { model.aboard = true } else { mark("no-space") }
             await nap(25); await shot("moored")
             model.startSailing(); await nap(6)
-            for p in ["sail", "trim", "shape", "race", "weather", "view", "boat", "together", "app"] { model.menu.page = p; await nap(1.5); await shot(p) }
-            await press("sail", "I steer"); await nap(1.5); await shot("steer")
-            // a gale, from outside her
-            await press("storm", "Gale"); await press("storm", "Trysail"); await nap(1); await shot("storm")
-            await press("storm", "Stream the drogue"); await nap(40)
-            Task { while Demo.boat != [9, 9, 9] { if Demo.eye != nil { look(side) }; await nap(0.03) } }
-            dismissWindow(id: "panel"); look(side); await nap(2); await shot("trysail")
+            model.racing.others = 3; await press("race", "1 minute"); await press("race", "Race"); await nap(12); await shot("racing")
+            await press("race", "Take it away"); model.racing.others = 0
+            await press("storm", "Gale"); await press("storm", "Trysail"); await press("storm", "Storm jib"); await nap(45); await shot("storm")
+            Task { while true { if Demo.eye != nil { look(side) }; await nap(0.03) } }
+            dismissWindow(id: "panel"); side = [12, 3.5, 7]; look(side); await nap(2); await shot("trysail")
+            side = [-12, 3.5, 7]; await nap(2); await shot("trysail-port")
             Demo.eye = nil; openWindow.panel(); await nap(2)
-            await press("weather", "12", "Wind"); await press("sail", "Downwind"); await press("trim", "Full"); await press("trim", "150%"); await nap(20)
-            await press("trim", "Out", "Whisker"); await nap(25); await shot("trim2")
-            dismissWindow(id: "panel"); look(side); await nap(2); await shot("whisker")
-            Demo.eye = nil; openWindow.panel(); await nap(2)
-            await press("anchor", "Take me to the moorings"); await nap(3); await shot("moorings")
-            await press("anchor", "Pick one up"); await nap(80); await shot("anchor")
-            dismissWindow(id: "panel"); side = [10, 4, -16]; look(side); await nap(2); await shot("ball"); mark("end")
+            await press("weather", "12", "Wind"); await press("trim", "Full", "Trysail"); await press("trim", "150%"); await nap(35)
+            await press("sail", "Downwind"); await nap(20); await press("trim", "Out", "Whisker"); await nap(25); await shot("poled")
+            dismissWindow(id: "panel"); side = [7, 3.5, -16]; look(side); await nap(2); await shot("whisker")
+            side = [-7, 3.5, -16]; await nap(2); await shot("whisker-port"); mark("end")
         } }
     }
     @State private var side: SIMD3<Float> = [22, 6, 12]
