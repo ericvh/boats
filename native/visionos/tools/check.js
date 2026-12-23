@@ -5,6 +5,7 @@ const fail = (id, what) => { throw new Error(`${id}: ${what}`); };
 const ids = Sim.ids();
 let kites = 0, boards = 0, loads = 0;
 if (ids.length === 0) fail('Sim', 'no boats');
+if (Sim.groups().flatMap(([, , list]) => list).sort().join() !== [...ids].sort().join()) fail('groups', 'some boat is in none, or in two');
 for (const id of ids) {
   if (!Sim.start(id, 14, 60, 'bay')) fail(id, 'start() refused her');
   let v;

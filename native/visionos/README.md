@@ -89,6 +89,10 @@ apart (`tools/export.py`, below), in two ways:
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
   As in the web app's *steady horizon*, you turn with her heading but she heels and pitches round
   you. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
+- **My harbor**, on the panel under the boat: tick the boats you want, one by one or a group at a time (blue water, keelboats,
+  multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the list of boats and out of a
+  mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
+  Sailing together you still see whatever the others sail. The headset keeps its own choice, apart from a browser's.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
 
 What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,

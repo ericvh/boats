@@ -188,6 +188,14 @@ final class Physics {
 
     func canSail(_ id: String) -> Bool { ids.contains(id) }
 
+    /// The groups the lists of boats have them in, as on the web page (src/sail/groups.js): each one's id, name and boats' ids.
+    func groups() -> [(id: String, name: String, boats: [String])] {
+        (sim?.invokeMethod("groups", withArguments: [])?.toArray() ?? []).compactMap { g in
+            guard let g = g as? [Any], g.count == 3, let id = g[0] as? String, let name = g[1] as? String, let boats = g[2] as? [String] else { return nil }
+            return (id, name, boats)
+        }
+    }
+
     /// sea: "flat", "sheltered", "bay" or "open" (sim.js start).
     func start(_ id: String, tws: Double, twa: Double, sea: String, _ c: Conditions = .init()) -> Bool {
         let more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded]
