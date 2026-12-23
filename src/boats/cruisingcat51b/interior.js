@@ -1,24 +1,26 @@
-// Saloon, galley and hull accommodation - owner's version (4 cabins, 3 heads):
-//   starboard hull: all owner's suite - berth aft, sofa, desk and lockers amidships, bathroom forward with two basins and a
-//                   walk-in shower, separate WC in the forepeak
-//   port hull:      aft cabin with its own head, mid cabin and forward cabin sharing the head between them, stowage forward
-//   saloon:         galley aft in two L-shaped counters either side of the door (cooking and sinks to port, fridges to
-//                   starboard), dining table to port forward, side-facing nav desk in the forward starboard corner
-// That arrangement is published; the positions are estimates (NOTES.md). The hull rooms are the Cruising cat 51's, handed,
-// lengthened and rearranged: u is the distance from the boat centreline (|t|), so one description serves either side.
+// Saloon, galley and hull accommodation - owner's version (4 cabins, 3 heads), measured from the builder's saloon and cabin plans:
+//   starboard hull: all owner's suite - berth aft, desk and lockers, the stairs, a chaise and dressing room amidships, then
+//                   the toilet, two basins and a shower the full width of the hull forward
+//   port hull:      aft cabin with its own head, the stairs, mid cabin under the saloon sofa and forward cabin, sharing a head
+//   saloon:         galley aft either side of the door (sink and cooker to port, fridges to starboard), a U of sofas round
+//                   the table to port forward, a long sideboard with the instruments to starboard
+// Heights are not on the plans: they are fitted between the measured decks (NOTES.md). The hull rooms' fittings are the
+// Cruising cat 51's; u is the distance from the boat centreline (|t|), so one description serves either side.
 //
-// The hull rooms tuck under the saloon and cockpit furniture: berth heads sit in alcoves below the seating, and the
-// passages run beneath the counters.
+// The hull rooms reach in under the saloon and cockpit furniture: the aft berths below the cockpit settees, the mid
+// cabin's below the saloon sofa, the lockers below the galley.
 
+import { lerp } from '../../kit.js';
 import { Y, sheer, tLin } from './lines.js';
-import { range, ENTRY } from './hull.js';
+import { range, AFT } from './hull.js';
+import { GLASS, sill } from './exterior.js';
 import { pillow } from '../cruisingcat51/soft.js';
-import { fronts, oven, burner, mixer, roundLight, cushion, slab, rr, lathe, disc, tube, readingLamp } from '../cruisingcat51/fittings.js';
+import { fronts, oven, burner, mixer, roundLight, slab, rr, lathe, disc, tube, readingLamp, cushion } from '../cruisingcat51/fittings.js';
 
 const SOLE = Y.hullSole;
 const BED = Y.bed;             // berth platform height in the hulls
-const SOFFIT = 1.7;            // over the berth heads, under the cockpit seats
-const LOW = 2.05;              // headroom limit beneath the counters
+const SOFFIT = 1.26;           // over the inboard side of the aft berths, under the cockpit settees
+const PSTAIR = [7.13, 7.73], SSTAIR = [6.87, 7.5];   // the stairs down, port and starboard
 const ceilY = (s) => sheer(s) - 0.12;
 
 export function buildInterior(K, M) {
@@ -30,98 +32,102 @@ export function buildInterior(K, M) {
 // ------------------------------------------------------------------ saloon
 
 function saloon(K, M) {
-  const y = Y.sole, top = y + 0.9;
-  const cush = (t0, t1, s0, s1, y0, y1, mat = M.fabric) => K.rbox(t0, t1, s0, s1, y0, y1, mat, 0.05);
-  const P = K.side(-1), S = K.side(1), W = M.gloss, ft = y + 0.08, fb = top - 0.06;
+  const y = Y.sole, top = y + 0.9, shelf = Y.sill - 0.05;
+  const cush = (t0, t1, s0, s1, y0, y1, mat = M.fabricDark) => K.rbox(t0, t1, s0, s1, y0, y1, mat, 0.05);
+  const P = K.side(-1), S = K.side(1), ft = y + 0.08, fb = top - 0.05, seat = y + 0.3, sh = seat + 0.14, back = sh + 0.36;
 
-  K.prism([[-1.49, 5.74], [1.49, 5.74], [1.49, 10.12], [0.8, 10.2], [-0.8, 10.2], [-1.49, 10.12]], y - 0.08, y, M.sole, { walk: true });
-
-  // forward: front below the windscreen, and the deep oak shelf behind the glass
-  K.wall([[-1.5, 10.14], [-0.8, 10.2], [0.8, 10.2], [1.5, 10.14]], y, Y.sill - 0.06, 0.05, M.oak);
-  for (const sd of [-1, 1]) K.wall([[sd * 1.5, 10.14], [sd * 2.3, 10.05], [sd * 2.74, 9.6]], top - 0.04, Y.sill - 0.06, 0.05, M.oak);   // outboard: only above the hull passages
-  K.prism([[-2.74, 9.6], [-2.3, 10.05], [-0.8, 10.2], [0.8, 10.2], [2.3, 10.05], [2.74, 9.6], [2.78, 9.9], [2.43, 10.58], [1.2, 10.98], [-1.2, 10.98], [-2.43, 10.58], [-2.78, 9.9]], Y.sill - 0.06, Y.sill, M.oak);
-  for (const H of [P, S]) {                                                   // sides below the glazing
-    H.wallS(10.12, 1.49, 2.3, y - 0.02, top, -1, M.oak);
-    H.wallU(2.74, 5.82, 9.6, top - 0.04, Y.sill, -1, M.liner);
-    H.floor(2.72, 2.81, 5.82, 9.9, Y.sill - 0.004, M.oak, { walk: false });
+  // sole, cut round the two stairs; and the boards that close the space under the furniture forward
+  K.prism([[-1.66, 5.63], [1.62, 5.63], [1.62, 6.86], [1.42, 6.86], [1.42, 7.51], [1.8, 7.51], [1.8, 9.78], [-1.11, 9.78], [-1.11, 7.74], [-1.46, 7.74], [-1.46, 7.12], [-1.66, 7.12]], y - 0.06, y, M.sole, { walk: true });
+  const plan = GLASS.filter(([, s]) => s > 8).map(([t, s]) => [Math.max(0, t - 0.06), Math.min(s, 10.08)]);
+  const ends = [...plan.map(([t, s]) => [-t, s]), ...plan.slice(0, -1).reverse()];
+  K.prism([[-2.72, 7.76], ...ends, [2.72, 7.53], [1.79, 7.53], [1.79, 9.74], [-1.84, 9.74], [-1.84, 7.76]], shelf, Y.sill - 0.01, M.oak);      // deep oak shelf behind the sofa and the sideboard, up to the glass
+  for (const H of [P, S]) {
+    H.wallU(2.73, 5.7, 7.8, ceilY(7.5) - 0.02, Y.sill, -1, M.liner);
+    H.quad([[2.73, Y.sill, 6.3], [2.73, Y.sill, 7.32], [2.73, sill(6.72), 6.72], [2.73, sill(6.3), 6.3]], M.liner, { face: [-1, 0, 0] });       // where the glass sweeps up
+    H.wallS(9.76, 1.75, 2.3, y, shelf, -1, M.oak);
+    // corner by the door: the moulding round the outside stairs comes in here, cased in oak, with an open niche in its face
+    // (faces only: the stairs are behind them)
+    H.wallU(2.08, 5.63, 6.32, top + 0.44, Y.ceil, -1, M.oak); H.wallS(6.32, 2.08, 2.75, top + 0.44, Y.ceil, 1, M.oak); H.ceil(2.08, 2.75, 5.63, 6.32, top + 0.44, M.oak);
+    H.wallU(2.1, 5.63, 6.3, top, top + 0.44, -1, M.appliance); H.wallS(6.3, 2.1, 2.75, top, top + 0.44, 1, M.appliance);
+    H.box(1.98, 2.1, 5.7, 6.28, top + 0.2, top + 0.22, M.oak);
+    fronts(K, M, 't', H.sd * 2.08, -H.sd, [[5.66, 6.3, top + 0.46, Y.ceil - 0.06, M.oak, 'slotB']]);
+    for (const [s, m, h] of [[5.8, M.glassDark, 0.24], [5.9, M.terracotta, 0.14], [6.02, M.ceramic, 0.12], [6.14, M.wicker, 0.15]]) K.rod([H.sd * 2.03, top + 0.22, s], [H.sd * 2.03, top + 0.22 + h * 0.7, s], 0.034, m, { seg: 10 });
   }
+  K.box(-1.2, 1.2, 5.66, 5.72, Y.ceil - 0.12, Y.ceil, M.oak);                     // pelmet over the door
 
-  // --- galley, port: an L from the door round to the stairs, with sinks, oven and a four-burner hob
-  slab(K, [[-2.74, 5.82], [-0.78, 5.82], [-0.78, 6.42], [-1.47, 6.42], [-1.47, 7.97], [-2.74, 7.97]], top - 0.04, top, M.counter, 0.01);
-  fronts(K, M, 't', -1.5, 1, [[6.44, 6.86, ft, fb, W, 'slot'], [6.9, 7.54, ft, y + 0.2, W, 'slot'],
-    [7.58, 7.94, ft, y + 0.33, W, 'slot'], [7.58, 7.94, y + 0.33, y + 0.58, W, 'slot'], [7.58, 7.94, y + 0.58, fb, W, 'slot']]);
-  oven(K, M, -1.5, 1, 6.9, 7.54, y + 0.22, fb);
-  K.faces(-1.5, -0.8, 5.82, 6.4, y, top - 0.04, M.gap, ['+t', 'fwd']);
-  fronts(K, M, 's', 6.4, 1, [[-1.48, -1.15, ft, fb, W, 'slot'], [-1.15, -0.82, ft, fb, W, 'slot']]);
-  P.wallS(7.95, 1.5, 2.3, y, top - 0.04, 1, M.oak);
-  K.box(-2.72, -2.54, 6.5, 7.9, top, top + 0.14, M.oak);                      // upstand with the spice shelf
-  K.box(-2.2, -1.64, 6.93, 7.51, top, top + 0.006, M.appliance);              // gas hob, four burners
-  for (const t of [-2.06, -1.8]) for (const s of [7.08, 7.36]) burner(K, M, [t, top + 0.006, s], 0.075);
-  for (const s of [6.98, 7.12, 7.32, 7.46]) K.rod([-1.66, top + 0.006, s], [-1.66, top + 0.026, s], 0.013, M.black, { seg: 8 });
-  K.box(-1.98, -1.02, 5.92, 6.32, top, top + 0.004, M.steel);                 // double sink under the after window
-  for (const t of [-1.94, -1.46]) K.box(t, t + 0.4, 5.96, 6.28, top + 0.004, top + 0.006, M.appliance);
-  mixer(K, M, [-1.5, top + 0.004, 5.88], [0, 1], 0.26, 0.2);
+  // --- galley, port: sink on the after counter, four-burner hob over the oven on the side, cupboards above
+  slab(K, [[-2.73, 5.66], [-0.42, 5.66], [-0.42, 6.26], [-1.6, 6.26], [-1.6, 7.13], [-2.73, 7.13]], top - 0.04, top, M.taupe, 0.01);
+  K.faces(-1.62, -0.44, 5.66, 6.24, y, top - 0.04, M.gap, ['fwd']); K.box(-0.46, -0.43, 5.66, 6.25, y, top - 0.04, M.oak);
+  fronts(K, M, 's', 6.24, 1, [[-1.6, -1.02, ft, fb, M.oak, 'slot'], [-1.0, -0.47, ft, y + 0.3, M.oak, 'slot'], [-1.0, -0.47, y + 0.31, y + 0.57, M.oak, 'slot'], [-1.0, -0.47, y + 0.58, fb, M.oak, 'slot']]);
+  for (let i = 0; i < 5; i++) K.box(-1.62, -1.6, 6.27, 6.4, y + 0.1 + i * 0.15, y + 0.2 + i * 0.15, M.gap);                    // bottle rack
+  oven(K, M, -1.62, 1, 6.42, 7.08, y + 0.2, fb); K.box(-1.64, -1.61, 6.26, 7.13, y, y + 0.19, M.oak);
+  P.wallS(7.125, 1.46, 2.3, y - 0.05, top - 0.04, 1, M.oak); P.wallU(1.625, 6.25, 7.13, y, top - 0.04, -1, M.oak);
+  K.box(-2.16, -1.66, 6.44, 7.04, top, top + 0.006, M.steel);
+  for (const t of [-2.03, -1.79]) for (const s of [6.6, 6.88]) burner(K, M, [t, top + 0.006, s], 0.075);
+  K.box(-1.24, -0.76, 5.8, 6.16, top, top + 0.004, M.steel); K.box(-1.2, -0.8, 5.84, 6.12, top + 0.004, top + 0.006, M.appliance);
+  mixer(K, M, [-1.02, top + 0.004, 5.76], [0, 1], 0.26, 0.2);
+  K.box(-2.7, -2.42, 6.34, 7.1, 2.52, Y.ceil, M.oak); fronts(K, M, 't', -2.42, 1, [[6.36, 7.08, 2.54, Y.ceil - 0.04, M.oak, 'slotB']]);
+  // ... starboard: fridge and freezer behind dark steel doors
+  slab(K, [[0.6, 5.66], [2.73, 5.66], [2.73, 6.87], [1.56, 6.87], [1.56, 6.26], [0.6, 6.26]], top - 0.04, top, M.taupe, 0.01);
+  K.faces(0.62, 1.58, 5.66, 6.24, y, top - 0.04, M.gap, ['fwd']); K.box(0.61, 0.64, 5.66, 6.25, y, top - 0.04, M.oak);
+  fronts(K, M, 's', 6.24, 1, [[0.66, 1.1, ft, y + 0.45, M.fridge, 'slot'], [0.66, 1.1, y + 0.46, fb, M.fridge, 'slot'], [1.12, 1.56, ft, y + 0.45, M.fridge, 'slot'], [1.12, 1.56, y + 0.46, fb, M.fridge, 'slot']]);
+  fronts(K, M, 't', 1.58, -1, [[6.28, 6.84, ft, y + 0.45, M.fridge, 'slot'], [6.28, 6.84, y + 0.46, fb, M.fridge, 'slot']]); S.wallU(1.585, 6.25, 6.87, y, top - 0.04, -1, M.oak);
+  S.wallS(6.865, 1.42, 2.3, y - 0.05, top - 0.04, 1, M.oak);
+  K.rbox(1.7, 2.0, 6.42, 6.7, top, top + 0.32, M.black, 0.03);                 // coffee machine
 
-  // --- galley, starboard: the other L, with fridge and freezer drawers, and a sideboard forward of it
-  slab(K, [[0.78, 5.82], [2.74, 5.82], [2.74, 7.97], [1.47, 7.97], [1.47, 6.42], [0.78, 6.42]], top - 0.04, top, M.counter, 0.01);
-  fronts(K, M, 't', 1.5, -1, [[6.44, 7.06, ft, y + 0.45, M.fridge, 'slot'], [6.44, 7.06, y + 0.45, fb, M.fridge, 'slot'], [7.08, 7.7, ft, y + 0.45, M.fridge, 'slot'], [7.08, 7.7, y + 0.45, fb, M.fridge, 'slot'], [7.72, 7.94, ft, fb, M.oak, 'side']]);
-  K.faces(0.8, 1.5, 5.82, 6.4, y, top - 0.04, M.gap, ['-t', 'fwd']);
-  fronts(K, M, 's', 6.4, 1, [[0.82, 1.15, ft, fb, W, 'slot'], [1.15, 1.48, ft, fb, W, 'slot']]);
-  S.wallS(7.95, 1.5, 2.3, y, top - 0.04, 1, M.oak);
-  K.rbox(1.0, 1.3, 5.92, 6.2, top, top + 0.34, M.black, 0.03); K.box(1.06, 1.24, 6.2, 6.3, top, top + 0.02, M.steel);   // coffee machine
-  K.box(1.9, 2.66, 7.86, 7.9, top, top + 0.42, M.appliance);                  // television on the end of the sideboard
+  // --- the sofas, port forward: a leg along the side, a long one across the front, and one facing forward, over the wine locker
+  K.faces(-1.84, -1.1, 7.75, 9.72, y, seat, M.oak, ['+t', 'top']); K.box(-1.1, 1.11, 9.08, 9.74, y, seat, M.oak);
+  P.wallS(7.75, 1.1, 2.3, y, seat, -1, M.oak); P.wallS(7.75, 1.72, 2.3, seat, shelf, -1, M.oak); P.wallU(1.835, 7.75, 9.76, seat, shelf, -1, M.oak); K.quad([[-1.84, y, 9.75], [1.79, y, 9.75], [1.79, shelf, 9.75], [-1.84, shelf, 9.75]], M.oak, { face: [0, 0, 1] });
+  for (const [a, b] of [[7.76, 8.4], [8.41, 9.06]]) { cush(-1.7, -1.08, a, b, seat, sh); cush(-1.84, -1.68, a, b, sh - 0.04, back); }
+  cush(-1.84, -1.08, 9.07, 9.72, seat, sh);
+  for (let i = 0; i < 3; i++) { const a = -1.08 + i * 0.73; cush(a, a + 0.72, 9.07, 9.62, seat, sh); cush(a, a + 0.72, 9.58, 9.74, sh - 0.04, back); }
+  cush(-1.7, -1.1, 9.58, 9.74, sh - 0.04, back);
+  slab(K, rr(-1.0, 0.36, 7.86, 8.96, 0.05, 3), y + 0.55, y + 0.59, M.oak, 0.008);
+  lathe(K, [-0.32, y, 8.41], [[0.26, 0], [0.26, 0.012], [0.06, 0.03], [0.05, 0.53], [0.14, 0.55], [0, 0.55]], M.steel, 18);
+  K.box(-0.78, 0.4, 7.12, 7.7, y, seat, M.oak); K.box(-0.7, -0.14, 7.108, 7.13, y + 0.05, seat - 0.04, M.gap); fronts(K, M, 's', 7.12, -1, [[-0.12, 0.38, y + 0.04, seat - 0.02, M.oak, 'slot']]);
+  for (let i = 0; i < 4; i++) K.rod([-0.62 + i * 0.13, y + 0.14, 7.115], [-0.62 + i * 0.13, y + 0.14, 7.35], 0.036, M.glassDark, { seg: 10 });
+  cush(-0.78, 0.4, 7.2, 7.72, seat, sh); cush(-0.78, 0.4, 7.09, 7.25, sh - 0.04, back); K.rod([-0.8, back + 0.02, 7.14], [0.42, back + 0.02, 7.14], 0.014, M.leather);
+  K.rbox(0.44, 0.9, 8.1, 8.66, y + 0.02, y + 0.43, M.fabricDark, 0.05);        // stool
+  pillow(K, M.yellow, -1.5, sh, 8.9, 100); pillow(K, M.coral, -1.0, sh, 9.42, 180, 0.4); pillow(K, M.yellow, 0.75, sh, 9.42, 180, 0.4); pillow(K, M.coral, 0.32, sh, 9.42, 180, 0.38);
 
-  // --- dining, port forward: L-shaped sofa round the table, and a small sofa facing forward behind it
-  K.faces(-2.15, -1.5, 8.72, 10.12, y, y + 0.34, M.oak, ['+t', 'aft', 'top']);
-  K.box(-1.5, -0.05, 9.52, 10.12, y, y + 0.34, M.oak);
-  cush(-2.02, -1.52, 8.74, 10.1, y + 0.34, y + 0.48); cush(-1.52, -0.07, 9.54, 9.98, y + 0.34, y + 0.48);
-  cush(-2.15, -1.99, 8.74, 10.1, y + 0.44, y + 0.95); cush(-1.99, -0.07, 9.97, 10.12, y + 0.44, y + 0.95);
-  K.box(-2.74, -2.15, 8.68, 9.62, top - 0.04, top, M.oak);                    // shelf behind it, over the passage below
-  P.wallU(2.15, 8.68, 10.12, y, top - 0.04, -1, M.oak); P.wallS(8.68, 1.5, 2.3, y, y + 0.34, -1, M.oak); P.wallS(8.68, 2.15, 2.3, y, top - 0.04, -1, M.oak);
-  K.box(-0.85, -0.2, 8.02, 8.56, y, y + 0.34, M.oak); cush(-0.84, -0.21, 8.14, 8.55, y + 0.34, y + 0.48); cush(-0.85, -0.2, 8.02, 8.16, y + 0.42, y + 0.9);
-  slab(K, rr(-1.44, -0.24, 8.72, 9.42, 0.06, 3), y + 0.7, y + 0.74, M.tableTop, 0.008);     // 1.20 x 0.70 m, as published
-  for (const t of [-1.14, -0.54]) lathe(K, [t, y, 9.07], [[0.13, 0], [0.13, 0.01], [0.045, 0.025], [0.035, 0.69], [0.08, 0.7], [0, 0.7]], M.steel, 12);
-  pillow(K, M.diamonds, -1.84, y + 0.48, 9.0, 90); pillow(K, M.sprigs, -1.84, y + 0.48, 9.5, 90, 0.4);
-  pillow(K, M.sprigs, -0.9, y + 0.48, 9.84, 180, 0.4); pillow(K, M.diamonds, -0.35, y + 0.48, 9.84, 180, 0.4); pillow(K, M.zigzag, -0.52, y + 0.48, 8.27, 0, 0.36);
-  K.rod([0, y, 8.95], [0, Y.ceil, 8.95], 0.045, M.black, { seg: 14 });         // mast compression post
-
-  // --- navigation desk, starboard forward corner, facing outboard, with its seat
+  // --- starboard: the long sideboard, its after end a desk under the instruments
   const desk = y + 0.74;
-  K.box(1.49, 2.16, 8.68, 10.1, y - 0.03, y - 0.002, M.sole);
-  K.box(1.5, 2.16, 8.72, 10.1, desk - 0.03, desk, M.oak);
-  K.faces(1.62, 2.16, 8.72, 9.1, y, desk - 0.03, M.oak, ['-t', 'aft', 'fwd']);
-  fronts(K, M, 't', 1.62, -1, [0, 1, 2].map((i) => [8.74, 9.08, y + 0.05 + i * 0.22, y + 0.26 + i * 0.22, M.oak, 'slot']));
-  S.wallS(8.68, 1.5, 2.3, y, top - 0.04, -1, M.oak); S.wallU(2.15, 8.68, 10.12, y, 2.42, -1, M.oak);
-  K.box(2.15, 2.74, 8.68, 9.62, top - 0.04, top, M.oak);
-  K.box(2.13, 2.19, 8.86, 9.98, desk + 0.05, 2.5, M.appliance);
-  const scr = (kind, a, b, c, d) => K.screen(kind, [[2.127, c, a], [2.127, c, b], [2.127, d, b], [2.127, d, a]], [-1, 0, 0]);
-  scr('chart', 8.9, 9.42, desk + 0.08, 2.47); scr('wind', 9.46, 9.7, desk + 0.08, 2.35); scr('num', 9.73, 9.95, desk + 0.08, 2.35);
-  K.rod([1.2, y, 9.5], [1.2, y + 0.4, 9.5], 0.035, M.steel, { seg: 12 }); disc(K, [1.2, y, 9.5], 0.18, 0.015, M.steel, undefined, 18);
-  cush(0.96, 1.42, 9.27, 9.73, y + 0.4, y + 0.5, M.fabricDark); cush(0.94, 1.02, 9.29, 9.71, y + 0.5, y + 0.85, M.fabricDark);
+  K.box(1.13, 1.79, 7.53, 9.06, desk - 0.05, desk, M.oak); K.box(1.17, 1.75, 7.9, 8.98, desk, desk + 0.004, M.leather);
+  K.faces(1.22, 1.79, 8.35, 9.06, y, desk - 0.05, M.oak, ['-t', 'aft', 'fwd']); K.faces(1.15, 1.79, 7.53, 7.57, y, desk - 0.05, M.oak, ['-t', 'aft', 'fwd']);
+  fronts(K, M, 't', 1.22, -1, [[8.37, 9.04, y + 0.05, y + 0.36, M.oak, 'slot'], [8.37, 9.04, y + 0.38, desk - 0.07, M.oak, 'slot']]);
+  S.wallS(7.515, 1.42, 2.3, y - 0.05, shelf, -1, M.oak); S.wallU(1.79, 7.52, 9.76, y, shelf, -1, M.oak);
+  const face = [-1, 0.35, 0], q = (a, b, v0, v1) => { const at = (s, v) => [lerp(1.8, 1.96, v), lerp(Y.sill, Y.sill + 0.34, v), s]; return [at(b, v0), at(a, v0), at(a, v1), at(b, v1)]; };
+  K.quad(q(7.56, 8.32, 0, 1), M.appliance, { face }); K.quad([[1.96, Y.sill + 0.34, 7.56], [1.96, Y.sill + 0.34, 8.32], [2.2, Y.sill, 8.32], [2.2, Y.sill, 7.56]], M.oak, { face: [1, 0.6, 0] });
+  for (const s of [7.56, 8.32]) K.quad([[1.8, Y.sill, s], [1.96, Y.sill + 0.34, s], [2.2, Y.sill, s], [2.2, Y.sill, s]], M.oak, { face: [0, 0, s < 8 ? 1 : -1] });
+  for (const [k, a, b, v0, v1] of [['chart', 7.86, 8.28, 0.1, 0.92], ['wind', 7.6, 7.82, 0.52, 0.94], ['num', 7.6, 7.82, 0.06, 0.46]]) K.screen(k, q(a, b, v0, v1).map(([t, h, s]) => [t - 0.006, h + 0.002, s]), face);
 
-  // ceiling: lowered panels along both sides and aft, downlights and an LED cove
-  const yL = Y.ceil - 0.1, low = (t0, t1, s0, s1, y0 = yL) => K.faces(t0, t1, s0, s1, y0, Y.ceil, M.liner, ['bottom', '+t', '-t', 'aft', 'fwd']);
-  for (const H of [P, S]) { H.box(1.95, 2.7, 5.82, 9.6, yL, Y.ceil, M.liner); H.box(1.94, 1.95, 6.0, 9.45, yL + 0.012, yL + 0.04, M.lamp); }
-  low(-1.95, 1.95, 5.82, 6.12); low(-1.95, 1.95, 8.8, 9.08, Y.ceil - 0.06);
-  for (const [t, s, k] of [[-2.32, 6.4, 1], [-2.32, 7.4, 1], [-2.32, 8.4, 1], [-2.32, 9.3, 1], [2.32, 6.4, 1], [2.32, 7.4, 1], [2.32, 8.4, 1], [2.32, 9.3, 1], [-1.2, 6.7, 0], [1.2, 6.7, 0], [0, 7.4, 0], [-1.2, 8.2, 0], [1.2, 8.2, 0], [0, 5.97, 1]]) roundLight(K, M, t, s, k ? yL : Y.ceil, 0.035);
+  // ceiling: a lowered oak-edged border along the sides, two long slots with lamps in them, and downlights
+  K.prism([[-2.7, 6.3], ...GLASS.filter(([, s]) => s > 8).map(([t, s]) => [-Math.max(0, t - 0.02), s - 0.02]), ...GLASS.filter(([, s]) => s > 8).slice(0, -1).reverse().map(([t, s]) => [t - 0.02, s - 0.02]), [2.7, 6.3], [2.07, 6.3], [2.07, 5.64], [-2.07, 5.64], [-2.07, 6.3]], Y.ceil, Y.ceil + 0.01, M.liner);
+  for (const H of [P, S]) { H.box(2.05, 2.76, 6.32, 8.6, Y.ceil - 0.1, Y.ceil, M.liner); H.box(2.02, 2.05, 6.32, 8.6, Y.ceil - 0.11, Y.ceil, M.oak); H.box(2.0, 2.02, 6.4, 8.5, Y.ceil - 0.06, Y.ceil - 0.03, M.lamp); }
+  for (const [a, b] of [[[-1.25, 6.5], [-0.75, 8.9]], [[1.05, 6.5], [0.55, 8.9]]]) {
+    K.prism([[a[0] - 0.09, a[1]], [a[0] + 0.09, a[1]], [b[0] + 0.09, b[1]], [b[0] - 0.09, b[1]]], Y.ceil - 0.012, Y.ceil, M.oak);
+    for (const f of [0.12, 0.37, 0.62, 0.87]) roundLight(K, M, lerp(a[0], b[0], f), lerp(a[1], b[1], f), Y.ceil - 0.012, 0.03);
+  }
+  for (const [t, s] of [[0, 6.0], [-0.1, 7.6], [1.6, 8.0], [-1.6, 9.2], [0.2, 9.4]]) roundLight(K, M, t, s, Y.ceil, 0.035);
+  for (const t of [-2.0, 2.0]) K.rod([t, Y.sill, 9.6], [t, Y.ceil, 9.6], 0.045, M.gloss, { seg: 14 });   // white posts in the front corners
 
-  companion(K, M, -1, 8.0, 8.64);
-  companion(K, M, 1, 8.0, 8.64);
+  companion(K, M, -1, 1.46, ...PSTAIR);
+  companion(K, M, 1, 1.42, ...SSTAIR);
 }
 
 /** Steps from the saloon down into a hull, descending outboard. */
-function companion(K, M, sd, s0, s1) {
-  const H = K.side(sd), rise = (Y.sole - SOLE) / 5;
+function companion(K, M, sd, u, s0, s1) {
+  const H = K.side(sd), rise = (Y.sole - SOLE) / 5, d = 0.235;
   for (let i = 0; i < 4; i++) {
-    const u0 = 1.5 + 0.24 * i, yT = Y.sole - rise * (i + 1);
-    H.floor(u0, u0 + 0.24, s0, s1, yT, M.sole);
+    const u0 = u + d * i, yT = Y.sole - rise * (i + 1);
+    H.floor(u0, u0 + d, s0, s1, yT, M.sole);
     H.wallU(u0, s0, s1, yT, yT + rise, 1, M.oak);
+    H.box(u0 + d - 0.012, u0 + d + 0.004, s0, s1, yT - 0.02, yT + 0.003, M.steel);
   }
-  H.wallU(2.46, s0, s1, SOLE, SOLE + rise, 1, M.oak);
-  const cheek = [[1.5, Y.wing + 0.03], [2.12, Y.wing - 0.08], [2.27, SOLE], [2.3, SOLE], [2.3, Y.sole], [1.5, Y.sole]];
+  H.wallU(u + 4 * d, s0, s1, SOLE, SOLE + rise, 1, M.oak);
+  const out = u + 4 * d, cheek = [[u - 0.02, 0.8], [out, SOLE], [out, Y.sole - 0.02], [u - 0.02, Y.sole - 0.02]];
   H.sheet(s0, cheek, M.oak2); H.sheet(s1, cheek, M.oak2);
-  H.quad([[1.5, Y.wing + 0.03, s0], [2.12, Y.wing - 0.08, s0], [2.12, Y.wing - 0.08, s1], [1.5, Y.wing + 0.03, s1]], M.oak, { face: [0, 1, 0] });
-  H.quad([[2.12, Y.wing - 0.08, s0], [2.27, SOLE, s0], [2.27, SOLE, s1], [2.12, Y.wing - 0.08, s1]], M.oak, { face: [1, 0.3, 0] });
+  tube(K, [[u + 0.05, Y.sole + 0.5, s1 - 0.03], [u + 0.9, Y.sole - 0.3, s1 - 0.03]].map(([a, h, s]) => [sd * a, h, s]), 0.014, M.steel);
 }
 
 // --------------------------------------------------------------- hull rooms
@@ -138,9 +144,9 @@ function tools(K, M, sd) {
       K.band(ss.map((s) => [sd * u(s), y, s]), ss.map((s) => [sd * (tLin(s, y) + 0.02), y, s]), mat, { walk: true, face: [0, 1, 0] });
     },
     /** Ceiling ribbon under the side deck. */
-    ceil(uIn, s0, s1) {
+    ceil(uIn, s0, s1, mat = M.liner) {
       const ss = range(s0, s1, 0.4), u = typeof uIn === 'function' ? uIn : () => uIn;
-      K.band(ss.map((s) => [sd * u(s), ceilY(s), s]), ss.map((s) => [sd * (tLin(s, ceilY(s)) + 0.03), ceilY(s), s]), M.liner, { face: [0, -1, 0] });
+      K.band(ss.map((s) => [sd * u(s), ceilY(s), s]), ss.map((s) => [sd * (tLin(s, ceilY(s)) + 0.03), ceilY(s), s]), mat, { face: [0, -1, 0] });
     },
     /** Fore-and-aft wall at constant u from y0 up to the deckhead (or a fixed y1). dir +1 faces outboard. */
     wall(u, s0, s1, y0, y1, dir, mat) {
@@ -160,24 +166,22 @@ function tools(K, M, sd) {
     },
     lamp(u, s) { roundLight(K, M, sd * u, s, ceilY(s) - 0.004, 0.04); },
     /**
-     * Athwartships double berth: head inboard (u0), foot at u1, as in the photographs of the cabins: a dark grey upholstered
-     * base under a mattress with a bowed foot, a cover over its lower part, a headboard of padded grey panels and a
-     * bendy reading lamp either side. uBase: where the base stands on the sole (the head end lies in an alcove).
+     * Fore-and-aft double berth on its platform at height yP, plan outline [[u, s], ...] of its mattress given as inner and
+     * outer edges at the head and at the foot. The head is at sH, its foot at sF. Grey headboard panels, white linen, a
+     * throw over the foot, a reading lamp either side.
      */
-    berth(u0, u1, s0, s1, yP, uBase, accent, cover = M.throw, hb = 0.42) {
-      const plan = (a, b, e = 0.12) => [[a, s0 + b], ...Array.from({ length: 9 }, (_, k) => { const f = k / 8; return [u1 - b - e + e * Math.sin(Math.PI * f), s0 + b + (s1 - s0 - 2 * b) * f]; }), [a, s1 - b]]
-        .map(([u, s]) => [sd * u, s]);
-      if (uBase < u1) slab(K, plan(uBase, 0.05, 0.1), SOLE, yP, M.bedBase, 0.02);
-      slab(K, plan(u0 + 0.04, 0.02), yP, yP + 0.2, M.linen, 0.05);
-      slab(K, plan(Math.max(u0 + 0.62, u1 - 0.95), 0.008), yP + 0.19, yP + 0.225, cover, 0.015);   // throw over the foot
-      const w = (s1 - s0) / 2;
-      for (const k of [0, 1]) H.rbox(u0 + 0.1, u0 + 0.46, s0 + 0.1 + k * w, s0 + w - 0.1 + k * w, yP + 0.19, yP + 0.34, M.linen, 0.07);
-      const y0 = yP + 0.2, sp = 0.15;                                   // headboard: tall panels at the ends, stacked panels between
-      for (const [a, b] of [[s0 + 0.03, s0 + 0.03 + sp], [s1 - 0.03 - sp, s1 - 0.03]]) H.rbox(u0, u0 + 0.06, a + 0.005, b - 0.005, y0, y0 + hb, M.fabricDark, 0.02);
-      const rows = hb > 0.5 ? 3 : 2;
-      for (let r = 0; r < rows; r++) H.rbox(u0, u0 + 0.065, s0 + 0.04 + sp, s1 - 0.04 - sp, y0 + (hb * r) / rows + 0.005, y0 + (hb * (r + 1)) / rows - 0.005, M.fabricDark, 0.025);
-      for (const s of [s0 + 0.03 + sp / 2, s1 - 0.03 - sp / 2]) readingLamp(K, M, [sd * (u0 + 0.06), y0 + hb - 0.12, s], [sd, 0], 0.16);
-      if (accent) H.rbox(u0 + 0.5, u0 + 0.68, (s0 + s1) / 2 - 0.3, (s0 + s1) / 2 + 0.3, yP + 0.19, yP + 0.36, accent, 0.07);
+    berth([a0, b0], sH, [a1, b1], sF, yP, accent, cover = M.throw, hb = 0.4) {
+      const f = Math.sign(sF - sH), L = Math.abs(sF - sH), at = (k, e = 0) => [a0 + (a1 - a0) * k + e, b0 + (b1 - b0) * k - e], s = (k) => sH + f * L * k;
+      const plan = (p, q, e) => { const A = at(p, e), B = at(q, e); return [[A[0], s(p)], [A[1], s(p)], [B[1], s(q) - f * 0.12], [B[1] - 0.12, s(q)], [B[0] + 0.12, s(q)], [B[0], s(q) - f * 0.12]].map(([u, z]) => [sd * u, z]); };
+      slab(K, plan(0.02, 1, 0.01), yP, yP + 0.19, M.linen, 0.045);
+      slab(K, plan(0.62, 0.995, 0), yP + 0.18, yP + 0.212, cover, 0.014);
+      const w = (b0 - a0) / 2, y0 = yP + 0.19, lo = (p, q) => [s(p), s(q)].sort((x, y) => x - y);
+      for (const k of [0, 1]) {
+        H.rbox(a0 + 0.08 + k * w, a0 + w - 0.08 + k * w, ...lo(0.05, 0.24), y0 - 0.01, y0 + 0.14, M.linen, 0.07);
+        H.rbox(a0 + 0.02 + k * w, a0 + w - 0.02 + k * w, ...lo(-0.01, 0.025), y0 - 0.04, y0 + hb, M.fabricDark, 0.025);
+        readingLamp(K, M, [sd * (a0 + 0.05 + k * (2 * w - 0.1)), y0 + hb - 0.04, s(0.03)], [0, f], 0.15);
+      }
+      if (accent) H.rbox((a0 + b0) / 2 - 0.27, (a0 + b0) / 2 + 0.27, ...lo(0.25, 0.34), y0 - 0.01, y0 + 0.17, accent, 0.07);
     },
     /** Toilet: pedestal, rounded bowl, white seat and lid, cistern box with a flush button (no photograph: typical). */
     toilet(u0, s0, facingAft) {
@@ -193,7 +197,7 @@ function tools(K, M, sd) {
       const o = t.out(s0, s1, SOLE), sm = (s0 + s1) / 2;
       H.box(u0 + 0.016, o, s0, s1, SOLE, SOLE + 0.8, M.oak);
       fronts(K, M, 't', sd * (u0 + 0.016), -sd, [[s0 + 0.01, sm, SOLE + 0.08, SOLE + 0.78, M.oak, 'sideA'], [sm, s1 - 0.01, SOLE + 0.08, SOLE + 0.78, M.oak, 'side']]);
-      slab(K, rr(...[sd * (u0 - 0.02), sd * (t.out(s0, s1, 0.86) + 0.01)].sort((a, b) => a - b), s0, s1, 0.02, 2), SOLE + 0.8, SOLE + 0.84, M.counter, 0.008);
+      slab(K, rr(...[sd * (u0 - 0.02), sd * (t.out(s0, s1, SOLE + 0.8) + 0.01)].sort((a, b) => a - b), s0, s1, 0.02, 2), SOLE + 0.8, SOLE + 0.84, M.counter, 0.008);
       disc(K, [sd * (u0 + 0.2), SOLE + 0.84, sm], 0.17, 0.002, M.wet, undefined, 18);
       disc(K, [sd * (u0 + 0.2), SOLE + 0.842, sm], 0.02, 0.002, M.steel, undefined, 8);
       mixer(K, M, [sd * (u0 + 0.42), SOLE + 0.84, sm], [-sd, 0], 0.15, 0.15);
@@ -201,247 +205,161 @@ function tools(K, M, sd) {
     /** Shower: wet floor, rain head under the deckhead, and a mixer with a hand shower on a slide rail on the wall at sw. */
     shower(u0, s0, s1, sw = s1 + 0.03, dir = -1) {
       t.floor(u0, s0, s1, M.wet, SOLE + 0.012);
-      const sm = (s0 + s1) / 2, um = u0 + 0.35, f = sw + dir * 0.012;
+      const sm = (s0 + s1) / 2, um = u0 + 0.35, f = sw + dir * 0.012, h = (y) => SOLE + y - 0.1;
       H.rod([um, ceilY(sm) - 0.1, sm], [um, ceilY(sm) - 0.085, sm], 0.11, M.steel, { seg: 18 });
       H.rod([um, ceilY(sm) - 0.085, sm], [um, ceilY(sm), sm], 0.012, M.steel);
-      H.rod([um, 1.02, sw], [um, 1.02, f + dir * 0.05], 0.03, M.steel, { seg: 10 });                 // mixer body and lever
-      H.rod([um, 1.02, f + dir * 0.05], [um + 0.08, 1.05, f + dir * 0.06], 0.008, M.steel);
-      H.rod([um + 0.18, 0.95, f], [um + 0.18, 1.8, f], 0.01, M.steel);                              // slide rail and hand shower
-      H.rod([um + 0.18, 1.62, f + dir * 0.03], [um + 0.18, 1.48, f + dir * 0.07], 0.02, M.steel, { seg: 8 });
-      tube(K, [[um, 1.0, f + dir * 0.04], [um + 0.04, 0.6, f + dir * 0.08], [um + 0.16, 0.62, f + dir * 0.09], [um + 0.18, 1.48, f + dir * 0.07]].map(([u, y, s]) => [sd * u, y, s]), 0.007, M.steel, { bend: 0.12, seg: 5 });
+      H.rod([um, h(1.02), sw], [um, h(1.02), f + dir * 0.05], 0.03, M.steel, { seg: 10 });                 // mixer body and lever
+      H.rod([um, h(1.02), f + dir * 0.05], [um + 0.08, h(1.05), f + dir * 0.06], 0.008, M.steel);
+      H.rod([um + 0.18, h(0.95), f], [um + 0.18, h(1.8), f], 0.01, M.steel);                              // slide rail and hand shower
+      H.rod([um + 0.18, h(1.62), f + dir * 0.03], [um + 0.18, h(1.48), f + dir * 0.07], 0.02, M.steel, { seg: 8 });
+      tube(K, [[um, h(1.0), f + dir * 0.04], [um + 0.04, h(0.6), f + dir * 0.08], [um + 0.16, h(0.62), f + dir * 0.09], [um + 0.18, h(1.48), f + dir * 0.07]].map(([u, y, s]) => [sd * u, y, s]), 0.007, M.steel, { bend: 0.12, seg: 5 });
     },
     /** Oak trim inside the hull: a narrow ledge under the hull windows and a rail above them (photographs of the cabins). */
     rails(s0, s1) {
       const ss = range(s0, s1, 0.25), at = (y, d = 0.012) => ss.map((s) => [sd * (tLin(s, y) - d), y, s]);
-      K.band(at(1.1), at(1.17), M.oak, { face: [-sd, 0, 0] });
-      K.band(at(1.17), at(1.17, 0.09), M.oak, { face: [0, 1, 0] });
-      K.band(at(1.17, 0.09), at(1.13, 0.09), M.oak, { face: [-sd, 0, 0] });
-      K.band(at(1.83), at(1.89), M.oak, { face: [-sd, 0, 0] });
+      K.band(at(0.98), at(1.05), M.oak, { face: [-sd, 0, 0] });
+      K.band(at(1.05), at(1.05, 0.08), M.oak, { face: [0, 1, 0] });
+      K.band(at(1.05, 0.08), at(1.01, 0.08), M.oak, { face: [-sd, 0, 0] });
+      K.band(at(1.54), at(1.59), M.oak, { face: [-sd, 0, 0] });
     },
   };
   return t;
 }
 
-/** Steps from an aft cabin up to the aft deck, under the smoked L-shaped hatch. */
-function aftEntrance(K, M, T, s1) {
-  const H = T.H, sd = H.sd, rise = (Y.sole - SOLE) / 5;
-  for (let i = 0; i < 4; i++) {
-    H.box(2.28, 2.82, 2.47, 3.35 - 0.19 * i, SOLE + rise * i, SOLE + rise * (i + 1), M.oak);
-    // (shown but not walkable: there is no standing headroom on these steps under the closed hatch)
-    H.floor(2.28, 2.82, 3.35 - 0.19 * (i + 1), 3.35 - 0.19 * i, SOLE + rise * (i + 1) + 0.002, M.sole, { walk: false });
-  }
-  const { u0, u1, s1: sH, sill } = ENTRY, yS = Y.sole + sill, top = ceilY(2.47);
-  // aft bulkhead in two leaves and a sill, so that the companionway is open right up through the deck
-  H.sheet(2.47, [[2.26, SOLE], [2.26, BED], [2.08, BED], [2.08, top], [u0, top], [u0, yS], [u1, yS], [u1, SOLE]], M.oak2);
-  T.bulk(2.47, [[u1, SOLE], [u1, top]], M.oak2);
-  T.floor(2.26, 2.47, s1);
-  K.band([2.47, 3.0, sH].map((s) => [sd * 2.08, ceilY(s), s]), [2.47, 3.0, sH].map((s) => [sd * u0, ceilY(s), s]), M.liner, { face: [0, -1, 0] });
-  T.ceil(u1, 2.47, sH);
-  T.ceil(2.08, sH, s1);
-  // white trunk between the deckhead and the deck
-  for (const [u, dir] of [[u0, 1], [u1, -1]]) {
-    K.band([2.45, 3.0, sH].map((s) => [sd * u, ceilY(s), s]), [2.45, 3.0, sH].map((s) => [sd * u, sheer(s), s]), M.liner, { face: [sd * dir, 0, 0] });
-  }
-  H.wallS(sH, u0, u1, ceilY(sH), sheer(sH), -1, M.liner);
-  T.wall(2.26, 2.47, s1, SOLE, BED, 1, M.oak);
+/**
+ * The aft cabin, the same shape in both hulls: a fore-and-aft berth with its head against the after bulkhead under a window
+ * onto the platforms, its inboard side below the cockpit settee; standing room at its foot.
+ */
+function aftCabin(K, M, sd, end, floor, cover) {
+  const T = tools(K, M, sd), H = T.H, s0 = AFT + 0.02, foot = 5.28, uB = 1.72, uIn = 1.99, step = 1.92;
+  T.floor(uIn, foot, 5.56, floor); T.floor(2.27, 5.56, end, floor);
+  T.ceil(step, s0, end);
+  // after bulkhead, with the window over the berth; oak round it
+  T.bulk(s0, [[uB, BED], [uB, SOFFIT], [step, SOFFIT], [step, ceilY(s0)]], M.oak2, [[2.2, 3.0, 1.42, 1.06]]);
+  for (const [a, b, c, d] of [[2.14, 3.06, 1.0, 1.06], [2.14, 3.06, 1.42, 1.47], [2.14, 2.2, 1.06, 1.42], [3.0, 3.06, 1.06, 1.42]]) H.box(a, b, s0, s0 + 0.025, c, d, M.oak);
+  // inboard side: a low alcove under the settee, then the coaming
+  H.wallU(uB, s0, foot, BED, SOFFIT, 1, M.liner); H.ceil(uB, step, s0, 5.56, SOFFIT, M.liner);
+  T.wall(step, s0, 5.56, SOFFIT, null, 1, M.liner); H.wallU(uB, foot, 5.56, BED, SOFFIT, 1, M.oak);
+  H.floor(uB, uIn, foot, 5.56, BED, M.oak, { walk: false }); T.wall(uIn, foot, 5.56, SOLE, BED, 1, M.oak);
+  H.wallS(5.56, uB, step, BED, SOFFIT, -1, M.oak); T.wall(step, 5.56, 5.57, SOFFIT, null, 1, M.oak);
+  H.wallS(5.56, uIn, 2.27, SOLE, ceilY(5.56), -1, M.oak); H.wallS(5.56, step, uIn, BED, ceilY(5.56), -1, M.oak);
+  // berth platform right across the hull, with drawers in its forward face
+  const ss = range(s0, foot, 0.4);
+  K.band(ss.map((s) => [sd * uB, BED, s]), ss.map((s) => [sd * (tLin(s, BED) + 0.02), BED, s]), M.oak, { face: [0, 1, 0] });
+  H.wallS(foot, uIn, tLin(foot, 0) - 0.02, SOLE, BED, 1, M.oak);
+  fronts(K, M, 's', foot, 1, [[2.08, 2.68], [2.7, 3.3]].map(([a, b]) => [Math.min(sd * a, sd * b), Math.max(sd * a, sd * b), SOLE + 0.06, BED - 0.05, M.oak, 'slot']));
+  T.berth([1.76, 3.36], s0 + 0.05, [1.76, 3.36], foot - 0.02, BED, M.sprigs, cover, 0.36);
+  T.rails(s0 + 0.1, 5.2);
+  T.lamp(2.6, 3.8); T.lamp(2.6, 5.0); T.lamp(2.6, 6.1);
+  // hanging lockers inboard, under the galley
+  T.wall(2.27, 5.56, end, SOLE, null, 1, M.oak);
+  const n = 3, w = (end - 5.58) / n;
+  fronts(K, M, 't', sd * 2.27, sd, [0, 1, 2].map((i) => [5.58 + i * w + 0.01, 5.58 + (i + 1) * w - 0.01, SOLE + 0.05, 1.7, M.oak, i % 2 ? 'sideA' : 'side']));
+  return T;
 }
 
-/** Forward guest cabin: berth on the bridgedeck, standing room in the hull, stowage in the forepeak. */
-function fwdCabin(K, M, sd) {
-  const T = tools(K, M, sd), H = T.H, yP = 1.15;
-  T.floor(2.3, 10.1, 12.3);
-  T.ceil(0.85, 10.3, 12.3); T.ceil(2.3, 10.1, 10.3);
-  // (both faces: the landing at the foot of the saloon stairs looks onto their backs)
-  T.wall(2.3, 10.1, 10.3, SOLE, null, 1, M.oak2);
-  H.wallS(10.3, 0.85, 2.3, yP, ceilY(10.3), 1, M.oak2);
-  T.wall(2.3, 10.3, 12.3, SOLE, yP, 1, M.oak);
-  T.wall(0.85, 10.3, 12.3, yP, null, 1, M.liner);
-  H.wallS(12.3, 0.85, 2.3, yP, ceilY(12.3), -1, M.oak);
-  H.floor(0.85, 2.3, 10.3, 12.3, yP, M.oak, { walk: false });
-  T.berth(0.85, 2.85, 10.45, 12.0, yP, 2.3, M.sprigs, M.throw, 0.62);
-  T.rails(10.12, 12.2);
-  H.box(0.85, 2.3, 10.3, 10.45, yP, yP + 0.22, M.oak); H.box(0.85, 2.3, 12.0, 12.3, yP, yP + 0.22, M.oak);
-  H.box(2.82, 3.14, 10.95, 11.5, SOLE, SOLE + 0.42, M.oak, { walk: true });        // step up to the berth
-  H.box(3.02, T.out(10.13, 10.6, SOLE), 10.13, 10.6, SOLE, 2.0, M.oak);              // hanging locker
-  H.box(3.28, T.out(10.6, 12.25, 0.8), 10.6, 12.25, 0.78, 0.82, M.oak);             // shelf under the hull window
-  T.bulk(12.3, [[2.3, SOLE], [2.3, ceilY(12.3)]], M.oak2, [[2.5, 2.95, 2.0]]);
-  T.lamp(2.7, 11.1); T.lamp(1.6, 11.2);
-
-  // forepeak: a stowage room, with shelves up the hull side and a bench locker
-  const uIn = (s) => 2.45 + (0.12 * (s - 12.3)) / 1.0;
-  T.floor(uIn, 12.3, 13.3);
-  T.ceil(uIn, 12.3, 13.3);
-  const ss = range(12.3, 13.3, 0.25);
-  K.band(ss.map((s) => [sd * uIn(s), SOLE, s]), ss.map((s) => [sd * uIn(s), ceilY(s), s]), M.liner, { face: [sd, 0, 0] });
-  T.bulk(13.3, [[2.57, SOLE], [2.57, ceilY(13.3)]], M.liner2);
-  for (const y of [0.55, 1.0, 1.45]) {
-    H.box(3.08, T.out(12.34, 13.28, y), 12.34, 13.28, y, y + 0.025, M.oak);
-    H.box(3.08, 3.1, 12.34, 13.28, y + 0.025, y + 0.09, M.oak);
-  }
-  H.box(2.6, 3.06, 12.95, 13.28, SOLE, SOLE + 0.4, M.oak);
-  T.lamp(2.9, 12.7);
-}
-
-/** Owner's hull (one suite): sleeping cabin aft, lounge and dressing room amidships, bathroom forward. */
+/** Owner's hull, one suite: berth aft, desk, the stairs, chaise and dressing room, then toilet, basins and shower forward. */
 function ownerHull(K, M, sd) {
-  const T = tools(K, M, sd), H = T.H;
+  const pale = M.wet, [a0, a1] = SSTAIR, T = aftCabin(K, M, sd, a0, pale, M.bedcover), H = T.H;
 
-  // --- sleeping cabin aft, s 2.47..5.85 (under the cockpit's sun lounge)
-  T.floor(2.26, 2.47, 5.85);
-  T.ceil(2.08, 2.47, 5.85);
-  T.bulk(2.47, [[2.26, SOLE], [2.26, BED], [2.08, BED], [2.08, ceilY(2.47)]], M.oak2);
-  T.wall(2.26, 2.47, 5.85, SOLE, BED, 1, M.oak);
-  H.box(2.28, 2.9, 2.5, 3.0, SOLE, 2.0, M.oak);                                                  // hanging locker inboard, drawers outboard of it
-  fronts(K, M, 's', 3.0, 1, [[2.29, 2.59, SOLE + 0.03, 1.97, M.oak, 'side'], [2.59, 2.89, SOLE + 0.03, 1.97, M.oak, 'side']]);
-  // berth head in an alcove beneath the cockpit's sun lounge, under a white soffit
-  H.floor(1.42, 2.26, 3.4, 5.85, BED, M.oak, { walk: false });
-  // (the alcove stops at 5.72, short of the saloon bulkhead, so that the door frame and sill above it stay out of sight)
-  H.ceil(1.45, 2.08, 3.4, 5.72, SOFFIT, M.liner);
-  H.wallU(1.42, 3.4, 5.72, BED, SOFFIT, 1, M.liner);
-  T.wall(2.08, 3.4, 5.85, SOFFIT, null, 1, M.liner);
-  H.wallU(2.08, 5.72, 5.85, BED, SOFFIT, 1, M.oak);
-  for (const [s, dir] of [[3.4, 1], [5.85, -1]]) {
-    H.wallS(s === 3.4 ? s : 5.72, 1.45, 2.08, BED, SOFFIT, dir, M.oak);
-    H.wallS(s, 2.08, 2.26, BED, ceilY(s), dir, M.oak);
-  }
-  T.wall(2.26, 2.47, 3.4, BED, null, 1, M.oak);
-  T.berth(1.42, 3.45, 3.78, 5.42, BED, 2.26, null, M.bedcover);
-  T.rails(2.95, 9.95);
-  H.box(1.45, 2.26, 3.4, 3.8, BED, BED + 0.24, M.oak); H.box(1.45, 2.26, 5.4, 5.85, BED, BED + 0.24, M.oak);
-  // aft: drawers with the television above, outboard
-  H.box(2.95, T.out(2.5, 3.1, SOLE), 2.5, 3.1, SOLE, SOLE + 0.85, M.oak);
-  fronts(K, M, 't', sd * 2.95, -sd, [0, 1, 2].map((i) => [2.52, 3.08, SOLE + 0.04 + i * 0.27, SOLE + 0.3 + i * 0.27, M.oak, 'slot']));
-  H.quad([[3.0, 1.05, 2.49], [3.62, 1.05, 2.49], [3.62, 1.5, 2.49], [3.0, 1.5, 2.49]], M.appliance, { face: [0, 0, -1] });
-  T.lamp(2.8, 3.1); T.lamp(2.8, 4.6); T.lamp(3.3, 5.5);
+  // --- desk along the hull side, abreast of the lockers, with a round stool
+  const d = SOLE + 0.74;
+  H.box(3.22, T.out(5.62, 7.36, d), 5.3, 7.39, d - 0.05, d, M.oak); H.box(3.26, 3.6, 5.9, 6.7, d, d + 0.004, M.leather);
+  H.box(3.26, T.out(5.3, 5.75, SOLE), 5.3, 5.75, SOLE, d - 0.05, M.oak); H.box(3.26, T.out(6.95, 7.39, SOLE), 6.95, 7.39, SOLE, d - 0.05, M.oak);
+  fronts(K, M, 't', sd * 3.26, -sd, [0, 1, 2].flatMap((i) => [[5.32, 5.73], [6.97, 7.37]].map(([a, b]) => [a, b, SOLE + 0.05 + i * 0.21, SOLE + 0.25 + i * 0.21, M.oak, 'slot'])));
+  lathe(K, [sd * 3.05, SOLE, 6.35], [[0.17, 0], [0.18, 0.02], [0.18, 0.4], [0.16, 0.44], [0, 0.45]], M.fabricDark, 20);
 
-  // --- lounge and dressing room amidships, s 5.85..9.5 (under the saloon's fridges and nav desk): sofa and desk outboard, wardrobes inboard
-  T.floor(2.3, 5.85, 10.0);
-  T.ceil(2.7, 5.85, 10.0);
-  for (const [a, b] of [[5.85, 8.0], [8.64, 10.0]]) {
-    T.wall(2.3, a, b, SOLE, LOW, 1, M.oak);            // wardrobes: oak doors about 0.5 m wide with black edge pulls
-    const n = Math.round((b - a) / 0.5);
-    fronts(K, M, 't', sd * 2.3, sd, Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n + 0.01, a + ((b - a) * (i + 1)) / n - 0.01, SOLE + 0.03, LOW - 0.03, M.oak, i % 2 ? 'sideA' : 'side']));
-    H.ceil(2.3, 2.7, a, b, LOW, M.liner);
-    T.wall(2.7, a, b, LOW, null, 1, M.liner);
-  }
-  H.wallS(5.85, 2.26, 2.3, SOLE, ceilY(5.85), -1, M.oak);
-  H.wallS(5.85, 2.3, 2.7, LOW, ceilY(5.85), -1, M.liner);
-  H.box(3.12, T.out(5.95, 7.3, SOLE), 5.95, 7.3, SOLE, SOLE + 0.36, M.oak);                       // sofa under the hull window
-  const [c0, c1] = [sd * 3.12, sd * T.out(5.95, 7.3, 0.45)].sort((a, b) => a - b), [b0, b1] = [sd * (T.out(5.95, 7.3, 0.55) - 0.15), sd * T.out(5.95, 7.3, 0.55)].sort((a, b) => a - b);
-  for (const [a, b] of [[5.97, 6.62], [6.63, 7.28]]) {                                            // two seat and back cushions, piped
-    cushion(K, c0, c1, a, b, SOLE + 0.36, SOLE + 0.5, M.fabricDark, M.weltDark, 0.04);
-    cushion(K, b0, b1, a, b, SOLE + 0.5, SOLE + 0.92, M.fabricDark, M.weltDark, 0.04);
-  }
-  H.box(3.22, T.out(7.6, 8.72, 0.77), 7.6, 8.72, SOLE + 0.72, SOLE + 0.76, M.oak);                // desk along the hull side
-  H.box(3.3, T.out(8.25, 8.72, SOLE), 8.25, 8.72, SOLE, SOLE + 0.72, M.oak);
-  fronts(K, M, 's', 8.25, -1, [0, 1, 2].map((i) => [sd * 3.32, sd * (T.out(8.25, 8.72, SOLE) - 0.03), SOLE + 0.04 + i * 0.22, SOLE + 0.25 + i * 0.22, M.oak, 'slot']).map(([a, b, ...r]) => [Math.min(a, b), Math.max(a, b), ...r]));   // desk drawers (plan)
-  H.box(3.3, T.out(7.6, 7.64, SOLE), 7.6, 7.64, SOLE, SOLE + 0.72, M.oak);
-  H.rbox(2.98, 3.3, 7.78, 8.12, SOLE, SOLE + 0.44, M.fabricDark, 0.05);                            // stool
-  H.box(3.2, T.out(8.76, 9.96, SOLE), 8.76, 9.96, SOLE, 2.0, M.oak);                              // hanging locker
-  T.bulk(10.0, [[2.3, SOLE], [2.3, LOW], [2.7, LOW], [2.7, ceilY(10.0)]], M.oak2, [[2.36, 2.86, 2.0]]);
-  T.lamp(2.9, 6.6); T.lamp(2.9, 8.2); T.lamp(3.3, 9.0);
+  // --- foot of the stairs, chaise under the long window, dressing room inboard
+  T.floor(2.3, a0, 8.98, pale); T.ceil(2.73, a0, a1); T.ceil(2.27, a1, 12.62);
+  T.wall(2.73, a0, a1, ceilY(7), null, 1, M.liner);
+  H.box(2.95, T.out(7.44, 8.7, SOLE), 7.44, 8.7, SOLE, SOLE + 0.3, M.oak);
+  const cu = [sd * 2.92, sd * T.out(7.44, 8.7, SOLE + 0.36)].sort((a, b) => a - b), cb = [sd * 3.5, sd * T.out(7.44, 8.7, SOLE + 0.5)].sort((a, b) => a - b);
+  cushion(K, ...cu, 7.44, 8.7, SOLE + 0.3, SOLE + 0.43, M.fabricDark, M.weltDark, 0.04); cushion(K, ...cb, 7.44, 8.7, SOLE + 0.43, SOLE + 0.75, M.fabricDark, M.weltDark, 0.04);
+  T.wall(2.29, a1, 7.76, SOLE, null, 1, M.oak); T.wall(2.29, 8.5, 9.0, SOLE, null, 1, M.oak); T.wall(2.29, 7.76, 8.5, 1.68, null, 1, M.oak);
+  // the walk-in part: as deep as the floor of the hull goes, its rails and shelves running on in under the sideboard
+  const uD = 1.98, low = Y.sole - 0.08;
+  H.floor(uD, 2.3, 7.76, 8.98, SOLE, pale); H.ceil(uD, 2.29, 7.76, 8.98, 1.66, M.liner);
+  H.wallU(uD, 7.76, 8.98, SOLE, BED, 1, M.oak); H.floor(1.3, uD, 7.76, 8.98, BED, M.oak, { walk: false }); H.wallU(1.3, 7.76, 8.98, BED, low, 1, M.oak); H.ceil(1.3, 1.84, 7.76, 8.98, low, M.liner);
+  H.wallU(1.84, 7.76, 8.98, low, 1.66, 1, M.oak);
+  for (const [s, f] of [[7.76, 1], [8.98, -1]]) { H.wallS(s, 1.3, 2.29, BED, low, f, M.oak); H.wallS(s, uD, 2.29, SOLE, BED, f, M.oak); H.wallS(s, 1.84, 2.29, low, 1.66, f, M.oak); }
+  H.rod([1.92, 1.52, 7.78], [1.92, 1.52, 8.96], 0.012, M.steel);
+  [M.linen, M.taupe, M.fabricDark, M.linen2, M.blush, M.linen, M.book1].forEach((m, i) => H.rbox(1.86, 2.1, 7.86 + i * 0.13, 7.92 + i * 0.13, 0.78, 1.47, m, 0.02));
+  T.rails(5.2, 12.55);
+  T.lamp(2.6, 8.0); T.lamp(2.6, 8.8);
+  T.bulk(9.0, [[2.29, SOLE], [2.29, ceilY(9.0)]], M.oak2, [[2.34, 2.84, 1.68]]);
 
-  // --- bathroom forward, s 9.5..11.8: vanity along the inboard side, walk-in shower outboard
-  const yC = 0.97;                                                  // vanity top (it runs over the bridgedeck)
-  T.floor(2.3, 10.0, 12.3);
-  T.ceil(1.35, 10.2, 12.3); T.ceil(2.3, 10.0, 10.2);
-  H.wallS(10.0, 2.3, 2.7, LOW, ceilY(10.0), 1, M.liner);
-  T.wall(2.3, 10.0, 10.2, SOLE, null, 1, M.liner);
-  T.wall(2.3, 10.2, 12.3, SOLE, yC - 0.04, 1, M.oak);               // cabinet: four oak doors with black edge pulls
-  fronts(K, M, 't', sd * 2.3, sd, [0, 1, 2, 3].map((i) => [10.22 + i * 0.52, 10.72 + i * 0.52, SOLE + 0.06, yC - 0.06, M.oak, i % 2 ? 'sideA' : 'side']));
-  slab(K, rr(...[sd * 1.75, sd * 2.33].sort((a, b) => a - b), 10.2, 12.3, 0.02, 2), yC - 0.04, yC, M.counter, 0.008);
-  H.wallU(1.75, 10.2, 12.3, yC - 0.05, yC + 0.22, 1, M.liner);
-  H.floor(1.35, 1.75, 10.2, 12.3, yC + 0.22, M.oak, { walk: false });
-  T.wall(1.35, 10.2, 12.3, yC + 0.22, null, 1, M.liner);
-  H.quad([[1.362, 1.3, 10.55], [1.362, 1.3, 11.75], [1.362, 1.92, 11.75], [1.362, 1.92, 10.55]], M.mirror, { face: [1, 0, 0] });
-  H.wallS(10.2, 1.35, 2.3, yC, ceilY(10.2), 1, M.liner);
-  H.wallS(12.3, 1.35, 2.3, yC, ceilY(12.3), -1, M.liner);
-  for (const s of [10.75, 11.75]) {                                 // his and hers basins let into the top
-    slab(K, rr(...[sd * 1.9, sd * 2.2].sort((a, b) => a - b), s - 0.25, s + 0.25, 0.1, 3), yC, yC + 0.002, M.wet, 0.001);
-    disc(K, [sd * 2.05, yC + 0.003, s], 0.02, 0.002, M.steel, undefined, 8);
-    mixer(K, M, [sd * 1.8, yC, s], [sd, 0], 0.22, 0.17);
-  }
-  T.shower(2.95, 10.05, 11.3, 10.0, 1);
-  H.quad([[2.95, SOLE, 10.05], [2.95, SOLE, 10.7], [2.95, 1.9, 10.7], [2.95, 1.9, 10.05]], M.showerGlass);
-  T.bulk(11.3, [[2.95, SOLE + 0.02], [2.95, 1.9]], M.showerGlass);
-  H.box(3.28, T.out(11.4, 12.25, 0.8), 11.4, 12.25, 0.78, 0.82, M.oak);
-  T.bulk(12.3, [[2.3, SOLE], [2.3, ceilY(12.3)]], M.liner2, [[2.5, 2.95, 2.0]]);
-  T.lamp(2.7, 10.8); T.lamp(2.7, 11.8); T.lamp(1.9, 11.2);
+  // --- toilet, outboard behind a partition
+  T.floor(2.29, 9.0, 10.26, pale); T.wall(2.29, 9.0, 10.0, SOLE, null, 1, M.liner);
+  T.partition(2.9, 9.0, 9.35, SOLE, null, M.oak, M.wet); T.partition(2.9, 9.35, 9.95, 1.68, null, M.oak, M.wet); T.partition(2.9, 9.95, 10.24, SOLE, null, M.oak, M.wet);
+  T.bulk(10.24, [[2.9, SOLE], [2.9, ceilY(10.24)]], M.liner2);
+  T.toilet(3.08, 9.72, true); T.lamp(3.2, 9.6); T.lamp(2.6, 9.7);
 
-  // --- separate WC in the forepeak, s 11.8..12.75
-  const uIn = (s) => 2.45 + (0.13 * (s - 12.3)) / 0.95;
-  T.floor(uIn, 12.3, 13.25);
-  T.ceil(uIn, 12.3, 13.25);
-  const ss = range(12.3, 13.25, 0.32);
-  K.band(ss.map((s) => [sd * uIn(s), SOLE, s]), ss.map((s) => [sd * uIn(s), ceilY(s), s]), M.liner, { face: [sd, 0, 0] });
-  T.bulk(13.25, [[2.58, SOLE], [2.58, ceilY(13.25)]], M.liner2);
-  T.toilet(2.72, 12.64, true);
-  T.lamp(2.9, 12.75);
+  // --- two basins, one each side, and beyond them a shower the full width of the hull
+  const uI = 2.16, yC = SOLE + 0.84;
+  T.floor(uI, 10.26, 11.62, pale); H.floor(uI, 2.3, 10.0, 10.26, SOLE, pale);
+  H.wallS(10.0, uI, 2.29, SOLE, ceilY(10.0), 1, M.liner); T.wall(uI, 10.0, 11.62, SOLE, yC - 0.04, 1, M.oak);
+  T.ceil(1.84, 10.0, 12.62); T.wall(1.84, 10.0, 11.62, yC, null, 1, M.liner); H.floor(1.84, uI, 10.0, 11.62, yC - 0.03, M.taupe, { walk: false });
+  H.wallS(10.0, 1.84, uI, yC - 0.05, ceilY(10.0), 1, M.liner);
+  fronts(K, M, 't', sd * uI, sd, [0, 1].map((i) => [10.3 + i * 0.65, 10.93 + i * 0.65, SOLE + 0.06, yC - 0.06, M.oak, i ? 'sideA' : 'side']));
+  slab(K, rr(...[sd * 1.85, sd * (uI + 0.12)].sort((a, b) => a - b), 10.27, 11.6, 0.02, 2), yC - 0.04, yC, M.taupe, 0.008);
+  for (const [u, s, o, tap] of [[2.06, 10.95, 1, 1.89]]) { lathe(K, [sd * u, yC, s], [[0.1, 0], [0.17, 0.09], [0.165, 0.09], [0.1, 0.012], [0, 0.01]], M.ceramic, 20); mixer(K, M, [sd * tap, yC, s], [sd * o, 0], 0.22, 0.12); }
+  H.quad([[1.852, yC + 0.16, 10.4], [1.852, yC + 0.16, 11.5], [1.852, 1.62, 11.5], [1.852, 1.62, 10.4]], M.mirror, { face: [1, 0, 0] });
+  T.vanity(3.04, 10.35, 11.55);
+  T.lamp(2.6, 10.7); T.lamp(2.6, 11.3);
+  T.bulk(11.63, [[uI, SOLE], [uI, ceilY(11.63)]], M.showerGlass, [[2.3, 2.85, 1.7]]);
+  H.wallS(11.62, 1.84, uI, yC - 0.05, ceilY(11.62), -1, M.liner);
+  const uS = 2.23; H.wallS(11.635, uI, uS, SOLE, ceilY(11.6), -1, M.wet); T.wall(uS, 11.64, 12.62, SOLE, null, 1, M.wet); T.shower(uS, 11.64, 12.62, 12.62, -1);
+  T.bulk(12.62, [[uS, SOLE], [uS, ceilY(12.62)]], M.liner2);
+  H.box(uS + 0.02, 3.2, 12.38, 12.6, SOLE, SOLE + 0.42, M.wet); T.lamp(2.7, 12.1);
 }
 
-/** Three-cabin hull: aft cabin from the cockpit, mid cabin and forward cabin from the saloon stairs. */
+/** Port hull: aft cabin with its own head; from the foot of the stairs, the mid cabin inboard, a shared head outboard and the forward cabin. */
 function threeCabinHull(K, M, sd) {
-  const T = tools(K, M, sd), H = T.H;
+  const [a0, a1] = PSTAIR, T = aftCabin(K, M, sd, 7.09, M.sole, M.throw), H = T.H, uP = 2.93;
 
-  // --- aft cabin, s 2.47..5.82
-  aftEntrance(K, M, T, 5.82);
-  H.floor(1.45, 2.26, 4.3, 5.82, BED, M.oak, { walk: false });
-  H.ceil(1.45, 2.08, 4.3, 5.82, SOFFIT, M.liner);
-  H.wallU(1.45, 4.3, 5.82, BED, SOFFIT, 1, M.liner);
-  T.wall(2.08, 4.3, 5.82, SOFFIT, null, 1, M.liner);
-  H.wallS(4.3, 1.45, 2.08, BED, SOFFIT, 1, M.oak); H.wallS(4.3, 2.08, 2.26, BED, ceilY(4.3), 1, M.oak);
-  T.wall(2.26, 2.47, 4.3, BED, null, 1, M.oak);
-  T.berth(1.45, 3.3, 4.32, 5.78, BED, 2.26, M.zigzag);
-  T.rails(4.55, 5.8); T.rails(5.86, 7.93);
-  H.box(3.3, T.out(4.55, 5.8, 0.8), 4.55, 5.8, 0.78, 0.82, M.oak);
-  // head outboard
-  T.partition(2.85, 2.47, 3.3, SOLE, null, M.oak, M.wet);
-  T.partition(2.85, 3.3, 3.85, 1.9, null, M.oak, M.wet);
-  T.partition(2.85, 3.85, 4.5, SOLE, null, M.oak, M.wet);
-  T.floor(2.87, 2.47, 4.5, M.wet, SOLE + 0.006);
-  T.bulk(4.5, [[2.85, SOLE], [2.85, ceilY(4.5)]], M.oak2);
-  T.toilet(2.98, 2.62, false);
-  T.vanity(3.38, 3.2, 3.75);
-  T.shower(2.9, 3.9, 4.47);
-  T.bulk(3.86, [[2.87, SOLE + 0.01], [2.87, 1.9]], M.showerGlass, [[2.92, 3.4, 1.85]]);
-  T.bulk(5.82, [[2.26, SOLE], [2.26, BED], [1.45, BED], [1.45, SOFFIT], [2.08, SOFFIT], [2.08, ceilY(5.82)]], M.oak2);
-  T.lamp(2.55, 3.8); T.lamp(2.7, 5.0); T.lamp(3.3, 3.4);
+  // --- its head, outboard: toilet, basin, shower
+  T.bulk(5.6, [[uP, SOLE], [uP, ceilY(5.6)]], M.oak2);
+  T.partition(uP, 5.6, 6.25, SOLE, null, M.oak, M.wet); T.partition(uP, 6.25, 6.8, 1.68, null, M.oak, M.wet); T.partition(uP, 6.8, 7.66, SOLE, null, M.oak, M.wet);
+  T.floor(uP + 0.02, 5.6, 7.66, M.wet, SOLE + 0.006);
+  T.toilet(3.1, 5.72, false); T.vanity(3.3, 6.3, 6.95); T.shower(uP + 0.02, 7.05, 7.62, 7.64, -1);
+  T.bulk(7.02, [[uP + 0.02, SOLE + 0.01], [uP + 0.02, 1.62]], M.showerGlass, [[uP + 0.06, 3.42, 1.58]]);
+  T.lamp(3.3, 6.0); T.lamp(3.3, 7.3);
+  T.bulk(7.1, [[2.27, SOLE], [2.27, ceilY(7.1)], [uP, ceilY(7.1)], [uP, SOLE]].slice(0, 2), M.oak2, [[2.35, 2.87, 1.68], [uP + 0.02, tLin(7.1, 0.4) - 0.06, 1.7]]);
 
-  // --- mid cabin, s 5.82..7.95 (berth head in an alcove under the galley)
-  const yA = 1.65;
-  T.floor(2.3, 5.82, 10.1);
-  T.ceil(2.7, 5.82, 10.1);
-  H.floor(1.5, 2.3, 5.83, 7.95, BED, M.oak, { walk: false });
-  T.wall(2.3, 5.83, 7.95, SOLE, BED, 1, M.oak);
-  H.wallU(1.5, 5.83, 7.95, BED, yA, 1, M.liner);
-  H.ceil(1.5, 2.15, 5.83, 7.95, yA, M.liner);
-  H.wallU(2.15, 5.83, 7.95, yA, LOW, 1, M.liner);
-  H.ceil(2.15, 2.7, 5.83, 7.95, LOW, M.liner);
-  T.wall(2.7, 5.83, 7.95, LOW, null, 1, M.liner);
-  const prof = (s) => [[2.3, SOLE], [2.3, BED], [1.5, BED], [1.5, yA], [2.15, yA], [2.15, LOW], [2.7, LOW], [2.7, ceilY(s)]];
-  T.bulk(5.84, prof(5.84), M.oak2);
-  T.bulk(7.95, prof(7.95), M.oak2, [[2.36, 2.82, 2.0]]);   // (door stops inboard of the head partition at 2.835)
-  T.berth(1.5, 3.42, 5.9, 7.4, BED, 2.3, M.zigzag);
-  H.box(1.5, 2.3, 7.4, 7.93, BED, BED + 0.24, M.oak);
-  H.box(3.42, T.out(5.9, 7.4, 0.8), 5.9, 7.4, 0.78, 0.82, M.oak);
-  T.lamp(2.9, 6.6); T.lamp(2.9, 7.65);
+  // --- foot of the stairs and the passage forward
+  T.floor(2.27, 7.09, 9.0); T.ceil(2.73, a0 - 0.04, a1); T.ceil(2.27, a1, 10.26);
+  T.wall(2.29, a1, 7.82, SOLE, null, 1, M.oak); T.wall(2.29, 7.82, 9.0, 1.68, null, 1, M.oak); T.wall(2.29, 9.0, 10.26, SOLE, null, 1, M.oak);
 
-  // --- landing at the foot of the saloon stairs, with the head the mid and forward cabins share outboard
-  for (const [a, b] of [[7.95, 8.0], [8.64, 10.1]]) {
-    T.wall(2.3, a, b, SOLE, LOW, 1, M.oak);
-    H.ceil(2.3, 2.7, a, b, LOW, M.liner);
-    T.wall(2.7, a, b, LOW, null, 1, M.liner);
-  }
-  T.partition(2.85, 7.95, 8.15, SOLE, null, M.oak, M.wet);
-  T.partition(2.85, 8.15, 8.65, 1.9, null, M.oak, M.wet);
-  T.partition(2.85, 8.65, 10.1, SOLE, null, M.oak, M.wet);
-  T.floor(2.87, 7.96, 10.1, M.wet, SOLE + 0.006);
-  T.toilet(2.98, 8.02, false);
-  T.vanity(3.38, 8.25, 8.8);
-  T.shower(2.9, 9.15, 10.07);
-  T.bulk(9.1, [[2.87, SOLE + 0.01], [2.87, 1.9]], M.showerGlass, [[2.92, 3.4, 1.85]]);
-  T.bulk(10.1, [[2.3, SOLE], [2.3, LOW], [2.7, LOW], [2.7, ceilY(10.1)]], M.oak2, [[2.4, 2.83, 2.0]]);
-  T.lamp(2.78, 8.3); T.lamp(3.3, 8.5); T.lamp(3.3, 9.6);
+  // --- mid cabin: a single-and-a-half berth, waist high under the saloon sofa, its head forward (published: 1.15 m wide)
+  const yB = 0.72, uB = 1.14, roof = Y.sole + 0.28, uStep = 1.86, hi = 1.7;
+  H.floor(1.99, 2.31, 7.8, 9.0, SOLE, M.sole); T.wall(1.99, 7.8, 9.98, SOLE, yB, 1, M.oak);
+  H.floor(uB, 1.99, 7.8, 10.24, yB, M.oak, { walk: false }); H.floor(1.99, 2.29, 9.0, 10.24, yB, M.oak, { walk: false }); H.wallS(9.0, 1.99, 2.29, SOLE, yB, -1, M.oak);
+  H.wallU(uB, 7.8, 10.24, yB, roof, 1, M.liner); H.ceil(uB, uStep, 7.8, 9.8, roof, M.liner); H.wallU(uStep, 7.8, 9.8, roof, hi, 1, M.liner); H.ceil(uStep, 2.29, 7.8, 10.24, hi, M.liner);
+  H.wallS(9.8, uB, uStep, roof, hi, -1, M.liner); H.ceil(uB, uStep, 9.8, 10.24, hi, M.liner);
+  H.wallU(2.28, 9.0, 10.24, yB, hi, -1, M.oak);
+  for (const [s, f] of [[7.8, 1], [10.24, -1]]) { H.wallS(s, uB, uStep, yB, f > 0 ? roof : hi, f, M.oak); H.wallS(s, uStep, 2.29, f > 0 ? SOLE : yB, hi, f, M.oak); }
+  T.berth([uB + 0.02, 2.24], 10.2, [uB + 0.02, 1.97], 8.22, yB, M.zigzag, M.throw, 0.4);
+  H.quad([[1.45, 1.2, 10.232], [2.0, 1.2, 10.232], [2.0, 1.55, 10.232], [1.45, 1.55, 10.232]], M.coral, { face: [0, 0, 1] });
 
-  fwdCabin(K, M, sd);
+  // --- the head it shares with the forward cabin, outboard: shower aft, basin, toilet
+  T.partition(uP, 7.66, 8.35, SOLE, null, M.oak, M.wet); T.partition(uP, 8.35, 8.9, 1.68, null, M.oak, M.wet); T.partition(uP, 8.9, 9.64, SOLE, null, M.oak, M.wet);
+  T.floor(uP + 0.02, 7.68, 9.64, M.wet, SOLE + 0.006); T.bulk(7.66, [[uP, SOLE], [uP, ceilY(7.66)]], M.liner2);
+  T.shower(uP + 0.02, 7.7, 8.28, 7.68, 1); T.bulk(8.3, [[uP + 0.02, SOLE + 0.01], [uP + 0.02, 1.62]], M.showerGlass, [[uP + 0.06, 3.42, 1.58]]);
+  T.vanity(3.3, 8.36, 8.98); T.toilet(3.1, 9.06, true);
+  T.bulk(9.64, [[uP, SOLE], [uP, ceilY(9.64)]], M.oak2);
+  T.lamp(2.6, 7.9); T.lamp(2.6, 8.7); T.lamp(3.3, 8.6);
+  T.rails(9.7, 12.6);
+
+  // --- forward cabin: standing room, lockers, and a berth with its head forward, tapering with the bow
+  T.bulk(9.0, [[2.29, SOLE], [2.29, ceilY(9.0)]], M.oak2, [[2.35, 2.87, 1.68], [uP + 0.02, tLin(9.0, 0.4) - 0.06, 1.7]]);
+  T.floor(2.29, 9.0, 10.26); T.floor(2.06, 10.26, 10.62); T.ceil(1.78, 10.26, 12.66);
+  H.wallS(10.26, 1.78, 2.29, SOLE, ceilY(10.26), 1, M.oak); T.wall(1.78, 10.26, 12.66, BED, null, 1, M.liner);
+  T.wall(2.06, 10.26, 10.62, SOLE, BED, 1, M.oak); H.floor(1.78, 2.06, 10.26, 10.62, BED, M.oak, { walk: false });
+  H.box(3.2, T.out(9.68, 10.3, SOLE), 9.68, 10.3, SOLE, 1.0, M.oak); fronts(K, M, 't', sd * 3.2, -sd, [[9.7, 10.28, SOLE + 0.05, 0.38, M.oak, 'slot'], [9.7, 10.28, 0.4, 0.98, M.oak, 'slot']]);
+  const ss = range(10.6, 12.66, 0.34);
+  K.band(ss.map((s) => [sd * 1.78, BED, s]), ss.map((s) => [sd * (tLin(s, BED) + 0.02), BED, s]), M.oak, { face: [0, 1, 0] });
+  H.wallS(10.6, 2.06, tLin(10.6, 0) - 0.02, SOLE, BED, -1, M.oak);
+  T.berth([1.88, 3.12], 12.6, [1.84, 3.34], 10.62, BED, M.diamonds, M.throw, 0.55);
+  T.bulk(12.66, [[1.78, BED], [1.78, ceilY(12.66)]], M.oak2);
+  T.lamp(2.5, 10.3); T.lamp(2.5, 11.6); T.lamp(2.6, 9.4);
 }

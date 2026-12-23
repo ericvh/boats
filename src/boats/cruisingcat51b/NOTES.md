@@ -3,12 +3,13 @@
 A 51-foot cruising catamaran from another builder than the Cruising cat 51 and its flybridge version: 15.35 m long and
 8.10 m wide, 19.9 t, with a flybridge as standard, tall upright saloon windows and plumb bows. The builder has since
 brought out a successor; this is the first version, launched in 2022. Owner's version: the owner's suite fills the starboard
-hull, three guest cabins to port, 4 cabins and 3 heads. Loads at `?boat=cruisingcat51b`. About 91,000 triangles and
-27 materials.
+hull, three guest cabins to port, 4 cabins and 3 heads. Loads at `?boat=cruisingcat51b`. About 90,000 triangles and
+23 materials.
 
-**No drawing has been traced for this boat.** The builder's plans and profile could not be opened when she was modelled
-(December 2026), so she is built from published figures and from what the builder and four reviews say in words. The
-arrangement can be relied on; positions, shapes and heights cannot.
+**Measured from the builder's drawings.** The three layout plans (cabins, saloon, flybridge) and the profile drawing were
+scaled from the published length and checked against the beam, waterline and air draft. Positions in plan are good to about
+5 cm and heights in the profile to about 3 cm. The brochure's photographs settled what the drawings leave open. None of that
+artwork is in this repository.
 
 ## Published
 
@@ -25,36 +26,40 @@ arrangement can be relied on; positions, shapes and heights cannot.
 | Saloon table | 1.20 × 0.70 m |
 | Bimini | about 4 × 4 m |
 
-Arrangement, as described:
+## Measured from the drawings
 
-- **Flybridge:** one wheel at the middle with a wide helm seat, three winches within reach, U-shaped seating with a table
-  aft, sun pads on the cabin top ahead of the helm, a bimini with a window for watching the mainsail, stairs on both sides.
-- **Cockpit:** table to port, sun lounge opposite, a couch across the stern between the transom stairs, sink, fridge and ice maker.
-- **Saloon:** galley aft, in L-shaped counters either side of the sliding door (stove, oven and sinks to port, fridges and
-  freezer to starboard); dining sofa and a third, forward-facing one; side-facing nav desk in the forward starboard corner;
-  an opening window forward.
-- **Owner's hull:** berth aft beside a rectangular window, desk and sofa amidships, lockers, bathroom forward with two basins,
-  a large shower and a separate toilet.
-- **Port hull:** aft cabin with its own head; the mid and forward cabins share the other. The forward one has the most stowage.
-- **Foredeck:** U-shaped seating against the saloon windows.
-- **Rig:** mast further forward and boom shorter than on the builder's earlier boats, boom about 7 m above the water.
+- **Hulls:** outer and inner deck edges, sheer, plumb stems raked back a little at the foot, the raised transom, the three
+  windows a side in their shallow recess, the thin dark line low on the topsides.
+- **Sterns:** long teak platforms 0.56 m above the water, two steps to the cockpit, a teak step to each side deck with the aft cabin's
+  window under it, and the slatted platform between the hulls.
+- **Cockpit:** couch in the after beam, settee and folding table to port, settee and wet bar to starboard, glass doors.
+- **Stairs:** four steps from the cockpit to port up to side-deck level, then winding treads to the flybridge; to starboard the winding
+  treads start from the side deck.
+- **Flybridge:** U of seating whose forward leg is the helm seat, gangway behind the wheel, three winches, sun pads and genoa
+  tracks on the domed coachroof, solar panels in the sloping sides, traveller aft.
+- **Saloon:** galley either side of the door, U of sofas with a third facing forward over the wine locker, long sideboard
+  with the instruments to starboard, the stairs down on each side.
+- **Cabins:** fore-and-aft berths aft and forward, the port mid cabin's berth under the saloon sofa, both port heads; the owner's
+  desk, chaise, dressing room, toilet, two basins and full-width shower.
+- **Forward cockpit** let into the foredeck, deck hatches, crossbeam, bowsprit.
+- **Rig:** mast, boom, stays, sail corners, and shrouds that run far aft to plates on the topsides.
 
 ## Estimated
 
-- Every position in plan (to about 0.3 m) and every height (to about 0.2 m): the saloon and cockpit sole at 1.35 m, the
-  flybridge at 3.66 m, the bimini at 5.72 m, the boom at 6.35 to 6.6 m, bridgedeck clearance 1.05 m.
-- The hull lines, keels and rudders. The model floats on 15.3 m of waterline, against 14.31 m published; the physics
-  uses the published length for hull speed.
-- Size, number and place of the hull windows, and the shape of the coachroof.
-- The way into the port aft cabin, from the cockpit through a hatch: carried over from the Cruising cat 51, not described anywhere found.
-- Cabin furniture, joinery, deck hardware and colours: the Cruising cat 51's. The reviews' pale oak, dark oak sole
-  and white worktops match them.
+- Hull sections, everything under water, keels and rudders. The model floats on 14.3 m of waterline, as published.
+- Heights inside, fitted between the measured decks and windows: hull soles 0.2 m below the water, saloon and cockpit at
+  0.95 m, flybridge at 2.96 m, berths. Bridgedeck clearance 0.72 m.
+- The bimini's size (published as about 4 × 4 m) and height, by eye from photographs; the spreaders' height likewise.
+- In the profile, the shape of the moulding round the winding stairs is simplified.
+- Upholstery, joinery details and deck hardware are the Cruising cat 51's, in the colours of the brochure.
 
 ## Sailing
 
 Areas, weight and tanks are published. Centre of gravity, windage and appendages are estimates. Against four speeds from
-reviews (`TRIALS` in `src/sail/specs.js`) she is 1 inside the range and slower by 3 to 17% in the others, most with the
-code 0. The reviews disagree with each other: 5.2 knots close-hauled in 10 to 12 knots, and "low 6s" in 10 to 14.
+reviews (`TRIALS` in `src/sail/specs.js`) she is 12% fast close-hauled in 11 knots, inside the range in 12, and 7 and 17% slow
+with the code 0 at 112 and 120 degrees. The measured shrouds stop the boom at 41 degrees (`boomMax` 40), and the simulator does
+not let the head of the mainsail twist open beyond the boom as a real one does, which costs her most off the wind. The lines under
+water are assumed; full ends and a deep forefoot were chosen because they suit the plumb stems and agree best with those four speeds.
 
 ## Files
 
@@ -66,10 +71,11 @@ Shared from `../cruisingcat51/`: `fittings.js`, `finishes.js`, `soft.js`, `paint
 ## Checks
 
 - All 15 places viewed at standing height; each stands on a floor with at least 1.95 m of headroom.
-- `tests/clearance.js`: the sheets run clear. The mainsail touches the shroud at one sheeting angle and the trysail a spreader.
-- Not checked: on a headset, in the Vision Pro app, or against photographs.
+- `tests/clearance.js`: sheets, boom, mainsail and headsails run clear. The trysail touches the spreader wires and a shroud
+  at some angles.
+- Not checked: on a headset, in the Vision Pro app, or the shape under water.
 
 ## Sources
 
-The builder's web page, press file (2022) and standard specification (November 2023); reviews in Yachting World, Cruising
+The builder's layout plans, profile drawing, brochure, web page, press file (2022) and standard specification (November 2023); reviews in Yachting World, Cruising
 World and YACHT; Multihulls World's data sheet.

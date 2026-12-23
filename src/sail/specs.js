@@ -110,22 +110,22 @@ export const SAILING = {
     displacement: 19914, lwl: 14.31,                             // pub: builder
     weighed: 'light ship: no crew, fuel, water or stores',
     hull: {
-      c: 2.94,
-      wl: [[0.05, 0.66], [1, 0.76], [3, 0.81], [6, 0.83], [9, 0.8], [11, 0.69], [13, 0.47], [14.4, 0.2], [15.1, 0.05], [15.33, 0]],
-      yk: [[0.05, -0.06], [1, -0.33], [3, -0.63], [6, -0.78], [9, -0.78], [12, -0.66], [14, -0.5], [15, -0.38], [15.33, -0.32]],
-      deck: 2.2,
+      c: 2.75,
+      wl: [[0.87, 0.66], [2.0, 0.74], [4.0, 0.81], [6.5, 0.83], [9.0, 0.8], [11.0, 0.7], [13.0, 0.48], [14.3, 0.23], [15.15, 0]],
+      yk: [[0.87, -0.12], [2.0, -0.38], [4.0, -0.62], [6.0, -0.72], [8.5, -0.73], [11.0, -0.7], [13.0, -0.62], [14.4, -0.52], [15.15, -0.4]],
+      deck: 1.85,
     },
-    kg: 1.75,                                                    // est: the flybridge, bimini and high boom
-    keel: { kind: 'fixed', draft: 1.4, chord: 3.2, s: 7.6 },     // draft pub; chord est
-    rudder: { draft: 1.12, chord: 0.55, s: 1.4 },                // est
-    main: { area: 95, neck: [6.35, 8.78], clew: [6.6, 1.75], head: [23.2, 8.51], boomMax: 61 },    // area pub; rig model
-    tackle: { roller: [2.19, 15.75] },                       // model: bow roller
+    kg: 1.65,                                                    // est: the flybridge, bimini and high boom
+    keel: { kind: 'fixed', draft: 1.4, chord: 3.2, s: 7.4 },     // draft pub; chord est
+    rudder: { draft: 1.12, chord: 0.55, s: 1.85 },               // est
+    main: { area: 95, neck: [5.4, 9.57], clew: [5.67, 1.74], head: [22.85, 8.2], boomMax: 40 },    // area pub; corners from the builder's profile drawing; the boom meets the swept shrouds at 41 deg
+    tackle: { roller: [1.46, 14.95] },                       // model: bow roller
     headsails: [
-      sail('genoa', 'Genoa', 'genoa', 53, [2.35, 14.88], [20.4, 8.65], [5.0, 7.7], 'pub'),
-      sail('code0', 'Code 0', 'code0', 101, [2.35, 15.5], [21.4, 8.65], [4.4, 5.2], 'pub'),
+      sail('genoa', 'Genoa', 'genoa', 53, [2.1, 14.58], [19.6, 8.72], [4.1, 7.93], 'pub'),
+      sail('code0', 'Code 0', 'code0', 101, [1.95, 15.48], [22.2, 8.45], [4.2, 5.2], 'pub'),
     ],
-    windage: { front: 29, side: 52, y: 2.7 },                    // est from the model
-    engine: { n: 2, kw: 60, sep: 2.94 },                         // pub: 2 x 80 hp
+    windage: { front: 27, side: 46, y: 2.4 },                    // est from the model
+    engine: { n: 2, kw: 60, sep: 2.75 },                         // pub: 2 x 80 hp
   },
   cruisingcat48: {
     displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
@@ -473,7 +473,7 @@ SAILING.perfcat54l = SAILING.perfcat54;
 export const CRUISING = {
   cruisingcat51: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
   cruisingcat51fly: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
-  cruisingcat51b: { light: 19914, fuel: 1040, water: 830, sink: 0.073 },
+  cruisingcat51b: { light: 19914, fuel: 1040, water: 830, sink: 0.076 },
   cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
   perfcat54: { light: 12800, fuel: 500, water: 400, sink: 0.045 },
   perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },

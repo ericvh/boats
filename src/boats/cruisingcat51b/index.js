@@ -11,21 +11,21 @@ import { paints } from '../cruisingcat51/paint.js';
 
 /** t = metres to starboard, s = metres forward of the stern, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
-  { id: 'cockpit', label: 'Cockpit', t: 0.6, s: 3.2, y: Y.sole, heading: 0 },
-  { id: 'saloon', label: 'Saloon', t: 0.55, s: 7.3, y: Y.sole, heading: -20 },
-  { id: 'galley', label: 'Galley', t: -0.95, s: 6.9, y: Y.sole, heading: -80 },
-  { id: 'nav', label: 'Nav desk', t: 0.7, s: 8.6, y: Y.sole, heading: 50 },
-  { id: 'helm', label: 'Helm', t: 0, s: 6.78, y: Y.fly, heading: 0 },
-  { id: 'fly', label: 'Flybridge', t: 0.3, s: 4.5, y: Y.fly, heading: 180 },
-  { id: 'foredeck', label: 'Foredeck', t: 0, s: 13.4, y: 2.1, heading: 180 },
-  { id: 'sidedeck', label: 'Side deck', t: 3.4, s: 7.5, y: 2.35, heading: 0 },
-  { id: 'owner', label: 'Owner’s cabin', t: 2.65, s: 5.65, y: Y.hullSole, heading: 180 },
-  { id: 'study', label: 'Owner’s lounge', t: 2.65, s: 7.7, y: Y.hullSole, heading: 120 },
-  { id: 'bath', label: 'Owner’s bath', t: 2.7, s: 11.0, y: Y.hullSole, heading: -25 },
-  { id: 'paft', label: 'Port aft cabin', t: -2.55, s: 3.9, y: Y.hullSole, heading: 0 },
-  { id: 'pmid', label: 'Port mid cabin', t: -2.8, s: 7.68, y: Y.hullSole, heading: 180 },
-  { id: 'pfwd', label: 'Port fwd cabin', t: -2.8, s: 10.5, y: Y.hullSole, heading: 20 },
-  { id: 'swim', label: 'Swim platform', t: 2.9, s: 0.32, y: 0.45, heading: 0 },
+  { id: 'cockpit', label: 'Cockpit', t: 0.45, s: 2.6, y: Y.sole, heading: 0 },
+  { id: 'saloon', label: 'Saloon', t: 0.75, s: 7.0, y: Y.sole, heading: -20 },
+  { id: 'galley', label: 'Galley', t: -0.85, s: 6.75, y: Y.sole, heading: 215 },
+  { id: 'nav', label: 'Nav desk', t: 0.72, s: 7.85, y: Y.sole, heading: 75 },
+  { id: 'helm', label: 'Helm', t: 0, s: 5.85, y: Y.fly, heading: 0 },
+  { id: 'fly', label: 'Flybridge', t: 0.85, s: 5.0, y: Y.fly, heading: 200 },
+  { id: 'foredeck', label: 'Forward cockpit', t: 0, s: 11.35, y: 1.5, heading: 0 },
+  { id: 'sidedeck', label: 'Side deck', t: 3.35, s: 7.3, y: 1.9, heading: 0 },
+  { id: 'owner', label: 'Owner’s cabin', t: 2.6, s: 6.6, y: Y.hullSole, heading: 180 },
+  { id: 'study', label: 'Owner’s lounge', t: 2.6, s: 7.3, y: Y.hullSole, heading: 20 },
+  { id: 'bath', label: 'Owner’s bath', t: 2.6, s: 10.2, y: Y.hullSole, heading: 0 },
+  { id: 'paft', label: 'Port aft cabin', t: -2.6, s: 6.4, y: Y.hullSole, heading: 180 },
+  { id: 'pmid', label: 'Port mid cabin', t: -2.35, s: 7.95, y: Y.hullSole, heading: 25 },
+  { id: 'pfwd', label: 'Port fwd cabin', t: -2.6, s: 9.6, y: Y.hullSole, heading: 0 },
+  { id: 'swim', label: 'Swim platform', t: 2.9, s: 0.5, y: 0.56, heading: 0 },
 ];
 
 /** Waterplane of each hull, just inside the skin: the cabin soles lie under water once she is loaded for a passage. */
