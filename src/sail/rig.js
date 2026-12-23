@@ -93,8 +93,10 @@ function drawCloth(c, kind, battens, look = {}, sail = null) {
     const ink = (look.sails ? dark(look.sails.a) : look.cloth === 'carbon') ? '#e9ecef' : '#1b2f4a';
     if (look.logo && (look.logoOn === 'main' || look.logoOn === 'both')) { const s = W * 0.42, k = s / Math.max(look.logo.width, look.logo.height); g.drawImage(look.logo, W * 0.16, H * 0.3, look.logo.width * k, look.logo.height * k); }
     if (look.number) { g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 120; do g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`; while (g.measureText(look.number).width > W * 0.55 && --size > 30);
+      size *= Math.min(look.numberK || 1, (W * 0.86) / g.measureText(look.number).width); g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const x = Math.max(W * 0.32, W * 0.05 + g.measureText(look.number).width / 2), apart = Math.max(H * 0.06, size * 0.45);
       // one for each side, as on a real sail: the other side's is drawn mirrored and lower, so that it reads from there
-      g.fillText(look.number, W * 0.32, H * 0.62); g.save(); g.translate(W * 0.32, H * 0.5); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
+      g.fillText(look.number, x, H * 0.56 + apart); g.save(); g.translate(x, H * 0.56 - apart); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
   }
   if (look.window && !light && !gale && kind !== 'main') { // clear panel, low and a little aft of the luff
     g.clearRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16); g.fillStyle = 'rgba(200,215,225,.22)'; g.fillRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
@@ -294,7 +296,7 @@ export class Rig {
     this.stack = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 4, 12).rotateX(Math.PI / 2), materials.canvas);
     this.stack.castShadow = true; this.stack.frustumCulled = false; this.group.add(this.stack);
     const rope = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0xb5483a, roughness: 0.9 });
-    this.r = spec.mono ? 0.005 : 0.008; this.sheeting = sheetingOf(model.id, spec, LIKE);
+    this.rope = rope; this.r = spec.mono ? 0.005 : 0.008; this.sheeting = sheetingOf(model.id, spec, LIKE);
     // a symmetric spinnaker is sheeted to the quarter like the boat's other light sail, unless it has an entry of its own; the guy or tack lines are blue
     const lead = spec.headsails.filter((h) => !h.pole && (isLight(h.kind) || h.kind === 'code0')).map((h) => this.sheeting[h.id]).filter(Boolean).at(-1); if (lead && !this.sheeting.symmetric) this.sheeting = { ...this.sheeting, symmetric: lead };
     this.mainSheet = [new Rope(rope, this.r, 2, this.group), new Rope(rope, this.r, 2, this.group)]; this.jibSheets = [new Rope(red, this.r, 14, this.group), new Rope(red, this.r, 14, this.group)];
@@ -408,6 +410,7 @@ export class Rig {
     // ---- boom and mainsail
     const gather = clamp(up * 4, 0, 1), angle = boat.boom * gather, a = angle * DEG;
     for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -this.pivot).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -this.pivot)); p.group.rotation.y = a; }
+    this.model.boomAt = a; this.model.extras?.swing(a, down);
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
     if (parts.mainStow) parts.mainStow.group.visible = stowed && !down;
     this.main.mesh.visible = up > 0.04;
@@ -418,6 +421,7 @@ export class Rig {
     this.stack.visible = !stowed || down;
     onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
     this.mainSheet.forEach((l, i) => {
+      for (const m of l.parts) m.material = this.model.extras?.sheet || this.rope;
       if (stowed) return l.hide();
       const W = this.sheeting.main, slide = Math.sign(angle) * this.track * clamp(c.car / boat.carMax, 0, 1), p = new THREE.Vector3(), q = new THREE.Vector3();
       onBoom(E * (W ? W.block : S.mono ? 1.02 : 0.93), -(W?.drop ?? 0.1), p); if (W) { q.copy(this.ends[i % this.ends.length]); if (this.ends.length < 2) q.x += i ? 0.03 : -0.03; } else q.copy(this.traveller).x += (i ? 1 : -1) * (S.mono ? 0.02 : 0.5);

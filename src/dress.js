@@ -90,7 +90,7 @@ export function dress(model, M, rec, sailing = null) {
   model.refinish = (finish = {}) => { for (const [k, set] of Object.entries(by)) for (const m of set) wear(m, finish[k]); };
   model.refit = (extras = {}) => {
     model.extras?.group.removeFromParent(); model.extras?.dispose(); model.extras = null;
-    const X = buildExtras(model, M, extras); if (X) { model.extras = X; model.group.add(X.group); }
+    const X = buildExtras(model, M, extras); if (X) { model.extras = X; model.group.add(X.group); X.swing(model.boomAt || 0); }
     return X;
   };
   model.undress = () => { model.extras?.dispose(); for (const m of own.values()) { if (m.userData.drawn) m.map.dispose(); m.dispose(); } };

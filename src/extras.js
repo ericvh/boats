@@ -1,15 +1,18 @@
-// Parts that can be added to any boat (boats/custom.js): a bimini, a sprayhood, a stern arch with solar panels, a flag, fenders
-// and paddleboards. Each is fitted to the boat it goes on: her cockpit from her places, and the height of her decks and the line
+// Parts that can be added to any boat (boats/custom.js): a bimini, a sprayhood, a stern arch with solar panels, a flag, fenders,
+// paddleboards and a mainsheet led forward along the boom and back to both sides of the cabin top. Each is fitted to the boat it goes on: her cockpit from her places, and the height of her decks and the line
 // of her rail by looking down on the model. What the visitor sets takes the place of what was worked out.
 //
 // They are looks only. Nothing here is walked on, weighed or blown on, and the simulator's sheets do not know of them.
+// What hangs from the boom goes with it: swing().
 
 import * as THREE from 'three';
 import { Kit, clamp, lerp } from './kit.js';
 import { decalArt, DECALS } from './sail/look.js';
 import { logoOf, loadLogos } from './sail/logos.js';
+import { sheetingOf } from './sail/sheeting.js';
+import { LIKE } from './sail/specs.js';
 
-const _o = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), SIDE = new THREE.Vector3();
+const _o = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3();
 
 /** What the parts are fitted to. Measured once for each model, before anything is added. */
 function measure(model) {
@@ -30,12 +33,17 @@ function measure(model) {
   const across = S?.hull.amas ? mid : rail;
   /** Where the topsides are at height y, looking in from outside. */
   const side = (sd, y, s) => { const p = cast(_o.set(sd * (half + 1), y, -s), new THREE.Vector3(-sd, 0, 0), half + 1); return p ? Math.abs(p.x) : null; };
+  /** The underside of the boom at s, with the boom amidships. */
+  const under = (s) => {
+    const g = model.parts?.boom?.group, y = boom(s), was = g && [g.position.clone(), g.rotation.y]; if (g) { g.position.set(0, 0, 0); g.rotation.y = 0; g.updateMatrixWorld(true); }
+    const hit = cast(_o.set(0.02, y - 0.4, -s), UP, 0.6)?.y; if (g) { g.position.copy(was[0]); g.rotation.y = was[1]; g.updateMatrixWorld(true); } return hit ?? y - 0.06;
+  };
   let stern = 0; for (let s = -0.6; s < L * 0.2; s += 0.1) if ([0, half * 0.4, half * 0.7, half * 0.85].some((t) => (top(t, s, deck + 0.4) ?? -1) > deck - 0.5)) { stern = s; break; }
   /** Where a flagstaff can stand: as far aft and to port as there is deck under it. */
   const staff = (() => { for (let s = stern + 0.12; s < stern + 1.5; s += 0.2) for (let f = 0.72; f >= 0; f -= 0.12) { const t = -rail(stern + 0.3) * f, y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.6) return [t, s, y]; } return [0, stern + 0.12, deck]; })();
   /** Where a flag can stand at the bow: as far forward as there is deck on the middle line, or on one bow of a catamaran. */
   const prow = (() => { for (const t of [0, half * 0.8, half * 0.7]) for (let s = L; s > L * 0.8; s -= 0.1) { const y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.3) return [t, s - 0.1, y]; } return [0, L * 0.95, deck]; })();
-  return { prow, head: M?.head ?? [L * 1.2, L * 0.55], across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
+  return { under, hang: M && { block: 0.95, drop: 0.1, ...sheetingOf(model.id, S, LIKE).main }, foot: M?.clew[1], mono: !!S?.mono, prow, head: M?.head ?? [L * 1.2, L * 0.55], across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
 }
 
 /** What a part is set to when the visitor has not said: { bimini: { s, len, wide, high }, ... }, fitted to the boat. */
@@ -44,18 +52,44 @@ export function fitExtras(model) {
   const s = clamp(B.pit.s, B.stern + 0.6, B.L * 0.4), len = clamp(B.L * 0.16, 0.9, 2.6), wide = clamp(B.across(s) * 1.75, 0.8, 4.2), head = Math.max(1.4, Math.min(2.05, B.boom(s) - B.sole - 0.18));
   const hs = B.way ? Math.min(B.way.s + 0.25, B.mast - 0.9) : Math.min(s + 1.6 * k, B.mast - 0.8), low = B.top(0, hs, B.deck + 2.2) ?? B.deck;
   return (model._fits = {
-    bimini: { s: r2(s), len: r2(len), wide: r2(wide), high: r2(head) },
+    bimini: { s: r2(s), len: r2(len), wide: r2(wide), high: r2(head), n: 0 },
     hood: { s: r2(hs), len: r2(clamp(1.35 * k, 0.6, 1.6)), wide: r2(clamp(B.across(hs) * 1.25, 0.7, 2.6)), high: r2(clamp(Math.min(1.1 * k, B.boom(hs) - low - 0.12), 0.45, 1.3)) },
     arch: { s: r2(B.stern + 0.45), wide: r2(Math.min(5.6, B.across(B.stern + 0.5) * 1.8)), high: r2(clamp(2.1 * k, 0.9, 2.3)), n: B.half > 3 ? 4 : B.L > 9 ? 2 : 1 },
     flag: { size: r2(clamp(B.L * 0.075, 0.35, 1.2)), design: 'plain' },
     burgee: { size: r2(clamp(B.L * 0.055, 0.3, 0.9)), high: r2((B.head[0] - B.deck) * 0.36) },
     fenders: { n: B.L > 10 ? 4 : B.L > 6 ? 3 : 2, size: r2(clamp(B.L * 0.055, 0.35, 0.8)) },
+    get german() { return (B.lead ||= leadOf(B)); },
     boards: { s: r2(Math.min(B.mast + B.L * 0.12, B.L * 0.72)), n: 1 },
   });
 }
 
-/** Can she take this part? A sprayhood goes over a companionway, or on an open boat; not on a house with doors aft. */
-export function takes(model, id) { const B = (model._bones ||= measure(model)); return id !== 'hood' || !!B.way || B.L < 7; }
+/**
+ * Where a sheet can run aft from the mast over the cabin top: { s: where it ends, just short of the cabin top's after edge,
+ * wide: how far apart the two sides are }. Of the lanes that stay on the cabin top, the one with the least in its way.
+ */
+function leadOf(B) {
+  const s0 = B.mast - 0.15, y0 = B.top(0.2, s0, B.deck + 1.6) ?? B.deck, way = B.way?.s ?? B.pit.s + 0.5, step = Math.max(0.12, B.L / 70), gap = Math.max(0.05, B.half / 28), lanes = []; let best = null;
+  for (let t = Math.min(0.3, B.half * 0.25) - gap; t < B.half * 0.8 + gap; t += gap) {
+    const run = []; for (let s = s0; s > Math.max(way - 1, B.stern); s -= step) { const y = B.top(t, s, y0 + 0.35), last = run.at(-1) ?? y0; if (y == null || y < last - 0.16 || y < y0 - 0.25) break; run.push(y); }
+    lanes.push({ t, run, end: s0 - step * (run.length - 1) });
+  }
+  lanes.forEach(({ t, run, end }, i) => {
+    if (!i || i === lanes.length - 1 || !run.length || end > way + 0.9) return; const n = Math.max(1, run.length - 1), a = run[0], b = run.at(-1);
+    const over = Math.max(...run.map((y, j) => y - lerp(a, b, j / n))), rough = run.reduce((m, y, j) => m + (j ? Math.abs(y - run[j - 1]) : 0), 0) - Math.abs(a - b);
+    const ridge = Math.max(...run.map((y, j) => y - Math.min(lanes[i - 1].run[j] ?? y, lanes[i + 1].run[j] ?? y)));      // along the top of a rail or a hatch's edge, or close beside one
+    const cost = over * 3 + rough + ridge * 5 + Math.max(0, end - way - 0.3) - t * 0.02; if (!best || cost < best.cost) best = { cost, t, end };
+  });
+  const r2 = (v) => Math.round(v * 20) / 20; return best ? { s: r2(best.end + 0.1), wide: r2(best.t * 2) } : { s: r2(way + 0.3), wide: r2(B.half * 0.8) };
+}
+
+/** Can she take this part? A sprayhood goes over a companionway, or on an open boat; not on a house with doors aft. A mainsheet led to both sides wants one hull with a cabin. */
+export function takes(model, id) { const B = (model._bones ||= measure(model)); if (id === 'german') return B.mono && !!B.way && !!B.hang && B.L > 6; return id !== 'hood' || !!B.way || B.L < 7; }
+
+/** The after end of her deck: the first place with deck on both sides, so not an engine or a rudder hung on the stern. */
+function transomOf(B) { for (let s = B.stern; s < B.stern + 1.5; s += 0.05) if ([0.45, 0.8].some((f) => [-1, 1].every((sd) => (B.top(sd * f * B.half, s, B.deck + 0.4) ?? -9) > B.deck - 0.5))) return s; return B.stern; }
+
+/** A bimini as it is set, but reaching aft to the stern, its forward edge where it was. */
+export function toStern(model, set) { const B = (model._bones ||= measure(model)), e = { ...fitExtras(model).bimini, ...set }, r = (v) => Math.round(v * 100) / 100, fwd = e.s + e.len / 2, aft = transomOf(B) + 0.02; return { s: r((fwd + aft) / 2), len: r(Math.max(0.6, fwd - aft)) }; }
 
 /** Things worth knowing about a part as it is set, in words, or ''. */
 export function noteExtra(model, id, set) {
@@ -68,14 +102,19 @@ export function noteExtra(model, id, set) {
 /** Build the parts asked for on a model. Returns { group, dispose() } or null if there are none. */
 export function buildExtras(model, M, extras) {
   const ids = Object.keys(extras); if (!ids.length) return null;
-  const B = (model._bones ||= measure(model)), fits = fitExtras(model), K = new Kit(), made = [], split = Kit.split;
+  const B = (model._bones ||= measure(model)), fits = fitExtras(model), K = new Kit(), aloft = new Kit(), legs = [], made = [], split = Kit.split;
   const mat = (name, color, p = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, ...p }); m.name = `extra-${name}`; made.push(m); return m; };
-  for (const id of ids) MAKE[id]?.(K, M, B, { ...fits[id], ...extras[id] }, (name, or, p) => mat(name, extras[id][name === 'second' ? 'color2' : 'color'] || or, p), made);
+  for (const id of ids) MAKE[id]?.(K, M, B, { ...fits[id], ...extras[id] }, (name, or, p) => mat(name, extras[id][name === 'second' ? 'color2' : 'color'] || or, p), made, aloft, legs);
   if (!K.bins.size) { for (const m of made) m.dispose(); return null; }
-  Kit.split = false; let out; try { out = K.build(); } finally { Kit.split = split; }
-  out.navMesh.removeFromParent(); out.navMesh.geometry.dispose(); out.navMesh.material.dispose();
-  const group = out.group; group.name = 'extras'; group.traverse((m) => { m.userData.extra = true; });
-  return { group, dispose() { group.traverse((m) => m.geometry?.dispose()); for (const m of made) { m.map?.dispose(); m.dispose(); } } };
+  const build = (kit) => { Kit.split = false; let out; try { out = kit.build(); } finally { Kit.split = split; } out.navMesh.removeFromParent(); out.navMesh.geometry.dispose(); out.navMesh.material.dispose(); return out.group; };
+  const group = build(K), boom = aloft.bins.size ? build(aloft) : null; group.name = 'extras'; if (boom) group.add(boom, ...legs.map((l) => l.mesh)); group.traverse((m) => { m.userData.extra = true; });
+  /** Turn what hangs from the boom with it, by `a` radians about the mast; gone: the mast is down. */
+  const swing = (a, gone = false) => {
+    if (!boom) return; boom.visible = !gone; boom.rotation.y = a; boom.position.set(0, 0, B.mast).applyAxisAngle(UP, a).add(_o.set(0, 0, -B.mast));
+    for (const l of legs) { l.mesh.visible = !gone; const p = new THREE.Vector3(...l.from).applyAxisAngle(UP, a).add(boom.position), q = new THREE.Vector3(...l.to).sub(p); l.mesh.scale.y = q.length(); l.mesh.position.copy(p).addScaledVector(q, 0.5); l.mesh.quaternion.setFromUnitVectors(UP, q.normalize()); }
+  };
+  swing(0);
+  return { group, swing, sheet: legs[0]?.mesh.material, dispose() { group.traverse((m) => m.geometry?.dispose()); for (const m of made) { m.map?.dispose(); m.dispose(); } } };
 }
 
 /** A canopy stretched over hoops: across from -w to w, camber c up the middle, between stations s0 and s1, sagging between hoops. y(s) is the height at its edge. */
@@ -91,13 +130,64 @@ const hoop = (K, m, r, feet, w, y, s, c) => {      // a bent tube from foot to f
   for (const [t, h] of [[-feet[0], feet[1]], [feet[0], feet[3] ?? feet[1]]]) K.rod([t, h - 0.02, feet[2]], [t, h + 0.05, feet[2]], r * 1.7, m);
 };
 
+/** A turned fitting standing on p: [radius, height] from the bottom up. */
+const turn = (K, m, [t, y, s], prof) => { const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 18); g.translate(t, y, -s); K.add(g, m); };
+/** A block on edge, its sheave turning fore and aft, or lying flat to turn a rope across the deck. */
+const sheave = (K, M, [t, y, s], r, flat) => { for (const [m, k, w] of [[M.black, 1, 0.34], [M.alu, 0.72, 0.5]]) { const g = new THREE.CylinderGeometry(r * k, r * k, r * w * 1.6, 14); if (!flat) g.rotateZ(Math.PI / 2); g.translate(t, y, -s); K.add(g, m); } };
+/** A rope pulled tight over whatever stands between two points of the deck: its corners, lifted by r. */
+function taut(B, [t0, y0, s0], [t1, y1, s1], r) {
+  const n = 28, P = []; for (let i = 0; i <= n; i++) { const f = i / n, t = lerp(t0, t1, f), s = lerp(s0, s1, f), y = lerp(y0, y1, f); P.push([t, i % n ? Math.max(y - 9, (B.top(t, s, Math.max(y0, y1) + 0.3) ?? -9) + r * 1.5) : y, s, f]); }
+  const H = []; for (const p of P) { while (H.length > 1) { const [a, b] = H.slice(-2); if ((b[1] - a[1]) * (p[3] - a[3]) <= (p[1] - a[1]) * (b[3] - a[3])) H.pop(); else break; } H.push(p); } return H.map((p) => p.slice(0, 3));
+}
+
 const MAKE = {
+  german(K, M, B, e, color, made, aloft, legs) {
+    // One rope, both ends of it: from the block on the boom forward under the boom, down to the foot of the mast, out to each side
+    // and aft over the cabin top to a clutch and a winch, so that it can be trimmed from whichever side is to windward.
+    const line = color('color', '#e6e4dc', { side: THREE.FrontSide }), k = clamp(B.L / 9, 0.85, 1.6), r = B.L < 10 ? 0.005 : 0.007, E = B.mast - B.foot, sb = B.mast - B.hang.block * E, s1 = B.mast - 0.24 * k, w = Math.min(e.wide / 2, B.half), aft = Math.min(e.s, B.mast - 1);
+    const yf = B.under(s1), ya = Math.min(B.under(Math.max(sb, B.foot + 0.12) + 0.1), B.boom(sb)), mast = B.mast - 0.14 * k, at = (t, s) => B.top(t, s, B.deck + 1.6) ?? B.deck;
+    // where the rope turns aft: abreast of the mast, as far out as the winch or a little less, on a level spot clear of any handrail
+    const clear = (sd, s) => { let best = null; for (let f = 1; f > 0.55; f -= 0.06) { const t = sd * w * f, y = at(t, s), off = Math.max(...[-0.06, 0.06].map((d) => Math.abs(at(t + d * k, s) - y))) + (1 - f) * 0.03; if (!best || off < best.off - 1e-4) best = { off, p: [t, y, s] }; } return best.p; };
+    for (const sd of [-1, 1]) {
+      const t = sd * 0.042 * k, f = [t, yf - 0.03 * k, s1];
+      aloft.pipe([[sd * 0.012, B.boom(sb) - B.hang.drop, sb], [t, ya - 0.022 * k, sb + 0.14 * k], f], r, line); sheave(aloft, M, [t, f[1] + 0.02 * k, s1], 0.027 * k); aloft.rod([t, f[1] + 0.02 * k, s1], [t * 0.7, yf + 0.03 * k, s1], 0.006 * k, M.steel);
+      for (const q of [0.36, 0.7]) { const s = lerp(sb, s1, q), y = lerp(ya, yf, q); aloft.box(t - 0.009 * k, t + 0.009 * k, s - 0.012 * k, s + 0.012 * k, y - 0.03 * k, y + 0.004, M.black); }      // eyes that hold it up to the boom
+      const p = [sd * 0.1 * k, at(sd * 0.1 * k, mast), mast], o = clear(sd, mast - 0.06), end = at(sd * w, aft), c = [sd * w, end, aft + 0.24 * k];
+      c[1] = at(c[0], c[2]); const up = 0.03 * k;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 6), line); leg.castShadow = true; leg.frustumCulled = false; legs.push({ mesh: leg, from: [t, f[1], -s1], to: [p[0], p[1] + up, -mast] });
+      sheave(K, M, [p[0], p[1] + up, mast], 0.027 * k); K.rod([p[0], p[1], mast], [p[0], p[1] + 0.01, mast], 0.022 * k, M.steel);
+      sheave(K, M, [o[0] - sd * 0.02 * k, o[1] + 0.024 * k, o[2]], 0.03 * k, true); K.rod(o, [o[0], o[1] + 0.012 * k, o[2]], 0.034 * k, M.steel);
+      K.pipe(taut(B, [p[0], p[1] + 0.02 * k, mast], [o[0], o[1] + 0.024 * k, o[2]], r), r, line); K.pipe(taut(B, [o[0], o[1] + 0.024 * k, o[2]], [c[0], c[1] + 0.028 * k, c[2]], r), r, line);
+      // the clutch, and the winch behind it
+      K.box(c[0] - 0.016 * k, c[0] + 0.016 * k, c[2] - 0.05 * k, c[2] + 0.05 * k, c[1] - 0.012, c[1] + 0.045 * k, M.black); K.box(c[0] - 0.011 * k, c[0] + 0.011 * k, c[2] - 0.045 * k, c[2] + 0.055 * k, c[1] + 0.047 * k, c[1] + 0.056 * k, M.alu);
+      const h = [sd * w, end - 0.004, aft], q = 0.95 * k; turn(K, M.steel, h, [[0.058, -0.02], [0.058, 0.006], [0.046, 0.014], [0.037, 0.022], [0.0325, 0.036], [0.033, 0.06], [0.039, 0.074], [0.043, 0.078], [0.043, 0.088], [0.036, 0.094], [0.018, 0.095], [0.012, 0.09], [0.0005, 0.09]].map(([a, b]) => [a * q, b * q]));
+      const R = 0.036 * q + r, x = sd * -1; K.rod([c[0], c[1] + 0.028 * k, c[2] - 0.05 * k], [h[0] + x * R, h[1] + 0.034 * q, h[2]], r, line);
+      const turns = Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * Math.PI * 5; return [h[0] + x * R * Math.cos(a), h[1] + 0.034 * q + (i / 40) * 0.024 * q, h[2] - R * Math.sin(a)]; }); K.pipe(turns, r, line);
+      // its tail lies coiled beside the winch, or hangs in a coil from the after edge of the cabin top if there is no room
+      const level = (tc, sc, y) => Math.max(...[-0.08, 0, 0.08].flatMap((a) => [-0.1, 0.1].map((b) => Math.abs((B.top(tc + a * k, sc + b * k, y + 0.4) ?? -9) - y))));
+      const coil = (tc, sc, y) => { const P = Array.from({ length: 85 }, (_, i) => { const a = (i / 84) * Math.PI * 7, q = (0.055 + 0.006 * (a / Math.PI)) * k; return [tc + q * Math.cos(a), y + 2 * r, sc + q * 1.25 * Math.sin(a)]; }); K.pipe(P, r, line); return P.at(-1); };
+      const from = turns.at(-1), cs = aft + 0.12 * k, tc = [w - 0.17 * k, w + 0.17 * k].map((t) => sd * t).find((t) => level(t, cs, end) < 0.035);
+      if (tc != null) { K.pipe([from, [lerp(h[0], tc, 0.5), h[1] + 0.03 * q, lerp(aft, cs, 0.5)], coil(tc, cs, end)], r, line); continue; }
+      // how far aft the face stands at each height, from the edge down
+      const face = [[end, aft - 0.06 * k]]; for (let s = aft - 0.075 * k; s > aft - 0.8; s -= 0.02) { const y = B.top(h[0], s, end + 0.1); if (y == null || y < end - 0.4 * k) break; if (y < face.at(-1)[0]) face.push([y, s]); }
+      const out = (y) => { const i = face.findIndex(([v]) => v <= y), [a, b] = i < 1 ? [face.at(i), face.at(i)] : [face[i - 1], face[i]]; return lerp(a[1], b[1], a[0] === b[0] ? 0 : (a[0] - y) / (a[0] - b[0])) - 0.02; }, brink = face.filter(([y]) => y > end - 0.05).at(-1), mid = end - 0.17 * k, low = face.at(-1)[0] < end - 0.28 * k;
+      const loops = Array.from({ length: 81 }, (_, i) => { const a = Math.PI * (0.5 + i / 8), q = 1 + 0.05 * Math.sin(i * 0.7), y = mid + 0.1 * k * q * Math.sin(a); return [h[0] + 0.038 * k * q * Math.cos(a), y, (low ? out(y) : face.at(-1)[1] - 0.03) - (i % 16) * 0.0008]; });
+      K.pipe([from, [h[0], brink[0] + 2 * r, brink[1] - 0.014], ...loops], r, line);
+    }
+  },
   bimini(K, M, B, e, color) {
     const w = e.wide / 2, s0 = e.s - e.len / 2, s1 = e.s + e.len / 2, y = B.sole + e.high - 0.1, r = B.L > 10 ? 0.016 : 0.0125, c = Math.min(0.16, e.wide * 0.07), n = e.len > 1.9 ? 3 : 2;
     canopy(K, color('color', '#1d2c46'), w, s0, s1, () => y, c, n);
     const foot = (sd) => { let t = Math.min(w, B.rail(e.s)); const h = B.top(sd * t, e.s, y - 0.4); return [t, h ?? B.deck]; }, [t, hP] = foot(-1), [, hS] = foot(1);
     for (let i = 0; i < n; i++) { const s = lerp(s0 + 0.03, s1 - 0.03, i / (n - 1)); hoop(K, M.steel, r, [t, hP, e.s + (i / (n - 1) - 0.5) * 0.24, hS], w, y, s, c); }
-    for (const sd of [-1, 1]) for (const s of [s0, s1]) { const at = [sd * Math.min(w, B.rail(s)), 0, s + Math.sign(s - e.s) * 0.35]; at[1] = B.top(at[0], at[2], y - 0.4); if (at[1] != null && at[1] > B.sole - 0.2) K.rod([sd * w, y, s], at, 0.006, M.black); }      // straps to the deck
+    for (const sd of [-1, 1]) for (const s of [s0, s1]) { const at = [sd * Math.min(w, B.rail(s)), 0, s + Math.sign(s - e.s) * 0.35]; at[1] = B.top(at[0], at[2], y - 0.4); if (s === s0 && at[2] < transomOf(B)) { at[2] = Math.max(s0, transomOf(B)) + 0.1; at[0] = sd * Math.min(w, B.rail(at[2])); at[1] = B.top(at[0], at[2], y - 0.4); } if (at[1] != null && at[1] > B.sole - 0.2) K.rod([sd * w, y, s], at, 0.006, M.black); }      // straps to the deck, or straight down when there is none further aft
+    // solar panels side by side on top, each leaning with the canopy under it
+    const top = (t) => y + c * (1 - Math.abs(t / w) ** 2.6), each = Math.min(1.15, (e.wide * 0.94) / Math.max(1, e.n)), a = each / 2 - 0.02, dp = Math.min(each * 1.7, e.len - 0.16), up = r + 0.02, sc = Math.min(e.s, Math.max(s0 + 0.08 + dp / 2, B.boomEnd - 0.05 - dp / 2));      // clear of the boom's end if there is room
+    for (let i = 0; i < e.n; i++) {
+      const t = (i - (e.n - 1) / 2) * each, h0 = top(t - a), h1 = top(t + a), lean = Math.atan2(h1 - h0, 2 * a), mid = Math.max((h0 + h1) / 2, top(t)) + up;
+      for (const [m, x, z, lo, hi] of [[M.alu, a, dp / 2, 0, 0.025], [M.solar, a - 0.015, dp / 2 - 0.015, 0.025, 0.028]]) { const g = new THREE.BoxGeometry(2 * x, hi - lo, 2 * z); g.translate(0, (lo + hi) / 2, 0); g.rotateZ(lean); g.translate(t, mid, -sc); K.add(g, m); }
+      for (const q of [-0.4, 0.4]) for (const x of [-0.8, 0.8]) { const tt = t + x * a; K.rod([tt, top(tt) - 0.01, sc + q * dp], [tt, mid + x * a * Math.tan(lean) + 0.004, sc + q * dp], 0.012, M.black); }
+    }
   },
   hood(K, M, B, e, color) {
     // three hoops fanned out from one pivot each side: the last one upright, aft; a clear window across the front
