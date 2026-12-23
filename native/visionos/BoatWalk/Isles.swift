@@ -4,7 +4,7 @@ import RealityKit
 import simd
 
 /// The made-up islands of the web page's chart (src/sail/isles.js), which are there when you sail with other people:
-/// they may be sailing among them in a browser. Alone, this app has the open sea.
+/// they may be sailing among them in a browser. Alone, you sail on the open sea or among them, as the menu's Place page has it.
 @MainActor
 final class Isles {
     let group = Entity()
@@ -16,13 +16,15 @@ final class Isles {
     }
 
     func update(_ model: AppModel, eye: SIMD3<Float>, sky: Entity) {
-        group.isEnabled = model.together.status != nil
+        let now = model.menu.now
+        group.isEnabled = now.shore
         guard group.isEnabled else { return }
         if land.isEmpty { build(model.physics, sky: sky) }
         for (isle, e) in land {
             // as Far does, but by her furthest shore, so that no part of her is beyond the sky
-            let k = min(1, 540 / (simd_distance(eye, isle.at) + isle.reach))
-            e.position = eye + (isle.at - eye) * k
+            let at = isle.at - [0, now.level, 0]                  // the sea is always at 0 here, so the tide lifts and lowers the land
+            let k = min(1, 540 / (simd_distance(eye, at) + isle.reach))
+            e.position = eye + (at - eye) * k
             e.scale = .init(repeating: k)
         }
     }

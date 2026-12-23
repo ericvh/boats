@@ -11,7 +11,7 @@ struct BoatWalkApp: App {
             PanelView()
                 .environment(model)
         } defaultValue: { "panel" }
-        .defaultSize(width: 520, height: 640)
+        .defaultSize(width: 820, height: 720)            // room for the menu while she sails (SailingMenu.swift)
 
         // The boat on the table: the whole of her, small enough to walk round.
         WindowGroup(id: "model", for: String.self) { _ in

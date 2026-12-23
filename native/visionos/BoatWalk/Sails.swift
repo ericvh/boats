@@ -15,12 +15,16 @@ final class Sails {
     let group = Entity()
     private var main: SailCloth?
     private var jib: SailCloth?
+    private var trysail: SailCloth?               // in the main's place in a gale
     private var stack: ModelEntity?               // the main lying on the boom, reefed or lowered (sail/rig.js)
     private let plan: SailPlan
     private var last: TimeInterval?
     /// Where the headsail's clew is now, boat space, or nil when she has none set.
     var jibClew: SIMD3<Float>? { jib.flatMap { $0.entity.isEnabled ? $0.point(1, 0) : nil } }
+    /// Where the trysail's clew is now, boat space, or nil when it isn't set.
+    var trysailClew: SIMD3<Float>? { trysail.flatMap { $0.entity.isEnabled ? $0.point(1, 0) : nil } }
     private var tales: [Telltale] = []
+    private var shown: Set<String> = ["headLuff", "headLeech", "mainLuff", "mainLeech", "shrouds"], size = "normal"
     private let vane = Entity()                     // the arrow at the masthead, into the apparent wind (sail/rig.js)
     private var yarns: [Entity] = []                // wool on the shrouds at about eye height, port and starboard
 
@@ -44,6 +48,13 @@ final class Sails {
             jib = s
             if kite == 0 { for v in [0.14, 0.3, 0.5, 0.7] as [Float] { for side in [Telltale.Kind.wind, .lee] { tales.append(Telltale(in: group, at: v, kind: side, length: len, main: false)) } }
             for v in [0.25, 0.5, 0.75] as [Float] { tales.append(Telltale(in: group, at: v, kind: .leech, length: len * 1.3, main: false)) } }
+        }
+        if let t = plan.trysail {
+            let s = SailCloth(kind: "trysail", luff: (t.tack, t.head), clew: t.clew, area: t.area, battens: .init(), nu: 12, nv: 16)
+            s.entity.name = "trysail"
+            s.entity.isEnabled = false
+            group.addChild(s.entity)
+            trysail = s
         }
         // the masthead arrow, as sail/rig.js makes it: a shaft, a head forward and a fin aft, in orange
         let k: Float = plan.mono ? 0.45 : 1.1, orange = UnlitMaterial(color: UIColor(red: 1, green: 0.353, blue: 0.212, alpha: 1))
@@ -75,6 +86,15 @@ final class Sails {
         stack = st
     }
 
+    /// Which sets of telltales to show, and how large, as the menu's View page has them (sail/rig.js: longer by the root of it, as thick by the whole).
+    func show(_ sets: Set<String>, size: String) {
+        guard sets != shown || size != self.size else { return }
+        shown = sets; self.size = size
+        let k: Float = size == "huge" ? 4 : size == "large" ? 2.2 : 1
+        for t in tales { t.scale = [sqrt(k), k, k] }
+        for y in yarns { y.scale = [k, k, sqrt(k)]; y.isEnabled = sets.contains("shrouds") }
+    }
+
     func update(_ s: SailState) {
         let now = Date().timeIntervalSinceReferenceDate
         let dt = Float(min(max(now - (last ?? now), 0), 0.1))
@@ -85,6 +105,12 @@ final class Sails {
             if main.entity.isEnabled {
                 main.update(dt, angle: angle, side: s.mainSide, luff: Float(s.mainLuff), stall: Float(s.mainStall), draw: max(0.03, up * keep),
                             flat: s.mainDepth, wind: s.mainWind, twist: s.mainTwist, aback: s.aback)
+            }
+        }
+        if let trysail {
+            trysail.entity.isEnabled = s.tryUp > 0.04
+            if trysail.entity.isEnabled {
+                trysail.update(dt, angle: s.trysail, side: s.mainSide, luff: Float(s.mainLuff), stall: Float(s.mainStall), draw: s.tryUp, flat: 1, wind: s.mainWind, twist: 0, aback: 0)
             }
         }
         // the main gathered on the boom: more of it as it is reefed or lowered (sail/rig.js)
@@ -120,7 +146,7 @@ final class Sails {
         let set = max(0.05, up * keep)
         for w in tales {
             let sail = w.main ? main : jib
-            guard let sail, sail.entity.isEnabled, w.main ? up * keep > w.v + 0.05 : s.unfurled > 0.5 else { w.hide(); continue }
+            guard shown.contains(w.set), let sail, sail.entity.isEnabled, w.main ? up * keep > w.v + 0.05 : s.unfurled > 0.5 else { w.hide(); continue }
             let v = w.main ? w.v / set : w.v
             let side = w.main ? s.mainSide : s.jibSide, twist = w.main ? s.mainTwist : s.jibTwist
             // a leech too closed (sheeted hard, too little twist) stalls the upper ribbons, as sail/rig.js has it
@@ -196,7 +222,7 @@ final class SailCloth {
         let reach = max(abs(foot), P * 0.35, kite * 1.6) + 1.5, fwd = max(f.y, h.y, clew.y) + kite
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: nu * nv * 6, topology: .triangle,
                                                  bounds: BoundingBox(min: [-reach, min(f.x, clew.x) - 1, -fwd - reach], max: [reach, h.x + 1, -min(f.y, h.y, clew.y) + reach]))])
-        entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(battens: kind == "main" ? battens.n : 0)])
+        entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(battens: kind == "main" ? battens.n : 0, storm: kind == "storm" || kind == "trysail")])
     }
 
     private typealias Shape = (kind: String, f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>, P: Float, foot: Float, top: Float, throat: SIMD2<Float>?)
@@ -339,12 +365,13 @@ final class SailCloth {
     private func smooth(_ x: Float) -> Float { let u = min(max(x, 0), 1); return u * u * (3 - 2 * u) }
     private func belly(_ u: Float) -> Float { pow(u, 0.75) * pow(1 - u, 1.05) * 3.4 }      // fullest about 40% back from the luff
 
-    private static func material(battens: Int) -> PhysicallyBasedMaterial {
+    private static func material(battens: Int, storm: Bool) -> PhysicallyBasedMaterial {
         var cloth = PhysicallyBasedMaterial()
+        let dye: UIColor = storm ? UIColor(red: 1, green: 0.44, blue: 0.12, alpha: 1) : .white       // storm sails are orange, to be seen
         if let tex = Paint.texture("cloth \(battens)", { Cloth.image(battens: battens) }) {
-            cloth.baseColor = .init(tint: .white, texture: .init(tex))
+            cloth.baseColor = .init(tint: dye, texture: .init(tex))
         } else {
-            cloth.baseColor = .init(tint: .init(red: 0.95, green: 0.95, blue: 0.93, alpha: 1))
+            cloth.baseColor = .init(tint: storm ? dye : UIColor(red: 0.95, green: 0.95, blue: 0.93, alpha: 1))
         }
         cloth.roughness = 0.75
         cloth.faceCulling = .none
@@ -424,6 +451,9 @@ final class Telltale {
     }
 
     func hide() { pivot.isEnabled = false }
+    /// Which of the menu's sets it belongs to (src/settings.js TALES).
+    var set: String { (main ? "main" : "head") + (kind == .leech ? "Leech" : "Luff") }
+    var scale: SIMD3<Float> { get { pivot.scale } set { pivot.scale = newValue } }
 
     /// Put it on the sail at height v (0..1 of what is set): side, the side the sail fills to.
     func place(on sail: SailCloth, v: Float, side: Float) {

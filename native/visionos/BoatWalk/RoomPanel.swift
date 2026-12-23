@@ -14,7 +14,7 @@ struct RoomSection: View {
         } header: {
             Text("Sailing together")
         } footer: {
-            Text("Up to ten boats, in this app or in a browser. Whoever has been in the room longest sets the wind and lays the races. The others are sent your name, your boat and where she is, and anyone with the code can come in.")
+            Text("Up to ten boats, in this app or in a browser. Whoever has been in the room longest sets the wind and lays the races; what a race allows is on the Race page. The others are sent your name, your boat and where she is, and anyone with the code can come in.")
         }
     }
 
@@ -38,10 +38,13 @@ struct RoomSection: View {
             Label("Joining", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(.secondary)
         } else {
             Text(s.host ? "You set the wind and lay the races." : "\(s.leader) sets the wind and lays the races.").font(.callout).foregroundStyle(.secondary)
-            ForEach(s.boats) { b in LabeledContent(b.name) { Text(b.text).monospacedDigit() } }
-            if s.host {
-                Toggle("In your races the crew may trim", isOn: $room.crewMay)
-                Toggle("In your races an autopilot may steer", isOn: $room.pilotMay)
+            ForEach(s.boats) { b in
+                HStack {
+                    Text(b.name)
+                    Spacer()
+                    Text(b.text).monospacedDigit().foregroundStyle(.secondary)
+                    Button("Go alongside") { model.physics.alongside(b.id) }.buttonStyle(.bordered)
+                }
             }
         }
         HStack {

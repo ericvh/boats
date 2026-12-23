@@ -31,7 +31,7 @@ export class Together {
     const { wx } = fleet, boat = fleet.mine.boat;
     Object.assign(this, { fleet, models: models.filter((id) => SAILING[id]), boat, crew: fleet.mine.crew, wx, name: '', allow: [], opts: {}, line: [], calls: 0, ws: null, timers: [], time: 0, list: new Map(), ran: new Map(), shared: null, declined: 0, f: new Float32Array(POSE), _w: {} });
     Object.assign(this, { slow: 0, told: '', sentWorld: '', sinceWorld: 9, sentRace: '', sinceRace: 9, sentRan: '', sinceRan: 9, up: 45, lead: 0, fresh: false, ruled: 0, where: '', key: '' });
-    this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow };
+    this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow, mix: wx.mix };
     const app = (this.app = {      // as much of the web page's app as world.js and meet.js use
       wx, boat, place: null, live: null, tide: new Tide(afternoon(clock())), current: { kn: 0, to: 0, tidal: false },
       sky: { want: { ...FAIR }, moonIs: null, set(w) { Object.assign(this.want, w); } }, setMoon(m) { this.sky.moonIs = m; }, setClock(t) { this.tide.time = t; }, setTide(m) { this.tide.setRange(m); this.setCurrent(m ? null : 0); },

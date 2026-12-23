@@ -33,6 +33,10 @@ struct SailState {
     var throttle: Double = 0                  // the engines: -1 full astern .. 1 full ahead
     var carried: SIMD2<Float> = .zero         // how far the current has carried the water, world x and z, metres
     var sog: Double = 0, cog: Double = 0      // speed (kn) and course over the ground
+    var handHelm = false                      // you have the helm, not the pilot
+    var tryUp: Float = 0, trysail: Float = 0  // how much of the trysail is up, and its angle, as the boom's
+    // the whisker pole: how far out (0 stowed .. 1), its foot on the mast and its end, boat space
+    var poleOut: Float = 0, poleFoot: SIMD3<Float> = .zero, poleEnd: SIMD3<Float> = .zero
 
     init() {}
     init?(_ v: [Double]) {
@@ -57,6 +61,10 @@ struct SailState {
         if v.count >= 53 {
             boards = [f[44], f[45]]; boardsWanted = [f[46], f[47]]; throttle = v[48]
             carried = [f[49], f[50]]; sog = v[51]; cog = v[52]
+        }
+        if v.count >= 63 {
+            handHelm = v[53] > 0.5; tryUp = f[54]; trysail = f[55]
+            poleOut = f[56]; poleFoot = [f[57], f[58], -f[59]]; poleEnd = [f[60], f[61], -f[62]]
         }
     }
 }
@@ -89,12 +97,14 @@ struct Sheeting {
     var block: Float = 0.042                 // the size of the blocks and fittings drawn
     var main: Main?
     var jib: Jib?
+    var trysail: Jib?                        // its two leads, on the quarters
 }
 
 /// Where the sails' corners are: [height, metres forward of the stern], from the simulator's specs.
 struct SailPlan {
     var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
     var jib: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>)?
+    var trysail: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>, area: Float)?     // hoisted in the main's place in a gale
     var pivot: Float = 0                       // the mast the boom swings about, metres forward of the stern: aft of the tack on a lateen rig
     var throat: SIMD2<Float>?                  // where a sprit sail's luff turns, from the mast to the peak
     var mast: SIMD2<Float> = .zero             // the masthead, where that isn't the sail's own head
@@ -133,6 +143,9 @@ struct Conditions {
     var gust: Double = 0.5                     // 0 none, 0.5 some, 1.1 squally, as the web page has them
     var current: Double = 0, currentTo: Double = 90    // knots, and the way it runs, degrees
     var loaded = false                         // for a passage: full tanks, a crew of four and stores
+    var mix = "regular"                        // how the seas run: regular, crossing or confused
+    var tide: Double = 0, tidal = false        // metres from low to high water; and the current is the tide's own
+    var islands = false                        // among the made-up islands, not on the open sea
 }
 
 /// Her engines, and her daggerboards or swing keel, from sim.js gear().
@@ -181,6 +194,7 @@ final class Physics {
             error = "physics.js is missing: run tools/convert.py"
             return
         }
+        keepSettings(in: context)
         context.evaluateScript(source, withSourceURL: url)
         sim = context.objectForKeyedSubscript("Sim")
         ids = Set((sim?.invokeMethod("ids", withArguments: [])?.toArray() as? [String]) ?? [])
@@ -190,7 +204,8 @@ final class Physics {
 
     /// sea: "flat", "sheltered", "bay" or "open" (sim.js start).
     func start(_ id: String, tws: Double, twa: Double, sea: String, _ c: Conditions = .init()) -> Bool {
-        let more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded]
+        let more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded,
+                                   "mix": c.mix, "tide": c.tide, "tidal": c.tidal, "islands": c.islands]
         return sim?.invokeMethod("start", withArguments: [id, tws, twa, sea, more])?.toBool() ?? false
     }
 
@@ -232,6 +247,9 @@ final class Physics {
         if let b = main["battens"] as? [String: Any] {
             plan.battens = .init(n: b["n"] as? Int ?? 0, full: b["full"] as? Int ?? 0, hold: Float(b["hold"] as? Double ?? 0))
         }
+        if let t = r["trysail"] as? [String: Any] {
+            plan.trysail = (v(t["tack"]), v(t["head"]), v(t["clew"]), Float(t["area"] as? Double ?? 0))
+        }
         if let j = r["jib"] as? [String: Any] {
             plan.jib = (v(j["tack"]), v(j["head"]), v(j["clew"]))
             plan.jibStows = j["stows"] as? [String] ?? []
@@ -260,10 +278,6 @@ final class Physics {
     func gusts(_ g: Double) { _ = sim?.invokeMethod("gusts", withArguments: [g]) }
     /// The current: knots, and the way it runs, degrees.
     func current(_ knots: Double, to: Double) { _ = sim?.invokeMethod("current", withArguments: [knots, to]) }
-    /// The engines: -1 full astern .. 1 full ahead, 0 stopped.
-    func throttle(_ t: Double) { _ = sim?.invokeMethod("throttle", withArguments: [t]) }
-    /// Lower (1) or raise (0) a daggerboard, 0 port or 1 starboard; nil: both, or a swing keel.
-    func board(_ which: Int?, to v: Double) { _ = sim?.invokeMethod("board", withArguments: [which.map { $0 as Any } ?? NSNull(), v]) }
 
     func gear() -> Gear? {
         guard let r = sim?.invokeMethod("gear", withArguments: [])?.toDictionary() else { return nil }
@@ -295,6 +309,7 @@ final class Physics {
     func traveller(by degrees: Double) { _ = sim?.invokeMethod("traveller", withArguments: [degrees]) }
     /// Move the headsail cars forward (+) or aft (-), lead -1 right aft .. 1 right forward. The crew stops trimming.
     func lead(by d: Double) { _ = sim?.invokeMethod("lead", withArguments: [d]) }
+    /// Leave the trimming to the crew, or take it yourself.
     func crewTrims(_ on: Bool) { _ = sim?.invokeMethod("autoTrim", withArguments: [on]) }
     /// What the crew would say now ("Mainsail is luffing. Sheet in or bear away."), or "".
     func hint() -> String { sim?.invokeMethod("hint", withArguments: [])?.toString() ?? "" }
@@ -324,24 +339,18 @@ final class Physics {
         if let m = r["main"] as? [String: Any] {
             out.main = .init(block: f(m["block"]) ?? 1, drop: f(m["drop"]) ?? 0.1, ends: (m["ends"] as? [Any] ?? []).compactMap(at), over: edge(m["over"]))
         }
-        if let j = r["jib"] as? [String: Any] {
+        let leads = { (j: [String: Any]) -> Sheeting.Jib in
             let side = { (a: Any?) -> Sheeting.Side in
                 let d = a as? [String: Any] ?? [:], deck = d["deck"] as? [String: Any]
                 return .init(lead: at(d["lead"]),
                              deck: deck.map { (f($0["t"]) ?? 0, f($0["s"]) ?? 0, f($0["from"]) ?? 1, f($0["low"]) ?? 0) },
                              tails: (d["tails"] as? [Any] ?? []).compactMap(at))
             }
-            out.jib = .init(sides: [side(j["port"]), side(j["stbd"])], over: edge(j["over"]), fitted: j["fitted"] as? Bool ?? false)
+            return .init(sides: [side(j["port"]), side(j["stbd"])], over: edge(j["over"]), fitted: j["fitted"] as? Bool ?? false)
         }
+        out.jib = (r["jib"] as? [String: Any]).map(leads)
+        out.trysail = (r["trysail"] as? [String: Any]).map(leads)
         return out
     }
-    /// Her headsails by name and area; the one the crew wants set (-1: none); whether the crew picks.
-    func headsails() -> (names: [String], want: Int, auto: Bool)? {
-        guard let r = sim?.invokeMethod("headsails", withArguments: [])?.toDictionary(), let list = r["list"] as? [[String: Any]] else { return nil }
-        let names = list.map { h in "\(h["name"] as? String ?? "Headsail") \(Int(((h["area"] as? Double) ?? 0).rounded())) m²" }
-        return (names, (r["want"] as? NSNumber)?.intValue ?? -1, r["auto"] as? Bool ?? true)
-    }
-    /// Set headsail i (-1: none), as the web page's Sails page does; nil leaves it to the crew.
-    func setSail(_ i: Int?) { _ = sim?.invokeMethod("setSail", withArguments: [i.map { $0 as Any } ?? NSNull()]) }
     func sea(_ kind: String) { _ = sim?.invokeMethod("sea", withArguments: [kind]) }
 }

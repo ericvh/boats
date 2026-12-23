@@ -10,56 +10,9 @@ struct PanelView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
-            Form {
-                Section {
-                    Picker("Boat", selection: Binding(get: { model.boatID }, set: { model.choose(boat: $0) })) {
-                        ForEach(model.boats) { Text($0.name).tag($0.id) }
-                    }
-                    HStack {
-                        Button(model.aboard ? "Leave the boat" : "Go aboard") {
-                            Task { await toggleAboard() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Button(model.modelShown ? "Put the model away" : "Model on the table") {
-                            if model.modelShown { dismissWindow(id: "model") } else { openWindow.model() }
-                        }
-                            .buttonStyle(.bordered)     // in a Form row, buttons without a style share one tap
-                    }
-                }
-                if model.aboard && model.canSail {
-                    sailSection
-                    if !model.following { WeatherSection() }
-                    if model.sailing {
-                        EnginesAndBoards()
-                        RoomSection(model: model, room: model.together)
-                        RaceSection(racing: model.racing, room: model.together.status)
-                    }
-                }
-                AboutSection()
-                if let boat = model.boat, !boat.places.isEmpty {
-                    Section {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
-                            ForEach(boat.places) { place in
-                                Button(place.label) { model.stand(at: place.id) }
-                                    .buttonStyle(.bordered)
-                                    .tint(place.id == model.placeID ? .accentColor : nil)
-                                    .disabled(!model.aboard)
-                            }
-                        }
-                    } header: {
-                        Text("Places")
-                    } footer: {
-                        Text(!model.aboard ? "Go aboard to stand in these places."
-                             : model.sailing ? "While she sails, only these buttons move you: pinching the deck doesn't."
-                             : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go.")
-                    }
-                }
-                if model.aboard { TimingSection() }
-                if !model.status.isEmpty {
-                    Section { Text(model.status).font(.footnote).foregroundStyle(.secondary) }
-                }
+            Group {
+                if model.sailing { SailingMenu { appPage } } else { moored }
             }
             .navigationTitle("Boat Walk")
             .toolbar {
@@ -78,17 +31,89 @@ struct PanelView: View {
         .onDisappear { model.panelShown = false }
     }
 
+    /// Ashore, or aboard on the mooring: pick a boat, look round her, and set the weather to cast off into.
+    private var moored: some View {
+        Form {
+            Section {
+                Picker("Boat", selection: Binding(get: { model.boatID }, set: { model.choose(boat: $0) })) {
+                    ForEach(model.boats) { Text($0.name).tag($0.id) }
+                }
+                aboardAndModel
+            }
+            if model.aboard && model.canSail {
+                sailSection
+                WeatherSection()
+            }
+            AboutSection()
+            if let boat = model.boat, !boat.places.isEmpty {
+                Section {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
+                        ForEach(boat.places) { place in
+                            Button(place.label) { model.stand(at: place.id) }
+                                .buttonStyle(.bordered)
+                                .tint(place.id == model.placeID ? .accentColor : nil)
+                                .disabled(!model.aboard)
+                        }
+                    }
+                } header: {
+                    Text("Places")
+                } footer: {
+                    Text(!model.aboard ? "Go aboard to stand in these places."
+                         : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go.")
+                }
+            }
+            if model.aboard { TimingSection() }
+            status
+        }
+    }
+
+    /// The last page of the menu while she sails: what the web page's menu has nothing of.
+    private var appPage: some View {
+        Form {
+            Section { aboardAndModel }
+            AboutSection()
+            Section("Working her by hand") {
+                Text("Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Flick it hard over the way she turns to tack (or gybe) and let go, and the pilot takes her through onto the other side. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. Pinch a headsail car and slide it forward to deepen the headsail and close its leech, aft to flatten it and open the leech.")
+                    .font(.callout)
+            }
+            TimingSection()
+            Section {
+                Text(String(format: "The menus, the boat, wind, waves, crew and pilot are the web simulator's own, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            status
+        }
+    }
+
+    private var aboardAndModel: some View {
+        HStack {
+            Button(model.aboard ? "Leave the boat" : "Go aboard") {
+                Task { await toggleAboard() }
+            }
+            .buttonStyle(.borderedProminent)
+            Button(model.modelShown ? "Put the model away" : "Model on the table") {
+                if model.modelShown { dismissWindow(id: "model") } else { openWindow.model() }
+            }
+            .buttonStyle(.bordered)             // in a Form row, buttons without a style share one tap
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if !model.status.isEmpty {
+            Section { Text(model.status).font(.footnote).foregroundStyle(.secondary) }
+        }
+    }
+
     @ViewBuilder private var sailSection: some View {
         @Bindable var model = model
         Section {
             HStack {
-                Button(model.sailing ? "Back to the mooring" : "Cast off and sail") {
-                    if model.sailing { model.stopSailing() } else { model.startSailing() }
-                }
-                .buttonStyle(.borderedProminent)
+                Button("Cast off and sail") { model.startSailing() }
+                    .buttonStyle(.borderedProminent)
                 Spacer()
                 Picker("Wind", selection: Binding(get: { model.windKnots }, set: { model.setWind($0) })) {
-                    ForEach([6.0, 10, 14, 18, 24, 30], id: \.self) { Text("\(Int($0)) kn").tag($0) }
+                    // the web page's, and whatever it was left at
+                    ForEach(Array(Set([5, 8, 12, 16, 20, 25, 32, 40, 50, model.windKnots])).sorted(), id: \.self) { Text("\(Int($0)) kn").tag($0) }
                 }
                 .pickerStyle(.menu)
             }
@@ -96,6 +121,8 @@ struct PanelView: View {
                 ForEach(AppModel.seas, id: \.0) { Text($0.1).tag($0.0) }
             }
             .pickerStyle(.segmented)
+            Toggle("Sail among the made-up islands, with shallows to anchor in and moorings", isOn: $model.islands)
+                .font(.callout)
             Toggle("Heel with the boat: she keeps still round you and the horizon tilts. Off, the horizon stays level", isOn: $model.heelWithBoat)
                 .font(.callout)
             Toggle("Steering bar: steer in front of you, where the headset can see your hand", isOn: $model.helmBar)
@@ -104,88 +131,10 @@ struct PanelView: View {
                 .font(.callout)
             Toggle("Readout: her numbers on the bar low in front of you, away from her screens", isOn: $model.readoutOn)
                 .font(.callout)
-            if model.sailing {
-                let r = model.readout
-                Text(String(format: "%.1f kn · %.0f° to the wind (%@) · heel %.0f° · wind %.0f kn · waves %.1f m",
-                            r.bsp, abs(r.twa), r.twa < 0 ? "port" : "starboard", abs(r.heel), r.tws, model.waveHeight))
-                    .font(.callout.monospacedDigit())
-                Picker("Helm", selection: Binding(get: { model.handHelm }, set: { model.takeHelm($0) })) {
-                    Text("Pilot holds the wind").tag(false)
-                    Text("I steer").tag(true)
-                }
-                .pickerStyle(.segmented)
-                if model.handHelm {
-                    HStack {
-                        Text("Port").font(.footnote)
-                        Slider(value: $model.wheel, in: -1...1)
-                        Text("Starboard").font(.footnote)
-                        Button("Centre") { model.wheel = 0 }.buttonStyle(.bordered)
-                    }
-                } else {
-                    HStack {
-                        Button("Come up 10°") { model.physics.nudge(-10) }.buttonStyle(.bordered)
-                        Button("Bear away 10°") { model.physics.nudge(10) }.buttonStyle(.bordered)
-                        Button("Tack or gybe") { model.physics.tack() }.buttonStyle(.bordered)
-                    }
-                }
-                Picker("Headsail", selection: Binding(get: { model.sailChoice }, set: { model.setSail($0) })) {
-                    Text("Crew picks").tag(-2)
-                    Text("None").tag(-1)
-                    ForEach(Array(model.headsails.enumerated()), id: \.offset) { i, name in Text(name).tag(i) }
-                }
-                Picker("Trim", selection: Binding(get: { model.crewTrims }, set: { model.trimByCrew($0) })) {
-                    Text("Crew trims").tag(true)
-                    Text("I trim").tag(false)
-                }
-                .pickerStyle(.segmented)
-                if !model.crewTrims {
-                    sheetRow("Mainsheet", "main", out: r.mainSheet, luff: r.mainLuff, stall: r.mainStall)
-                    if r.headsail >= 0 { sheetRow("Headsail sheet", "jib", out: r.jibSheet, luff: r.jibLuff, stall: r.jibStall) }
-                    if r.headsail >= 0 {
-                        HStack {
-                            Text("Headsail cars")
-                            Text(r.lead > 0.05 ? String(format: "%.0f%% forward", r.lead * 100) : r.lead < -0.05 ? String(format: "%.0f%% aft", -r.lead * 100) : "in the middle")
-                                .monospacedDigit().foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Aft") { model.lead(by: -0.1) }.buttonStyle(.bordered)
-                            Button("Forward") { model.lead(by: 0.1) }.buttonStyle(.bordered)
-                        }
-                    }
-                    if model.carMax > 0 {
-                        HStack {
-                            Text("Traveller")
-                            Text(String(format: "%.0f° down", r.car)).monospacedDigit().foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Down") { model.traveller(by: 2) }.buttonStyle(.bordered)
-                            Button("Up") { model.traveller(by: -2) }.buttonStyle(.bordered)
-                        }
-                    }
-                }
-                if !model.hint.isEmpty {
-                    Label(model.hint, systemImage: "exclamationmark.bubble").font(.callout)
-                }
-            }
         } header: {
             Text("Sail")
         } footer: {
-            if model.sailing {
-                Text(String(format: "Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Flick it hard over the way she turns to tack (or gybe) and let go, and the pilot takes her through onto the other side. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. Pinch a headsail car and slide it forward to deepen the headsail and close its leech, aft to flatten it and open the leech. The web simulator's physics, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))
-            } else {
-                Text("The boat, wind, waves, crew and pilot are the web simulator's own. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
-            }
-        }
-    }
-
-    /// One sheet: how far it's let out, how the sail is drawing, and buttons to ease or trim it (the winch handles aboard do the same).
-    private func sheetRow(_ label: String, _ which: String, out: Double, luff: Double, stall: Double) -> some View {
-        HStack {
-            Text(label)
-            Text(String(format: "%.0f°", out)).monospacedDigit().foregroundStyle(.secondary)
-            Text(luff > 0.35 ? "luffing" : stall > 0.35 ? "stalled" : "drawing")
-                .font(.footnote).foregroundStyle(luff > 0.35 || stall > 0.35 ? .orange : .green)
-            Spacer()
-            Button("Ease") { model.sheet(which, by: 3) }.buttonStyle(.bordered)
-            Button("Trim") { model.sheet(which, by: -3) }.buttonStyle(.bordered)
+            Text("The boat, wind, waves, crew and pilot are the web simulator's own, and so is the menu that is here once she sails. The sea is how far the wind has blown over open water; the waves build or die down over a minute or so.")
         }
     }
 

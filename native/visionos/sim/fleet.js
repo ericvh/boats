@@ -68,10 +68,12 @@ export class Fleet {
   /** Move the others on by dt, judge the races and keep the hulls apart. Yours has been stepped already. */
   step(dt) {
     const { wx } = this; this.clock += dt; this.mine.up = bestUp(this.mine.boat);
+    const bed = wx.bed; if (!this.people) wx.bed = null;      // the skippers know nothing of rocks and shoals, so the ground lets them by
     for (const e of this.others) {
       if ((e.due -= dt) <= 0) { e.due += THINK; e.up = bestUp(e.boat); const o = this.all.filter((q) => q !== e).map((q) => q.me); e.skipper.think(e.me, o, this._posts(e), e.race, [this.mine.boat.p[0], this.mine.boat.p[2]]); }
       e.crew.update(dt); e.boat.step(dt, wx);
     }
+    if (bed) wx.bed = bed;
     this._judge(dt); this._meet(dt); this._committee(dt);
   }
   /** What stands in the water that she may not touch: the ends of the line and the marks, each [x, z, radius]. */

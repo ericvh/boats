@@ -1,0 +1,227 @@
+// The menus while she sails, for the native app: the web page's own. src/sail/controls.js lists every control page by page,
+// and draws nothing; here it is given as much of the page's `app` as it uses, with this app's boat, weather, race and room in it.
+// What the web page gains there, the app has at its next build. Pages for things the app can't show yet are left out (PAGES),
+// as are single rows and buttons (NOT_HERE), and a few of the app's own are added (rowsOf).
+// Menu.swift shows the rows and says which button was pressed; what only Swift can do is handed back to it as `asks`.
+//
+// Here too: what the page's app does each step for the anchor, the moorings, the tide and the made-up islands (src/sail/app.js).
+
+import { rows, PAGES as ALL } from '../../../src/sail/controls.js';
+import { settings, changeSettings } from '../../../src/settings.js';
+import { applyOptions } from '../../../src/options.js';
+import { SAILING } from '../../../src/sail/specs.js';
+import { bestAngles } from '../../../src/sail/crew.js';
+import { KN } from '../../../src/sail/weather.js';
+import { stream } from '../../../src/sail/live.js';
+import { Tide } from '../../../src/sail/tide.js';
+import { groundAt } from '../../../src/sail/isles.js';
+import { Moorings, findField } from '../../../src/sail/moor.js';
+
+const DEG = Math.PI / 180;
+/** The pages the app can show the whole effect of, in the web page's order. */
+const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'anchor', 'storm', 'place', 'boat', 'view'];
+export const PAGES = HERE.map((id) => ALL.find((p) => p[0] === id));
+/** Rows (by how their label begins) and buttons (by theirs) of the web page's that mean nothing in this app: page, or '' for any. tools/menu.check.js sees that each is still there to leave out. */
+export const NOT_HERE = {
+  rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet:']],
+  items: [['view', 'Turn left'], ['view', 'Turn right'], ['boat', 'Walk through']],
+};
+/** Pages whose settings are the host's when you sail in somebody else's room. */
+const HOSTS = ['weather', 'place'];
+
+/** Who is aboard, from the settings, as the web page seats them (app.js seatCrew). */
+export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn?.n || 2, kg: settings.crewKg, at: settings.crewAt }); }
+/** The settings, for what Swift draws by them. */
+export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids });
+
+export class Menu {
+  /**
+   * boat, crew, wx, fleet: this sail's. more: tide, metres from low to high water; tidal, whether the current is the tide's stream;
+   * islands, whether she sails among the made-up ones; kn and to, a steady current.
+   */
+  constructor(boat, crew, wx, fleet, { tide = 0, tidal = false, islands = false, kn = 0, to = 90 } = {}) {
+    Object.assign(this, { boat, crew, wx, fleet, islands, asks: [], shown: null, was: null, company: { n: 0, mixed: false }, gear: {}, bed: (x, z) => groundAt(x, z) - this.world.tide.level });
+    const own = (this.own = { tide: new Tide(), current: { kn, to, tidal } }); own.setCurrent = (k, way = own.current.to) => { own.current = k == null ? { ...own.tide.stream(), tidal: true } : { kn: k, to: ((way % 360) + 360) % 360, tidal: false }; wx.flow = stream(own.current.kn, own.current.to); };
+    own.setTide = (m) => { own.tide.setRange(m); own.setCurrent(m ? null : 0); };
+    if (tide) { own.tide.setRange(tide); own.tide.settle(); } own.setCurrent(tide && tidal ? null : kn, to);
+    this.model = { id: boat.id, options: [], spec: { short: SAILING[boat.id].name || '' }, places: [] }; applyOptions(this.model);
+    this.app = this._app(); if (islands) this.wx.bed = this.bed;
+  }
+
+  /** A room begins with the tide and the current you have; a host's then rule. */
+  lend(room) { const { tide, current } = this.own; room.app.setTide(tide.range); room.app.setCurrent(tide.on && current.tidal ? null : current.kn, current.to); if (tide.on) room.app.tide.settle?.(); }
+  get room() { const R = this.fleet.room; return R?.on ? R : null; }
+  /** The tide and the current that rule here: the room's, or your own. */
+  get world() { return this.room ? this.room.app : this.own; }
+  /** There is ground under her: the islands are there. */
+  get shore() { return !!this.wx.bed; }
+  say(text, secs = 6, level = 0) { this.fleet._pass([{ text, secs, level }]); }
+  /** In somebody else's room: say who sets the wind. */
+  led() { const R = this.room; if (!R?.net.guest) return false; this.say(`${this.app.together.leader()} sets the wind for everyone in the room.`, 6); return true; }
+  ask(...a) { this.asks.push(a); }
+
+  // ------------------------------------------------------------- each step, as app.js tick() has it
+
+  before(dt) {
+    const { wx, boat: b } = this, R = this.room, W = this.world, T = W.tide;
+    if (R !== this.was) { // gone into a room, or come out of one: other water, and another field of balls
+      this.was = R; this.balls = null; if (!R) { this.own.setCurrent(this.own.current.tidal ? null : this.own.current.kn, this.own.current.to); if (!this.islands && !b.tackle.stowed) b.tackle.reset(); }
+    }
+    if (!R) {
+      if (this.islands) wx.bed ||= this.bed;
+      T.step(dt); if (W.current.tidal) W.setCurrent(null); wx.at[0] = b.p[0] - wx.carried[0]; wx.at[1] = b.p[2] - wx.carried[1];
+      b.tideRising = T.on && T.rising; if (b.touch.hit) { this.say(`Aground: her ${b.touch.hit.what} has touched the bottom.`, 6, 1); b.touch.hit = null; }
+    }
+    b.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; this.crew.ebb = this._ebb(); if (this.shore) this.balls?.step(dt, wx);
+  }
+  after() {
+    const { wx, boat: b } = this; if (!this.shore) { b.aground = false; b.depth = undefined; return; }
+    this.balls?.bump(b, wx); if (!this.room) { b.depth = -wx.bed(b.p[0], b.p[2]); b.aground = b.depth < b.draftNow || b.touch.t > 0; }
+  }
+  /** How much lower the water will get than it is now, metres (the app has only the made-up tide). */
+  _ebb() { const T = this.world.tide; return T.range ? T.level + T.range / 2 : 0; }
+  _depth(x, z) { return this.wx.bed ? -this.wx.bed(x, z) : 40; }
+
+  // ------------------------------------------------------------- where she is
+
+  /** The mooring balls, laid the first time they are asked for: one field, as near as can be to where boats start. */
+  field() {
+    if (!this.shore) return null; if (this.balls) return this.balls; const T = this.world.tide, low = this._ebb(), dep = (x, z) => this._depth(x, z) - low;
+    return (this.balls = new Moorings(findField(dep, [0, 0], { least: 5, deepest: 11, far: 3500, step: 90 }), (x, z) => this._depth(x, z), T.high - T.level));
+  }
+  /** Racing with others, unless the race allows it, the boat stays where she is (app.js stays). */
+  stays() { if (this.fleet.race.may('move')) return false; this.say('Not while you are racing: the boat stays where she is. Leave the race first, on the Race page.', 7, 1); return true; }
+  /** Put her somewhere, sailing; quiet: sails down and the engine ticking over (app.js restart). The other boats come too. */
+  put({ x, z, heading, quiet }) {
+    const { boat: b, crew, wx, fleet } = this; if (!this.room) fleet.stop();
+    wx.waveFrom = wx.from; b.reset({ x, z, heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of this.balls?.list || []) q.boat = false; b.tackle.bottom = this.app.bottom || 'sand';
+    b._instruments(wx.wind(x, z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.autoSail = true; crew.prepare(wx.tws / KN);
+    if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; crew.furlAll(); b.c.helm = 'heading'; b.c.target = heading; b.c.throttle = [0.2, 0.2]; } else crew.holdWind(Math.max(40, Math.min(170, Math.abs(b.out.twa))));
+    if (!this.room && this.company.n) this.ask('muster');
+  }
+  restart() { if (this.stays()) return; const at = { x: 0, z: 0, heading: (this.wx.from - 70 + 360) % 360 }; this.put(this.room ? this.room._apart(at) : at); }
+  /** A little way downwind of the mooring balls (app.js toMoorings); from the open sea, among the islands first. */
+  toMoorings() {
+    if (this.stays()) return; if (!this.shore) this.sailAt(true, true); const M = this.field(); if (!M?.list.length) return this.say('There is nowhere shallow enough to moor near here.');
+    const { boat: b, wx } = this, f = wx.from * DEG, mid = M.list[0]; let at = null;
+    for (const r of [130, 100, 70, 50]) for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) { if (at) break; const x = mid.x - Math.sin(f + off) * r, z = mid.z + Math.cos(f + off) * r; if (this._depth(x, z) > b.spec.keel.draft + 1.5 && M.list.every((q) => Math.hypot(q.x - x, q.z - z) > 30)) at = [x, z]; }
+    at ||= [mid.x - Math.sin(f) * 45, mid.z + Math.cos(f) * 45]; this.put({ x: at[0], z: at[1], heading: wx.from, quiet: b.spec.engine.kw >= 2 });
+  }
+  /** Among the made-up islands, or on the open sea. */
+  sailAt(islands, going) {
+    if (islands === this.islands || this.room || this.stays()) return; this.islands = islands; this.balls = null;
+    if (islands) this.wx.bed = this.bed; else { delete this.wx.bed; if (!this.boat.tackle.stowed) this.boat.tackle.reset(); }
+    if (islands && !going && this._depth(this.boat.p[0], this.boat.p[2]) - this._ebb() < this.boat.spec.keel.draft + 3) this.restart();
+  }
+  /** Start again just to leeward of another boat in the room (app.js alongside). */
+  alongside(id) {
+    const R = this.room, o = R?.seen.find((q) => q.id === id), f = this.wx.from * DEG; if (!o || this.stays()) return; const [bx, , bz] = o.boat.p, x = bx - Math.sin(f) * 45, z = bz + Math.cos(f) * 45;
+    if (this._depth(x, z) - this._ebb() < this.boat.spec.keel.draft + 1) return this.say(`There is not the water for you beside ${o.name}.`); this.put({ x, z, heading: o.boat.heading });
+  }
+
+  // ------------------------------------------------------------- the page's `app`
+
+  _app() {
+    const me = this, { boat, crew, wx, fleet, model } = this, none = { id: 0, guest: false, isHost: true, room: '', peers: new Map() };
+    return {
+      boat, crew, wx, model, race: fleet.race, place: null, live: null, places: [], scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
+      get harbor() { return me.gear.boats?.length ? me.gear.boats : [{ id: boat.id, name: model.spec.short }]; }, get boats() { return this.harbor; },
+      get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
+      together: { leader: () => me.room?.called(me.room.net.host) || '' },
+      player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn() {}, goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
+      sound: { get on() { return !!me.gear.sound; }, toggle() { me.ask('sound', !me.gear.sound); } },
+      best: () => bestAngles(boat.polar, boat.out.tws || wx.tws / KN), depthAt: (x, z) => me._depth(x, z),
+      changed() {}, clearWater() {}, say: (t, s) => me.say(t, s), seatCrew: () => seat(boat), stays: () => me.stays(), restart: () => me.restart(), toMoorings: () => me.toMoorings(), goToIslands() {},
+      setWind(knots, from) { if (me.led()) return; if (knots != null) wx.tws = knots * KN; if (from != null) wx.from = wx.waveFrom = from; }, setCurrent: (kn, to) => me.world.setCurrent(kn, to ?? me.world.current.to), setTide: (m) => me.world.setTide(m),
+      /** The same boat: with other options, which start her again. */
+      load(id) { if (me.stays()) return; if (id === boat.id) me.ask('load', settings.boatOptions[id]?.load === 'loaded'); else me.ask('boat', id); },
+      startRace() { const s = settings; if (me.room) me.room.allow = s.raceAllow; const no = fleet.begin({ card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep }); if (no) me.say(no, 8, 1); },
+      raceDo: (what) => fleet.ask(what),
+      fleetRace: () => { const R = me.room, S = R?.shared; return S ? { ...S, mine: fleet.race.on && fleet.race.n === S.n, runs: R.net.isHost } : null; }, standings: () => fleet.standings().map((r, i) => ({ place: i + 1, ...r })),
+    };
+  }
+
+  // ------------------------------------------------------------- the pages
+
+  /**
+   * What Swift knows and the pages show: boats [{ id, name }] to change to; places [{ id, label }] aboard; loaded; place, where you stand;
+   * and which of heel, sound, readout and bar (the steering bar) are on.
+   */
+  know(gear) {
+    this.gear = { ...gear, boats: (gear.boats || []).filter((b) => SAILING[b.id]) }; this.model.places = gear.places || []; const mine = this.gear.boats.find((b) => b.id === this.boat.id); if (mine) this.model.spec.short = mine.name; this.app.player.place = gear.place || '';
+    const kept = settings.boatOptions[this.boat.id]?.load === 'loaded'; if (kept !== !!gear.loaded) changeSettings({ boatOptions: { ...settings.boatOptions, [this.boat.id]: { ...settings.boatOptions[this.boat.id], load: gear.loaded ? 'loaded' : 'light' } } });
+  }
+
+  _own(page) {
+    const { gear, room, company } = this, pick = (label, list, now, act) => ({ label, items: list.map(([text, v]) => ({ text, on: now === v, act: () => act(v) })) });
+    if (page === 'view') return [
+      pick('Her numbers on the bar low in front of you', [['Show', true], ['Hide', false]], !!gear.readout, (v) => this.ask('readout', v)),
+      pick('Steering bar: a helm in front of you, where the headset can see your hand', [['Show', true], ['Hide', false]], !!gear.bar, (v) => this.ask('bar', v)),
+    ];
+    if (page === 'race' && !room) return [
+      pick('Other boats, sailed by the computer. Changing them takes a race away', [['None', 0], ...[1, 2, 3, 4, 5].map((n) => [`${n}`, n])], company.n, (v) => this.ask('others', v)),
+      ...(company.n ? [pick('Which boats', [['The same as yours', false], ['A mixture near her size', true]], company.mixed, (v) => this.ask('mixed', v))] : []),
+    ];
+    if (page === 'anchor' && !this.shore) return [{ label: 'You are on the open sea. The islands have shallow water, and moorings', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }];
+    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }] : [pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
+      ...(this.islands ? [{ label: '', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }] : [])];
+    return [];
+  }
+
+  /** The rows of a page now: [{ label, items: [{ text, act, on, big }] }]. */
+  list(page) {
+    const drop = (list, text) => list.some(([p, t]) => (!p || p === page) && text.startsWith(t)), mine = this._own(page), theirs = (page === 'place' ? [] : rows(page, this.app)).filter((r) => !drop(NOT_HERE.rows, r.label || '') && !(mine.length && (r.label || '').startsWith('No mooring balls')));      // on the open sea _own says why
+    const kept = theirs.map((r) => ({ ...r, items: r.items.filter((i) => !drop(NOT_HERE.items, i.text)), all: r.items.length })).filter((r) => r.items.length || !r.all), led = HOSTS.includes(page) && this.app.net.guest;
+    if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) }))];
+    return page === 'race' ? [...kept, ...mine] : page === 'view' ? [...kept.slice(0, 1), ...mine, ...kept.slice(1)] : [...mine, ...kept];
+  }
+
+  /** The same as Swift takes it, [[label, [[text, on, big, off], ...]], ...]. The buttons shown are kept: a press is of one of them. */
+  show(page) {
+    const list = this.list(PAGES.some(([id]) => id === page) ? page : 'sail'); this.shown = list;
+    return list.map((r) => [r.label || '', r.items.map((i) => [i.text, !!i.on, !!i.big, !!i.off])]);
+  }
+  /** Button i of row r, as last shown, saying `text`, has been pressed. Returns what is asked of Swift: [[what, value], ...]. */
+  press(r, i, text) { const b = this.shown?.[r]?.items[i]; this.asks = []; if (b && b.text === text) b.act(); return this.asks.splice(0); }
+
+  /** What Swift keeps for the next sail, or needs to know: the weather, where she sails, and who has the helm. */
+  now() {
+    const { wx, crew, boat: b } = this, C = this.world.current;
+    return { knots: wx.tws / KN, from: ((wx.from % 360) + 360) % 360, gust: wx.gust, sea: wx.flat ? 'flat' : wx.sea, mix: wx.mix, kn: C.kn, to: C.to, tidal: !!C.tidal, tide: this.world.tide.range, level: this.shore ? this.world.tide.level : 0, islands: this.islands, shore: this.shore, mate: crew.mate, turn: Math.abs(b.out.twa) < 90 ? 'Tack' : 'Gybe', pilot: b.c.helm, target: b.c.target };
+  }
+
+  // ------------------------------------------------------------- what holds her, to draw
+
+  /**
+   * Lines and floats in the water, in the world's coordinates, as src/sail/tackle.js draws them: [lines, floats], or null when there are none;
+   * then 1 while her anchor is off the bow, 0 with it stowed there.
+   * A line is [what it is made of (0 chain, 1 rope), radius, x, y, z, x, y, z, ...]; a float [what it is (0 a mooring ball, 1 the sea anchor's
+   * float, 2 the black ball of a boat at anchor), radius, x, y, z].
+   */
+  tackle() {
+    const { boat: b, wx } = this, k = b.tackle, D = b.drag, S = b.spec, lines = [], floats = [], w = (this._w ||= { h: 0, hd: 0, u: 0, w: 0 }), sea = (x, z) => wx.water(x, z, w).h, heavy = S.displacement > 10000;
+    const line = (made, r, pts) => lines.push([made, r, ...pts.flat()]), span = (made, r, a, c, sag, n = sag > 0.02 ? 8 : 1) => line(made, r, Array.from({ length: n + 1 }, (_, i) => { const f = i / n; return [0, 1, 2].map((j) => a[j] + (c[j] - a[j]) * f - (j === 1 ? 4 * sag * f * (1 - f) : 0)); }));
+    if (this.shore && this.balls) for (const q of this.balls.list) if (Math.hypot(q.at[0] - b.p[0], q.at[1] - b.p[2]) < 500) floats.push([0, 0.38, q.at[0], sea(...q.at) + 0.1 - (q.boat ? 0.12 * k.end.taut : 0), q.at[1]]);
+    if (!k.stowed) {
+      const cord = heavy ? 0.011 : S.displacement > 600 ? 0.007 : 0.005, size = heavy ? 0.034 : 0.026, bow = k.bow, e = k.end;
+      if (k.state === 'falling') line(k.gear.rope ? 1 : 0, k.gear.rope ? cord : size * 0.5, [bow, [bow[0], Math.max(bow[1] - k.out, sea(bow[0], bow[2]) - 0.7), bow[2]]]);
+      else {
+        const j = e.p; if (k.bows) for (const sd of [-1, 1]) { const a = k.point(sd * k.bows[0], k.bows[1], k.bows[2]), d = Math.hypot(a[0] - j[0], a[1] - j[1], a[2] - j[2]); span(1, cord, a, j, Math.sqrt(Math.max(0, (3 / 8) * d * (k.leg - d)))); }
+        if (k.state === 'ball') span(1, cord * 1.3, j, [k.ball.at[0], sea(...k.ball.at) + 0.35, k.ball.at[1]], 0.12 * (1 - e.taut));
+        else { // hanging as it does, to where the sea hides it
+          const chain = !k.gear.rope, T = Math.max(1, k._p.T || 0), up = k._p.up || 0, water = sea(j[0], j[2]), step = 0.4; let [x, y, z] = j; const pts = [j];
+          for (let s = 0; s < k.out && y > water - 0.7 && pts.length < 40; s += step) { const V = Math.max(0.02 * k.gear.chain, up - k.gear.chain * s), h = Math.hypot(T, V); x -= (e.d[0] * T * step) / h; y -= (V * step) / h; z -= (e.d[1] * T * step) / h; pts.push([x, y, z]); }
+          line(chain ? 0 : 1, chain ? size * 0.5 : cord, pts);
+        }
+        if (k.anchored && S.lwl > 6.5) { const f = this.crew && S.headsails[0]?.tack[1] ? (S.headsails[0].tack[1] + S.main.neck[1]) / 2 : S.main.neck[1] + 1; floats.push([2, 0.3 * (S.displacement < 4000 ? 0.6 : 1), ...k.point(0, S.hull.deck + 0.3 * (S.main.head[0] - S.hull.deck), f)]); }
+      }
+    }
+    if (!D.stowed) {
+      const r = heavy ? 0.011 : S.displacement > 4000 ? 0.008 : 0.006, ends = D.at[D.kind].map((q) => D.point(...q)), m = D.mid(), dx = D.p[0] - m[0], dz = D.p[1] - m[2], far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far;
+      const wide = ends.length > 1 ? Math.hypot(ends[0][0] - ends[1][0], ends[0][2] - ends[1][2]) : 0, arm = Math.min(1.15 * wide, far * 0.5), run = Math.min(far * 0.95, arm + 4 + 26 * D.taut), ex = m[0] + ux * run, ez = m[2] + uz * run, under = [ex, sea(ex, ez) - 0.35, ez], sag = 0.5 * (1 - D.taut);
+      const join = [m[0] + ux * arm, Math.max(m[1] + (under[1] - m[1]) * (arm / Math.max(run, 0.01)), sea(m[0] + ux * arm, m[2] + uz * arm) - 0.3), m[2] + uz * arm];
+      if (wide) for (const a of ends) span(1, r, a, join, sag * 0.4); span(1, r, wide ? join : ends[0], under, sag); if (D.kind === 'chute') { const x = D.p[0] + ux * 3, z = D.p[1] + uz * 3; floats.push([1, 0.28, x, sea(x, z) + 0.12, z]); }
+    }
+    return lines.length || floats.length ? [lines, floats, k.stowed || k.state === 'ball' ? 0 : 1] : null;
+  }
+}
