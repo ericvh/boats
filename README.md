@@ -51,7 +51,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `cruisingcat51` | Cruising cat 51 | Owner's version: owner's hull to port, 4 cabins | this file, below |
 | `cruisingcat51fly` | Cruising cat 51, flybridge | The Cruising cat 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/cruisingcat51fly/NOTES.md` |
 | `cruisingcat48` | Cruising cat 48 | Owner's version: owner's hull to port, 2 doubles to starboard | `src/boats/cruisingcat48/NOTES.md` |
-| `cruisingcat46a` | Cruising cat 46, A | Flybridge with a central helm; 3 cabins, owner's hull to starboard (no plan traced: positions are estimates) | `src/boats/cruisingcat46a/NOTES.md` |
+| `cruisingcat46a` | Cruising cat 46, A | Flybridge with a central helm; 3 cabins, owner's hull to starboard | `src/boats/cruisingcat46a/NOTES.md` |
 | `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
 | `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
 | `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |

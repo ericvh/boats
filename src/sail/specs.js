@@ -135,18 +135,18 @@ export const SAILING = {
       c: 2.87,
       wl: [[0.05, 0.52], [1, 0.64], [3, 0.74], [5.5, 0.78], [8, 0.75], [10, 0.62], [11.7, 0.42], [12.9, 0.19], [13.5, 0.06], [13.72, 0]],
       yk: [[0.05, -0.11], [1, -0.33], [3, -0.57], [5.5, -0.68], [8, -0.67], [10.5, -0.56], [12.5, -0.4], [13.4, -0.29], [13.72, -0.24]],
-      deck: 2.15,
+      deck: 1.88,
     },
     kg: 1.6,                                                     // est: the flybridge and bimini sit high
     keel: { kind: 'fixed', draft: 1.37, chord: 3.0, s: 6.9 },    // draft pub; chord est
     rudder: { draft: 1.08, chord: 0.55, s: 1.25 },               // est
-    main: { area: 80.5, neck: [5.78, 6.93], clew: [5.88, 1.1], head: [22.7, 6.8], boomMax: 69 },    // area pub: square-topped; rig model
-    tackle: { roller: [1.87, 14.2] },                        // model: bow roller
+    main: { area: 80.5, neck: [5.78, 6.67], clew: [5.92, 0.75], head: [22.7, 6.54], boomMax: 60 },    // area pub: square-topped; rig model
+    tackle: { roller: [1.57, 14.2] },                        // model: bow roller
     headsails: [
-      sail('jib', 'Self-tacking jib', 'jib', 46.5, [2.45, 13.2], [20.0, 7.05], [4.15, 8.5], 'pub'),
-      sail('code0', 'Code 0', 'code0', 105, [2.4, 14.42], [20.9, 7.0], [4.3, 3.4], 'pub'),
+      sail('jib', 'Self-tacking jib', 'jib', 46.5, [2.15, 13.15], [18.8, 6.78], [3.95, 7.45], 'pub'),
+      sail('code0', 'Code 0', 'code0', 105, [2.1, 14.42], [19.4, 6.75], [4.1, 3.4], 'pub'),
     ],
-    windage: { front: 25, side: 43, y: 2.5 },                    // est from the model
+    windage: { front: 25, side: 39, y: 2.5 },                    // est from the model
     engine: { n: 2, kw: 42, sep: 2.87 },                         // pub: builder, 2 x 57 hp
   },
   perfcat54: {

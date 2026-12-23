@@ -41,9 +41,9 @@ export const SHEETING = {
     gennaker: quarter([3.49, 2.04, 3.1], [3.72, 1.95, 2.55]),
   },
   cruisingcat46a: {
-    main: { block: 0.93, drop: 0.35, ends: [[0, 3.64, 1.62]], track: 1.35 },
-    jib: { track: { y: 3.44, s: 8.72, half: 1.3, bow: -0.045 } },
-    code0: quarter([3.72, 2.12, 2.9], [3.42, 2.16, 3.4]), symmetric: quarter([3.72, 2.12, 2.9], [3.42, 2.16, 3.4]),
+    main: { block: 0.93, drop: 0.35, ends: [[0, 3.64, 1.4]], track: 1.35 },
+    jib: { track: { y: 3.44, s: 7.32, half: 1.2, bow: -0.045 } },
+    code0: quarter([3.72, 1.85, 2.9], [3.42, 1.89, 3.4]), symmetric: quarter([3.72, 1.85, 2.9], [3.42, 1.89, 3.4]),
   },
   perfcat54: perfcat54Sheets,
   perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
@@ -80,7 +80,7 @@ export const SHEETING = {
 };
 
 /** The edge of the coachroof or deck that the storm jib's sheet bears on when it is pulled in hard (see `over` above). */
-for (const [id, t, y] of [['cruisingcat51', 2.84, 2.45], ['cruisingcat51fly', 2.84, 2.45], ['cruisingcat48', 2.1, 3.26], ['cruisingcat50', 2.28, 3.06], ['cruisingcat54', 2.28, 3.06], ['perfcat46', 2.69, 2.07], ['mono25', 1.09, 1.18]]) SHEETING[id] = { ...SHEETING[id], storm: { over: { t, y } } };
+for (const [id, t, y] of [['cruisingcat51', 2.84, 2.45], ['cruisingcat51fly', 2.84, 2.45], ['cruisingcat48', 2.1, 3.26], ['cruisingcat46a', 2.75, 3.4], ['cruisingcat50', 2.28, 3.06], ['cruisingcat54', 2.28, 3.06], ['perfcat46', 2.69, 2.07], ['mono25', 1.09, 1.18]]) SHEETING[id] = { ...SHEETING[id], storm: { over: { t, y } } };
 
 /** The sheeting of a boat: from this file, from the boat's own spec (imported boats: spec.sheeting), or none. */
 export const sheetingOf = (id, spec, like = {}) => spec.sheeting || SHEETING[id] || SHEETING[like[id]] || {};

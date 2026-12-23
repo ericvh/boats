@@ -12,20 +12,20 @@ import { paints } from '../cruisingcat51/paint.js';
 /** t = metres to starboard, s = metres forward of the stern, y = rough floor height, heading = degrees clockwise from the bow. */
 export const PLACES = [
   { id: 'cockpit', label: 'Cockpit', t: 0.6, s: 2.6, y: Y.sole, heading: -12 },
-  { id: 'saloon', label: 'Saloon', t: 0.2, s: 5.7, y: Y.sole, heading: 20 },
-  { id: 'galley', label: 'Galley', t: -1.1, s: 6.15, y: Y.sole, heading: -100 },
-  { id: 'nav', label: 'Navigation desk', t: -0.35, s: 7.6, y: Y.sole, heading: -35 },
+  { id: 'saloon', label: 'Saloon', t: 0.45, s: 6.1, y: Y.sole, heading: 20 },
+  { id: 'galley', label: 'Galley', t: -0.95, s: 6.4, y: Y.sole, heading: -115 },
+  { id: 'nav', label: 'Navigation desk', t: -0.5, s: 7.4, y: Y.sole, heading: -35 },
   { id: 'helm', label: 'Helm', t: -0.35, s: 5.1, y: HELM, heading: 0 },
   { id: 'fly', label: 'Flybridge', t: 1.7, s: 2.6, y: FLY, heading: -35 },
-  { id: 'foredeck', label: 'Foredeck cockpit', t: 0, s: 10.75, y: 1.7, heading: 180 },
-  { id: 'sidedeck', label: 'Side deck', t: -3.4, s: 6.9, y: 2.25, heading: 0 },
+  { id: 'foredeck', label: 'Foredeck cockpit', t: 0, s: 10.2, y: 1.4, heading: 180 },
+  { id: 'sidedeck', label: 'Side deck', t: -3.4, s: 6.9, y: 1.9, heading: 0 },
   { id: 'swim', label: 'Transom steps', t: 2.9, s: 0.32, y: 0.45, heading: -15 },
-  { id: 'owner', label: 'Owner’s cabin', t: 3.0, s: 4.85, y: 0.05, heading: 212 },
-  { id: 'study', label: 'Owner’s lounge', t: 2.65, s: 7.0, y: 0.05, heading: 150 },
-  { id: 'bath', label: 'Owner’s bath', t: 2.65, s: 9.1, y: 0.05, heading: -15 },
-  { id: 'paft', label: 'Port aft cabin', t: -2.85, s: 4.85, y: 0.05, heading: 148 },
-  { id: 'phead', label: 'Port aft bath', t: -3.05, s: 5.6, y: 0.05, heading: -30 },
-  { id: 'pfwd', label: 'Port fwd cabin', t: -2.65, s: 9.15, y: 0.05, heading: 35 },
+  { id: 'owner', label: 'Owner’s cabin', t: 2.75, s: 4.85, y: Y.hullSole, heading: 172 },
+  { id: 'study', label: 'Owner’s lounge', t: 2.7, s: 7.35, y: Y.hullSole, heading: 155 },
+  { id: 'bath', label: 'Owner’s bath', t: 2.65, s: 9.2, y: Y.hullSole, heading: -12 },
+  { id: 'paft', label: 'Port aft cabin', t: -2.75, s: 4.85, y: Y.hullSole, heading: 188 },
+  { id: 'phead', label: 'Port aft bath', t: -3.05, s: 5.65, y: Y.hullSole, heading: -30 },
+  { id: 'pfwd', label: 'Port fwd cabin', t: -2.65, s: 9.2, y: Y.hullSole, heading: 8 },
 ];
 
 /** Waterplane of each hull, just inside the skin, from the transom steps to the bow lockers: the cabin soles go under the water once she is loaded. */

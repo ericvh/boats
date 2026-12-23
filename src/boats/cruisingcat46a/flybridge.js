@@ -4,7 +4,7 @@
 // bench for the skipper and up to three others with an angled dash ahead (SAIL); behind that a sunbed for three, 2.25 x 2.10 m, with
 // movable backrests (YACHT, SAIL); the mainsheet track runs across behind the sunbed (Yacht Style); the winches stand to port of the
 // wheel (Cruising World); the bimini is hard, and its two after supports are ladders (SAIL). One stair comes up from the cockpit to
-// port, the other from the side deck to starboard (YACHT). Exact places and heights are estimates: see NOTES.md.
+// port, the other from the side deck to starboard (YACHT). The stairs are where the deck plan has them; other places and heights are estimates: see NOTES.md.
 
 import { S, Y, sheer } from './lines.js';
 import { winch, lathe, ring, tube, block, roundLight, slab, rr, loaf, disc } from '../cruisingcat51/fittings.js';
@@ -13,13 +13,13 @@ import { pillow, backrest } from '../cruisingcat51/soft.js';
 export const FLY = Y.well + 0.02;     // flybridge floor
 export const HELM = Y.roof + 0.02;    // helm platform, on the after end of the coachroof
 export const HT = 5.3;                // underside of the bimini: 1.96 m over the helm
-export const TRACK = { s: 1.62, y: Y.top + 0.05, half: 1.35 };
+export const TRACK = { s: 1.4, y: Y.top + 0.05, half: 1.35 };
 const HTOP = HT + 0.17;
 const WELL = 2.62;                    // |t| of the well's sides
 const TW = -0.35;                     // the wheel's centre
 const AFT = 1.02;                     // after end of the roof
-/** Port stair, from the cockpit against the saloon bulkhead, rising outboard. */
-const PORT = { t0: 1.43, t1: 2.61, s0: 4.3, s1: S.bulk, n: 7, first: 1.52 };
+/** Port stair, from the cockpit behind the settee, rising outboard. */
+const PORT = { t0: 1.43, t1: 2.61, s0: 4.07, s1: 4.6, n: 7, first: 1.52 };
 /** Starboard stair, from the side deck, rising inboard. */
 const STBD = { t0: 3.42, t1: 2.63, s0: 4.25, s1: 4.95, n: 3 };
 
@@ -31,9 +31,9 @@ export function flybridge(K, M, cush) {
   const b = S.bulk;
   // cockpit roof, open over the port stair
   K.prism([
-    ...OUT.map(([t, s]) => [-t, s]).slice(0, -1), [-2.94, b], [-PORT.t1 - 0.005, b], [-PORT.t1 - 0.005, PORT.s0 - 0.02], [-PORT.t0 + 0.05, PORT.s0 - 0.02], [-PORT.t0 + 0.05, b],
+    ...OUT.map(([t, s]) => [-t, s]).slice(0, -1), [-2.94, b],
     ...OUT.slice(1).reverse(),
-  ], Y.hardUnder, Y.well, M.gel);
+  ], Y.hardUnder, Y.well, M.gel, { holes: [[[-PORT.t1 - 0.005, PORT.s0 - 0.02], [-PORT.t0 + 0.05, PORT.s0 - 0.02], [-PORT.t0 + 0.05, PORT.s1], [-PORT.t1 - 0.005, PORT.s1]]] });
   // coaming round the well: across the after end, carrying the mainsheet track, and down each side, with a gap for the starboard stair
   K.prism([...OUT.slice(0, 4).map(([t, s]) => [-t, s]).reverse(), ...OUT.slice(1, 4)], Y.well, Y.top, M.gel, { walk: true });
   const wall = (sd, s0, s1) => {
@@ -54,6 +54,7 @@ export function flybridge(K, M, cush) {
   // floors: white non-skid in the well, teak on the helm platform
   K.box(-WELL, WELL, 2.0, PORT.s0 - 0.02, Y.well, FLY, M.nonskid, { walk: true });
   K.box(-PORT.t0 + 0.05, WELL, PORT.s0 - 0.02, b, Y.well, FLY, M.nonskid, { walk: true });
+  K.box(-WELL, -PORT.t0 + 0.05, PORT.s1, b, Y.well, FLY, M.nonskid, { walk: true });
   K.box(WELL, 2.92, STBD.s0, STBD.s1, Y.well, FLY, M.teak, { walk: true });
   K.box(-2.4, 2.4, b, 6.05, Y.roof, HELM, M.teak, { walk: true });
 
@@ -76,15 +77,15 @@ export function flybridge(K, M, cush) {
   }
   pillow(K, M.diamonds, u0 + 0.38, seat + 0.12, 3.52, 180); pillow(K, M.zigzag, u0 + 1.86, seat + 0.12, 3.5, 180, 0.38);
   // a settee along the port side, with a small table on a post
-  K.rbox(-WELL + 0.02, -2.02, 2.1, 4.05, FLY, seat, M.gel, 0.03);
-  cush(-2.46, -2.03, 2.12, 4.03, seat, seat + 0.12); cush(-WELL + 0.02, -2.46, 2.12, 4.03, seat + 0.06, seat + 0.5);
+  K.rbox(-WELL + 0.02, -2.02, 2.1, 3.52, FLY, seat, M.gel, 0.03);
+  cush(-2.46, -2.03, 2.12, 3.5, seat, seat + 0.12); cush(-WELL + 0.02, -2.46, 2.12, 3.5, seat + 0.06, seat + 0.5);
   lathe(K, [-1.66, FLY, 2.9], [[0.12, 0], [0.12, 0.01], [0.035, 0.03], [0.03, 0.5], [0.08, 0.52], [0, 0.52]], M.steel, 12);
   slab(K, rr(-1.92, -1.42, 2.62, 3.18, 0.06, 3), FLY + 0.52, FLY + 0.55, M.tableTop, 0.008);
   // rails round the open sides and the stair well
   const rail = (sd, a, z) => K.pipe([[sd * 2.76, Y.top, a], [sd * 2.76, FLY + 0.98, a], [sd * 2.76, FLY + 0.98, z], [sd * 2.76, Y.top, z]], 0.016, M.steel);
   rail(-1, 2.05, 4.2); rail(1, 2.05, STBD.s0 - 0.04); tube(K, [[-1.9, Y.top, 1.12], [-1.9, FLY + 0.98, 1.12], [1.9, FLY + 0.98, 1.12], [1.9, Y.top, 1.12]], 0.016, M.steel, { bend: 0.12 });
   for (const t of [-0.7, 0.7]) K.rod([t, Y.top, 1.12], [t, FLY + 0.98, 1.12], 0.014, M.steel);
-  K.pipe([[-PORT.t0 + 0.07, FLY, PORT.s0], [-PORT.t0 + 0.07, FLY + 0.92, PORT.s0], [-PORT.t0 + 0.07, FLY + 0.92, b - 0.05], [-PORT.t0 + 0.07, FLY, b - 0.05]], 0.016, M.steel);
+  K.pipe([[-PORT.t0 + 0.07, FLY, PORT.s0], [-PORT.t0 + 0.07, FLY + 0.92, PORT.s0], [-PORT.t0 + 0.07, FLY + 0.92, PORT.s1 + 0.04], [-PORT.t1 + 0.04, FLY + 0.92, PORT.s1 + 0.04], [-PORT.t1 + 0.04, FLY, PORT.s1 + 0.04]], 0.016, M.steel);
   for (const sd of [-1, 1]) K.pipe([[sd * 2.36, HELM, b + 0.08], [sd * 2.36, HELM + 0.86, b + 0.08], [sd * 2.36, HELM + 0.86, 6.0], [sd * 2.36, HELM, 6.0]], 0.016, M.steel);
 
   helm(K, M, cush);
@@ -138,7 +139,7 @@ function helm(K, M, cush) {
     K.rbox(t - 0.028, t + 0.028, 6.14, 6.32, h, h + 0.055, M.black, 0.015);
     K.pic(M.clutch, [t, h + 0.056, 6.23], [0, 1, 0], 0.03, 0.08, [0, 0, -1]);
     tube(K, [[t, h + 0.055, 6.15], [t, h + 0.085, 6.22], [t, h + 0.09, 6.29]], 0.009, M.black, { seg: 5 });
-    const e = [Math.sign(t) * (0.24 + 0.035 * i), h + 0.03, 6.96];
+    const e = [Math.sign(t) * (0.24 + 0.035 * i), h + 0.03, 6.72];
     K.pipe([[t, h + 0.03, 6.32], [t * 0.85, h + 0.012, 6.6], e], 0.006, r, { seg: 5 });
   } };
   clutches(-2.2, 7); clutches(1.1, 3);
