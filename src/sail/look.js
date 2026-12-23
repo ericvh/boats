@@ -21,7 +21,7 @@ const KEY = 'boats.look.', DESIGNS = 'boats.designs', KIND = 'boats.look';
 export const HULLS = [['White', '#f3f2ee'], ['Cream', '#ece3cc'], ['Silver', '#b9bec3'], ['Navy', '#1d2c46'], ['Flag blue', '#1f5fa8'], ['Racing green', '#1f4a36'], ['Red', '#a8262a'], ['Black', '#141618']];
 export const STRIPES = [['None', null], ['Navy', '#1d2c46'], ['Red', '#b3282d'], ['Teal', '#1c8f8a'], ['Gold', '#d4a03a'], ['White', '#f3f2ee']];
 export const BOTTOMS = [['Black', '#14171a'], ['Blue', '#1c3f78'], ['Red', '#8e2522'], ['Copper', '#9c5b34']];
-export const DEFAULT = { hull: '#f3f2ee', stripe: null, bottom: '#14171a', name: '', logo: null, logoOn: 'hull', cloth: 'dacron', weight: 'medium', window: false, number: '', nameAt: null, logoAt: null,
+export const DEFAULT = { hull: '#f3f2ee', stripe: null, bottom: '#14171a', name: '', logo: null, logoOn: 'hull', cloth: 'dacron', weight: 'medium', window: false, number: '', numberK: 1, nameAt: null, logoAt: null,
   skin: null, skinColor: '#1f5fa8', decals: [], sails: null, kite: null };      // set in the walkthrough's customizer (customize.js): a pattern on the topsides and its colour, decals, and the sails' own colours
 
 /** A look as read from a file, a library or storage: only what a look holds, each in its own form. */
@@ -30,7 +30,7 @@ export function cleanLook(x) {
   const at = (v) => (v && [v.f, v.v].every((q) => Number.isFinite(q)) ? { f: Math.min(0.98, Math.max(0.02, v.f)), v: Math.min(0.95, Math.max(0.05, v.v)), k: Math.min(3, Math.max(0.2, Number.isFinite(v.k) ? v.k : 1)) } : null);
   if (!x || typeof x !== 'object') return o;
   o.hull = col(x.hull) ?? o.hull; o.stripe = x.stripe === null ? null : col(x.stripe) ?? o.stripe; o.bottom = col(x.bottom) ?? o.bottom;
-  o.name = txt(x.name, 24) ?? ''; o.number = txt(x.number, 8) ?? ''; o.logo = txt(x.logo, 24) || null;
+  o.name = txt(x.name, 24) ?? ''; o.number = txt(x.number, 8) ?? ''; o.numberK = Number.isFinite(x.numberK) ? Math.min(2.5, Math.max(0.4, x.numberK)) : 1; o.logo = txt(x.logo, 24) || null;
   o.logoOn = ['hull', 'main', 'both'].includes(x.logoOn) ? x.logoOn : 'hull'; o.cloth = CLOTHS[x.cloth] ? x.cloth : 'dacron';
   o.weight = ['light', 'medium', 'heavy'].includes(x.weight) ? x.weight : 'medium'; o.window = !!x.window;
   o.nameAt = at(x.nameAt); o.logoAt = at(x.logoAt);

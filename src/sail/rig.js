@@ -93,8 +93,10 @@ function drawCloth(c, kind, battens, look = {}, sail = null) {
     const ink = (look.sails ? dark(look.sails.a) : look.cloth === 'carbon') ? '#e9ecef' : '#1b2f4a';
     if (look.logo && (look.logoOn === 'main' || look.logoOn === 'both')) { const s = W * 0.42, k = s / Math.max(look.logo.width, look.logo.height); g.drawImage(look.logo, W * 0.16, H * 0.3, look.logo.width * k, look.logo.height * k); }
     if (look.number) { g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 120; do g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`; while (g.measureText(look.number).width > W * 0.55 && --size > 30);
+      size *= Math.min(look.numberK || 1, (W * 0.86) / g.measureText(look.number).width); g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const x = Math.max(W * 0.32, W * 0.05 + g.measureText(look.number).width / 2), apart = Math.max(H * 0.06, size * 0.45);
       // one for each side, as on a real sail: the other side's is drawn mirrored and lower, so that it reads from there
-      g.fillText(look.number, W * 0.32, H * 0.62); g.save(); g.translate(W * 0.32, H * 0.5); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
+      g.fillText(look.number, x, H * 0.56 + apart); g.save(); g.translate(x, H * 0.56 - apart); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
   }
   if (look.window && !light && !gale && kind !== 'main') { // clear panel, low and a little aft of the luff
     g.clearRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16); g.fillStyle = 'rgba(200,215,225,.22)'; g.fillRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);

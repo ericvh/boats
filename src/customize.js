@@ -253,15 +253,17 @@ export class Customizer {
 
   _hull(b) {
     const s = this.look.s, put = (k) => (v, key, redraw = true) => this.change('look', () => { s[k] = v; }, key && `${k}`, redraw);
-    const sizeOf = (what) => s[`${what}At`]?.k ?? 1, where = (what) => el('div', { className: 'row' }, b(this.armed === what ? 'Now click the hull' : 'Choose the place', () => { this.armed = this.armed === what ? null : what; this.draw(); }, this.armed === what), b('Clear spot', () => this.change('look', () => { s[`${what}At`] = null; }), !s[`${what}At`], { title: 'Let it find a clear spot, off the windows' }), s[`${what}At`] && b('Smaller', () => this.change('look', () => { s[`${what}At`].k = Math.max(0.2, sizeOf(what) / 1.15); })), s[`${what}At`] && b('Larger', () => this.change('look', () => { s[`${what}At`].k = Math.min(3, sizeOf(what) * 1.15); })));
-    const name = el('input', { type: 'text', maxLength: 24, value: s.name, placeholder: 'Name painted on the hull' }); name.oninput = () => this.change('look', () => { s.name = name.value; }, 'hullname', false); name.setAttribute('aria-label', 'Name painted on the hull');
+    const where = (what) => el('div', { className: 'row' }, b(this.armed === what ? 'Now click the hull' : 'Choose the place', () => { this.armed = this.armed === what ? null : what; this.draw(); }, this.armed === what), b('Clear spot', () => this.change('look', () => { s[`${what}At`] = null; }), !s[`${what}At`], { title: 'Let it find a clear spot, off the windows' }));
+    const name = el('input', { type: 'text', maxLength: 24, value: s.name, placeholder: 'Name painted on the hull' }); name.oninput = () => { this.change('look', () => { s.name = name.value; }, 'hullname', false); more.hidden = !s.name; }; name.setAttribute('aria-label', 'Name painted on the hull');
+    // a size of one's own holds the name where it is; 'Clear spot' lets it find a place again
+    const more = el('div', { hidden: !s.name }, where('name'), this._slide('Size', this.look._at('name').k ?? 1, 0.2, 3, 0.05, (v) => this.change('look', () => { const { f, v: up } = this.look._at('name'); s.nameAt = { f, v: up, k: v }; }, 'sizename', false), ' ×'), el('p', { className: 'note', textContent: 'Or drag it along the hull, and turn the wheel over it to change its size.' }));
     if (!this.model._paint) return [el('p', { className: 'note', textContent: 'The hull of this boat cannot be painted yet. Her deck, sails and add-ons can still be changed.' })];
     return [
       this._set('Topsides', this._colors(b, HULLS, s.hull, put('hull'), 'hull')),
       this._set('Pattern', this._choice(b, [[null, 'None'], ...Object.keys(SKINS).map((k) => [k, k])], s.skin, put('skin')), s.skin && this._colors(b, HULLS, s.skinColor, put('skinColor'), 'skinColor')),
       this._set('Boot top and cove stripes', this._colors(b, STRIPES, s.stripe, put('stripe'), 'stripe')),
       this._set('Bottom paint', this._colors(b, BOTTOMS, s.bottom, put('bottom'), 'bottom'), el('p', { className: 'note', textContent: 'The Model view shows her out of the water.' })),
-      this._set('Name on the hull', el('div', { className: 'row hullname' }, name), s.name && where('name'), s.name && el('p', { className: 'note', textContent: 'Or drag it along the hull, and turn the wheel over it to change its size.' })),
+      this._set('Name on the hull', el('div', { className: 'row hullname' }, name), more),
     ];
   }
 
@@ -296,7 +298,7 @@ export class Customizer {
       suit('sails', 'Mainsail and headsails', { a: '#f1efe8', b: '#1f5fa8', cut: 'head' }), light && suit('kite', 'Spinnaker', { a: '#f1efe8', b: '#b3282d', cut: 'radial' }),
       this._set('Cloth', this._choice(b, Object.entries(CLOTHS).map(([k, C]) => [k, C.name]), s.cloth, put('cloth')), CLOTHS[s.cloth].lift > 0.95 && el('p', { className: 'note', textContent: `In the simulator this racing cloth gives about ${Math.round((CLOTHS[s.cloth].lift / 0.95 - 1) * 100)}% more lift, as it does on any boat.` })),
       this._set('Window in the headsail', this._choice(b, [[false, 'None'], [true, 'Window']], s.window, put('window'))),
-      this._set('Sail number', el('div', { className: 'row' }, number)),
+      this._set('Sail number', el('div', { className: 'row' }, number), this._slide('Size', s.numberK, 0.4, 2.5, 0.05, (v) => this.change('look', () => { s.numberK = v; }, 'numberK', false), ' ×')),
     ].filter(Boolean);
   }
 

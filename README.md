@@ -166,7 +166,7 @@ turning the model over while you work:
 |---|---|
 | Hull | Topsides, a pattern over them in a second colour, stripes, bottom paint, the name |
 | Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
-| Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number |
+| Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number and its size |
 | Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
 | Add-ons | Bimini (with solar panels on it if you like), sprayhood, stern arch with solar panels, German mainsheet (led forward along the boom and back to a winch on each side of the cabin top; single-hulled boats with a cabin), flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
 
