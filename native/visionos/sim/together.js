@@ -10,6 +10,7 @@ import { KN } from '../../../src/sail/weather.js';
 import { shapeOf } from '../../../src/sail/aero.js';
 import { bestAngles } from '../../../src/sail/crew.js';
 import { FINISH, STARTS, cleanShared, cleanRan, cleanAllow, standings } from '../../../src/sail/race.js';
+import { ratingOf } from '../../../src/sail/phrf.js';
 import { WHY } from '../../../src/sail/rules.js';
 import { Net, RELAY, POSE, cleanRoom, roomCode, packPose, wearPose, poseWorld, poseEta } from '../../../src/sail/net.js';
 import { Meet } from '../../../src/sail/meet.js';
@@ -178,7 +179,7 @@ export class Together {
     const r = cleanRan(m), was = this.ran.get(id); if (!r) return; this.ran.set(id, r); if (!this.shared || r.n !== this.shared.n || was?.n !== r.n) return;
     if (r.time != null && was.time == null) this.fleet._pass([{ sounds: FINISH }]); if (r.time != null && was.time == null && !r.code) this.say(`${this.called(id)} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') this.say(`${this.called(id)} is out of the race (${r.code}).`, 6);
   }
-  _myRun() { const R = this.race, n = this.shared?.n; return n && R.on && R.n === n ? { k: 'ran', n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null } : null; }
+  _myRun() { const R = this.race, n = this.shared?.n; return n && R.on && R.n === n ? { k: 'ran', n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, ...ratingOf(this.boat.id, this.boat.spec) } : null; }
   standings() {
     const n = this.shared?.n, me = this._myRun(), rows = me ? [{ ...me, id: this.net.id, name: 'You', boat: this.boat.id, me: true }] : []; if (!n) return [];
     for (const [id, r] of this.ran) if (r.n === n && this.net.peers.get(id)?.me) rows.push({ ...r, id, name: this.called(id), boat: this.net.peers.get(id).me.boat }); return standings(rows, this.race.course?.legs || []);

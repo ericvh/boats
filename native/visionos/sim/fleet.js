@@ -9,6 +9,7 @@ import { Boat } from '../../../src/sail/boat.js';
 import { KN } from '../../../src/sail/weather.js';
 import { Crew, bestAngles } from '../../../src/sail/crew.js';
 import { Race, CARD, BEATS, STARTS, PREPS, PREP_MEANS, SIGNAL_BOAT, standings } from '../../../src/sail/race.js';
+import { ratingOf } from '../../../src/sail/phrf.js';
 import { Meet } from '../../../src/sail/meet.js';
 import { STATE } from '../../../src/sail/net.js';
 import { Watch, WHY } from '../../../src/sail/rules.js';
@@ -113,7 +114,7 @@ export class Fleet {
   standings() {
     if (this.people) return this.people.standings();
     const R = this.race; if (!R.on) return [];
-    return standings(this.all.filter((e) => e.race.on).map((e) => { const r = e.race; return { id: e.id, name: e.name, boat: e.boat.id, me: e === this.mine, next: r.next, dist: Math.round(r.view?.dist || 0), time: r.over && r.time ? r.time : null, code: r.code || '', owed: r.penalty?.left || 0, of: r.over && r.time && Number.isFinite(r.ofPar) ? r.ofPar : null }; }), R.course.legs);
+    return standings(this.all.filter((e) => e.race.on).map((e) => { const r = e.race; return { id: e.id, name: e.name, boat: e.boat.id, me: e === this.mine, next: r.next, dist: Math.round(r.view?.dist || 0), time: r.over && r.time ? r.time : null, code: r.code || '', owed: r.penalty?.left || 0, of: r.over && r.time && Number.isFinite(r.ofPar) ? r.ofPar : null, ...ratingOf(e.boat.id, e.boat.spec) }; }), R.course.legs);
   }
 
   // ------------------------------------------------------------- boats that touch
