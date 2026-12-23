@@ -46,6 +46,7 @@ function shell(K, M, X) {
   K.wall([[-2.27, 8.02], [-2.1, 8.3], [-1.85, 8.48], [1.6, 8.48], [1.86, 8.3], [1.86, 8.03]], y, led - 0.02, 0.012, M.liner);
   K.quad([[-1.77, y, 7.66], [-1.77, y, 8.5], [-1.77, top, 8.5], [-1.77, top, 7.66]], X.walnut, { face: [1, 0, 0] });
 
+  K.rod([0, led, 8.74], [0, roofLow(0, 8.74) + 0.01, 8.74], 0.06, X.carbon, { seg: 16 });                                     // post under the mast (photos)
   // ceiling: raised frame round the hatch with its latches, round lights, rolled blinds at the window heads
   const R = ROOF_HATCH, sm = (R.s0 + R.s1) / 2, ym = roofLow(0.65, sm), slope = Math.atan2(roofTop(0.65, R.s0) - roofTop(0.65, R.s1), R.s1 - R.s0);
   const tilt = (g) => g.translate(0, -ym, sm).rotateX(-slope).translate(0, ym, -sm), ring = (d, r) => round(rect(R.t0 - d, R.t1 + d, R.s0 - d, R.s1 + d), r, 4);
@@ -89,21 +90,21 @@ function galley(K, M, X) {
 /** Refrigerator against the port side forward of the stairs, chart table in the forward corner beside it. */
 function chart(K, M, X) {
   cbox(K, -2.26, -1.74, 7.67, 8.0, y, top, M.gel, 0.012);
-  const dk = y + 0.74, t0 = -1.76, t1 = -0.35, f = 8.0, w = 8.475;
+  const dk = y + 0.74, t0 = -1.76, t1 = 0.42, f = 8.0, w = 8.475;
   // refrigerator and freezer drawers, facing the table to starboard of them
   cbox(K, -1.76, -1.735, 7.69, 7.98, y + 0.07, top - 0.02, M.steel, 0.006);
   slab(K, 'ts', round([[t0, f], [t1, f], [t1, w], [t0, w]], 0.02, 2), dk - 0.035, dk, X.walnut, { bevel: 0.006, steps: 1 });
-  front(K, M, X, 'aft', f + 0.03, -0.92, t1 - 0.02, dk - 0.035, [[-0.9, -0.39, [[0.08, 0.36], [0.38, 0.69]]]]);
-  K.quad([[t1 - 0.02, y, f + 0.03], [t1 - 0.02, y, w], [t1 - 0.02, dk - 0.035, w], [t1 - 0.02, dk - 0.035, f + 0.03]], X.walnut, { face: [1, 0, 0] }); K.quad([[-0.92, y, f + 0.03], [-0.92, y, w], [-0.92, dk - 0.035, w], [-0.92, dk - 0.035, f + 0.03]], X.walnut, { face: [-1, 0, 0] });
-  slab(K, 'ty', round(rect(-1.7, -0.42, dk + 0.03, Y.ledge - 0.035), 0.015, 3), w - 0.03, w - 0.008, M.appliance, { bevel: 0.005, steps: 1 });
+  front(K, M, X, 'aft', f + 0.03, -0.12, t1 - 0.02, dk - 0.035, [[-0.1, 0.38, [[0.08, 0.36], [0.38, 0.69]]]]);
+  K.quad([[t1 - 0.02, y, f + 0.03], [t1 - 0.02, y, w], [t1 - 0.02, dk - 0.035, w], [t1 - 0.02, dk - 0.035, f + 0.03]], X.walnut, { face: [1, 0, 0] }); K.quad([[-0.12, y, f + 0.03], [-0.12, y, w], [-0.12, dk - 0.035, w], [-0.12, dk - 0.035, f + 0.03]], X.walnut, { face: [-1, 0, 0] });
+  slab(K, 'ty', round(rect(-0.98, 0.36, dk + 0.03, Y.ledge - 0.035), 0.015, 3), w - 0.03, w - 0.008, M.appliance, { bevel: 0.005, steps: 1 });
   const D = (a, b, c, d, kind) => { cbox(K, a - 0.01, b + 0.01, w - 0.045, w - 0.028, dk + c - 0.01, dk + d + 0.01, M.black, 0.004); K.quad([[a, dk + c, w - 0.0465], [b, dk + c, w - 0.0465], [b, dk + d, w - 0.0465], [a, dk + d, w - 0.0465]], M.appliance, { face: [0, 0, 1], screen: kind }); };
-  D(-1.62, -1.26, 0.05, 0.23, 'chart'); D(-1.21, -0.97, 0.05, 0.23, 'wind'); D(-0.92, -0.8, 0.13, 0.23, 'num');
-  for (const [n, a, b] of [['switches', -0.76, -0.6], ['keypad', -0.56, -0.47]]) decal(K, X, n, [a, dk + 0.1, w - 0.0315], [b, dk + 0.1, w - 0.0315], [b, dk + 0.22, w - 0.0315], [a, dk + 0.22, w - 0.0315]);
+  D(-0.9, -0.36, 0.05, 0.36, 'chart'); D(-0.3, -0.1, 0.08, 0.23, 'wind'); D(-0.05, 0.07, 0.13, 0.23, 'num');
+  for (const [n, a, b] of [['switches', 0.11, 0.24], ['keypad', 0.27, 0.34]]) decal(K, X, n, [a, dk + 0.1, w - 0.0315], [b, dk + 0.1, w - 0.0315], [b, dk + 0.22, w - 0.0315], [a, dk + 0.22, w - 0.0315]);
   paint(cbox(K, -1.4, -1.1, 8.1, 8.22, dk, dk + 0.014, X.deco, 0.005), 'white'); paint(cbox(K, -0.72, -0.5, 8.12, 8.3, dk, dk + 0.02, X.deco, 0.003), 'blue');
   // chair on a turning column
-  const c = [-1.2, 7.72];
+  const c = [-0.55, 7.72];
   lathe(K, [c[0], y, c[1]], [[0.2, 0], [0.198, 0.014], [0.05, 0.03], [0.04, 0.05], [0.04, 0.4], [0.12, 0.42]], M.steel, 20);
-  K.grid(Array.from({ length: 15 }, (_, i) => { const a = -2.0 + (4.0 * i) / 14, rim = 0.62 + 0.18 * Math.max(0, Math.cos(a * 0.8)) ** 1.4; return [[0.1, 0.43], [0.2, 0.44], [0.235, 0.5], [0.25, 0.58], [0.262, rim]].map(([r, h]) => new THREE.Vector3(c[0] + r * Math.sin(a), y + h, -(c[1] - r * 0.92 * Math.cos(a)))); }), M.gel2, { face: [0, 1, 0] });
+  K.grid(Array.from({ length: 15 }, (_, i) => { const a = -2.0 + (4.0 * i) / 14, rim = 0.62 + 0.18 * Math.max(0, Math.cos(a * 0.8)) ** 1.4; return [[0.1, 0.43], [0.2, 0.44], [0.235, 0.5], [0.25, 0.58], [0.262, rim]].map(([r, h]) => new THREE.Vector3(c[0] + r * Math.sin(a), y + h, -(c[1] - r * 0.92 * Math.cos(a)))); }), X.canvas, { face: [0, 1, 0] });
   slab(K, 'ts', Array.from({ length: 18 }, (_, k) => { const a = (k * Math.PI) / 9; return [c[0] + 0.212 * Math.cos(a), c[1] + 0.2 * Math.sin(a)]; }), y + 0.42, y + 0.48, X.cream, { bevel: 0.02 });
 }
 
@@ -122,11 +123,11 @@ function dinette(K, M, X) {
   // two loose stools on the open side
   for (const s of [6.32, 6.82]) { lathe(K, [0.12, y, s], [[0.16, 0], [0.17, 0.02], [0.13, 0.2], [0.17, 0.4], [0.16, 0.42], [0, 0.42]], X.cream, 18); }
   // low cabinet across the front, books and a vase on it
-  slab(K, 'ts', [[-0.28, 8.1], [1.84, 8.1], [1.84, 8.3], [1.6, 8.47], [-0.28, 8.47]], y + 0.7, y + 0.735, M.counter, { bevel: 0.006, steps: 1 });
-  front(K, M, X, 'aft', 8.13, -0.26, 1.82, y + 0.7, [[-0.24, 0.26, TWO], [0.27, 0.78, TWO], [0.79, 1.3, TWO], [1.31, 1.8, TWO]].map(([a, b]) => [a, b, [[0.1, 0.38], [0.41, 0.67]]]));
-  K.quad([[-0.26, y, 8.13], [-0.26, y, 8.47], [-0.26, y + 0.7, 8.47], [-0.26, y + 0.7, 8.13]], X.walnut, { face: [-1, 0, 0] });
+  slab(K, 'ts', [[0.44, 8.1], [1.84, 8.1], [1.84, 8.3], [1.6, 8.47], [0.44, 8.47]], y + 0.7, y + 0.735, M.counter, { bevel: 0.006, steps: 1 });
+  front(K, M, X, 'aft', 8.13, 0.46, 1.82, y + 0.7, [[0.47, 0.78, TWO], [0.79, 1.3, TWO], [1.31, 1.8, TWO]].map(([a, b]) => [a, b, [[0.1, 0.38], [0.41, 0.67]]]));
+  K.quad([[0.46, y, 8.13], [0.46, y, 8.47], [0.46, y + 0.7, 8.47], [0.46, y + 0.7, 8.13]], X.walnut, { face: [-1, 0, 0] });
   ['navy', 'rust', 'teal', 'tan', 'white', 'grey', 'green'].forEach((c, k) => paint(K.box(1.0 + k * 0.045, 1.04 + k * 0.045, 8.22, 8.38, y + 0.735, y + 0.94 - 0.02 * (k % 3), X.deco), c === 'navy' ? 'dark' : c));
-  turned(K, X, CLOTH.basket, [0.2, y + 0.735, 8.3], [[0.06, 0], [0.1, 0.05], [0.112, 0.13], [0.09, 0.18], [0.1, 0.2], [0.09, 0.2], [0, 0.16]]);
+  turned(K, X, CLOTH.basket, [0.64, y + 0.735, 8.3], [[0.06, 0], [0.1, 0.05], [0.112, 0.13], [0.09, 0.18], [0.1, 0.2], [0.09, 0.2], [0, 0.16]]);
   lathe(K, [0.7, y + 0.725, 6.55], [[0.05, 0], [0.07, 0.05], [0.06, 0.12], [0.03, 0.17], [0.036, 0.2]], M.glass, 14); for (let k = 0; k < 7; k++) paint(K.rod([0.7, y + 0.8, 6.55], [0.7 + 0.09 * Math.cos(k * 0.9), y + 1.02 + 0.03 * (k % 3), 6.55 + 0.09 * Math.sin(k * 0.9)], 0.006, X.deco, { seg: 4 }), 'leaf');
   cushion(K, X, CLOTH.navy, [1.0, st + 0.24, 5.66], 0.46, 0.46, 0.15, 0, 0.3); cushion(K, X, CLOTH.sand, [1.62, st + 0.24, 5.98], 0.46, 0.46, 0.15, 300, 0.3); cushion(K, X, CLOTH.navy, [1.62, st + 0.24, 7.0], 0.46, 0.46, 0.15, 270, 0.3);
 }

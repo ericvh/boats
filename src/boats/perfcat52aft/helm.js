@@ -1,12 +1,12 @@
-// The helm: one wheel on a swinging pedestal, on the starboard coaming abreast the bimini, so that whoever steers looks forward
-// along the side deck, sits out to the side, or swings the wheel inboard and steers from the cockpit. Beside it a seat for two,
-// and at the edge of the coachroof the two winches that take sheets, halyards and reefs. Arrangement from published tests; sizes estimated.
+// The helm: one wheel on a swinging arm, on the starboard coaming abreast the bimini, so that whoever steers looks forward
+// along the side deck, sits out to the side, or swings the wheel inboard and steers from the cockpit. Abaft it a bench for two,
+// and at the edge of the coachroof the two winches that take sheets, halyards and reefs. Arrangement and shapes from photographs; sizes estimated.
 
 import * as THREE from 'three';
-import { Y, roofTop } from './lines.js';
+import { Y, roofTop, roofLow } from './lines.js';
 import { V, cbox, beam, lathe, tube, round, rect, slab, paint, decal, winch, pad, coil, line } from '../perfcat50/parts.js';
 
-const HUB = [2.98, 2.62], WS = 4.42, R = 0.42, POST = [2.62, 4.62];
+const HUB = [2.98, 2.62], WS = 4.42, R = 0.47, POST = [2.74, 4.62];
 
 export function buildHelm(K, M, X) {
   seat(K, M, X, 1);
@@ -15,41 +15,46 @@ export function buildHelm(K, M, X) {
   winches(K, M, X);
 }
 
-/** Seat for two on the coaming, one each side: a moulded box, split cushion, low back on a rail. */
+/** Bench for two, one each side: a thin white shell on two legs, curved up behind, with a cushion on it. */
 function seat(K, M, X, sd) {
-  const f = Y.coam, T = (a, b) => (sd > 0 ? [a, b] : [-b, -a]), box = (a, b, ...r) => cbox(K, ...T(a, b), ...r);
-  slab(K, 'ts', round([[2.42, 3.66], [3.36, 3.66], [3.36, 3.98], [3.26, 4.06], [2.52, 4.06], [2.42, 3.98]], 0.05, 3).map(([u, s]) => [sd * u, s]), f - 0.01, f + 0.46, M.gel, { bevel: 0.025 });
-  for (const [a, b] of [[2.44, 2.886], [2.894, 3.34]]) pad(K, X, ...T(a, b), 3.7, 4.07, f + 0.455, f + 0.55);
-  tube(K, [[2.46, f + 0.45, 3.68], [2.46, f + 0.86, 3.6], [2.52, f + 0.92, 3.59], [3.26, f + 0.92, 3.59], [3.32, f + 0.86, 3.6], [3.32, f + 0.45, 3.68]].map(([u, y, s]) => [sd * u, y, s]), 0.016, M.steel, { n: 26, seg: 8 });
-  pad(K, X, ...T(2.5, 3.28), 3.6, 3.68, f + 0.62, f + 0.9, X.pewter, { upright: '-s', r: 0.03 });
-  box(2.8, 2.98, 4.055, 4.07, f + 0.3, f + 0.325, M.black, 0.005);
+  const f = Y.coam, t0 = 2.36, t1 = 3.4, T = (a, b) => (sd > 0 ? [a, b] : [-b, -a]);
+  const sect = [[4.08, 0.5], [4.06, 0.54], [3.98, 0.555], [3.72, 0.535], [3.62, 0.56], [3.56, 0.66], [3.5, 0.9], [3.485, 0.93], [3.46, 0.92], [3.52, 0.64], [3.58, 0.52], [3.7, 0.49], [3.98, 0.5]];
+  slab(K, 'sy', sect.map(([s, h]) => [s, f + h]), ...T(t0, t1), M.gel, { bevel: 0.012 });
+  for (const t of [2.58, 3.18]) { cbox(K, ...T(t - 0.055, t + 0.055), 3.72, 3.86, f - 0.01, f + 0.51, M.gel, 0.03); cbox(K, ...T(t - 0.09, t + 0.09), 3.68, 3.9, f - 0.005, f + 0.02, M.gel, 0.01); }
+  pad(K, X, ...T(t0 + 0.03, t1 - 0.03), 3.64, 4.05, f + 0.54, f + 0.61);
+  pad(K, X, ...T(t0 + 0.03, t1 - 0.03), 3.53, 3.6, f + 0.66, f + 0.9, X.pewter, { upright: '-s', r: 0.03 });
 }
 
 function pedestal(K, M, X) {
-  const f = Y.coam, [pt, ps] = POST, [ht, hy] = HUB;
-  // turning column, its ring and locking lever, then the arm out to the wheel
-  lathe(K, [pt, f, ps], [[0.19, 0], [0.188, 0.018], [0.15, 0.03], [0.125, 0.06], [0.105, 0.35], [0.1, 0.58]], M.gel, 22);
-  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; K.rod([pt + 0.168 * Math.cos(a), f + 0.018, ps + 0.168 * Math.sin(a)], [pt + 0.168 * Math.cos(a), f + 0.032, ps + 0.168 * Math.sin(a)], 0.01, M.steel, { seg: 6 }); }
-  K.rod([pt - 0.1, f + 0.1, ps], [pt - 0.24, f + 0.13, ps - 0.02], 0.012, M.steel, { seg: 8 }); K.rod([pt - 0.24, f + 0.13, ps - 0.02], [pt - 0.29, f + 0.14, ps - 0.03], 0.018, M.black, { seg: 8 });
-  slab(K, 'ty', round([[pt - 0.13, f + 0.5], [pt + 0.13, f + 0.5], [ht + 0.12, hy - 0.08], [ht + 0.12, hy + 0.1], [ht - 0.1, hy + 0.12], [pt - 0.13, hy - 0.04]], 0.05, 4), ps - 0.11, ps + 0.09, M.gel, { bevel: 0.03, steps: 3 });
-  // binnacle on top: a leaning face with the plotter, a wind display, autopilot keys, engine levers to one side
-  const y0 = hy + 0.07, face = [0, 0.5, 0.87];
-  slab(K, 'sy', round([[ps - 0.13, y0], [ps + 0.08, y0], [ps + 0.08, y0 + 0.24], [ps + 0.01, y0 + 0.27], [ps - 0.13, y0 + 0.04]], 0.02, 2), pt - 0.13, ht + 0.14, M.gel, { bevel: 0.015 });
-  const a0 = [ps - 0.13, y0 + 0.04], a1 = [ps + 0.01, y0 + 0.27], len = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), n = [-(a1[1] - a0[1]) / len, (a1[0] - a0[0]) / len];
-  const P = (u, v, h = 0.004) => [u, a0[1] + (a1[1] - a0[1]) * v + n[1] * h, a0[0] + (a1[0] - a0[0]) * v + n[0] * h], Q = (u0, u1, v0, v1, h) => [P(u0, v0, h), P(u1, v0, h), P(u1, v1, h), P(u0, v1, h)];
-  K.quad(Q(pt - 0.1, ht + 0.11, 0.08, 0.93), M.appliance, { face });
-  K.quad(Q(pt - 0.08, pt + 0.18, 0.14, 0.88, 0.007), X.screen, { face, screen: 'chart' });
-  K.quad(Q(pt + 0.21, pt + 0.34, 0.42, 0.88, 0.007), X.screen, { face, screen: 'wind' });
-  decal(K, X, 'keypad', ...Q(pt + 0.36, pt + 0.45, 0.42, 0.88, 0.007)); decal(K, X, 'rockers', ...Q(pt + 0.21, pt + 0.29, 0.12, 0.37, 0.007)); decal(K, X, 'labels', ...Q(pt + 0.31, pt + 0.4, 0.12, 0.37, 0.007));
-  for (const [t, d] of [[pt - 0.165, 0], [pt - 0.215, 0.03]]) { lathe(K, [t, y0 + 0.05, ps - 0.02], [[0.03, -0.02], [0.03, 0.02]], M.steel, 12, [-1, 0, 0]); beam(K, [t, y0 + 0.05, ps - 0.02], [t, y0 + 0.2, ps - 0.06 + d], 0.016, 0.03, [0, 0, -1], M.steel, 0.006); K.rod([t - 0.022, y0 + 0.21, ps - 0.06 + d], [t + 0.022, y0 + 0.21, ps - 0.06 + d], 0.016, M.black, { seg: 8 }); }
-  lathe(K, [(pt + ht) / 2 + 0.02, y0 + 0.25, ps + 0.03], [[0.06, 0], [0.06, 0.02], [0.05, 0.05], [0.025, 0.07], [0, 0.074]], M.darkGlass, 16);          // compass bowl
-  lathe(K, [ht, hy, ps - 0.1], [[0.07, 0], [0.064, 0.05], [0.045, ps - 0.1 - WS - 0.01]], M.black, 14, [0, 0, -1]);
-  K.as('wheel', () => {
-    K.add(new THREE.TorusGeometry(R, 0.0165, 8, 48).translate(ht, hy, -WS), X.carbon);
+  const f = Y.coam, [ht, hy] = HUB, [pt, ps] = POST;
+  // slim black arm: it swings about its foot, out over the side deck or in over the cockpit
+  cbox(K, pt - 0.12, pt + 0.12, ps - 0.12, ps + 0.12, f - 0.005, f + 0.025, M.black, 0.01);
+  lathe(K, [pt, f + 0.02, ps], [[0.085, 0], [0.085, 0.12], [0.06, 0.14]], M.black, 18);
+  beam(K, [pt, f + 0.1, ps], [ht, hy + 0.07, WS + 0.13], 0.15, 0.085, [0, 0, -1], M.black, 0.02);
+  K.rod([ht, hy, WS + 0.13], [ht, hy, WS + 0.03], 0.036, M.black, { seg: 12 });
+  // engine levers on the inboard edge of the coaming
+  cbox(K, 2.0, 2.18, 4.66, 4.86, f - 0.005, f + 0.07, M.gel, 0.02);
+  for (const t of [2.05, 2.13]) { beam(K, [t, f + 0.06, 4.76], [t, f + 0.2, 4.72], 0.014, 0.026, [0, 0, -1], M.steel, 0.005); K.rod([t - 0.024, f + 0.21, 4.717], [t + 0.024, f + 0.21, 4.717], 0.016, M.black, { seg: 8 }); }
+  // instrument console: a white moulding between coaming and coachroof, under the winches, its dark face looking aft
+  const s0 = 5.12, c0 = 1.93, c1 = 2.62, yT = roofTop(2.4, 5.3) - 0.08, dark = [[2.0, 2.2], [2.55, 2.26], [2.5, 2.68], [2.0, 2.72]];
+  slab(K, 'sy', round([[s0 - 0.05, f - 0.02], [5.4, f - 0.02], [5.4, yT], [s0 + 0.06, yT], [s0, yT - 0.08]], 0.03, 3), c0, c1, M.gel, { bevel: 0.03 });
+  slab(K, 'ty', round(dark, 0.04, 4), s0 - 0.046, s0 + 0.02, M.appliance, { bevel: 0.006, steps: 1 });
+  const face = [0, 0, 1], scr = (a, b, c, d, kind) => K.quad([[a, c, s0 - 0.048], [b, c, s0 - 0.048], [b, d, s0 - 0.048], [a, d, s0 - 0.048]], X.screen, { face, screen: kind });
+  scr(2.26, 2.42, 2.42, 2.58, 'wind'); scr(2.05, 2.2, 2.46, 2.58, 'num');
+  decal(K, X, 'keypad', [2.45, 2.36, s0 - 0.048], [2.51, 2.36, s0 - 0.048], [2.51, 2.52, s0 - 0.048], [2.45, 2.52, s0 - 0.048]);
+  for (const t of [2.08, 2.18]) lathe(K, [t, 2.33, s0 - 0.046], [[0.035, 0], [0.034, 0.012], [0.02, 0.016], [0, 0.016]], M.steel, 14, [0, 0, 1]);
+  // plotter in a white pod hung under the edge of the bimini, seen from the wheel and from the cockpit
+  const q = [1.98, 2.62, 4.72], yr = roofLow(q[0], q[2]);
+  K.rod([q[0], yr + 0.01, q[2]], [q[0], q[1] + 0.14, q[2]], 0.035, M.gel, { seg: 12 }); lathe(K, [q[0], yr, q[2]], [[0.075, 0], [0.07, 0.03], [0.04, 0.04]], M.gel, 16, [0, -1, 0]);
+  cbox(K, q[0] - 0.21, q[0] + 0.21, q[2] - 0.045, q[2] + 0.045, q[1] - 0.14, q[1] + 0.14, M.gel, 0.03);
+  K.quad([[q[0] - 0.185, q[1] - 0.115, q[2] - 0.047], [q[0] + 0.185, q[1] - 0.115, q[2] - 0.047], [q[0] + 0.185, q[1] + 0.115, q[2] - 0.047], [q[0] - 0.185, q[1] + 0.115, q[2] - 0.047]], M.appliance, { face });
+  K.quad([[q[0] - 0.17, q[1] - 0.1, q[2] - 0.05], [q[0] + 0.17, q[1] - 0.1, q[2] - 0.05], [q[0] + 0.17, q[1] + 0.1, q[2] - 0.05], [q[0] - 0.17, q[1] + 0.1, q[2] - 0.05]], X.screen, { face, screen: 'chart' });
+  K.as('wheel', () => { // black rim on a white hub with three broad spokes
+    K.add(new THREE.TorusGeometry(R, 0.018, 8, 52).translate(ht, hy, -WS), X.carbon);
     const at = (r, a, d = 0) => [ht + r * Math.sin(a), hy + r * Math.cos(a), WS + d];
-    for (let k = 0; k < 5; k++) { const q = (k * 2 * Math.PI) / 5; beam(K, at(0.03, q, 0.018), at(R - 0.006, q), 0.028, 0.011, [0, 0, -1], X.carbon, 0.004); }
-    lathe(K, [ht, hy, WS + 0.045], [[0.042, 0], [0.042, 0.05], [0.03, 0.065], [0, 0.068]], M.steel, 14, [0, 0, -1]);
-    paint(K.add(new THREE.TorusGeometry(0.0185, 0.004, 5, 12).translate(...V(at(R, 0)).toArray()), X.deco), 'white');                                 // king-spoke mark
+    for (let k = 0; k < 3; k++) { const a = Math.PI / 3 + (k * 2 * Math.PI) / 3; beam(K, at(0.03, a, 0.02), at(R - 0.008, a), 0.055, 0.016, [0, 0, -1], M.gel, 0.006); }
+    lathe(K, [ht, hy, WS + 0.045], [[0.06, 0], [0.06, 0.05], [0.045, 0.065], [0, 0.068]], M.gel, 16, [0, 0, -1]);
+    paint(K.add(new THREE.TorusGeometry(0.02, 0.004, 5, 12).translate(...V(at(R, 0)).toArray()), X.deco), 'white');                                 // king-spoke mark
   }, { at: [ht, hy, WS], r: R });
 }
 

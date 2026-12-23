@@ -13,7 +13,7 @@ export const PLACES = [
   { id: 'cockpit', label: 'Cockpit', t: -0.6, s: 3.1, y: 1.0, heading: 5 },
   { id: 'saloon', label: 'Saloon', t: -0.2, s: 6.0, y: 1.0, heading: 25 },
   { id: 'galley', label: 'Galley', t: -1.2, s: 6.5, y: 1.0, heading: 190 },
-  { id: 'nav', label: 'Chart table', t: -0.6, s: 7.45, y: 1.0, heading: -20 },
+  { id: 'nav', label: 'Chart table', t: -1.05, s: 7.45, y: 1.0, heading: -20 },
   { id: 'helm', label: 'Helm', t: 2.98, s: 4.2, y: 1.78, heading: 0 },
   { id: 'porthelm', label: 'Port lookout seat', t: -3.0, s: 4.3, y: 1.78, heading: 0 },
   { id: 'foredeck', label: 'Foredeck', t: 0.7, s: 10.2, y: 1.95, heading: 0 },

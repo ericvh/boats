@@ -3,18 +3,19 @@
 
 import * as THREE from 'three';
 import { lerp, smooth } from '../../kit.js';
-import { L as LEN, BF, C, Y, Do, Di, Si, A, Dr, wl, yk, sheer, ridge, stepY, flare, uOut, tOut, tLin, tIn } from './lines.js';
+import { L as LEN, BF, C, Y, Do, Di, Si, A, Dr, wl, yk, sheer, rake, ridge, stepY, flare, uOut, tOut, tLin, tIn } from './lines.js';
 import { cbox, beam, lathe, tube, round, rect, slab, paint, cleat, line } from '../perfcat50/parts.js';
 import { fin, RUDDER } from '../cruisingcat50/util.js';
 
 const KI = 8;             // rows on the inboard side above the waterline
 const NB = 4;             // rows per side below the waterline
-export const WIN_Y = [1.15, 1.5];
-const BAND = [3.4, 12.3]; // the dark window band along the topsides
-/** Where the band is real glazing: large hull windows, one or more to a cabin. */
+export const WIN_Y = [1.02, 1.47];
+/** The three dark panes along each topside (photos): [aft end, forward end, which end is drawn in: -1 aft, 1 forward]. */
+const PANES = [[3.3, 5.15, -1], [5.55, 6.6, 0], [7.85, 10.35, 1]];
+/** Where they are real glazing: clear of the bulkheads behind them. */
 export const WINDOWS = {
-  [-1]: [[3.6, 5.15], [6.0, 6.45], [8.4, 9.0], [9.7, 11.5]],
-  [1]: [[3.6, 5.15], [5.5, 6.55], [7.85, 8.4], [9.3, 10.1], [10.8, 11.5]],
+  [-1]: [[3.6, 5.15], [6.0, 6.45], [8.4, 9.0], [9.7, 10.3]],
+  [1]: [[3.6, 5.15], [5.6, 6.55], [7.9, 8.4], [9.3, 10.1]],
 };
 
 export const range = (a, b, step) => {
@@ -27,8 +28,8 @@ export const uniq = (arr) => [...new Set(arr.map((x) => +x.toFixed(4)))].sort((a
 const within = (list, a, b) => list.some(([w0, w1]) => a >= w0 - 1e-6 && b <= w1 + 1e-6);
 
 const outLevels = (sh) => (sh > 1.7
-  ? [0.06, 0.2, 0.65, WIN_Y[0], WIN_Y[1], (WIN_Y[1] + sh) / 2, sh]
-  : [0.06, 0.2, ...[0.26, 0.52, 0.72, 0.86, 1].map((f) => 0.2 + f * (sh - 0.2))]);
+  ? [0.06, 0.2, 0.65, WIN_Y[0], WIN_Y[1], ...[0.45, 0.72, 0.88, 1].map((f) => WIN_Y[1] + f * (sh - WIN_Y[1]))]
+  : [0.06, 0.2, ...[0.2, 0.4, 0.55, 0.7, 0.85, 0.93, 1].map((f) => 0.2 + f * (sh - 0.2))]);
 
 const scoopTop = (s) => (s < 1.18 ? 0.35 : s < 1.25 ? lerp(0.35, 0.62, (s - 1.18) / 0.07) : s < 1.5 ? 0.64 : lerp(0.64, 0.88, smooth(1.5, 1.58, s)));
 
@@ -65,7 +66,7 @@ export function buildHulls(K, M, X) {
   for (const sd of [-1, 1]) {
     const H = K.side(sd), wins = WINDOWS[sd];
     const st = uniq([
-      ...range(0, LEN, 0.3), 0.1, 0.35, 1.18, 1.25, 1.5, 1.58, 1.7, 1.78, ...BAND, ...wins.flat(),
+      ...range(0, LEN, 0.3), 0.1, 0.35, 1.18, 1.25, 1.5, 1.58, 1.7, 1.78, ...PANES.flatMap(([a, b]) => [a, b]), ...wins.flat(),
       BF - 0.15, BF - 0.05, BF + 0.05, 15.2, 15.5, 15.65,
     ]);
 
@@ -78,10 +79,10 @@ export function buildHulls(K, M, X) {
         row.push([-w * Math.cos(a), kd * Math.sin(a)]);
       }
       for (const y of outLevels(sheer(s))) row.push([uOut(s, y), y]);
-      return row.map(([u, y]) => new THREE.Vector3(sd * (C + u), y, -s));
+      return row.map(([u, y]) => new THREE.Vector3(sd * (C + u), y, -rake(s, y)));
     });
     const flip = sd < 0;
-    const band = (i, j) => j === jWin && st[i] >= BAND[0] - 1e-6 && st[i + 1] <= BAND[1] + 1e-6;
+    const band = (i, j) => j === jWin && within(PANES, st[i], st[i + 1]);
     const glazed = (i, j) => band(i, j) && within(wins, st[i], st[i + 1]);
     const wet = (j) => j >= KI && j < jOut;
     const boot = (j) => j === jOut || j === KI - 1;
@@ -90,25 +91,22 @@ export function buildHulls(K, M, X) {
     K.grid(P, M.gel, { flip, only: (i, j) => !wet(j) && !boot(j) && !band(i, j) });
     K.grid(P, M.hullGlass, { flip, only: glazed });
     K.grid(P, M.darkGlass, { flip, only: (i, j) => band(i, j) && !glazed(i, j) });
-    fan(K, P[0], M.gel, 1);
+    fan(K, P[0], M.gel, 1); fan(K, P[P.length - 1], M.gel, -1);
     // rudder (depth and place as in the simulator; outline estimated)
     fin(K, sd * C, { root: [0.56, 1.1], tip: [0.66, 1.08], y0: -0.1, y1: -1.07, thick: 0.07, corners: RUDDER }, M.antifoul);
-    // smoked film over the whole band, so that glass and filler read as one dark strip; its slanted ends, and the
-    // shallow recess that runs on forward of it to a point. All a few millimetres proud of the skin.
-    const on = (s, y, d) => [sd * (tOut(s, y) + d), y, s], [w0, w1] = WIN_Y, [b0, b1] = BAND, side = { face: [sd, 0, 0] }, bs0 = range(b0, b1, 0.5);
-    K.band(bs0.map((s) => on(s, w0, 0.005)), bs0.map((s) => on(s, w1, 0.005)), X.tint, side);
-    K.quad([on(b1, w0, 0.005), on(b1 + 0.28, w0, 0.005), on(b1, w1, 0.005), on(b1, w1, 0.005)], M.darkGlass, side);
-    paint(K.quad([on(b1 + 0.28, w0, 0.005), on(b1 + 0.95, w0, 0.005), on(b1 + 0.16, w1, 0.005), on(b1, w1, 0.005)], X.deco, side), 'fog');
-    K.quad([on(b0 - 0.01, w0 - 0.01, 0.007), on(b0 + 0.28, w0 - 0.01, 0.007), on(b0 - 0.01, w1 + 0.01, 0.007), on(b0 - 0.01, w1 + 0.01, 0.007)], M.gel, side);
-    // an opening port in each window, with its black frame
-    for (const [a, b] of wins) {
-      const m = b - a > 1.2 ? a + 0.42 : (a + b) / 2, h = Math.min(0.24, (b - a) / 2 - 0.04);
-      for (const d of [0.003, -0.022]) tube(K, round(rect(m - h, m + h, w0 + 0.05, w1 - 0.06), 0.05, 2).map(([s, y]) => on(s, y, d)), 0.013, M.black, { n: 12, seg: 4, closed: true });
+    // each pane under smoked film, so that glass and filler read as one, and drawn in towards one end by gelcoat
+    const on = (s, y, d) => [sd * (tOut(s, y) + d), y, s], [w0, w1] = WIN_Y, side = { face: [sd, 0, 0] };
+    for (const [a, b, way] of PANES) {
+      const ss = range(a, b, 0.3), f = (s) => (way ? (way > 0 ? (s - a) / (b - a) : (b - s) / (b - a)) : 0) ** 1.4;
+      const lo = (s) => w0 + 0.12 * f(s), hi = (s) => w1 - 0.06 * f(s), row = (y, d) => ss.map((s) => on(s, y(s), d));
+      K.band(row(() => w0, 0.005), row(() => w1, 0.005), X.tint, side);
+      if (way) { K.band(row(() => w0 - 0.008, 0.008), row(lo, 0.008), M.gel, side); K.band(row(hi, 0.008), row(() => w1 + 0.008, 0.008), M.gel, side); }
+      for (const [s, k] of [[a, 1], [b, -1]]) for (const [y, m] of [[lo(s), 1], [hi(s), -1]]) K.quad([on(s - k * 0.01, y - m * 0.01, 0.009), on(s + k * 0.07, y - m * 0.01, 0.009), on(s + k * 0.018, y + m * 0.018, 0.009), on(s - k * 0.01, y + m * 0.07, 0.009)], M.gel, side); // round corners
     }
     // second, thinner waterline stripe, the chainplate strap below the shrouds, a softened deck edge
-    const sts = range(0.05, 15.6, 0.5); for (const f of [tOut, tIn]) K.band(sts.map((s) => [sd * (f(s, 0.095) + (f === tOut ? 0.004 : -0.012)), 0.092, s]), sts.map((s) => [sd * (f(s, 0.115) + (f === tOut ? 0.004 : -0.012)), 0.116, s]), X.boot, { face: [f === tOut ? sd : -sd, 0, 0] });
+    const sts = range(0.05, 15.4, 0.5); for (const f of [tOut, tIn]) K.band(sts.map((s) => [sd * (f(s, 0.095) + (f === tOut ? 0.004 : -0.012)), 0.092, s]), sts.map((s) => [sd * (f(s, 0.115) + (f === tOut ? 0.004 : -0.012)), 0.116, s]), X.boot, { face: [f === tOut ? sd : -sd, 0, 0] });
     beam(K, [sd * (tOut(6.95, 1.56) + 0.006), 1.56, 6.95], [sd * (tOut(6.95, 1.84) + 0.012), 1.84, 6.95], 0.1, 0.02, [sd, 0.1, 0], M.black, 0.006); beam(K, [sd * 3.935, 1.83, 6.95], [sd * 3.835, 1.95, 6.95], 0.16, 0.016, [sd, 1, 0], M.black, 0.005);
-    tube(K, range(0.3, 15.6, 0.62).map((s) => [sd * (Do(s) - 0.014), sheer(s) - 0.014, s]), 0.0185, M.gel, { n: 34, seg: 6 });
+    tube(K, range(0.3, 15.6, 0.62).map((s) => [sd * (Do(s) - 0.014), sheer(s) - 0.014, rake(s, sheer(s))]), 0.0185, M.gel, { n: 34, seg: 6 });
 
     // ---- interior lining, outboard side (and inboard side of the bow locker)
     const ls = uniq([...range(3.05, 13.6, 0.25), ...wins.flat()]);
@@ -131,7 +129,7 @@ export function buildHulls(K, M, X) {
     // ---- side deck and bow deck
     const ds = uniq([...range(3, LEN, 0.3), BF - 0.25, BF - 0.08, BF, 15.5]);
     const inner = (s) => (s <= BF ? Dr(s) : Di(s));
-    K.band(ds.map((s) => [sd * inner(s), sheer(s), s]), ds.map((s) => [sd * Do(s), sheer(s), s]),
+    K.band(ds.map((s) => [sd * inner(s), sheer(s), rake(s, sheer(s))]), ds.map((s) => [sd * Do(s), sheer(s), rake(s, sheer(s))]),
       M.nonskid, { walk: true, face: [0, 1, 0] });
     // step between the side deck and the raised centre deck
     const rs = uniq([...range(3, BF, 0.3), BF - 0.25, BF - 0.08]);
@@ -182,23 +180,19 @@ export function buildHulls(K, M, X) {
 
     // ---- daggerboard, shown raised (as at anchor), standing proud of the side deck
     const foil = [[3.6, 7.45], [3.565, 7.3], [3.6, 7.16], [3.635, 7.3], [3.625, 7.55], [3.6, 7.75], [3.575, 7.55]];
-    K.as(sd < 0 ? 'board0' : 'board1', () => H.prism([foil[2], foil[3], foil[4], foil[5], foil[6], foil[1]], sheer(7.4) - 0.02, 2.95, X.canvas), { at: [sd * 3.6, sheer(7.4) + 0.03, 7.45], top: 2.95 }); // in its orange cover
+    K.as(sd < 0 ? 'board0' : 'board1', () => H.prism([foil[2], foil[3], foil[4], foil[5], foil[6], foil[1]], sheer(7.4) - 0.02, 2.95, M.gel), { at: [sd * 3.6, sheer(7.4) + 0.03, 7.45], top: 2.95 });
     slab(K, 'ts', round(rect(3.49, 3.71, 7.06, 7.85), 0.06).map(([u, s]) => [sd * u, s]), sheer(7.4) - 0.005, sheer(7.4) + 0.03, M.gel, { bevel: 0.01 });
     tube(K, round(rect(3.545, 3.655, 7.1, 7.81), 0.05, 2).map(([u, s]) => [sd * u, sheer(7.4) + 0.032, s]), 0.011, M.black, { n: 12, seg: 5, closed: true });
 
-    // ---- guard rails: three wires, as on hull no. 1
-    const posts = [3.4, 5.6, 7.5, 9.4, 11.3, 13.1];
+    // ---- guard rails: three wires on steel posts, brought down to the deck at the bow, with no pulpit (photos)
+    const posts = [3.4, 5.3, 7.3, 9.6, 11.9, 13.7];
     const base = (s) => [sd * (Do(s) - 0.07), sheer(s), s];
     const up = (s, h) => { const b = base(s); return [b[0], b[1] + h, b[2]]; };
-    posts.forEach((s) => { K.rod(base(s), up(s, 0.64), 0.013, M.black, { seg: 8 }); lathe(K, base(s), [[0.034, 0], [0.032, 0.014], [0.02, 0.02], [0.018, 0.08]], M.black, 8); });
-    const pul = [sd * (Do(14.95) - 0.05), sheer(14.95) + 0.64, 14.95], pulI = [sd * (Di(14.3) + 0.06), sheer(14.3) + 0.64, 14.3];
-    for (const h of [0.64, 0.43, 0.22]) K.pipe([...posts.map((s) => up(s, h)), [pul[0], sheer(14.95) + h, pul[2]]], 0.004, M.steel, { seg: 5, open: true });
+    posts.forEach((s) => { K.rod(base(s), up(s, 0.64), 0.013, M.steel, { seg: 8 }); lathe(K, base(s), [[0.034, 0], [0.032, 0.014], [0.02, 0.02], [0.018, 0.08]], M.black, 8); });
+    const eye = (h) => [sd * (Do(14.4) - 0.16), sheer(14.4) + 0.03, 14.5 - h * 0.12];
+    for (const h of [0.64, 0.43, 0.22]) K.pipe([...posts.map((s) => up(s, h)), eye(h)], 0.004, M.steel, { seg: 5, open: true });
     line(K, X, [up(3.4, 0.6), [sd * (Do(2.75) - 0.1), sheer(2.75) + 0.05, 2.62]], 'dark', 0.005); line(K, X, [up(3.4, 0.4), [sd * (Do(2.75) - 0.1), sheer(2.75) + 0.05, 2.66]], 'dark', 0.005);   // after ends of the wires, lashed to the cleat
-    K.rod([pul[0], sheer(14.95), 14.95], pul, 0.014, M.black); K.rod([pulI[0], sheer(14.3), 14.3], pulI, 0.014, M.black);
-    K.pipe([up(13.9, 0.64), pul, [sd * (Di(14.95) + 0.04), sheer(14.95) + 0.64, 14.95], pulI], 0.014, M.black);
-    K.rod(base(13.9), up(13.9, 0.64), 0.014, M.black);
-    slab(K, 'ts', round([[2.62, 14.22], [Do(14.22) - 0.12, 14.22], [Do(14.62) - 0.12, 14.62], [2.7, 14.62]], 0.06, 3).map(([u, s]) => [sd * u, s]), sheer(14.4) + 0.36, sheer(14.4) + 0.4, M.gel, { bevel: 0.012 }); // pulpit seat
-    for (const [u, s] of [[Do(14.95) - 0.05, 14.95], [Di(14.3) + 0.06, 14.3], [Do(13.9) - 0.07, 13.9]]) lathe(K, [sd * u, sheer(s), s], [[0.036, 0], [0.034, 0.012], [0.018, 0.018]], M.black, 10);
+    cbox(K, ...[eye(0)[0] - 0.02, eye(0)[0] + 0.02], 14.4, 14.52, sheer(14.4), sheer(14.4) + 0.035, M.steel, 0.008);
   }
 
   // ---- aft beam
@@ -235,16 +229,17 @@ export function buildHulls(K, M, X) {
     for (let i = 0; i < 3; i++) lace([sd * Di(run[i]), run[i]], [sd * Di(run[i + 1]), run[i + 1]], [sd, 0, sheer(run[i]) - yN + 0.006]);
     lace([sd * 0.2, BX - 0.13], [sd * 2.7, BX - 0.13], [0, 1, -0.02]);
   }
-  K.rod([0, lon, BF + 0.05], [0, lon, BX], 0.1, X.carbon, { seg: 14 });
-  K.rod([0, lon, BX], [0, lon + 0.03, 15.98], 0.085, X.carbon, { seg: 14, r2: 0.055 });
-  K.rod([-2.8, 1.66, BX], [2.8, 1.66, BX], 0.115, X.carbon, { seg: 16 });
-  for (const sd of [-1, 1]) K.rod([0, lon + 0.02, 15.9], [sd * 2.83, 1.0, 15.3], 0.005, M.steel);
+  K.rod([0, lon, BF + 0.05], [0, lon, BX], 0.1, M.gel, { seg: 14 });
+  K.rod([0, lon, BX], [0, lon + 0.03, 15.98], 0.085, M.gel, { seg: 14, r2: 0.055 });
+  K.rod([-2.8, 1.66, BX], [2.8, 1.66, BX], 0.115, M.gel, { seg: 16 });
+  tube(K, [[-0.17, lon + 0.05, BX - 0.22], [-0.17, lon + 0.7, BX - 0.24], [-0.1, lon + 0.86, BX - 0.24], [0.1, lon + 0.86, BX - 0.24], [0.17, lon + 0.7, BX - 0.24], [0.17, lon + 0.05, BX - 0.22]], 0.03, M.gel, { n: 28, seg: 10 }); // hoop abaft the furler, to hold on to
+  for (const sd of [-1, 1]) K.rod([0, lon + 0.02, 15.9], [sd * 2.74, 1.0, 15.2], 0.005, M.steel);
   // on the longeron: end plates, a foot plate, tack eyes; the anchor hangs from its roller under the crossbeam
-  for (const s of [BF + 0.12, 12.6, BX]) cbox(K, -0.13, 0.13, s - 0.07, s + 0.07, lon - 0.11, lon + 0.11, X.carbon, 0.02);
+  for (const s of [BF + 0.12, 12.6, BX]) cbox(K, -0.13, 0.13, s - 0.07, s + 0.07, lon - 0.11, lon + 0.11, M.gel, 0.02);
   K.box(-0.12, 0.12, 13.4, 14.3, lon + 0.116, lon + 0.132, M.gel); for (let k = 0; k < 8; k++) paint(K.box(-0.09, 0.09, 13.46 + k * 0.1, 13.51 + k * 0.1, lon + 0.1325, lon + 0.1335, X.deco), 'mat');
   for (const s of [BX, 15.85]) { cbox(K, -0.035, 0.035, s - 0.05, s + 0.05, lon + 0.05, lon + 0.115, M.steel, 0.008); K.add(new THREE.TorusGeometry(0.022, 0.007, 6, 10).translate(0, lon + 0.127, -s), M.steel); }
   lathe(K, [0, lon + 0.03, 15.98], [[0.056, 0], [0.05, 0.012], [0, 0.02]], M.steel, 12, [0, 0, 1]);
-  for (const sd of [-1, 1]) { cbox(K, sd * 2.68, sd * 2.86, BX - 0.1, BX + 0.1, 1.5, 1.8, X.carbon, 0.03); lathe(K, [sd * 2.83, 1.0, 15.3], [[0.04, 0], [0.036, 0.012], [0, 0.016]], M.steel, 10, [-sd, 0, 0]); }
+  for (const sd of [-1, 1]) { cbox(K, sd * 2.68, sd * 2.86, BX - 0.1, BX + 0.1, 1.5, 1.8, M.gel, 0.03); lathe(K, [sd * 2.74, 1.0, 15.2], [[0.04, 0], [0.036, 0.012], [0, 0.016]], M.steel, 10, [-sd, 0, 0]); }
   const an = BX + 0.31;
   K.rod([-0.06, 1.5, an], [0.06, 1.5, an], 0.045, M.black, { seg: 10 }); for (const t of [-0.06, 0.06]) beam(K, [t, 1.66, an - 0.14], [t, 1.49, an + 0.02], 0.012, 0.07, [1, 0, 0], M.steel);
   K.as('anchor', () => {                        // apart, so the simulator can let it go

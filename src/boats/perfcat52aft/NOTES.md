@@ -1,7 +1,7 @@
 # Performance cat 52, aft helm
 
 Owner's version: three cabins and three heads, the owner's suite filling the starboard hull. Loads at
-`?boat=perfcat52aft`. 100,506 triangles, 37 materials, 16 places.
+`?boat=perfcat52aft`. 98,160 triangles, 36 materials, 16 places.
 
 ## Which boat this is
 
@@ -23,12 +23,19 @@ Not the Performance cat 52 (`perfcat52`) in another trim, but another builder's 
 | Length, waterline, beam, draft, air draft, light weight, sail areas, engines, tanks | Published |
 | Saloon headroom (1.98 m), width of the after berths (1.60 m) | Published |
 | What is where: helm, winches, galley, chart table, dinette, cabins, heads | Written descriptions in published tests |
-| Every position along and across the boat, every other height, the hull sections, window shapes | **Estimated** |
-| Fittings, joinery details and colours | **Assumed**, in the manner of the Performance cat 50 |
+| Shape of the bows, the three panes in each topside, side windows, helm, console, benches, saloon and cockpit finishes, white spars and beams | Published photographs, by eye |
+| Every position along and across the boat, every other height, the hull sections | **Estimated** |
+| Small fittings and joinery details | **Assumed**, in the manner of the Performance cat 50 |
 
-**No drawing of her was used**: none could be opened when she was modelled. Positions come from the descriptions,
-the published totals and the proportions of the Performance cat 50, a boat of the same beam whose drawings were
-traced. Rooms are in the right order and about the right size; do not measure from them.
+**No drawing of her was found.** Positions come from the descriptions, the published totals and the proportions of
+the Performance cat 50, a boat of the same beam whose drawings were traced. Rooms are in the right order and about the
+right size; do not measure from them.
+
+Scaled roughly from one near-broadside photo, the real boat differs from the model in ways left as they are:
+
+- Her decks are higher: about 2.2 m above the water amidships, against 1.9 m here.
+- Her helm, console and after cabins stand about a metre further aft, and the cockpit is shorter.
+- Her stern steps start further aft.
 
 Several pieces (small fittings, cushions, rudders, finishes) are shared with `perfcat50` and `cruisingcat50`.
 
@@ -60,11 +67,11 @@ She is about 16% fast close-hauled; the tester had a 0.5 m sea, the simulator fl
 ## Left out
 
 - The optional tiller to port, the overlapping genoa (58 to 60 m²), the four-cabin layout.
-- Name and logos.
+- Name and logos; the opening panel in the bimini over the helm.
 
 ## Checks
 
-- Loads with no errors; every place and eight other views looked at.
+- Loads with no errors; every place and ten other views looked at, the outside, helm, cockpit and saloon beside photographs.
 - All 16 places reached on foot from the cockpit by script, with the viewer's own rule for steps.
 - `tests/clearance.js`: the boom stops 0.7° short of the shrouds. Sails touch spreaders, shrouds and radar at some
   angles, much as on the Performance cat 50.

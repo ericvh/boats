@@ -99,11 +99,11 @@ function cabin(K, M, X) {
   K.band(rail(foot, Y.fore - 0.03), rail(foot, Y.sill), M.gel2, out);
   K.window(() => K.band(rail(foot, Y.sill), rail(head, Y.winTop), M.glass, out));
   K.band(rail(head, Y.winTop), rail(head, (t, s) => roofLow(t, s) + 0.02), M.gel2, out);
-  // white pillars inside; from outside the panes read as one dark band with fine joints
+  // black pillars (photos); from outside the panes read as one dark band with fine joints
   const nrm = foot.map((p, i) => { const a = foot[Math.max(0, i - 1)], b = foot[Math.min(foot.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }); // outward, in plan
   const off = (pts, d) => pts.map(([t, s], i) => [t + nrm[i][0] * d, s + nrm[i][1] * d]);
   const fi = off(foot, -0.055), hi = off(head, -0.055);
-  foot.forEach(([t], i) => K.rod([fi[i][0], Y.sill - 0.02, fi[i][1]], [hi[i][0], Y.winTop + 0.03, hi[i][1]], t ? 0.042 : 0.028, M.gel, { seg: 10 }));
+  foot.forEach(([t], i) => K.rod([fi[i][0], Y.sill - 0.02, fi[i][1]], [hi[i][0], Y.winTop + 0.03, hi[i][1]], t ? 0.042 : 0.028, M.black, { seg: 10 }));
   K.band(rail(off(foot, 0.008), Y.sill), rail(off(head, 0.008), Y.winTop), X.tint, out);
   K.band(rail(off(foot, 0.012), Y.sill - 0.02), rail(off(foot, 0.0105), Y.sill + 0.035), M.black, out);
   K.band(rail(off(head, 0.011), Y.winTop - 0.04), rail(off(head, 0.012), Y.winTop + 0.02), M.black, out);
@@ -116,10 +116,20 @@ function cabin(K, M, X) {
   }
   // four opening ports in the forward panes (published), in black frames
   const port = (P) => {
-    const c = [P(0.2, 0.52), P(0.8, 0.52), P(0.8, 0.88), P(0.2, 0.88)], o = [P(0.5, 0.5), P(0.6, 0.5), P(0.5, 0.6)].map((p) => V(p)), n = o[1].sub(o[0]).cross(o[2].sub(o[0])).normalize(), dir = [n.x, n.y, -n.z];
+    const c = [P(0.33, 0.1), P(0.67, 0.1), P(0.67, 0.9), P(0.33, 0.9)], o = [P(0.5, 0.5), P(0.6, 0.5), P(0.5, 0.6)].map((p) => V(p)), n = o[1].sub(o[0]).cross(o[2].sub(o[0])).normalize(), dir = [n.x, n.y, -n.z];
     c.forEach((p, i) => beam(K, p, c[(i + 1) % 4], 0.026, 0.03, dir, M.black, 0.006));
   };
   for (const i of [2, 3, 4, 5]) port(pane(i, 0));
+
+  // a white moulding sweeps down from the roof between the long side window and the wrap-round windscreen (photos), and the
+  // side window has rounded after corners; on both faces of the glass
+  const low = [[0, 0.93], [0.25, 0.87], [0.5, 0.67], [0.72, 0.37], [0.88, 0]], high = [[0.1, 1], [0.42, 0.98], [0.66, 0.78], [0.84, 0.47], [1, 0.05]];
+  for (const [i, j, aft] of [[1, 0, false], [6, 7, true]]) for (const [d, f] of [[0.016, 1], [-0.06, -1]]) {   // panes: quarter, side; on the starboard side u runs aft
+    const Q = pane(i, d), W = pane(j, d), at = (F) => ([u, v]) => F(aft ? 1 - u : u, v), m = (k) => [f * (nrm[k][0] + nrm[k + 1][0]), 0, -f * (nrm[k][1] + nrm[k + 1][1])];
+    K.band(low.map(at(Q)), high.map(at(Q)), M.gel2, { face: m(i) });
+    K.quad([[0, 0.93], [0, 1.0], [0.1, 1], [0.1, 1]].map(at(Q)), M.gel2, { face: m(i) }); K.quad([[0.55, 1], [1, 1], [1, 0.93], [1, 0.93]].map(at(W)), M.gel2, { face: m(j) });
+    for (const c of [[[0, 0], [0.13, 0], [0.04, 0.14], [0, 0.42]], [[0, 1], [0.13, 1], [0.04, 0.86], [0, 0.6]]]) K.quad(c.map(at(W)), M.gel2, { face: m(j) });
+  }
 
   // solid cabin side abaft the windows
   for (const sd of [-1, 1]) {
@@ -154,8 +164,8 @@ function cockpit(K, M, X) {
   const y = Y.sole, seat = 1.42, P = (...a) => pad(K, X, ...a), back = (t0, t1, s0, s1, y0, y1, way) => pad(K, X, t0, t1, s0, s1, y0, y1, X.pewter, { upright: way });
   const e = (a, b) => range(a, b, 0.3).map((s) => [Do(s) - 0.2, s]);
   for (const sd of [-1, 1]) K.prism([[1.5, 1.95], [1.5, 1.86], [1.85, 1.6], [1.95, 1.53], ...e(1.53, 3.0), [1.5, 3.0]].map(([u, s]) => [sd * u, s]), y - 0.05, y, M.nonskid, { walk: true });
-  K.box(-1.5, 1.5, 1.9, 3.0, y - 0.05, y, X.weaveOut, { walk: true });
-  K.box(-1.9, 1.85, 3.0, BH, y - 0.05, y, X.weaveOut, { walk: true });
+  K.box(-1.5, 1.5, 1.9, 3.0, y - 0.05, y, M.nonskid, { walk: true });
+  K.box(-1.9, 1.85, 3.0, BH, y - 0.05, y, M.nonskid, { walk: true });
 
   // coamings, level with the side decks: the after cabins lie under them, and the helm stands on the starboard one
   for (const [sd, u] of [[-1, 1.9], [1, 1.85]]) {
@@ -172,12 +182,11 @@ function cockpit(K, M, X) {
   for (const [a, b] of [[-1.18, -0.36], [-0.35, 0.47], [0.48, 1.3]]) { P(a, b, 2.09, 2.65, seat, seat + 0.12); back(a, b, 1.95, 2.085, seat + 0.06, 1.92, '-s'); seam(K, X, (u, v) => [u, v, 2.6325], a + 0.03, b - 0.03, y + 0.13, seat - 0.06, [0, 0, -1]); }
   for (const [a, b] of [[2.68, 3.34], [3.35, 4.01], [4.02, 4.68]]) { P(1.28, 1.72, a, b, seat, seat + 0.12); if (a > 3) back(1.71, 1.84, a, b, seat + 0.06, 1.95, -1); seam(K, X, (u, v) => [1.2975, v, u], a + 0.03, b - 0.03, y + 0.13, seat - 0.06, [-1, 0, 0]); }
 
-  // light table on two carbon legs, laid for lunch, with two stools: the rest of the seating is loose furniture
-  slab(K, 'ts', round(rect(0.28, 1.12, 2.95, 4.45), 0.12, 5), y + 0.71, y + 0.745, M.counter, { bevel: 0.012 });
+  // light table on two carbon legs, laid for lunch, with two basket stools: the rest of the seating is loose furniture
+  slab(K, 'ts', round(rect(0.28, 1.12, 2.95, 4.45), 0.12, 5), y + 0.71, y + 0.745, X.walnut, { bevel: 0.012 });
   for (const s of [3.3, 4.1]) { lathe(K, [0.7, y, s], [[0.17, 0], [0.168, 0.01], [0.05, 0.022], [0.04, 0.04], [0.036, 0.7]], X.carbon, 18); cbox(K, 0.5, 0.9, s - 0.05, s + 0.05, y + 0.69, y + 0.712, X.carbon, 0.006); }
   for (const s of [3.15, 3.85]) {
-    slab(K, 'ty', round(rect(-0.3, 0.1, y, y + 0.37), 0.05, 4), s, s + 0.4, M.gel, { holes: [round(rect(-0.26, 0.06, y + 0.045, y + 0.325), 0.035, 3)], bevel: 0.008, steps: 1 });
-    P(-0.3, 0.1, s, s + 0.4, y + 0.37, y + 0.46);
+    lathe(K, [-0.1, y, s + 0.2], [[0.17, 0], [0.175, 0.03], [0.14, 0.2], [0.135, 0.24], [0.175, 0.42], [0.17, 0.45], [0, 0.45]], X.walnut, 20); for (const h of [0.03, 0.42]) K.add(new THREE.TorusGeometry(0.172, 0.012, 6, 20).rotateX(Math.PI / 2).translate(-0.1, y + h, -s - 0.2), X.walnut);
   }
   const ty = y + 0.745;
   for (const [t, s] of [[0.98, 3.2], [0.98, 3.75], [0.42, 3.35], [0.42, 4.05]]) {

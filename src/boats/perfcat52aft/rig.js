@@ -1,4 +1,4 @@
-// Mast, boom, sails as they are stowed at anchor, and the standing and running rigging: carbon mast, mainsheet on a track along
+// Mast, boom, sails as they are stowed at anchor, and the standing and running rigging: white mast and boom (photos), mainsheet on a track along
 // the after beam, self-tacking jib furled on the crossbeam, gennaker furled on the bowsprit. Air draft is published; the rest is estimated.
 
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ export function buildRig(K, M, X) {
 
 function mast(K, M, X) {
   K.add(new THREE.CylinderGeometry(0.1, 0.14, 1, 18).scale(0.82, 1, 1.16).scale(1, TOP - FOOT[1], 1).applyMatrix4(
-    new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(at(TOP)).sub(V(FOOT)).normalize())).setPosition(V(at((TOP + FOOT[1]) / 2)))), M.black);
+    new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(at(TOP)).sub(V(FOOT)).normalize())).setPosition(V(at((TOP + FOOT[1]) / 2)))), M.gel);
   for (const sd of [-1, 1]) K.rod(at(3.9, -0.16 - 0, sd * 0.0), at(22.3, -0.12, 0), 0.012, M.black, { seg: 4 });       // luff track on the after side
   lathe(K, [0, Y.fore, 9.4], [[0.27, 0], [0.27, 0.012], [0.21, 0.022], [0.19, 0.09], [0.165, 0.1]], M.black, 18);      // step and collar at the deck
   for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; K.rod([0.24 * Math.cos(a), Y.fore + 0.01, 9.4 + 0.24 * Math.sin(a)], [0.24 * Math.cos(a), Y.fore + 0.024, 9.4 + 0.24 * Math.sin(a)], 0.011, M.steel, { seg: 6 }); }
@@ -38,7 +38,7 @@ function mast(K, M, X) {
   const hs = 10.9, sp = at(hs);
   for (const sd of [-1, 1]) {
     const tip = [sd * 1.15, 10.95, sp[2] - 0.6], ch = [sd * 3.84, sheer(6.95) + 0.05, 6.95];
-    beam(K, [sd * 0.06, hs, sp[2] - 0.02], tip, 0.15, 0.035, [0, 1, 0], M.black, 0.012);
+    beam(K, [sd * 0.06, hs, sp[2] - 0.02], tip, 0.15, 0.035, [0, 1, 0], M.gel, 0.012);
     K.rod(tip, [tip[0], tip[1] + 0.03, tip[2]], 0.03, M.black, { seg: 8 });
     // shrouds and diamonds: dark fibre with steel turnbuckles at the deck
     for (const [h, d, r] of [[10.6, -0.06, 0.006], [20.4, 0.05, 0.008]]) {
@@ -74,7 +74,7 @@ function boom(K, M, X) {
   const B = (f, dy = 0, t = 0) => [t, lerp(NECK[1], CLEW[1], f) + dy, lerp(NECK[2], CLEW[2], f)];
   K.as('boom', () => {
     const side = [-1, 1];
-    beam(K, B(0), B(1), 0.2, 0.25, [0, 1, 0], M.black, 0.06);
+    beam(K, B(0), B(1), 0.2, 0.25, [0, 1, 0], M.gel, 0.06);
     for (const sd of side) K.rod(B(0.02, 0.1, sd * 0.1), B(0.985, 0.1, sd * 0.1), 0.009, M.steel, { seg: 5 });              // track the bag slides in
     K.rod(B(0.002), [0, NECK[1] - 0.01, NECK[2] + 0.12], 0.05, M.black, { seg: 10 }); cbox(K, -0.07, 0.07, 9.12, 9.24, NECK[1] - 0.14, NECK[1] + 0.14, M.black, 0.02);   // gooseneck
     beam(K, B(1.0), B(1.014), 0.16, 0.2, [0, 1, 0], M.steel, 0.02); for (const sd of side) block(K, M, B(1.004, 0.02, sd * 0.06), 0.05);                       // outhaul and reef sheaves
@@ -134,7 +134,7 @@ function headsails(K, M, X) {
   K.rod(tack, J(0.06), 0.011, M.black, { seg: 6 }); K.rod(J(0.94), hound, 0.007, M.black, { seg: 5 });
   K.rod(J(0.004), J(0.012), 0.1, M.black, { seg: 14 }); K.rod(J(0.012), J(0.02), 0.07, M.black, { seg: 14 }); K.rod(J(0.02), J(0.027), 0.1, M.black, { seg: 14 }); K.rod(J(0.027), J(0.045), 0.04, M.black, { seg: 10 });
   K.as('jibStow', () => {
-    furled(K, X, J(0.045), J(0.95), 0.075, X.canvas, 'rust');
+    furled(K, X, J(0.045), J(0.95), 0.075, X.canvas, 'shadow');
     const c = J(0.2), d = [c[0], c[1] + 0.55, c[2] - 0.2];
     K.band([[0, c[1] + 0.75, c[2] - 0.33], [0.03, c[1] + 0.3, c[2] - 0.15], [0, c[1] - 0.1, c[2] + 0.02]], [[0, d[1] + 0.02, d[2] - 0.2], [-0.02, c[1] + 0.05, c[2] - 0.42], [0, c[1] - 0.14, c[2] - 0.02]], X.canvas, {});
     const e = [0, c[1] + 0.0, c[2] - 0.42]; block(K, M, e, 0.035, [1, 0, 0]);

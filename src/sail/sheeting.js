@@ -51,6 +51,7 @@ export const SHEETING = {
   perfcat52aft: {
     main: { block: 0.95, drop: 0.19, ends: [[0, 1.98, 1.87]], track: 1.3, over: { s: 2.15, y: 3.09 } }, jib: { track: { y: 2.06, s: 9.78, half: 1.45, bow: -0.05 } },
     gennaker: quarter([3.6, 1.75, 2.2], [2.295, 1.94, 3.14]), spinnaker: quarter([3.6, 1.75, 2.2], [2.295, 1.94, 3.14]),
+    guy: 14.8,
   },
   cruisingcat50: xq(2.75, { t: -2.1, y: 4.13 }), cruisingcat54: xq(2.95, undefined, [[-0.58, 4.18, 5.69]]),
   mono25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25, symmetric: quarter([0.92, 1.17, 0.75], [0.95, 1.22, 1.5]) },

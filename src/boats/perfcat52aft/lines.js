@@ -4,9 +4,9 @@
 //  * Published: hull length 15.73 m (16.00 m with the bowsprit), waterline 15.71 m, beam 7.89 m, draft 1.07 / 2.30 m
 //    (boards up / down), air draft 23.05 m, headroom in the saloon 1.98 m, after berths 1.60 m wide.
 //  * What stands where (helm, galley, chart table, cabins, heads) follows written descriptions in published tests.
-//  * NO drawing could be opened. Every position along and across the boat, every height but the headroom above, and all
-//    of the hull sections are ESTIMATED: from those descriptions, the published totals, and the proportions of the
-//    Performance cat 50, a boat of the same beam, whose drawings were traced.
+//  * Shapes of the bows, hull windows, side windows, helm, seats and spars follow published photographs, by eye.
+//  * NO drawing was found. Positions, most heights and all of the hull sections are ESTIMATED: from those, the published
+//    totals, and the proportions of the Performance cat 50, a boat of the same beam, whose drawings were traced.
 //
 // Coordinates: t to starboard, y above the waterline, s forward of the stern.
 
@@ -50,10 +50,10 @@ const lin = (k) => (x) => {
 export const Do = spline([
   [0, 3.5], [0.4, 3.66], [0.8, 3.74], [1.2, 3.785], [2, 3.835], [2.8, 3.88], [3.6, 3.915], [4.6, 3.94],
   [5.6, 3.945], [6.6, 3.935], [7.6, 3.905], [8.6, 3.855], [9.6, 3.785], [10.6, 3.69], [11.6, 3.565],
-  [12.6, 3.41], [13.6, 3.24], [14.6, 3.065], [15.3, 2.955], [15.6, 2.91], [L, 2.88],
+  [12.6, 3.45], [13.6, 3.35], [14.6, 3.25], [15.3, 3.14], [15.6, 3.06], [L, 2.98],
 ]);
 /** Inner edge |t| of the free-standing bows. */
-export const Di = lin([[BF, 2.13], [12, 2.36], [13.4, 2.58], [14.6, 2.74], [15.4, 2.82], [L, 2.84]]);
+export const Di = lin([[BF, 2.13], [12, 2.36], [13.4, 2.52], [14.6, 2.57], [15.4, 2.64], [L, 2.74]]);
 /** Inner edge |t| of the transom platforms. */
 export const Si = lin([[0, 2.16], [0.95, 2.04], [1.4, 1.95], [1.78, 1.76]]);
 /** Knuckle |t| where the inboard topside meets the bridgedeck underside. */
@@ -73,11 +73,15 @@ export const yk = spline([
   [0, -0.12], [1.5, -0.32], [3, -0.48], [5, -0.61], [7, -0.66], [9, -0.65], [11, -0.59], [13, -0.5], [15.2, -0.4], [L, -0.3],
 ]);
 
-/** Sheer height: slanted transoms aft, plumb bows. */
+/** Sheer height: slanted transoms aft. */
 export const sheer = spline([
   [0, 0.45], [0.2, 0.68], [0.6, 1.02], [1.0, 1.3], [1.4, 1.52], [2.2, 1.6], [3.1, 1.71], [4, 1.785], [5.6, 1.84],
   [7.6, 1.86], [9.6, 1.87], [12.6, 1.89], [14.6, 1.9], [L, 1.9],
 ]);
+
+/** The stems lean aft as they rise and round over into the deck (photos): how far the skin at station s and height y stands abaft s. */
+const lean = lin([[0, 0], [0.3, 0.1], [0.6, 0.27], [0.8, 0.42], [0.92, 0.6], [1, 0.85]]);
+export const rake = (s, y) => s - lean(Math.max(0, Math.min(1, y / sheer(s)))) * smooth(13.2, L, s);
 
 /** Coaming / ridge height inboard of the side deck. */
 export const ridge = lin([[3, 1.785], [5, 1.8], [5.4, Y.fore]]);
