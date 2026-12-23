@@ -50,6 +50,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 |---|---|---|---|
 | `cruisingcat51` | Cruising cat 51 | Owner's version: owner's hull to port, 4 cabins | this file, below |
 | `cruisingcat51fly` | Cruising cat 51, flybridge | The Cruising cat 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/cruisingcat51fly/NOTES.md` |
+| `cruisingcat51b` | Cruising cat 51, B | Another builder's 51 with a flybridge: owner's hull to starboard, 4 cabins, galley aft | `src/boats/cruisingcat51b/NOTES.md` |
 | `cruisingcat48` | Cruising cat 48 | Owner's version: owner's hull to port, 2 doubles to starboard | `src/boats/cruisingcat48/NOTES.md` |
 | `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
 | `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
@@ -66,7 +67,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `mono54b` | Monohull 54, B | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/mono54b/NOTES.md` |
 | `mono60` | Monohull 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/mono60/NOTES.md` |
 
-*Moored* (*Boats* in the headset menu) sets how all seventeen lie, and is remembered in
+*Moored* (*Boats* in the headset menu) sets how they all lie, and is remembered in
 this browser: in a *Line-up*, side by side with their sterns level; in a *Circle* with
 their bows facing out; or in a *Marina*, stern to on both sides of a floating dock. There
 is about 6 m of water between two catamarans (in the circle, at the sterns). In the marina
