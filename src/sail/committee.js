@@ -3,9 +3,12 @@
 
 import * as THREE from 'three';
 import { SIGNAL_BOAT as B } from './race.js';
-import { markColour } from './coursecard.js';
+import { markColour, OWN } from './coursecard.js';
 import { settings } from '../settings.js';
 
+const flag = (id, w = 48) => { const c = canvas(w * 2, w * 1.5), g = c.getContext('2d'); g.scale(w / 48, w / 48); if (PENNANT[id]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(96, 22); g.lineTo(96, 50); g.lineTo(0, 72); g.closePath(); g.clip(); } DRAW[id](g); return c; };
+/** A flag as a small picture, for the committee's screen: null if there is no such flag. */
+export const flagPicture = (id, w) => (DRAW[id] ? flag(id, w) : null);
 const RED = '#e0202c', BLUE = '#2f55a8', YEL = '#fff100', WHITE = '#fff', BLACK = '#111';
 /** Flags as the rule book prints them, drawn on a 96 by 72 canvas. A pennant tapers. */
 const DRAW = {
@@ -16,9 +19,10 @@ const DRAW = {
   X: (g) => { g.fillStyle = WHITE; g.fillRect(0, 0, 96, 72); g.fillStyle = BLUE; g.fillRect(39, 0, 18, 72); g.fillRect(0, 28, 96, 16); },
   N: (g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? WHITE : BLUE; g.fillRect(i * 24, j * 18, 24, 18); } },
   AP: (g) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? WHITE : RED; g.fillRect(i * 19.2, 0, 19.3, 72); } },
+  first: (g) => { g.fillStyle = BLUE; g.fillRect(0, 0, 96, 72); g.fillStyle = YEL; g.beginPath(); g.moveTo(10, 11); g.lineTo(78, 36); g.lineTo(10, 61); g.closePath(); g.fill(); },      // first substitute: general recall
   class: (g) => { g.fillStyle = WHITE; g.fillRect(0, 0, 96, 72); g.fillStyle = RED; g.beginPath(); g.ellipse(22, 36, 11, 15, 0, 0, 7); g.fill(); },      // numeral pennant 1
 };
-const PENNANT = { AP: true, class: true }, HOIST = { orange: 0, blue: 0, class: 1, X: 1, AP: 1, N: 1, P: 2, I: 2, U: 2, black: 2 };
+const PENNANT = { AP: true, class: true, first: true }, HOIST = { orange: 0, blue: 0, class: 1, X: 1, AP: 1, N: 1, first: 1, P: 2, I: 2, U: 2, black: 2 };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, texture = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 class Flag {
@@ -62,11 +66,17 @@ export class Committee {
   }
   _launch() { if (this.boat) return; this.boat = launch(); this.group.add(this.boat); this.flags = Object.fromEntries(Object.keys(DRAW).map((id) => { const f = new Flag(id); this.boat.add(f.mesh); return [id, f]; })); }
 
+  /** The marks of a course the committee has set for itself, but for those that are a club's own buoys, still where the club has them (buoys.js). */
+  _own(C, V, float) {
+    const own = C.card === OWN, there = own ? this.app.buoys?.shown || [] : []; this.owns ||= {}; for (const k in this.owns) this.owns[k].visible = false; if (!own) return;
+    for (const name of V.used) { const q = C.marks[name]; if (there.some((o) => Math.hypot(o.at[0] - q[0], o.at[1] - q[1]) < 5)) continue; let m = this.owns[name]; if (!m) { m = this.owns[name] = new THREE.Mesh(this.buoys[1].geometry, new THREE.MeshStandardMaterial({ color: markColour(name), roughness: 0.6 })); m.raycast = () => {}; this.group.add(m); } m.visible = true; float(m, q, 0.12); }
+  }
   update(dt) {
     const { app } = this, R = app.race, V = R.view; this.t += dt; this.group.visible = !!V; for (const l of this.lamps) l.on = false; if (!V) return;
     this._launch(); const C = R.course, lv = app.tide.level, wx = app.wx, water = (x, z) => wx.water(x, z, this._w), night = 0.05 + 0.95 * app.sky.bright; if (this.shown !== C) { this.shown = C; this.boat.board(...R.face); }
     const float = (m, [x, z], k) => { const w = water(x, z); m.position.set(x, w.h + lv, z); m.rotation.set(w.u * k, 0, -w.w * k); }, lamp = (i, m, up, next) => Object.assign(this.lamps[i], { x: m.position.x, y: m.position.y + up, z: m.position.z, on: true, next });
     for (const i of [1, 2, 3]) { const m = this.buoys[i]; m.visible = !C.fixed && V.used.includes(i); if (m.visible) { float(m, V.marks[i], 0.12); lamp(i - 1, m, 2.7, V.mark === i && !V.done); } }
+    this._own(C, V, float);
     if (C.fixed && !V.done) C.legs.slice(Math.max(0, R.next), Math.max(0, R.next) + 3).forEach((name, i) => { const [x, z] = C.marks[name], w = water(x, z); lamp(i, { position: { x, y: w.h + lv, z } }, 2.6, i === 0 && R.started); });      // the club's own buoys (buoys.js): lit, the next three
     this.fins.forEach((m, i) => { m.visible = !!V.fends; if (m.visible) { float(m, V.fends[i], 0.1); m.flag.mesh.rotation.y = -(wx.from * Math.PI) / 180 - Math.PI / 2 + 0.12 * Math.sin(this.t * 0.9 + i); m.flag.fly(this.t + i, wx.tws); } });
     float(this.pin, V.ends[0], 0.1); lamp(3, this.pin, 4.3, false); const wind = wx.tws, to = -(wx.from * Math.PI) / 180 - Math.PI / 2 + 0.12 * Math.sin(this.t * 0.9); this.pinFlag.mesh.rotation.y = to; this.pinFlag.fly(this.t, wind);

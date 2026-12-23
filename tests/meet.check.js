@@ -157,6 +157,6 @@ const racing = () => { const b = sit(new Boat('mono26', spec), 0, 0, 310, 4), R 
   const S = standings(rows, [1, 3]); ok('the standings: finished, then furthest round, then yet to start, then out', S.map((r) => r.name).join('') === 'CBAED', S.map((r) => `${r.place} ${r.name} ${r.text}`).join('; '));
   const mixed = standings([{ id: 1, name: 'Cat', boat: 'perfcat50', next: 2, time: 600, of: 1.3, code: '' }, { id: 2, name: 'Mono', boat: 'mono26', next: 2, time: 800, of: 1.1, code: '' }], [1]);
   ok('a mixed fleet is scored against each boat\'s polars', mixed[0].name === 'Mono' && /110%/.test(mixed[0].text), mixed.map((r) => `${r.name} ${r.text}`).join('; '));
-  ok('what a boat says of her race is cleaned', cleanRan({ n: 4, next: 99, dist: -5, code: 'DSQ<b>', owed: 2.2, time: 'x' }).code === 'DSQb' && cleanRan({ n: 4, next: 99 }).next === 9 && cleanRan({}) === null);
+  ok('what a boat says of her race is cleaned', cleanRan({ n: 4, next: 99, dist: -5, code: 'DSQ<b>', owed: 2.2, time: 'x' }).code === 'DSQb' && cleanRan({ n: 4, next: 99 }).next === 24 && cleanRan({}) === null);
 }
 log(bad ? `${bad} FAILED` : 'all ok'); if (bad && globalThis.quit) quit(1);

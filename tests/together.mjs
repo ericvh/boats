@@ -1,6 +1,8 @@
-// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--boats n] [--shot file.png] [--quick]
+// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--boats n] [--shot file.png] [--quick] [--committee]
 // It opens a room as a sailor would, joins it from the invitation, sails everyone round the course to the finish, breaks one
 // boat's line on the way, and checks that all of them agree on how it came out. About ten minutes: a race takes as long as it takes.
+//
+// --committee: one more comes, is the race committee, and lays a course of their own and starts it from the committee's screen.
 //
 // It needs Playwright and its Chromium. By default it opens the working copy, which serve.py must be serving at :8790 (and is the
 // relay for). --relay: another one, such as `npx wrangler dev` in relay/ (ws://localhost:8787). --page
@@ -9,8 +11,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const arg = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? or : process.argv[i + 1]; };
-const page = arg('page', 'http://localhost:8790/sail.html'), relay = arg('relay', ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick');
-const NAMES = ['Ann', 'Bea', 'Cat', 'Dee'], KINDS = ['mono25', 'mono25', 'mono26', 'perfcat46'], LONGEST = 20 * 60;      // seconds before giving the race up
+const page = arg('page', 'http://localhost:8790/sail.html'), relay = arg('relay', ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick'), committee = process.argv.includes('--committee'); let rc = null;
+const NAMES = ['Ann', 'Bea', 'Cat', 'Dee', 'Eve'], KINDS = ['mono25', 'mono25', 'mono26', 'perfcat46'], LONGEST = 20 * 60;      // seconds before giving the race up
 const T0 = Date.now(), secs = () => (Date.now() - T0) / 1000, log = (...a) => console.log(secs().toFixed(0).padStart(4), ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (what, pass, more = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };
 
@@ -57,18 +59,31 @@ try {
   let link = ''; for (let k = 0; k < 20 && !link.includes('with='); k++) { await wait(250); link = await host.evaluate(() => navigator.clipboard.readText()); }
   ok('a room, and an invitation to it', link.includes(`with=${await host.evaluate(() => sim.net.room)}`), link);
   for (let i = 1; i < n; i++) { const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[i]); await name(await open(i, u.href), i); }
+  if (committee) {
+    const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[0]); rc = await open(4, u.href); pages.pop(); await rc.setViewportSize({ width: 1280, height: 800 }); await rc.evaluate(async () => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: 'Eve', raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'] }); });
+    await rc.evaluate(() => sim.office.take()); ok('someone else is the committee', await rc.waitForFunction(() => sim.office.me && !document.getElementById('office').hidden, null, { timeout: 30e3 }).then(() => true, () => false) && (await each(() => sim.office.id)).every((id) => id === n + 1));
+  }
   for (const p of pages) await p.waitForFunction((n) => sim.others.seen().length === n - 1, n, { timeout: 90e3 });
   ok('everyone sees everyone', true, `${await host.evaluate(() => sim.net.relay)}: ` + (await each(() => `${sim.others.seen().map((o) => `${o.name} ${o.far.toFixed(0)} m`)}, ${sim.net.lag.toFixed(0)} ms to the relay and back, ${sim.fps().toFixed(0)} frames a second`)).join('; '));
 
   log(`the boats' time runs at ${(await pace()).map((v) => v.toFixed(2)).join(', ')} of real time`);
   if (quick) { await pages[1].evaluate(() => sim.net.ws.close()); await wait(2000); ok('a broken line mends', await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false)); } else {
-  await each(PILOT); await host.evaluate(() => sim.startRace());
+  await each(PILOT);
+  if (rc) {
+    const press = (text) => rc.evaluate((t) => { const b = [...document.querySelectorAll('#office button')].find((q) => q.textContent === t); if (!b || b.disabled) throw new Error(`no ${t} button`); b.click(); }, text);
+    await press('My own'); await press('Lay the course'); for (const p of pages) await p.waitForFunction(() => sim.race.on && sim.race.postponed, null, { timeout: 15e3 });
+    ok('the fleet is brought to the line', (await each(() => Math.hypot(sim.boat.p[0] - sim.race.course.mid[0], sim.boat.p[2] - sim.race.course.mid[1]))).every((d) => d < 400));
+    const at = await rc.evaluate(() => { const V = sim.officeView.view, m = sim.race.course.marks[1], r = sim.officeView.canvas.getBoundingClientRect(); return [r.left + V.w / 2 + (m[0] - V.x) * V.k, r.top + V.h / 2 + (m[1] - V.z) * V.k]; }), was = await rc.evaluate(() => sim.race.course.marks[1]);
+    await rc.mouse.move(...at); await rc.mouse.down(); await rc.mouse.move(at[0] + 25, at[1] + 15, { steps: 5 }); await rc.mouse.up(); await wait(2500); const now = await rc.evaluate(() => sim.race.course.marks[1]);
+    ok('a mark dragged on the chart moves for every boat', Math.hypot(now[0] - was[0], now[1] - was[1]) > 5 && (await each(() => sim.race.course.marks[1])).every((m) => Math.hypot(m[0] - now[0], m[1] - now[1]) < 0.1));
+    await press('Begin the sequence'); await wait(1500); for (let k = 0; k < 2; k++) { if (await rc.evaluate(() => sim.race.canSkip)) await press('On to the next signal'); await wait(500); }
+  } else await host.evaluate(() => sim.startRace());
   for (const p of pages) await p.waitForFunction(() => sim.race.on && sim.race.t < 0, null, { timeout: 15e3 });
   const clocks = await each(() => sim.net.now() - sim.fleetRace().t0 - Date.now()), marks = await each(() => JSON.stringify(sim.race.course.marks));
   ok('one course, and one start', new Set(marks).size === 1 && Math.max(...clocks) - Math.min(...clocks) < 250, `starts within ${(Math.max(...clocks) - Math.min(...clocks)).toFixed(0)} ms`);
   let cut = false, over = false;
   for (let k = 0; !over && secs() < LONGEST; k++) {
-    await wait(5000); const s = await each(() => ({ t: sim.race.t, next: sim.race.next, over: sim.race.over, note: sim.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; '), age: Math.max(0, ...[...sim.net.peers.values()].map((p) => p.age)) }));
+    await wait(5000); const s = await each(() => ({ t: sim.race.t, next: sim.race.next, over: sim.race.over, note: sim.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; '), age: Math.max(0, ...[...sim.net.peers.values()].map((p) => p.age).filter(Number.isFinite)) }));
     over = s.every((x) => x.over); if (k % 6 === 0 || over) s.forEach((x, i) => log(`${NAMES[i]} at ${x.t.toFixed(0)} s: ${x.note} (last heard ${x.age.toFixed(1)} s ago)`));
     if (!cut && s[1].next >= 0) {
       cut = true; await pages[1].evaluate(() => sim.net.ws.close()); const back = await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false);
@@ -78,11 +93,16 @@ try {
   await wait(4000); const ends = await each(table), called = ends.map((rows, i) => JSON.stringify(rows.map((r) => [r.who || NAMES[i], r.place, r.time, r.code])));
   ok('everyone finishes', over && ends[0].length === n && ends[0].every((r) => r.time != null), (await each(() => sim.race.result)).join('; '));
   ok('and all agree on the order', new Set(called).size === 1, called[0]);
+  if (rc) {
+    const got = await rc.evaluate(() => sim.standings().map((r) => [r.name, r.place, r.time, r.code])), log = await rc.evaluate(() => sim.office.log.map((e) => `${e.t == null ? '' : e.t.toFixed(0)} ${e.text}`)); console.log(log.map((x) => `     ${x}`).join('\n'));
+    ok('and so does the committee', JSON.stringify(got) === called[0], JSON.stringify(got)); ok('who has seen each boat start, round and finish', pages.every((_, i) => [`${NAMES[i]} started`, `${NAMES[i]} rounded mark 1`, `${NAMES[i]} has finished`].every((t) => log.some((x) => x.includes(t))))); if (shot) await rc.screenshot({ path: shot.replace(/(\.\w+)?$/, '-committee.png') });
+    await rc.evaluate(() => [...document.querySelectorAll('#office button')].find((q) => q.textContent === 'Finish and keep the results').click()); ok('and keeps the results', await rc.evaluate(() => sim.office.results.length === 1 && !sim.race.on));
+  }
   if (shot) await pages[0].screenshot({ path: shot });
   }
-  await browsers[0].close(); const rest = pages.slice(1), heirs = () => Promise.all(rest.map((p) => p.evaluate(() => [sim.net.id, sim.net.host, sim.net.peers.size]))); let left = [];      // not always the second boat: whoever's line broke has been here the shortest
-  for (let k = 0; k < 30; k++) { await wait(500); left = await heirs(); if (left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.some((h) => h[0] === h[1])) break; }
-  ok('the host goes, and one of the rest is host to all', left.every((h) => h[1] === left[0][1] && h[2] === n - 2) && left.filter((h) => h[0] === h[1]).length === 1, `boat ${left[0][1]}`);
+  await browsers[0].close(); const rest = pages.slice(1), there = n - 2 + (rc ? 1 : 0), heirs = () => Promise.all([...rest, ...(rc ? [rc] : [])].map((p) => p.evaluate(() => [sim.net.id, sim.net.host, sim.net.peers.size]))); let left = [];      // not always the second boat: whoever's line broke has been here the shortest
+  for (let k = 0; k < 30; k++) { await wait(500); left = await heirs(); if (left.every((h) => h[1] === left[0][1] && h[2] === there) && left.some((h) => h[0] === h[1])) break; }
+  ok('the host goes, and one of the rest is host to all', left.every((h) => h[1] === left[0][1] && h[2] === there) && left.filter((h) => h[0] === h[1]).length === 1, `boat ${left[0][1]}`);
   ok('no errors on any page', !errors.length, errors.join('; '));
 } catch (e) { ok('the race', false, e.stack); }
 if (bad) for (const [i, p] of pages.entries()) if (!p.isClosed()) console.log(NAMES[i], (await p.evaluate(() => window.said || []).catch(() => [])).map((x) => `\n     ${x}`).join(''));
