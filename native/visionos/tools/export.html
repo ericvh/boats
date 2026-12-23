@@ -26,7 +26,8 @@ Kit.split = true;
 const log = (line) => { document.getElementById('log').textContent += line + '\n'; };
 const wanted = new URLSearchParams(location.search).get('boats')?.split(',');
 const M = makeMaterials(), done = [];
-for (const entry of BOATS) {
+const fleet = (await (await fetch('/fleet.json')).json()).map((b) => ({ ...b, fleet: true, load: () => import(b.url) }));      // the boats of other repositories (tools/fleet.py)
+for (const entry of [...BOATS, ...fleet]) {
   if (wanted && !wanted.includes(entry.id)) continue;
   try {
     const out = (await entry.load()).build(M);
@@ -48,6 +49,10 @@ for (const entry of BOATS) {
     // and her length overall and beam, for her figures (src/sail/particulars.js)
     const r4 = await fetch(`/save/${entry.id}.hull.json`, { method: 'PUT', body: JSON.stringify({ loa: out.spec?.loa, beam: out.spec?.beam }) });
     if (!r4.ok) throw new Error(`saving hull: ${r4.status}`);
+    if (entry.fleet) {
+      const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify({ name: entry.name, places: out.places || [] }) });
+      if (!r5.ok) throw new Error(`saving places: ${r5.status}`);
+    }
     const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
     log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}${screens.length ? `  screens: ${screens.map((q) => q.kind).join(' ')}` : ''}`);
     done.push(entry.id);

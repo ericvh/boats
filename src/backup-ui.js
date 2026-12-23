@@ -3,7 +3,7 @@
 
 import { collect, parse, summary, clashes, restore, repoPlace, fetchSaved, commitSaved, FILE } from './backup.js';
 import { settings, changeSettings, onSettings } from './settings.js';
-import { importBoat } from './boats/imported.js';
+import { importBoats } from './boats/imported.js';
 
 const CSS = `
 .backup { margin-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.15)); padding-top: 10px; font-size: 12.5px; }
@@ -69,7 +69,7 @@ export function mountBackup(el, { builtIn, restored = () => {} }) {
     ask([`The copy also links to ${boats.length === 1 ? 'a boat' : 'boats'} from git. Importing runs the code in those repositories in this page, so only do it if you trust them.`, ul], {
       [boats.length === 1 ? 'Import it' : 'Import them']: async () => {
         const bad = []; let n = 0;
-        for (const b of boats) { say(`Fetching ${b.name}…`); try { await importBoat(b.url, builtIn, b.commit); n++; } catch (e) { console.warn('import:', e); bad.push(`${b.name} (${e.message})`); } }
+        for (const b of boats) { say(`Fetching ${b.name}…`); try { await importBoats(b.url, builtIn, b.commit); n++; } catch (e) { console.warn('import:', e); bad.push(`${b.name} (${e.message})`); } }
         say(`${n ? `${n === 1 ? 'One boat is' : `${n} boats are`} in. Reload the page to see ${n === 1 ? 'it' : 'them'} in the list.` : ''}${bad.length ? ` Not imported: ${bad.join('; ')}.` : ''}`.trim(), bad.length > 0);
       }, 'Leave them out': null,
     });

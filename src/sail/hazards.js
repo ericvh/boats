@@ -64,7 +64,7 @@ export const FIELD = /* glsl */ `
   vec3 field(`);
 
 /** From her middle to the outside of her hull. */
-const half_ = (b) => (b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax);
+const half_ = (b) => (b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax);
 
 export class Hazards {
   /** depthAt: depth of the water at a place now. rnd: for the checks. */
@@ -153,7 +153,7 @@ export class Hazards {
     }
     for (const q of N.bombs) {
       q.t += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.vy -= G * dt; q.y += q.vy * dt; if (q.t < q.T) continue; q.done = true;
-      const on = b.toBody(q.x - b.p[0], 0, q.z - b.p[2]), s = b.lcg - on[2], half = (b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax) + 0.5, hit = Math.abs(on[0]) < half && s > -0.5 && s < b.spec.lwl + 0.8;
+      const on = b.toBody(q.x - b.p[0], 0, q.z - b.p[2]), s = b.lcg - on[2], half = (b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax) + 0.5, hit = Math.abs(on[0]) < half && s > -0.5 && s < b.spec.lwl + 0.8;
       this.events.push({ is: hit ? 'hit' : 'splash', x: q.x, z: q.z, size: q.size }); if (hit) { this._knock(b, Math.min(5200 * q.size ** 2, 0.9 * b.mass), 0.25, [on[0], b.spec.hull.deck, s], [0.1, -1, 0.1]); this.say('A lava bomb has hit her!', 2); }
     }
     N.bombs = N.bombs.filter((q) => !q.done); return N.t > 135;
@@ -170,7 +170,7 @@ export class Hazards {
     return { shark: a, do: 'circle', next: 14, left: Math.round(2 + 2 * k), th: A };
   }
   _megalodon(dt, N, b) {
-    const a = N.shark, go = b.toWorld(...b.v), half = b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax, dx = b.p[0] - a.x, dz = b.p[2] - a.z, far = Math.hypot(dx, dz), boatV = Math.hypot(go[0], go[2]); let want, v = 5 + boatV, deep = -1.15 * a.size, turn = 45;
+    const a = N.shark, go = b.toWorld(...b.v), half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax, dx = b.p[0] - a.x, dz = b.p[2] - a.z, far = Math.hypot(dx, dz), boatV = Math.hypot(go[0], go[2]); let want, v = 5 + boatV, deep = -1.15 * a.size, turn = 45;
     if (N.do === 'circle') { const R = 24 + b.spec.lwl * 0.5, out = Math.atan2(a.z - b.p[2], a.x - b.p[0]) + N.side * 0.55; want = Math.atan2(b.p[0] + go[0] * 1.5 + Math.cos(out) * R - a.x, -(b.p[2] + go[2] * 1.5 + Math.sin(out) * R - a.z)) / DEG; if (far > R * 1.6) v += 4; if ((N.next -= dt) <= 0 && far < R * 1.8) { N.do = 'charge'; N.ct = 0; } }
     else if (N.do === 'charge') {
       N.ct += dt; const T = far / 11; want = Math.atan2(dx + go[0] * T, -(dz + go[2] * T)) / DEG; v = 11 + boatV * 0.4; deep = -1.5 * a.size; turn = 90;
@@ -329,7 +329,7 @@ export class Hazards {
     if (this.quiet) { this._up = null; return; } const N = this.now, kg = b.spec.kg; this._carry(dt, b, F, T, 1 - (N?.broke || 0)); for (const q of this.kick) { const d = b.toBody(q.dir[0], q.dir[1], q.dir[2]), f = q.f; q.left -= dt; b._apply(F, T, f * d[0], f * d[1], f * d[2], q.at[0], q.at[1] - kg, b.lcg - q.at[2]); } if (this.kick.length) this.kick = this.kick.filter((q) => q.left > 0);
     if (N?.broke > 0.05) this._break(dt, N, b, F, T);
     if (N?.kind === 'kraken' && N.hold > 0) { // arms over the rails: they haul down, first one side then the other, and hold her where she is
-      const w = b.mass * G, most = Math.min(0.5 * w, 110000) * N.k * N.hold, t = N.t + N.seed, side = Math.tanh(2.5 * Math.sin(t * 0.42)), x = b.spec.mono ? b.hull.bMax * 0.95 : b.spec.hull.c + b.hull.bMax, y = b.spec.hull.deck - kg;
+      const w = b.mass * G, most = Math.min(0.5 * w, 110000) * N.k * N.hold, t = N.t + N.seed, side = Math.tanh(2.5 * Math.sin(t * 0.42)), x = b.spec.mono ? b.hull.half * 0.95 : b.spec.hull.c + b.hull.bMax, y = b.spec.hull.deck - kg;
       N.pull = [Math.max(0, side), Math.max(0, -side)]; for (const [i, sd] of [[0, 1], [1, -1]]) for (const [f, ph] of [[0.25, 0], [0.7, 1.7]]) { const P = most * N.pull[i] * 0.5 * (0.75 + 0.35 * Math.sin(t * 2.3 + ph)), d = b.toBody(0, -P, 0); b._apply(F, T, d[0], d[1], d[2], sd * x, y, b.lcg - f * b.spec.lwl); }
       const v = Math.hypot(b.v[0], b.v[2]) || 1, hold = Math.min(0.14 * w, 40000) * N.k * N.hold * Math.min(1, v / 0.6); F[0] -= (hold * b.v[0]) / v; F[2] -= (hold * b.v[2]) / v;
     }

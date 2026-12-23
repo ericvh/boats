@@ -7,6 +7,7 @@
 // A catamaran rides to a bridle from both bows, a monohull to her bow roller.
 
 import { G } from './weather.js';
+import { bowOf } from './specs.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -22,7 +23,7 @@ export const CHAIN = { run: 0.8, pay: 0.5, heave: 0.35 };          // metres a s
 
 /** A boat's ground tackle, est from her weight unless spec.tackle gives it: { kg, chain (N a metre in water), length, roller: [y, s] }. */
 export function tackleOf(S) {
-  const m = S.displacement, J = S.headsails[0].tack, given = S.tackle || {};
+  const m = S.displacement, J = bowOf(S), given = S.tackle || {};
   return { kg: Math.max(2.5, 0.0132 * m ** 0.83), chain: m > 10000 ? 19 : m > 4000 ? 12 : m > 600 ? 4 : 2, length: m > 10000 ? 70 : m > 4000 ? 50 : m > 600 ? 45 : 25,
     roller: [J[0], J[1] + 0.1], rope: m <= 4000, ...given };
 }
@@ -181,7 +182,7 @@ const RINGS = new WeakMap();
 /** A boat's hulls where they cut the water, each a ring of [t, s]: t metres to starboard, s from the stern. A ball passes between a catamaran's two. */
 export function waterlines(b) {
   const H = b.hull; if (RINGS.has(H)) return RINGS.get(H);
-  const rings = H.sides.map((sd) => { const st = H.stations.filter((q) => q.side === sd && q.b > 0.01), c = sd ? st[0].x : 0, aft = st[0], s0 = aft.s - aft.ds / 2, s1 = st.at(-1).s + aft.ds / 2;
+  const rings = H.sides.map((sd) => { const st = H.stations.filter((q) => q.side === sd && !q.ama && q.b > 0.01), c = sd ? st[0].x : 0, aft = st[0], s0 = aft.s - aft.ds / 2, s1 = st.at(-1).s + aft.ds / 2;
     return [[c - 0.8 * aft.b, s0], [c + 0.8 * aft.b, s0], ...st.map((q) => [c + q.b, q.s]), [c, s1], ...st.map((q) => [c - q.b, q.s]).reverse()]; });
   RINGS.set(H, rings); return rings;
 }

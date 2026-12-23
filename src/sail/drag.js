@@ -7,6 +7,7 @@
 // the water at the end of a line that stretches: it creeps after the boat just fast enough for its drag to match the pull.
 
 import { G } from './weather.js';
+import { bowOf } from './specs.js';
 
 const RHO = 1025, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const DRAGS = { drogue: 'Drogue', chute: 'Sea anchor' };
@@ -27,7 +28,7 @@ export class Drag {
   constructor(boat) {
     this.boat = boat; const S = boat.spec; this.gear = S.unballasted ? null : dragsOf(S);
     const half = S.mono ? Math.max(0.35, (S.hull.deckHalf[0][1] || 0) * 0.9) : S.hull.c + 0.3, aft = (S.mono ? S.hull.deckHalf[0][0] : S.hull.wl[0][0]) + 0.15, y = S.hull.deck - 0.1;
-    const J = S.headsails[0].tack, end = S.mono ? 0 : S.hull.wl.at(-1)[0] - 0.45;
+    const J = bowOf(S), end = S.mono ? 0 : S.hull.wl.at(-1)[0] - 0.45;
     this.at = { drogue: [[-half, y, aft], [half, y, aft]], chute: S.mono ? [[0, (S.tackle?.roller || J)[0], (S.tackle?.roller || [0, J[1] + 0.1])[1]]] : [[-S.hull.c, y, end], [S.hull.c, y, end]] };      // where the lines are made fast
     this.reset();
   }

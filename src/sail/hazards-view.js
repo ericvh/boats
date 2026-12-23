@@ -165,7 +165,7 @@ export class HazardView {
     const B = this._get('bombs'); B.count = N.bombs.length; N.bombs.slice(0, 16).forEach((q, i) => { B.setMatrixAt(i, _m.makeScale(q.size, q.size, q.size).setPosition(q.x - ox, q.y, q.z - oz)); if (Math.random() < dt * 30 * k) S.puff(q.x, q.y, q.z, 0, 0, 0, q.size * 1.2, q.size * 4, 2.2, [0.28, 0.25, 0.24, 0.6], 0.5); }); B.instanceMatrix.needsUpdate = true;
   }
   _kraken(N, on, dt, ox, oz, stamps, b) {
-    this._get('kraken'); const g = this.arms.geometry, P = g.attributes.position, Q = g.attributes.normal, S = b.spec, half = S.mono ? b.hull.bMax : S.hull.c + b.hull.bMax, deck = S.hull.deck, L = S.lwl, big = clamp(L / 13, 0.42, 1.15), up = N.arms, t = N.t + N.seed, J = 34, K = 10; this.arms.matrix.copy(this.app.model.group.matrixWorld);
+    this._get('kraken'); const g = this.arms.geometry, P = g.attributes.position, Q = g.attributes.normal, S = b.spec, half = S.mono ? b.hull.half : S.hull.c + b.hull.bMax, deck = S.hull.deck, L = S.lwl, big = clamp(L / 13, 0.42, 1.15), up = N.arms, t = N.t + N.seed, J = 34, K = 10; this.arms.matrix.copy(this.app.model.group.matrixWorld);
     const c = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
     for (let a = 0; a < 8; a++) { // four over the rails and four waving about outside them
       const sd = a % 2 ? -1 : 1, hold = a < 4, s = hold ? L * (a < 2 ? 0.25 : 0.7) : L * (a < 6 ? -0.02 : 0.98) + (sd > 0 ? 0.6 : -0.6), w = (k, f) => Math.sin(t * f + a * 1.9 + k), pull = hold ? N.pull[sd > 0 ? 0 : 1] : 0, low = -7 * big - (1 - up) * 9 * big;
