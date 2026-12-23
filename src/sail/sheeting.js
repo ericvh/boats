@@ -30,6 +30,7 @@ const xq = (horse, over, hood = []) => ({
   code65: quarter([3.69, 2.51, 3.7], [3.58, 2.58, 2.95]),
   guy: 15,
 });
+const cat46b = { car: [3.2, 2.24, 2.7], stbd: [[2.27, 2.24, 1.97]], port: [[-2.27, 2.24, 2.43]] };
 const cat25 = { car: [1.17, 1.14, 2.785], stbd: [[0.89, 1.2, 1.58]], fitted: true };
 
 export const SHEETING = {
@@ -39,6 +40,11 @@ export const SHEETING = {
     main: { block: 0.947, drop: 0.2, ends: [[0, 3.64, 1.79]], track: 1.3, over: { t: 1.6, y: 3.97 } },
     genoa: { car: [1.74, 3.28, 7.58], stbd: [[2.12, 3.36, 6.26]], port: [[0.9, 3.27, 6.98], [1.63, 3.36, 6.05]], fitted: true },
     gennaker: quarter([3.49, 2.04, 3.1], [3.72, 1.95, 2.55]),
+  },
+  cruisingcat46b: {
+    main: { block: 0.95, drop: 0.2, ends: [[0, 3.69, 1.35]], track: 1.3, over: { t: -2.05, y: 4.2 } },
+    genoa: { car: [1.738, 3.608, 6.4], stbd: [[1.8, 3.66, 5.67], [1.84, 3.68, 5.32]], port: [[-0.15, 3.6, 6.08], [1.12, 3.66, 5.67], [1.27, 3.68, 5.21]], fitted: true },
+    code0: cat46b, gennaker: cat46b, symmetric: cat46b, guy: 12.2,
   },
   perfcat54: perfcat54Sheets,
   perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
