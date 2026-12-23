@@ -10,7 +10,8 @@ import { BOATS } from './boats/registry.js';
 import { ROLES, TEXTURES, EXTRAS, FLAGS, cleanFinish, cleanExtras, cleanName, customs, dressed, keep, forget, register, newId, lookKept, asFile, fromFile } from './boats/custom.js';
 import { fitExtras, noteExtra, takes } from './extras.js';
 import { SAILING, fitted, fitOut } from './sail/specs.js';
-import { Look, cleanLook, DEFAULT, HULLS, STRIPES, BOTTOMS, SKINS, DECALS, DECAL_ON, DECALS_MOST } from './sail/look.js';
+import { Look, cleanLook, DEFAULT, HULLS, STRIPES, BOTTOMS, SKINS, DECALS, DECAL_ON, DECALS_MOST, decalArt } from './sail/look.js';
+import { LOGOS, logoOf, logoUrl } from './sail/logos.js';
 import { Rig, CLOTHS, CUTS } from './sail/rig.js';
 import { Boat } from './sail/boat.js';
 import { isLight, shapeOf } from './sail/aero.js';
@@ -41,6 +42,9 @@ const CSS = `
 #customizer .part { padding: 7px 0; border-bottom: 1px solid var(--line); } #customizer .part:last-child { border: 0; } #customizer .note { margin: 4px 0; color: var(--dim); font-size: 12px; } #customizer .warn { color: #ffd166; }
 #customizer footer { padding: 10px 14px 12px; border-top: 1px solid var(--line); } #customizer footer .row:first-child { flex-wrap: nowrap; } #customizer footer .go { background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; }
 #customizer .said { margin: 6px 0 0; font-size: 12px; color: var(--dim); } #customizer .said:empty { display: none; } #customizer .said.bad { color: #ff9a8a; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 5px; } #customizer .swatch { display: grid; justify-items: center; gap: 3px; padding: 6px 3px; font-size: 11px; border-radius: 8px; line-height: 1.15; touch-action: pan-y; cursor: grab; }
+#customizer .swatch canvas, #customizer .swatch img { width: 48px; height: 34px; object-fit: contain; pointer-events: none; } #customizer .logos .swatch img { width: 54px; height: 40px; padding: 3px; background: #eef1f2; border-radius: 6px; box-sizing: border-box; }
+.ghost { position: fixed; z-index: 50; transform: translate(-50%, -50%); pointer-events: none; opacity: .85; } .ghost > * { width: 72px; height: 52px; object-fit: contain; }
 #custom-open { display: flex; gap: 6px; margin: 0 0 10px; } #custom-open button { flex: 1; padding: 5px 9px; font-size: 12.5px; } body.customizing #custom-open { display: none; }
 @media (max-width: 560px) { #customizer { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 56vh; } body.customizing #hud { display: none; } }
 `;
@@ -102,7 +106,7 @@ export class Customizer {
   /** Leave: the boat that was there goes back in her berth. */
   close() {
     if (!this.on) return; const app = this.app; this._wait(); clearTimeout(this.later);
-    this.on = false; this.armed = null; app.fleet.swap(this.was, this.id); if (app.boat === this.model) app.boat = this.was;
+    this.on = false; this.armed = this.held = null; app.fleet.swap(this.was, this.id); if (app.boat === this.model) app.boat = this.was;
     this.gear?.dispose(); scrap(this.model); this.mats.antifoul.dispose(); this.model = this.gear = this.was = null;
     document.body.classList.remove('customizing'); this.box.hidden = true; this.frame(); this.shade(); app.shown(app.boat);
   }
@@ -134,6 +138,59 @@ export class Customizer {
     this.armed = null; this.said = null; const s = this.look.s;
     this.change('look', () => { if (typeof i === 'string') s[`${i}At`] = { ...at, k: s[`${i}At`]?.k ?? 1 }; else Object.assign(s.decals[i], at); });
     return true;
+  }
+
+  // Names and decals are taken hold of on the boat herself: drag one to move it, from the hull to a sail if need be, and turn
+  // the wheel over it to make it larger or smaller. nav.js passes on where the pointer aims.
+
+  /** Where a ray meets the hull's paint or a sail that is up, whichever is nearer: { on, f, v, side, far } or null. */
+  _spot(ray) { const h = this.look.where(ray), s = this.gear?.where(ray), hull = h && { ...h, on: 'hull' }; return hull && s ? (hull.far < s.far ? hull : s) : hull || s || null; }
+  /** The name or decal under a ray, the topmost first: { what, at, f, v }, with where the ray is and where its middle is. */
+  _under(ray) {
+    const at = this.on && this._spot(ray); if (!at) return null; const near = (q) => Math.abs(q.f - at.f) < Math.max(q.w / 2, 0.012) && Math.abs(q.v - at.v) < Math.max(q.h / 2, 0.06);
+    if (at.on === 'hull') { const q = (this.model._paint?.items || []).filter((i) => i.sides.includes(at.side) && near(i)).pop(); return q ? { ...q, at } : null; }
+    const D = this.look.s.decals; for (let i = D.length - 1; i >= 0; i--) { const d = D[i], c = d.on === at.on && this._art(d); if (!c) continue; const s = (0.42 * d.k) / Math.max(c.width, c.height), q = { what: i, f: d.f, v: d.v, w: c.width * s, h: c.height * s * 0.4 }; if (near(q)) return { ...q, at }; }      // as rig.js draws them, on cloth twice as high as wide
+    return null;
+  }
+  _art(d) { return decalArt(d, this.look.images.get('Mine')); }
+  over(ray) { return this.armed == null && !!this._under(ray); }
+  /** Take hold of what is under the pointer. True if there was something. */
+  grab(ray) {
+    if (!this.on || this.armed != null) return false; const q = this._under(ray); if (!q) return false;
+    this.held = { what: q.what, k: q.k, on: q.at.on, df: q.f - q.at.f, dv: q.v - q.at.v, before: JSON.stringify(this.state), moved: false }; return true;
+  }
+  drag(ray) {
+    const h = this.held, at = h && this._spot(ray); if (!at) return; const s = this.look.s; if (h.what === 'name' && at.on !== 'hull') return;
+    if (at.on !== h.on) { h.on = at.on; h.df = h.dv = 0; }
+    const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), f = lim(at.f + h.df, 0.02, 0.98), v = lim(at.v + h.dv, 0.05, 0.95);
+    if (!h.moved) { h.moved = true; this.past.push(h.before); } this.lastKey = 'held'; this.lastAt = Date.now();      // one step to undo, however long it takes
+    this.change('look', () => { if (h.what === 'name') s.nameAt = { f, v, k: s.nameAt?.k ?? h.k ?? 1 }; else { const d = s.decals[h.what]; Object.assign(d, { f, v, on: at.on }); if (at.side && d.side !== 'both') d.side = at.side > 0 ? 'starboard' : 'port'; } }, 'held', false);
+  }
+  /** Let go: the panel shows the controls of what was held. */
+  drop() { const h = this.held; this.held = null; if (!h) return; this.lastKey = ''; this._turnTo(h.what); }
+  _turnTo(what) { this.tab = what === 'name' ? 'hull' : 'decals'; this.draw(); this.box.querySelector(what === 'name' ? '.hullname' : `[data-decal="${what}"]`)?.scrollIntoView({ block: 'nearest' }); }
+  /** The wheel over a name or decal. True if there was one. */
+  resize(ray, by) {
+    if (!this.on || this.armed != null) return false; const q = this._under(ray); if (!q) return false; const s = this.look.s, k = (was) => Math.min(3, Math.max(0.2, was * Math.exp(-by * 0.001)));
+    this.change('look', () => { if (q.what === 'name') s.nameAt = { f: q.f, v: q.v, k: k(s.nameAt?.k ?? q.k ?? 1) }; else s.decals[q.what].k = k(s.decals[q.what].k); }, `size${q.what}`, false); return true;
+  }
+
+  /** Put a new decal on her: where the ray meets her, or, without one, in a usual place. */
+  _add(art, at = null) {
+    const D = this.look.s.decals; if (D.length >= DECALS_MOST) { this.say(`${DECALS_MOST} decals is the most she takes.`, true); return; }
+    const hull = !!this.model._paint, d = { art, color: '#1d2c46', on: hull ? 'hull' : 'main', side: 'both', ...(art === 'Text' ? { text: 'Ahoy' } : {}), f: !hull ? 0.4 : art === 'Shark' ? 0.9 : 0.7, v: 0.55, k: 1 };
+    if (at) Object.assign(d, { on: at.on, f: Math.min(0.98, Math.max(0.02, at.f)), v: Math.min(0.95, Math.max(0.05, at.v)) });
+    this.change('look', () => { D.push(d); }, '', false); this.said = ['Drag it on the boat to move it. Turn the wheel over it to change its size.']; this._turnTo(D.length - 1);
+  }
+  /** A button for a decal: a click adds it, and dragging it off the panel puts it where it is let go. */
+  _swatch(art, label, pic) {
+    const b = el('button', { type: 'button', className: 'swatch', title: label }, pic, el('span', { textContent: label })); b.setAttribute('aria-label', `Add ${label}`); let from = null, ghost = null;
+    b.onpointerdown = (e) => { if (e.button) return; from = { x: e.clientX, y: e.clientY }; if (e.pointerType === 'mouse') b.setPointerCapture(e.pointerId); };
+    b.onpointermove = (e) => { if (!from || e.pointerType !== 'mouse') return; if (!ghost && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) { ghost = el('div', { className: 'ghost' }, pic.cloneNode(true)); if (pic instanceof HTMLCanvasElement) ghost.firstChild.getContext('2d').drawImage(pic, 0, 0); document.body.append(ghost); } if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; } };
+    const end = () => { ghost?.remove(); ghost = from = null; }; b.onpointercancel = end;
+    b.onpointerup = (e) => { if (!ghost) return; end(); b.dragged = true; setTimeout(() => { b.dragged = false; }); if (document.elementFromPoint(e.clientX, e.clientY) !== this.app.renderer.domElement) return; const at = this._spot(this.app.nav.aim(e)); if (at) this._add(art, at); else this.say('That missed the boat. Let go over her hull or a sail.', true); };
+    b.onclick = () => { if (!b.dragged) this._add(art); };
+    return b;
   }
 
   // ---------------------------------------------------------------- keeping her
@@ -203,26 +260,27 @@ export class Customizer {
       this._set('Pattern', this._choice(b, [[null, 'None'], ...Object.keys(SKINS).map((k) => [k, k])], s.skin, put('skin')), s.skin && this._colors(b, HULLS, s.skinColor, put('skinColor'), 'skinColor')),
       this._set('Boot top and cove stripes', this._colors(b, STRIPES, s.stripe, put('stripe'), 'stripe')),
       this._set('Bottom paint', this._colors(b, BOTTOMS, s.bottom, put('bottom'), 'bottom'), el('p', { className: 'note', textContent: 'The Model view shows her out of the water.' })),
-      this._set('Name on the hull', el('div', { className: 'row' }, name), s.name && where('name')),
+      this._set('Name on the hull', el('div', { className: 'row hullname' }, name), s.name && where('name'), s.name && el('p', { className: 'note', textContent: 'Or drag it along the hull, and turn the wheel over it to change its size.' })),
     ];
   }
 
   _decals(b) {
-    const s = this.look.s, D = s.decals, arts = [...Object.keys(DECALS), 'Text', ...(s.mine ? ['Mine'] : [])], change = (i, k, v, key, redraw = true) => this.change('look', () => { D[i][k] = v; }, key && `${key}${i}`, redraw);
-    const add = (art) => this.change('look', () => { D.push({ art, color: '#1d2c46', on: 'hull', side: 'both', ...(art === 'Text' ? { text: 'Ahoy' } : {}), f: art === 'Shark' ? 0.9 : 0.7, v: 0.55, k: 1 }); this.open1 = D.length - 1; });
-    const file = el('input', { type: 'file', accept: 'image/*', hidden: true }); file.onchange = async () => { const f = file.files[0]; if (!f) return; try { await this.look.own(f); if (D.length < DECALS_MOST) add('Mine'); else this.change('look', () => {}); } catch (e) { this.say(`That picture could not be read: ${e.message}`, true); } };
+    const s = this.look.s, D = s.decals, arts = [...Object.keys(DECALS), 'Text', ...LOGOS.map((l) => `@${l.id}`), ...(s.mine ? ['Mine'] : [])], change = (i, k, v, key, redraw = true) => this.change('look', () => { D[i][k] = v; }, key && `${key}${i}`, redraw);
+    const pic = (art) => this._art({ art, color: '#e9eef2', text: 'Abc' }), logo = (l) => el('img', { src: logoUrl(l), alt: '', draggable: false, loading: 'lazy' });
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true }); file.onchange = async () => { const f = file.files[0]; if (!f) return; try { await this.look.own(f); if (D.length < DECALS_MOST) this._add('Mine'); else this.change('look', () => {}); } catch (e) { this.say(`That picture could not be read: ${e.message}`, true); } };
     if (!this.model._paint && !this.gear) return [el('p', { className: 'note', textContent: 'There is nowhere to put a decal on this boat yet.' })];
     return [
-      this._set(D.length < DECALS_MOST ? 'Add a decal' : `${DECALS_MOST} decals is the most she takes`, D.length < DECALS_MOST && el('div', { className: 'row' }, ...[...Object.keys(DECALS), 'Text'].map((k) => b(k, () => add(k)))), el('div', { className: 'row' }, b(s.mine ? 'Another picture of your own' : 'A picture of your own', () => file.click()), file)),
+      this._set(D.length < DECALS_MOST ? 'Add a decal' : `${DECALS_MOST} decals is the most she takes`, D.length < DECALS_MOST && el('p', { className: 'note', textContent: 'Click one, or drag it on to her hull or a sail. Once there, drag it to move it and turn the wheel over it to change its size.' }), D.length < DECALS_MOST && el('div', { className: 'swatches' }, ...[...Object.keys(DECALS), 'Text'].map((k) => this._swatch(k, k, pic(k)))), el('div', { className: 'row' }, b(s.mine ? 'Another picture of your own' : 'A picture of your own', () => file.click()), file)),
+      ...(D.length < DECALS_MOST ? [...new Set(LOGOS.map((l) => l.group))].map((group) => this._set(group, el('div', { className: 'swatches logos' }, ...LOGOS.filter((l) => l.group === group).map((l) => this._swatch(`@${l.id}`, l.name, logo(l)))))) : []),
       ...D.map((d, i) => {
         const text = d.art === 'Text' && el('input', { type: 'text', maxLength: 20, value: d.text }); if (text) { text.oninput = () => change(i, 'text', text.value, 'text', false); text.setAttribute('aria-label', 'The words'); }
-        const kinds = el('select', {}, ...arts.map((a) => new Option(a === 'Mine' ? 'Your picture' : a, a, false, a === d.art))); kinds.setAttribute('aria-label', 'Decal'); kinds.onchange = () => this.change('look', () => { d.art = kinds.value; if (d.art === 'Text') d.text ??= 'Ahoy'; });
+        const kinds = el('select', {}, ...arts.map((a) => new Option(a === 'Mine' ? 'Your picture' : logoOf(a)?.name || a, a, false, a === d.art))); kinds.setAttribute('aria-label', 'Decal'); kinds.onchange = () => this.change('look', () => { d.art = kinds.value; if (d.art === 'Text') d.text ??= 'Ahoy'; });
         const on = d.on === 'hull', spots = DECAL_ON.filter(([k]) => k === 'hull' ? this.model._paint : this.gear && (k === 'main' || this.spec.headsails.some((h) => h.kind !== 'storm' && isLight(h.kind) === (k === 'kite'))));
-        return el('div', { className: 'part' }, el('div', { className: 'row' }, kinds, b('Remove', () => this.change('look', () => { D.splice(i, 1); }))), text && el('div', { className: 'row' }, text), d.art !== 'Mine' && this._colors(b, HULLS, d.color, (v, key, redraw = true) => change(i, 'color', v, key, redraw), 'decal'),
+        const part = el('div', { className: 'part' }, el('div', { className: 'row' }, kinds, b('Remove', () => this.change('look', () => { D.splice(i, 1); }))), text && el('div', { className: 'row' }, text), logoOf(d.art) && this._choice(b, [[false, 'Its own colours'], [true, 'One colour']], !!d.mono, (v) => change(i, 'mono', v)), d.art !== 'Mine' && (!logoOf(d.art) || d.mono) && this._colors(b, HULLS, d.color, (v, key, redraw = true) => change(i, 'color', v, key, redraw), 'decal'),
           this._choice(b, spots, d.on, (v) => { if (v !== 'hull') this.hoist(v === 'kite' ? 'kite' : 'white'); change(i, 'on', v); }),
           on && this._choice(b, [['both', 'Both sides'], ['port', 'Port'], ['starboard', 'Starboard']], d.side, (v) => change(i, 'side', v)),
           on && el('div', { className: 'row' }, b(this.armed === i ? 'Now click the hull' : 'Choose the place', () => { this.armed = this.armed === i ? null : i; this.draw(); }, this.armed === i)),
-          this._slide(on ? 'Aft, forward' : 'Luff to leech', d.f, 0.02, 0.98, 0.01, (v) => change(i, 'f', v, 'f', false)), this._slide('Height', d.v, 0.05, 0.95, 0.01, (v) => change(i, 'v', v, 'v', false)), this._slide('Size', d.k, 0.2, 3, 0.05, (v) => change(i, 'k', v, 'k', false)));
+          this._slide(on ? 'Aft, forward' : 'Luff to leech', d.f, 0.02, 0.98, 0.01, (v) => change(i, 'f', v, 'f', false)), this._slide('Height', d.v, 0.05, 0.95, 0.01, (v) => change(i, 'v', v, 'v', false)), this._slide('Size', d.k, 0.2, 3, 0.05, (v) => change(i, 'k', v, 'k', false)), this._slide('Tilt', d.r || 0, -180, 180, 1, (v) => change(i, 'r', v, 'r', false), '°')); part.dataset.decal = i; return part;
       }),
     ];
   }

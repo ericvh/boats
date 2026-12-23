@@ -87,7 +87,7 @@ function drawCloth(c, kind, battens, look = {}) {
     g.strokeStyle = 'rgba(60,66,72,.5)'; g.lineWidth = 6; g.strokeRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
   }
   const place = kind === 'main' ? 'main' : light ? 'kite' : gale ? null : 'head';
-  (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (!c || d.on !== place) return; const s = (W * 0.42 * d.k) / Math.max(c.width, c.height); g.drawImage(c, W * d.f - (c.width * s) / 2, H * (1 - d.v) - (c.height * s * 0.8) / 2, c.width * s, c.height * s * 0.8); });
+  (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (!c || d.on !== place) return; const s = (W * 0.42 * d.k) / Math.max(c.width, c.height); g.save(); g.translate(W * d.f, H * (1 - d.v)); g.scale(1, 0.8); g.rotate((-(d.r || 0) * Math.PI) / 180); g.drawImage(c, (-c.width * s) / 2, (-c.height * s) / 2, c.width * s, c.height * s); g.restore(); });
   g.strokeStyle = 'rgba(60,66,72,.35)'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
 }
 
@@ -521,6 +521,15 @@ export class Rig {
   ropes() { return { mainSheet: this.mainSheet, jibSheet: this.jibSheets, ...(this.trySheets && { trySheet: this.trySheets }), ...(this.kite && { guy: this.kite.guys }) }; }
 
   /** Cloth, window, number and logo on the sails (look: see drawCloth). */
+  /** Where a ray meets a sail that is set: { on: which kind, as decals say it, f from the luff, v up, far }, or null. */
+  where(ray) {
+    let best = null;
+    for (const [s, on] of [[this.main, 'main'], ...this.heads.map((h, i) => [h, isLight(this.spec.headsails[i].kind) ? 'kite' : this.spec.headsails[i].kind === 'storm' ? null : 'head'])]) {
+      if (!on || !s.mesh.visible) continue; s.mesh.geometry.boundingSphere = s.mesh.geometry.boundingBox = null; const hit = ray.intersectObject(s.mesh, false)[0];      // the cloth has moved since it was last measured
+      if (hit?.uv && (!best || hit.distance < best.far)) best = { on, f: hit.uv.x, v: hit.uv.y, far: hit.distance };
+    }
+    return best;
+  }
   restyle(look) { this.main.restyle(look); this.trysail?.restyle(look); for (const s of this.heads) s.restyle(look); }
 
   dispose() { this.wreck.dispose(); this.scrap?.dispose(); this.trysail?.dispose(); this.main.dispose(); for (const s of this.heads) s.dispose(); }

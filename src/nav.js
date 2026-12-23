@@ -310,12 +310,16 @@ export class Navigator {
   _bindDesktop() {
     const el = this.app.renderer.domElement;
     let drag = null;
+    const aim = this.aim = (e) => { const r = el.getBoundingClientRect(); this.ray.far = Infinity; this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera); return this.ray; };
+    el.addEventListener('pointercancel', () => { if (drag?.held) this.app.customizer.drop(); drag = null; });
     el.addEventListener('pointerdown', (e) => {
-      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      drag = { x: e.clientX, y: e.clientY, moved: 0, held: !this.inXR && e.button === 0 && !!this.app.customizer?.grab(aim(e)) };      // held: a name or decal, to be moved over the boat
       el.setPointerCapture(e.pointerId);
     });
     el.addEventListener('pointermove', (e) => {
-      if (!drag || this.inXR) return;
+      if (this.inXR) return;
+      if (!drag) { if (this.app.customizer?.on && e.pointerType === 'mouse') el.style.cursor = this.app.customizer.over(aim(e)) ? 'grab' : ''; return; }
+      if (drag.held) { el.style.cursor = 'grabbing'; this.app.customizer.drag(aim(e)); return; }
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
       if (this.mode === 'orbit') {
@@ -329,12 +333,12 @@ export class Navigator {
       }
     });
     el.addEventListener('pointerup', (e) => {
+      if (drag?.held) { drag = null; el.style.cursor = ''; this.app.customizer.drop(); return; }
       const click = drag && drag.moved < 5;
       drag = null;
       if (!click || this.inXR) return;
       this._land();
-      const r = el.getBoundingClientRect();
-      this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+      aim(e);
       // from outside, clicking another boat selects it
       if (this.app.customizer?.pick(this.ray)) return;   // placing a decal
       if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
@@ -345,6 +349,7 @@ export class Navigator {
     });
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (!this.inXR && this.app.customizer?.resize(aim(e), e.deltaY)) return;      // the decal under the pointer, larger or smaller
       if (this.mode !== 'orbit') return;
       const zoom = (d) => THREE.MathUtils.clamp(d * Math.exp(e.deltaY * 0.001), ...ZOOM);
       this.orbit.dist = zoom(this.orbit.dist);

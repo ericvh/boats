@@ -10,6 +10,7 @@
 // be kept as a design: saved in this browser under a name, downloaded as a file to share, and opened again from that
 // file or from a library's "designs": [{ "name", "boat", "url" }] (or the design itself in place of "url").
 
+import { logoOf, logoArt, loadLogos } from './logos.js';
 import * as THREE from 'three';
 import { rawBase } from '../boats/imported.js';
 import { BOATS } from '../boats/registry.js';
@@ -34,7 +35,7 @@ export function cleanLook(x) {
   o.weight = ['light', 'medium', 'heavy'].includes(x.weight) ? x.weight : 'medium'; o.window = !!x.window;
   o.nameAt = at(x.nameAt); o.logoAt = at(x.logoAt);
   o.skin = Object.hasOwn(SKINS, String(x.skin)) ? x.skin : null; o.skinColor = col(x.skinColor) ?? o.skinColor;
-  o.decals = (Array.isArray(x.decals) ? x.decals : []).filter((d) => d && (Object.hasOwn(DECALS, String(d.art)) || d.art === 'Text' || d.art === 'Mine')).slice(0, DECALS_MOST).map((d) => ({ art: d.art, color: col(d.color) ?? '#1d2c46', on: DECAL_ON.some(([k]) => k === d.on) ? d.on : 'hull', side: ['both', 'port', 'starboard'].includes(d.side) ? d.side : 'both', ...(d.art === 'Text' ? { text: txt(d.text, 20) ?? '' } : {}), ...(at(d) || { f: 0.5, v: 0.5, k: 1 }) }));
+  o.decals = (Array.isArray(x.decals) ? x.decals : []).filter((d) => d && (Object.hasOwn(DECALS, String(d.art)) || logoOf(d.art) || d.art === 'Text' || d.art === 'Mine')).slice(0, DECALS_MOST).map((d) => ({ art: d.art, color: col(d.color) ?? '#1d2c46', on: DECAL_ON.some(([k]) => k === d.on) ? d.on : 'hull', side: ['both', 'port', 'starboard'].includes(d.side) ? d.side : 'both', ...(d.art === 'Text' ? { text: txt(d.text, 20) ?? '' } : {}), ...(logoOf(d.art) && d.mono === true ? { mono: true } : {}), ...(Number.isFinite(d.r) && d.r ? { r: Math.max(-180, Math.min(180, Math.round(d.r))) } : {}), ...(at(d) || { f: 0.5, v: 0.5, k: 1 }) }));
   const suit = (c) => (c && typeof c === 'object' && col(c.a) && col(c.b) ? { a: c.a, b: c.b, cut: Object.hasOwn(CUTS, String(c.cut)) ? c.cut : 'plain' } : null); o.sails = suit(x.sails); o.kite = suit(x.kite);
   if (typeof x.mine === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.mine) && x.mine.length < 1.5e6) o.mine = x.mine;
   return o;
@@ -74,7 +75,9 @@ export const DECALS = {
 export const DECAL_ON = [['hull', 'Hull'], ['main', 'Mainsail'], ['head', 'Headsail'], ['kite', 'Spinnaker']], DECALS_MOST = 8;
 /** A decal as a picture. own: the visitor's, for 'Mine'. Null when there is nothing to draw. */
 export function decalArt(d, own) {
-  if (d.art === 'Mine') return own || null; const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (d.art === 'Mine') return own || null; const l = logoOf(d.art);
+  if (l) { const pic = logoArt(l); if (!pic || !d.mono) return pic || null; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = pic.width; c.height = pic.height; g.drawImage(pic, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = d.color; g.fillRect(0, 0, c.width, c.height); return c; }
+  const c = document.createElement('canvas'), g = c.getContext('2d');
   if (d.art === 'Text') { if (!d.text) return null; const font = 'italic 800 110px "Segoe UI", -apple-system, Roboto, sans-serif'; g.font = font; c.width = Math.ceil(g.measureText(d.text).width) + 24; c.height = 140; g.font = font; g.textBaseline = 'middle'; g.fillStyle = d.color; g.fillText(d.text, 12, 74); return c; }
   c.width = c.height = 256; g.fillStyle = g.strokeStyle = d.color; DECALS[d.art](g, 256); return c;
 }
@@ -158,7 +161,7 @@ export class Look {
   /** Point at the hull to put the name or logo there: the next click or pinch on the topsides. */
   arm(what) { this.armed = this.armed === what ? null : what; this.note = this.armed ? `Now click or pinch the hull where the ${what} should go.` : ''; }
   /** Where a ray meets the painted topsides: { f along from the stern, v up }, or null. */
-  where(ray) { const P = this.app.model._paint, hit = P && ray.intersectObject(P.mesh, false)[0]; if (!hit?.uv) return null; const u = hit.uv.x; return { f: u < 0.5 ? u * 2 : 1 - (u - 0.5) * 2, v: hit.uv.y }; }
+  where(ray) { const P = this.app.model._paint, hit = P && ray.intersectObject(P.mesh, false)[0]; if (!hit?.uv) return null; const u = hit.uv.x; return { f: u < 0.5 ? u * 2 : 1 - (u - 0.5) * 2, v: hit.uv.y, side: u < 0.5 ? 1 : -1, far: hit.distance }; }
   /** A click or pinch while armed: put the name or logo where the ray meets the topsides. True if it was ours to take. */
   pick(ray) {
     const what = this.armed, P = this.app.model._paint; if (!what || !P) return false;
@@ -212,7 +215,7 @@ export class Look {
 
   async apply() {
     const { model, gear, boat, materials } = this.app, s = this.s, turn = (this.turn = (this.turn || 0) + 1);
-    const logo = await this._image(s.logo).catch(() => null), own = s.decals.some((d) => d.art === 'Mine') ? this.images.get('Mine') : null; if (turn !== this.turn) return;
+    const logo = await this._image(s.logo).catch(() => null), own = s.decals.some((d) => d.art === 'Mine') ? this.images.get('Mine') : null; if (s.decals.length) await loadLogos(s.decals.map((d) => d.art)); if (turn !== this.turn) return;
     materials.antifoul.color.set(s.bottom); for (const m of model.bottoms || []) m.color.set(s.bottom); model.hullMat?.color.set(s.hull);
     this._paint(model, logo, own);
     gear.restyle({ ...s, logo, art: s.decals.map((d) => (d.on === 'hull' ? null : decalArt(d, own))) });
@@ -234,12 +237,14 @@ export class Look {
     if (s.stripe) { g.fillStyle = s.stripe; g.fillRect(0, v(0.17), W, v(0.06) - v(0.17)); g.fillRect(0, v(P.y1 - 0.12), W, v(P.y1 - 0.16) - v(P.y1 - 0.12)); }   // boot top and a cove line under the sheer
     const ink = new THREE.Color(s.hull).getHSL({}).l > 0.5 ? '#1b2f4a' : '#f3f2ee';
     const tall = Math.min(v(0.25) - v(P.y1 - 0.1), H * 0.5), mid = v((P.y1 + 0.25) / 2 + 0.05), a = P.aspect;   // a: canvas px across for each px up, for true proportions on the hull
-    P.placed = { name: {}, logo: {} }; const taken = { 1: [], [-1]: [] };   // each side has half the canvas; the bow is to the right on the starboard half and to the left on the port half
+    P.placed = { name: {}, logo: {} }; P.items = [];      // items: what the customizer can take hold of, each { what, sides, f, v, w, h } as parts of the hull's length and height
+    const taken = { 1: [], [-1]: [] };   // each side has half the canvas; the bow is to the right on the starboard half and to the left on the port half
     if (s.name) {
       g.font = `italic 700 100px Georgia, serif`; const per = (g.measureText(s.name).width * a) / 100;   // width for each px of type
       let size = Math.max(10, tall * 0.55); if (size * per > W * 0.12) size = (W * 0.12) / per;
       for (const at of this._spots(P, 'name', s.nameAt, { f: 0.2, y: mid }, (k) => [size * k * per, size * k * 1.15], taken)) {
         g.save(); g.translate(at.x, at.y); g.scale(a, 1); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 700 ${size * at.k}px Georgia, serif`; g.fillText(s.name, 0, 0); g.restore();
+        const side = at.x < W / 2 ? 1 : -1; P.items.push({ what: 'name', sides: [side], f: side > 0 ? (2 * at.x) / W : 2 - (2 * at.x) / W, v: 1 - at.y / H, k: at.k, w: (2 * size * at.k * per) / W, h: (size * at.k * 1.15) / H });
       }
     }
     if (logo && s.logoOn !== 'main') {
@@ -247,8 +252,9 @@ export class Look {
       for (const at of this._spots(P, 'logo', s.logoAt, { f: 0.76, y: mid }, (k) => [w * k, h * k], taken)) g.drawImage(logo, at.x - (w * at.k) / 2, at.y - (h * at.k) / 2, w * at.k, h * at.k);
     }
     for (const d of s.decals) {
-      const c = d.on === 'hull' && decalArt(d, own); if (!c) continue; const h = tall * 0.95 * d.k, w = (h * c.width * a) / c.height, reads = d.art === 'Text' || d.art === 'Mine';      // words read from both sides; a picture looks towards the bow on both
-      halves((side) => { g.translate((d.f * W) / 2, H * (1 - d.v)); if (reads && side < 0) g.scale(-1, 1); g.drawImage(c, -w / 2, -h / 2, w, h); }, { both: [1, -1], starboard: [1], port: [-1] }[d.side]);
+      const c = d.on === 'hull' && decalArt(d, own); if (!c) continue; const h = tall * 0.95 * d.k, w = (h * c.width * a) / c.height, reads = d.art === 'Text' || d.art === 'Mine' || d.art[0] === '@';      // words read from both sides; a picture looks towards the bow on both
+      halves((side) => { g.translate((d.f * W) / 2, H * (1 - d.v)); g.scale(a, 1); g.rotate((-(d.r || 0) * Math.PI) / 180); if (reads && side < 0) g.scale(-1, 1); g.drawImage(c, -w / a / 2, -h / 2, w / a, h); }, { both: [1, -1], starboard: [1], port: [-1] }[d.side]);
+      P.items.push({ what: s.decals.indexOf(d), sides: { both: [1, -1], starboard: [1], port: [-1] }[d.side], f: d.f, v: d.v, w: (2 * w) / W, h: h / H });
     }
     P.tex.needsUpdate = true;
   }
