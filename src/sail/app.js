@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
-import { BOATS } from '../boats/registry.js';
+import { BOATS, IMPORTS } from '../boats/registry.js';
 import { SAILING, fitted } from './specs.js';
 import { adopt } from './adopt.js';
 import { mountImporter } from '../boats/import-ui.js';
@@ -541,11 +541,11 @@ function say(text, seconds = 0) { $('note').textContent = text; $('note').hidden
 /** Say something on the page and, for a headset, on the instruments. level: 0 to 2, how much it matters. */
 function tell(text, seconds = 6, level = 0) { say(text, seconds); if (app.crew) { app.crew.said = [text, level]; app.crew.saidT = seconds; } }
 function refresh() { if (!app.player) return; for (const b of $('views').children) b.classList.toggle('on', b.dataset.mode === app.player.mode); }
-/** An imported boat sails on its own SAILING spec, and its own polars if it brought them. */
-for (const b of BOATS) if (b.imported && b.sailing && !SAILING[b.id]) adopt(b.id, b.sailing, b.polars);
+/** A boat that is not in specs.js (imported, or of a fleet: tools/club.py) sails on its own SAILING spec, and its own polars if it brought them. */
+for (const b of BOATS) if (b.sailing && !SAILING[b.id]) adopt(b.id, b.sailing, b.polars);
 for (const b of BOATS) if (SAILING[b.id]) $('boat').add(new Option(b.name, b.id));
-mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
-mountBackup($('imports'), { builtIn: BOATS, restored() { if (!app.boat) return; seatCrew(); app.clearWater(); applyOptions(app.model); app.look.load().then(() => app.changed()); } });
+if (IMPORTS) mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+mountBackup($('imports'), { builtIn: BOATS, imports: IMPORTS, restored() { if (!app.boat) return; seatCrew(); app.clearWater(); applyOptions(app.model); app.look.load().then(() => app.changed()); } });
 mountDeveloper($('imports')); mountVisits($('imports')); countVR(renderer.xr);
 mountBuild($('build'), () => app.boat?.id || $('boat').value);
 $('settings-toggle').onclick = () => { $('imports').hidden = !$('imports').hidden; $('settings-toggle').setAttribute('aria-expanded', String(!$('imports').hidden)); };
@@ -565,8 +565,8 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's WebXR emulator from a CDN
   const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js'), device = new IWER.XRDevice(IWER.metaQuest3); device.installRuntime({ forceInstall: true }); window.xrDevice = device;
 }
-const wanted = params.get('boat'); if (!(await load(SAILING[wanted] ? wanted : 'cruisingcat51'))) await load('cruisingcat51');
-const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not in this browser, so this is the ${app.model.spec.name}. If it was imported from git, import it under Settings.`, 12) : null;
+const wanted = params.get('boat'), first = BOATS.find((b) => SAILING[b.id]).id; if (!(await load(BOATS.some((b) => b.id === wanted) && SAILING[wanted] ? wanted : first))) await load(first);
+const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not ${IMPORTS ? 'in this browser' : 'one of the boats here'}, so this is the ${app.model.spec.name}.${IMPORTS ? ' If it was imported from git, import it under Settings.' : ''}`, 12) : null;
 
 const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
 if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); } } else { missing?.(); invited(); }

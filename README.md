@@ -134,6 +134,19 @@ shown is that of all of them. From `serve.py`, which lets the browser keep nothi
 the line reads *Working copy*, with the commit, whether there are changes since,
 and when a file last changed.
 
+### The Austin Yacht Club boats alone
+
+<https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
+[ericvh/ayc-boats](https://github.com/ericvh/ayc-boats) and none of the boats above: the
+walkthrough there, and the simulator at `ayc/sail.html`. There is nothing to import, and
+*Boats from git* is left out. Settings and looks are shared with the main site in the same
+browser. `tools/club.py` makes it when publishing: the pages run the same scripts, and only
+their list of boats differs. It takes the fleet as it is on ayc-boats' `main` at that
+moment, so after a change there run the *Publish* workflow by hand (or push here).
+
+From a working copy, with `ayc-boats` checked out beside this repository, `python3 serve.py`
+serves it at <http://localhost:8790/ayc/>.
+
 ### Counting visits
 
 `src/visits.js` counts visits to the published site with Google Analytics: each
@@ -1222,6 +1235,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tools/stamp.py          marks the published copy with its version
+tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
 tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser

@@ -24,8 +24,8 @@ const CSS = `
 const SEEN = 'boats.saved';        // the version of the repository's copy this browser last saved or brought back
 const day = (d) => (d ? d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'some time ago');
 
-/** Put it in el. builtIn: the site's own boats. restored(): looks and settings have changed, show them. */
-export function mountBackup(el, { builtIn, restored = () => {} }) {
+/** Put it in el. builtIn: the site's own boats. imports: whether others may join them. restored(): looks and settings have changed, show them. */
+export function mountBackup(el, { builtIn, imports = true, restored = () => {} }) {
   if (!document.getElementById('backup-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'backup-css', textContent: CSS }));
   const box = Object.assign(document.createElement('section'), { className: 'backup' }); el.append(box);
   box.innerHTML = `<h3>Keep a copy</h3>
@@ -58,7 +58,7 @@ export function mountBackup(el, { builtIn, restored = () => {} }) {
     const go = (mode) => () => {
       const { boats, left } = restore(doc, mode); restored();
       say(left ? `${left} of them found no room in this browser. Forget some designs, then try again.` : mode === 'replace' ? 'It is all back.' : 'What was missing is back.', !!left);
-      if (boats.length) offer(boats);
+      if (boats.length && imports) offer(boats);
     };
     if (clashes(doc)) ask([what, 'Some of these looks or designs differ from the ones in this browser.'], { 'Use the saved ones': go('replace'), 'Keep mine, add the rest': go('keep'), Cancel: null });
     else ask([what], { 'Bring it back': go('replace'), Cancel: null });
