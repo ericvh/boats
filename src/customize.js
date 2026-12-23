@@ -7,10 +7,10 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { BOATS } from './boats/registry.js';
-import { ROLES, TEXTURES, EXTRAS, FLAGS, cleanFinish, cleanExtras, cleanName, customs, dressed, keep, forget, register, newId, lookKept, asFile, fromFile } from './boats/custom.js';
-import { fitExtras, noteExtra, takes } from './extras.js';
+import { ROLES, TEXTURES, EXTRAS, FLAGS, BURGEE, cleanFinish, cleanExtras, cleanName, customs, dressed, keep, forget, register, newId, lookKept, asFile, fromFile } from './boats/custom.js';
+import { fitExtras, noteExtra, takes, drawBurgee, burgeeCanvas } from './extras.js';
 import { SAILING, fitted, fitOut } from './sail/specs.js';
-import { Look, cleanLook, DEFAULT, HULLS, STRIPES, BOTTOMS, SKINS, DECALS, DECAL_ON, DECALS_MOST, decalArt } from './sail/look.js';
+import { Look, cleanLook, DEFAULT, HULLS, STRIPES, BOTTOMS, SKINS, DECALS, DECAL_ON, DECALS_MOST, decalArt, picture } from './sail/look.js';
 import { LOGOS, logoOf, logoUrl } from './sail/logos.js';
 import { Rig, CLOTHS, CUTS } from './sail/rig.js';
 import { Boat } from './sail/boat.js';
@@ -39,6 +39,7 @@ const CSS = `
 #customizer input[type=text], #customizer select { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; padding: 5px 7px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; } #customizer select option { background: #18222b; }
 #customizer label.slide { display: grid; grid-template-columns: 88px 1fr 48px; gap: 7px; align-items: center; margin: 3px 0; font-size: 12px; } #customizer label.slide output { text-align: right; font-variant-numeric: tabular-nums; } #customizer input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
 #customizer label.tick { display: flex; gap: 7px; align-items: center; font-weight: 600; cursor: pointer; } #customizer label.tick input { margin: 0; accent-color: var(--accent); }
+#customizer canvas.burgee { display: block; width: 150px; height: 100px; margin: 8px auto; }
 #customizer .part { padding: 7px 0; border-bottom: 1px solid var(--line); } #customizer .part:last-child { border: 0; } #customizer .note { margin: 4px 0; color: var(--dim); font-size: 12px; } #customizer .warn { color: #ffd166; }
 #customizer footer { padding: 10px 14px 12px; border-top: 1px solid var(--line); } #customizer footer .row:first-child { flex-wrap: nowrap; } #customizer footer .go { background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; }
 #customizer .said { margin: 6px 0 0; font-size: 12px; color: var(--dim); } #customizer .said:empty { display: none; } #customizer .said.bad { color: #ff9a8a; }
@@ -312,6 +313,25 @@ export class Customizer {
   _deck(b) { return this._surfaces(b, (id) => !CABIN.includes(id)); }
   _cabin(b) { return [el('p', { className: 'note', textContent: 'Choose Walk and a cabin on the left to see these.' }), ...this._surfaces(b, (id) => CABIN.includes(id))]; }
 
+  /** The controls of a burgee: a picture of it, its shape and pattern, and what is on it. */
+  _burgee(b, e, set) {
+    const c = Object.assign(burgeeCanvas(), { className: 'burgee' }), show = () => drawBurgee(c, e, false); show(); this.notes.push(show); const logo = logoOf(e.art), arts = [['', 'Nothing'], ['Text', 'Letters'], ['Mine', 'A picture of your own'], ...Object.keys(DECALS).map((k) => [k, k]), ...LOGOS.map((l) => [`@${l.id}`, l.name])];
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true }); file.onchange = async () => {
+      const f = file.files[0]; if (!f) return; try {
+        const p = await picture(f), k = Math.min(1, 384 / Math.max(p.width, p.height)), q = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(p.width * k)), height: Math.max(1, Math.round(p.height * k)) }), g = q.getContext('2d'); g.drawImage(p, 0, 0, q.width, q.height); let url = q.toDataURL('image/png');
+        if (url.length > 3.5e5) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, q.width, q.height); url = q.toDataURL('image/jpeg', 0.85); }      // a photograph: too large as it is to be kept with the boat
+        this.change('extras', () => { e.pic = url; e.art = 'Mine'; });
+      } catch (err) { this.say(`That picture could not be read: ${err.message}`, true); } };
+    const pick = el('select', {}, ...arts.map(([v, name]) => new Option(name, v, false, v === (e.art || '')))); pick.setAttribute('aria-label', 'What is on the burgee'); pick.onchange = () => { if (pick.value === 'Mine' && !e.pic) { file.click(); pick.value = e.art || ''; } else this.change('extras', () => { if (pick.value) e.art = pick.value; else delete e.art; }); };
+    const text = e.art === 'Text' && el('input', { type: 'text', maxLength: 12, value: e.text ?? 'YC' }); if (text) { text.oninput = () => set('text')(text.value, 'text', false); text.setAttribute('aria-label', 'The letters'); }
+    const start = { pennant: 0.32, swallow: 0.4, square: 0.5 }[e.shape || 'pennant'];
+    return [c, this._choice(b, BURGEE.shape, e.shape || 'pennant', set('shape')), this._choice(b, BURGEE.design, e.design || 'plain', set('design')), (e.design || 'plain') !== 'plain' && this._colors(b, HULLS, e.color2 || '#f3f2ee', set('color2'), 'color2'),
+      el('div', { className: 'row' }, el('small', { textContent: 'On it' }), pick, e.art === 'Mine' && b('Change', () => file.click()), file), text && el('div', { className: 'row' }, text),
+      logo && this._choice(b, [[false, 'Its own colours'], [true, 'One colour']], !!e.mono, set('mono')), e.art && e.art !== 'Mine' && (!logo || e.mono) && this._colors(b, HULLS, e.color3 || '#f3f2ee', set('color3'), 'color3'),
+      e.art === 'Mine' && this._choice(b, [[false, 'In the middle'], [true, 'Covers the burgee']], !!e.cover, set('cover')),
+      e.art && !(e.art === 'Mine' && e.cover) && this._slide('Its size', e.k ?? 1, 0.3, 2, 0.05, (v) => set('k')(v, 'k', false)), e.art && !(e.art === 'Mine' && e.cover) && this._slide('Its place', e.f ?? start, 0.1, 0.9, 0.01, (v) => set('f')(v, 'f', false)),
+      this._choice(b, BURGEE.where, e.where || 'halyard', set('where'))].filter(Boolean);
+  }
   _parts(b) {
     const X = this.extras, fits = fitExtras(this.model), L = this.base && this.model.spec.loa;
     return [...EXTRAS.filter(([id]) => X[id] || takes(this.model, id)).map(([id, label, color, sets]) => {
@@ -320,7 +340,8 @@ export class Customizer {
       const set = (k) => (v, key, redraw = true) => this.change('extras', () => { e[k] = v; }, key && id + k, redraw);
       box.append(this._colors(b, [['Navy', '#1d2c46'], ['Blue', '#1f5fa8'], ['Teal', '#1c8f8a'], ['Green', '#1f4a36'], ['Red', '#a8262a'], ['Yellow', '#f0b23c'], ['Sand', '#c9b58f'], ['Grey', '#8b9095'], ['White', '#f3f2ee'], ['Black', '#16181a']], e.color || color, set('color'), 'color'));
       if (id === 'flag') box.append(this._choice(b, FLAGS, e.design || 'plain', set('design')), ...((e.design || 'plain') !== 'plain' ? [this._colors(b, HULLS, e.color2 || '#f3f2ee', set('color2'), 'color2')] : []));
-      for (const [k, name, lo, hi] of sets) { const n = k === 'n', most = k === 's' ? Math.min(hi, L) : hi, now = e[k] ?? fits[id][k]; box.append(this._slide(name, now, Math.min(lo, now), Math.max(most, now), n ? 1 : 0.05, (v) => set(k)(v, 'slide', false), n ? '' : ' m')); }
+      if (id === 'burgee') box.append(...this._burgee(b, e, set));
+      for (const [k, name, lo, hi] of sets) { if (id === 'burgee' && k === 'high' && (e.where || 'halyard') !== 'halyard') continue; const n = k === 'n', most = k === 's' ? Math.min(hi, L) : hi, now = e[k] ?? fits[id][k]; box.append(this._slide(name, now, Math.min(lo, now), Math.max(most, now), n ? 1 : 0.05, (v) => set(k)(v, 'slide', false), n ? '' : ' m')); }
       const note = el('p', { className: 'note warn' }), tell = () => { note.textContent = noteExtra(this.model, id, X[id] || {}); note.hidden = !note.textContent; }; tell(); this.notes.push(tell); box.append(note);
       if (Object.keys(e).some((k) => sets.some(([q]) => q === k))) box.append(el('div', { className: 'row' }, b('Fit to the boat', () => this.change('extras', () => { for (const [k] of sets) delete e[k]; }))));
       return box;

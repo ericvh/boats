@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 import { Kit, clamp, lerp } from './kit.js';
+import { decalArt, DECALS } from './sail/look.js';
+import { logoOf, loadLogos } from './sail/logos.js';
 
 const _o = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), SIDE = new THREE.Vector3();
 
@@ -31,7 +33,9 @@ function measure(model) {
   let stern = 0; for (let s = -0.6; s < L * 0.2; s += 0.1) if ([0, half * 0.4, half * 0.7, half * 0.85].some((t) => (top(t, s, deck + 0.4) ?? -1) > deck - 0.5)) { stern = s; break; }
   /** Where a flagstaff can stand: as far aft and to port as there is deck under it. */
   const staff = (() => { for (let s = stern + 0.12; s < stern + 1.5; s += 0.2) for (let f = 0.72; f >= 0; f -= 0.12) { const t = -rail(stern + 0.3) * f, y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.6) return [t, s, y]; } return [0, stern + 0.12, deck]; })();
-  return { across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
+  /** Where a flag can stand at the bow: as far forward as there is deck on the middle line, or on one bow of a catamaran. */
+  const prow = (() => { for (const t of [0, half * 0.8, half * 0.7]) for (let s = L; s > L * 0.8; s -= 0.1) { const y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.3) return [t, s - 0.1, y]; } return [0, L * 0.95, deck]; })();
+  return { prow, head: M?.head ?? [L * 1.2, L * 0.55], across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
 }
 
 /** What a part is set to when the visitor has not said: { bimini: { s, len, wide, high }, ... }, fitted to the boat. */
@@ -44,6 +48,7 @@ export function fitExtras(model) {
     hood: { s: r2(hs), len: r2(clamp(1.35 * k, 0.6, 1.6)), wide: r2(clamp(B.across(hs) * 1.25, 0.7, 2.6)), high: r2(clamp(Math.min(1.1 * k, B.boom(hs) - low - 0.12), 0.45, 1.3)) },
     arch: { s: r2(B.stern + 0.45), wide: r2(Math.min(5.6, B.across(B.stern + 0.5) * 1.8)), high: r2(clamp(2.1 * k, 0.9, 2.3)), n: B.half > 3 ? 4 : B.L > 9 ? 2 : 1 },
     flag: { size: r2(clamp(B.L * 0.075, 0.35, 1.2)), design: 'plain' },
+    burgee: { size: r2(clamp(B.L * 0.055, 0.3, 0.9)), high: r2((B.head[0] - B.deck) * 0.36) },
     fenders: { n: B.L > 10 ? 4 : B.L > 6 ? 3 : 2, size: r2(clamp(B.L * 0.055, 0.35, 0.8)) },
     boards: { s: r2(Math.min(B.mast + B.L * 0.12, B.L * 0.72)), n: 1 },
   });
@@ -124,6 +129,19 @@ const MAKE = {
     const wide = size, tall = size * 0.66, at = -(s - lean * 0.98), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1 / wide, 1 / tall); map.offset.set(-at / wide, -(y1 - tall) / tall); map.anisotropy = 4; a.map = map; a.color.set(0xffffff); void made;
     const P = Array.from({ length: 13 }, (_, i) => { const f = i / 12; return Array.from({ length: 7 }, (_, j) => { const v = j / 6; return new THREE.Vector3(t + 0.09 * size * Math.sin(f * 7 + v) * f, y1 - tall + v * tall - 0.12 * size * f * f, at + f * wide + (1 - v) * tall * 0.25 * 0); }); }); K.grid(P, a);
   },
+  burgee(K, M, B, e, color) {
+    const wide = e.size, tall = e.size * 0.66, r = B.L > 10 ? 0.012 : 0.009; let t, s, y;      // y: its top corner, at the hoist
+    if (e.where === 'mast') { [y, s] = B.head; t = 0; const y1 = y + tall + 0.55; K.rod([t, y - 0.1, s - 0.05], [t, y1 + 0.04, s - 0.05], r, M.steel); y = y1; s -= 0.05; }
+    else if (e.where === 'bow') { [t, s, y] = B.prow; const y1 = y + tall + 0.75; K.rod([t, y, s], [t, y1 + 0.03, s], r, M.steel); K.rod([t, y1 + 0.03, s], [t, y1 + 0.06, s], r * 1.9, M.steel); y = y1; }
+    else { s = B.mast + 0.05; t = Math.min(B.half * 0.55, 0.32 + B.L * 0.03); const foot = B.top(t, s, B.deck + 1.5) ?? B.deck, up = Math.min(B.deck + e.high, B.head[0] - 0.4); y = Math.max(up, foot + tall + 0.3); K.rod([t, foot, s], [t, y + 0.12, s], 0.004, M.rope); K.rod([t, y + 0.12, s], [0, y + 0.2, B.mast], 0.004, M.rope); }
+    // two layers of cloth back to back, so that what is on it reads the right way from both sides
+    const P = Array.from({ length: 13 }, (_, i) => { const f = i / 12; return Array.from({ length: 7 }, (_, j) => { const v = j / 6; return new THREE.Vector3(t + 0.07 * wide * Math.sin(f * 6.5 + v) * f, y - tall + v * tall - 0.1 * wide * f * f, -s + f * wide); }); });
+    for (const port of [true, false]) {
+      const m = color('color', '#1d2c46', { side: port ? THREE.FrontSide : THREE.BackSide, shadowSide: THREE.DoubleSide, alphaTest: 0.5 }), c = burgeeCanvas(), map = new THREE.CanvasTexture(c); m.name = `extra-burgee-${port ? 'port' : 'starboard'}`;
+      map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1 / wide, 1 / tall); map.offset.set(s / wide, -(y - tall) / tall); map.anisotropy = 8; m.map = map; m.color.set(0xffffff);
+      drawBurgee(c, e, !port, () => { map.needsUpdate = true; }); K.grid(P, m, { face: [-1, 0, 0] });
+    }
+  },
   fenders(K, M, B, e, color) {
     const m = color('color', '#1d2c46', { roughness: 0.6 }), r = e.size * 0.17;
     for (const sd of [-1, 1]) for (let i = 0; i < e.n; i++) {
@@ -142,3 +160,30 @@ const MAKE = {
     }
   },
 };
+
+// ---------------------------------------------------------------- a burgee of one's own
+
+export const burgeeCanvas = () => Object.assign(document.createElement('canvas'), { width: 576, height: 384 });
+const pics = new Map();      // the last few pictures of the visitor's own, by their address: a burgee is built again at every change
+function ownPic(url) { if (!pics.has(url)) { if (pics.size > 5) pics.delete(pics.keys().next().value); const i = new Image(); i.src = url; pics.set(url, i.decode().then(() => i, () => null)); } return pics.get(url); }
+/**
+ * Draw a burgee, its hoist on the left: the shape, the pattern in two colours and what is on it. flip: what is on it the other way
+ * round, for the side it is seen from behind. What has to be fetched is added when it comes, and done() is called again.
+ */
+export function drawBurgee(c, e, flip, done = () => {}) {
+  const W = c.width, H = c.height, g = c.getContext('2d'), A = e.color || '#1d2c46', Z = e.color2 || '#f3f2ee', shape = e.shape || 'pennant', design = e.design || 'plain', logo = logoOf(e.art);
+  const outline = () => { g.beginPath(); for (const [x, y] of { pennant: [[0, 0], [1, 0.5], [0, 1]], swallow: [[0, 0], [1, 0.16], [0.76, 0.5], [1, 0.84], [0, 1]], square: [[0, 0], [1, 0], [1, 1], [0, 1]] }[shape]) g.lineTo(x * W, y * H); g.closePath(); };
+  const box = (x, y, w, h) => g.fillRect(x * W, y * H, w * W, h * H), at = e.f ?? { pennant: 0.32, swallow: 0.4, square: 0.5 }[shape];
+  const draw = (art) => {
+    g.clearRect(0, 0, W, H); g.save(); outline(); g.clip(); g.fillStyle = A; g.fillRect(0, 0, W, H); g.fillStyle = Z;
+    if (design === 'halves') box(0, 0.5, 1, 0.5); if (design === 'bands') box(0.3, 0, 0.3, 1); if (design === 'cross') { box(0, 0.42, 1, 0.16); box(at - 0.055, 0, 0.11, 1); } if (design === 'stripes') for (let i = 1; i < 7; i += 2) box(0, i / 7, 1, 1 / 7);
+    if (design === 'border') { g.strokeStyle = Z; g.lineWidth = H * 0.16; outline(); g.stroke(); } if (design === 'hoist') { g.beginPath(); g.moveTo(0, 0); g.lineTo(W * 0.42, H / 2); g.lineTo(0, H); g.fill(); } if (design === 'disc') { g.beginPath(); g.arc(at * W, H / 2, H * 0.29, 0, 7); g.fill(); }
+    if (art) {
+      const [aw, ah] = [art.naturalWidth || art.width, art.naturalHeight || art.height], full = e.art === 'Mine' && e.cover, k = full ? Math.max(W / aw, H / ah) : Math.min((H * 0.56) / ah, (W * 0.44) / aw) * (e.k ?? 1);
+      g.translate(full ? W / 2 : at * W, H / 2); if (flip) g.scale(-1, 1); g.drawImage(art, (-aw * k) / 2, (-ah * k) / 2, aw * k, ah * k);
+    }
+    g.restore(); done();
+  };
+  const made = () => (e.art === 'Text' || logo || Object.hasOwn(DECALS, String(e.art)) ? decalArt({ art: e.art, color: e.color3 || '#f3f2ee', text: e.text ?? 'YC', mono: e.mono }) : null);
+  draw(made()); if (logo) loadLogos([e.art]).then(() => draw(made())); else if (e.art === 'Mine' && e.pic) ownPic(e.pic).then(draw);
+}

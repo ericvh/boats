@@ -5,6 +5,7 @@ import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
 import { BOATS, IMPORTS } from '../boats/registry.js';
+import { extrasToTell } from '../boats/custom.js';
 import { harbor, fillPicker, mountHarbor } from '../harbor.js';
 import { SAILING, fitted } from './specs.js';
 import { adopt } from './adopt.js';
@@ -320,7 +321,7 @@ app.net = net; app.others = new Others(app, net, quest); app.meet = new Meet(app
 app.meet.mark = (id) => { const R = app.race, r = ran.get(id), m = R.course?.legs[R.next]; return shared && R.started && !R.over && m && r?.n === shared.n && R.n === shared.n && r.next === R.next ? (R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] } : null; };
 const leader = () => net.peers.get(net.host)?.me?.name || `Boat ${net.host}`;
 /** Who this is, for the others: a name, the boat, her options (which keel) and her paint (but not a logo of your own, which stays in this browser). */
-const mine = () => { const S = app.boat.spec, B = app.boat, own = BOATS.find((b) => b.id === B.id)?.custom; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: own?.base || B.id, dress: own ? { finish: own.finish, extras: own.extras } : null, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: S.mono ? B.hull.half : B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
+const mine = () => { const S = app.boat.spec, B = app.boat, own = BOATS.find((b) => b.id === B.id)?.custom; return { k: 'me', name: settings.sailor || app.look?.s.name || '', boat: own?.base || B.id, dress: own ? { finish: own.finish, extras: extrasToTell(own.extras) } : null, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: S.mono ? B.hull.half : B.hull.bMax, lcg: B.lcg, kg: S.kg, mass: Math.round(B.mass / 50) * 50 }, opts: optionsChosen(app.model), look: app.look ? { ...app.look.s, mine: undefined } : null }; };
 
 net.on.change = () => {
   if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }

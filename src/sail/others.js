@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { SHUT, LARGE } from '../kit.js';
 import { BOATS } from '../boats/registry.js';
-import { cleanCustom, dressed } from '../boats/custom.js';
+import { cleanCustom, dressed, extrasToTell } from '../boats/custom.js';
 import { applyOptions } from '../options.js';
 import { SAILING, fitted } from './specs.js';
 import { Boat } from './boat.js';
@@ -46,7 +46,7 @@ export class Others {
   }
 
   async _build(p) {
-    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), opts = optsOf(me, id), rec = id === me.boat && me.dress ? cleanCustom({ ...me.dress, base: id }) : null, o = { ready: false, asked: me.boat, dress: dressKey(me), id, looks: lookKey(me), opts: optsKey(me), sails: sailsAs(id, opts), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
+    const { app } = this, me = p.me, id = this._standIn(me), entry = BOATS.find((b) => b.id === id), opts = optsOf(me, id), rec = id === me.boat && me.dress ? cleanCustom({ ...me.dress, extras: extrasToTell(me.dress.extras), base: id }) : null, o = { ready: false, asked: me.boat, dress: dressKey(me), id, looks: lookKey(me), opts: optsKey(me), sails: sailsAs(id, opts), skip: 0, seen: null }; this.list.set(p.id, o); this.building = true;
     try {
       await new Promise((r) => setTimeout(r, 30));
       const mats = { ...app.materials, antifoul: app.materials.antifoul.clone() }, spec = fitted(id, opts), model = (await (rec ? dressed(entry, rec) : entry.load())).build(mats);

@@ -6,8 +6,8 @@ picture here (a PNG with a clear background, 512 px at most) and a line in `../l
 
 | Files | From |
 |---|---|
-| `ayc-burgee`, `ayc-name` | austinyachtclub.net: its site icon and logo |
-| `bca` | Bluewater Cruising Association, currents.bluewatercruising.org |
+| `ayc` | the emblem on the burgee in austinyachtclub.net's site icon, redrawn from it with a navy edge so that it shows on a white hull |
+| `bluewater-cruising` | www.bluewatercruising.com, the logo of its pages |
 | `catalina-yachts` | the hull decal sold at catalinadirect.com |
 | `catalina-22` to `-320`, `capri-*` | drawn again from photographs of the Catalina 320 and Capri 22 sail insignia at catalinayachtsstore.com; the other numbers are set in the same design, not copied from their own |
 | the rest | worldvectorlogo.com |

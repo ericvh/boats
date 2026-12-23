@@ -5,9 +5,8 @@
 
 /** { id, name, group, file }. */
 export const LOGOS = [
-  { id: 'ayc-burgee', name: 'AYC burgee', group: 'Clubs', file: 'ayc-burgee.png' },
-  { id: 'ayc-name', name: 'Austin Yacht Club', group: 'Clubs', file: 'ayc-name.png' },
-  { id: 'bca', name: 'Bluewater Cruising', group: 'Clubs', file: 'bca.png' },
+  { id: 'ayc', name: 'Austin Yacht Club', group: 'Clubs and cruising', file: 'ayc.png' },
+  { id: 'bluewater-cruising', name: 'Bluewater Cruising', group: 'Clubs and cruising', file: 'bluewater-cruising.png' },
   { id: 'catalina-yachts', name: 'Catalina Yachts', group: 'Builders', file: 'catalina-yachts.png' },
   { id: 'catalina-22', name: 'Catalina 22', group: 'Builders', file: 'catalina-22.png' },
   { id: 'catalina-25', name: 'Catalina 25', group: 'Builders', file: 'catalina-25.png' },

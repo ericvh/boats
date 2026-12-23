@@ -84,7 +84,7 @@ export function decalArt(d, own) {
 function emblem(name) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); EMBLEMS[name](g, 256); return c; }
 
 /** Turn a picture (file, blob or URL) into a canvas no larger than 512 px, kept as a data URL so it can be saved. */
-async function picture(src) {
+export async function picture(src) {
   const blob = src instanceof Blob ? src : await (await fetch(src)).blob();
   const bmp = await createImageBitmap(blob), k = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);

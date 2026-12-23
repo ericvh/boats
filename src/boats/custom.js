@@ -31,10 +31,28 @@ export const EXTRAS = [
   ['hood', 'Sprayhood', '#1d2c46', [['s', 'Fore and aft', -1, 20], ['len', 'Length', 0.5, 3], ['wide', 'Width', 0.6, 5], ['high', 'Height', 0.4, 2]]],
   ['arch', 'Stern arch with solar panels', '#d4d8db', [['s', 'Fore and aft', -1, 8], ['wide', 'Width', 0.6, 7], ['high', 'Height', 0.8, 3.5], ['n', 'Panels', 0, 4]]],
   ['flag', 'Flag at the stern', '#a8262a', [['size', 'Size', 0.3, 1.8]]],
+  ['burgee', 'Burgee', '#1d2c46', [['size', 'Size', 0.2, 2], ['high', 'Height above the deck', 0.5, 40]]],
   ['fenders', 'Fenders', '#1d2c46', [['n', 'Each side', 1, 6], ['size', 'Size', 0.3, 1.2]]],
   ['boards', 'Paddleboards on the rail', '#1c8f8a', [['s', 'Fore and aft', 0, 20], ['n', 'How many', 1, 2]]],
 ];
 export const FLAGS = [['plain', 'Plain'], ['halves', 'Two halves'], ['bands', 'Three bands'], ['cross', 'Cross'], ['stripes', 'Stripes'], ['check', 'Checks']];
+
+/** A burgee of one's own: its shapes, patterns and where it can fly. On it goes a decal, a logo, letters or a picture, none if art is not set. */
+export const BURGEE = {
+  shape: [['pennant', 'Pennant'], ['swallow', 'Swallowtail'], ['square', 'Square']],
+  design: [['plain', 'Plain'], ['halves', 'Two halves'], ['bands', 'Bands'], ['cross', 'Cross'], ['stripes', 'Stripes'], ['border', 'Border'], ['hoist', 'Triangle'], ['disc', 'Disc']],
+  where: [['halyard', 'Starboard rigging'], ['mast', 'Masthead'], ['bow', 'Bow']],
+};
+const PIC = /^data:image\/(png|jpeg|webp);base64,[\w+/=]+$/, PIC_MOST = 4e5;
+function cleanBurgee(e, o) {
+  for (const k of ['shape', 'where', 'design']) if (BURGEE[k].some(([v]) => v === e[k])) o[k] = e[k];
+  if (hex(e.color3)) o.color3 = e.color3; if (typeof e.art === 'string' && /^@?[\w-]{1,30}$/.test(e.art)) o.art = e.art;
+  if (typeof e.text === 'string') o.text = e.text.slice(0, 12); if (e.mono === true) o.mono = true;
+  if (Number.isFinite(e.k)) o.k = Math.min(2, Math.max(0.3, e.k)); if (Number.isFinite(e.f)) o.f = Math.min(0.9, Math.max(0.1, e.f));
+  if (typeof e.pic === 'string' && e.pic.length < PIC_MOST && PIC.test(e.pic)) o.pic = e.pic; if (e.cover === true) o.cover = true;
+}
+/** What others are told of her added parts: all but a picture of the sailor's own. */
+export const extrasToTell = (x) => (x?.burgee?.pic ? { ...x, burgee: { ...x.burgee, pic: undefined, cover: undefined } } : x);
 
 const okId = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v), hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -51,7 +69,7 @@ export function cleanExtras(x) {
     for (const k of ['color', 'color2']) if (hex(e[k])) o[k] = e[k];
     if (FLAGS.some(([k]) => k === e.design)) o.design = e.design;
     for (const [k, , lo, hi] of sets) if (Number.isFinite(e[k])) o[k] = k === 'n' ? Math.round(Math.min(hi, Math.max(lo, e[k]))) : Math.round(Math.min(hi, Math.max(lo, e[k])) * 100) / 100;      // what is not set, extras.js fits to the boat
-    out[id] = o;
+    if (id === 'burgee') cleanBurgee(e, o); out[id] = o;
   }
   return out;
 }

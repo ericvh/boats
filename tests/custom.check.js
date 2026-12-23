@@ -3,7 +3,7 @@
 const store = new Map(); let full = false;
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem(k, v) { if (full) throw new Error('full'); store.set(k, String(v)); }, removeItem: (k) => store.delete(k), key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; } };
 const { SAILING, LIKE } = await import('../src/sail/specs.js'), { BOATS } = await import('../src/boats/registry.js');
-const { customs, keep, register, forget, cleanCustom, newId, lookKept, asFile, fromFile } = await import('../src/boats/custom.js');
+const { customs, keep, register, forget, cleanCustom, newId, lookKept, asFile, fromFile, cleanExtras, extrasToTell } = await import('../src/boats/custom.js');
 const { harbor, grouped } = await import('../src/harbor.js'), { collect, parse, restore, clashes } = await import('../src/backup.js');
 
 const log = globalThis.print || console.log; let bad = 0, n = 0;
@@ -19,6 +19,11 @@ const { [id]: hers, ...others } = SAILING; void hers;
 check('   and no specification was changed', JSON.stringify(others) === specs);
 keep({ ...rec, name: 'Old Salt' }, look); register(customs()[0]);
 check('saving again changes her, and adds none', customs().length === 1 && BOATS.length === library + 1 && BOATS.find((b) => b.id === id).name === 'Old Salt');
+
+const pic = 'data:image/png;base64,iVBORw0KGgo=', { burgee } = cleanExtras({ burgee: { shape: 'swallow', design: 'disc', where: 'moon', art: '@ayc', text: 'far too many letters', pic, cover: true, k: 99, size: 1 } });
+check('a burgee keeps its design, and nonsense in it is dropped', burgee.shape === 'swallow' && burgee.design === 'disc' && !burgee.where && burgee.art === '@ayc' && burgee.text.length === 12 && burgee.pic === pic && burgee.k === 2);
+check('   a picture that is not one is refused', !cleanExtras({ burgee: { pic: 'https://example.com/a.png' } }).burgee.pic && !cleanExtras({ burgee: { art: '<b>' } }).burgee.art);
+check('   and others are not sent the sailor’s own picture', !JSON.stringify(extrasToTell({ burgee })).includes('data:') && burgee.pic === pic);
 
 const file = asFile(rec, look), got = fromFile(file);
 check('a file brings back the same boat', got.rec.name === 'Salty Dog' && got.rec.id === null && JSON.stringify([got.rec.finish, got.rec.extras, got.look]) === JSON.stringify([rec.finish, rec.extras, look]));
