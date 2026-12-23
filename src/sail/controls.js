@@ -6,6 +6,7 @@ import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { bestPole } from './aero.js';
 import { GALE } from './crew.js';
 import { goVR } from '../xrui.js';
+import { grouped } from '../harbor.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
@@ -22,6 +23,16 @@ let everyWind = false;      // the Race page lists the club's courses for every 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 /** Buttons in rows of n. */
 const rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+let looking = null;      // the group of boats the Boat page has open, if the visitor has asked for another than their own boat's: [the boat they were on, the group]
+/** The boats of the harbor, to change to: the groups, and the boats of one of them, as a headset's menu has no room for all at once. */
+function boatRows(app, b, go) {
+  const groups = grouped(app.harbor), asked = looking?.[0] === b.id && looking[1], open = groups.find((g) => g.id === asked) || groups.find((g) => g.boats.some((k) => k.id === b.id)) || groups[0];
+  return [
+    ...(groups.length > 1 ? [{ label: 'Boats in my harbor', items: groups.map((g) => ({ text: g.name, on: g === open, act: go(() => { looking = [b.id, g.id]; }) })) }] : []),
+    ...rowsOf(open.boats.map((k) => ({ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) })), open.boats.length > 8 ? 4 : 2).map((items, i) => ({ label: i ? '' : open.name, items })),
+  ];
+}
 
 export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['together', 'Together'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
@@ -279,7 +290,7 @@ export function rows(page, app) {
       // a choice (which keel): one that changes how she sails puts her back at the start as that boat
       ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id || (sails && app.stays())) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
-      ...rowsOf(app.boats.map((k) => ({ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) })), app.boats.length > 20 ? 4 : 1).map((items) => ({ items })),      // side by side when there are many
+      ...boatRows(app, b, go),
     ];
   }
   const P = app.player, T = P.height, places = app.model.places, out = [

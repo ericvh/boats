@@ -35,7 +35,7 @@ export class Fleet {
 
   _berth(id) { return this.entries.findIndex((b) => b.id === id); }
   _apart(a, b) { return apart(this.layout, this._berth(a), this._berth(b), this.entries.length); }
-  _inReach(id) { return this._apart(id, this.selected.id) <= this.reach; }
+  _inReach(id) { return this._berth(id) >= 0 && this._apart(id, this.selected.id) <= this.reach; }
 
   /** Build a boat (once) and put it in its berth. Resolves null if it is not available. */
   moor(id) {
@@ -79,6 +79,7 @@ export class Fleet {
       .sort((a, b) => this._apart(a, from.id) - this._apart(b, from.id));
     for (const id of order) {
       if (this.selected !== from) return;   // another boat was chosen: that call fills it
+      if (this._berth(id) < 0) continue;    // taken out of the harbor meanwhile
       await this.moor(id);
       await new Promise((done) => setTimeout(done, 30));
     }
@@ -97,9 +98,12 @@ export class Fleet {
     g.rotation.y = -p.a; g.position.set(-(c * p.x - s * p.z), 0, -(s * p.x + c * p.z)); g.updateMatrixWorld(true);
   }
 
-  /** Lay the boats out another way: 'line', 'circle' or 'marina'. The selected one stays where it is. */
-  arrange(layout) {
-    this.layout = layout; this.at = null; this._floors = null;
+  /**
+   * Lay the boats out another way: 'line', 'circle' or 'marina', or with other boats in the berths (entries, the selected one
+   * among them). The selected one stays where it is. A boat already built that has no berth now is kept, out of sight, for when she is back.
+   */
+  arrange(layout, entries = this.entries) {
+    this.layout = layout; this.entries = entries; this.at = null; this._floors = null;
     if (this.dock) { this.group.remove(this.dock); this.dock.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); this.dock = null; }
     if (this.entries.length > 1 && LAYOUTS[layout].dock) this.group.add((this.dock = LAYOUTS[layout].dock(this.entries.length)));
     for (const b of this.boats) { this._moor(b); this._place(b); }
@@ -119,7 +123,7 @@ export class Fleet {
   _moor(boat) {
     if (boat.moor) { this.group.remove(boat.moor); boat.moor.traverse((m) => m.geometry?.dispose()); boat.moor = null; }
     this._floors = null;
-    if (!this.dock) return;
+    if (!this.dock || this._berth(boat.id) < 0) return;
     boat.moor = LAYOUTS[this.layout].moor(boat, boat.bulk.max.x - boat.bulk.min.x, sinkOf(boat)); boat.moor.visible = boat.group.visible && this.dock.visible; this.group.add(boat.moor);
   }
 
