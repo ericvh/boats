@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { BOATS } from './boats/registry.js';
 import { ROLES, TEXTURES, EXTRAS, FLAGS, BURGEE, cleanFinish, cleanExtras, cleanName, customs, dressed, keep, forget, register, newId, lookKept, asFile, fromFile } from './boats/custom.js';
-import { fitExtras, noteExtra, takes, drawBurgee, burgeeCanvas } from './extras.js';
+import { fitExtras, toStern, noteExtra, takes, drawBurgee, burgeeCanvas } from './extras.js';
 import { SAILING, fitted, fitOut } from './sail/specs.js';
 import { Look, cleanLook, DEFAULT, HULLS, STRIPES, BOTTOMS, SKINS, DECALS, DECAL_ON, DECALS_MOST, decalArt, picture } from './sail/look.js';
 import { LOGOS, logoOf, logoUrl } from './sail/logos.js';
@@ -342,6 +342,7 @@ export class Customizer {
       if (id === 'flag') box.append(this._choice(b, FLAGS, e.design || 'plain', set('design')), ...((e.design || 'plain') !== 'plain' ? [this._colors(b, HULLS, e.color2 || '#f3f2ee', set('color2'), 'color2')] : []));
       if (id === 'burgee') box.append(...this._burgee(b, e, set));
       for (const [k, name, lo, hi] of sets) { if (id === 'burgee' && k === 'high' && (e.where || 'halyard') !== 'halyard') continue; const n = k === 'n', most = k === 's' ? Math.min(hi, L) : hi, now = e[k] ?? fits[id][k]; box.append(this._slide(name, now, Math.min(lo, now), Math.max(most, now), n ? 1 : 0.05, (v) => set(k)(v, 'slide', false), n ? '' : ' m')); }
+      if (id === 'bimini') box.append(el('div', { className: 'row' }, b('All the way aft', () => this.change('extras', () => Object.assign(e, toStern(this.model, e))))));
       const note = el('p', { className: 'note warn' }), tell = () => { note.textContent = noteExtra(this.model, id, X[id] || {}); note.hidden = !note.textContent; }; tell(); this.notes.push(tell); box.append(note);
       if (Object.keys(e).some((k) => sets.some(([q]) => q === k))) box.append(el('div', { className: 'row' }, b('Fit to the boat', () => this.change('extras', () => { for (const [k] of sets) delete e[k]; }))));
       return box;

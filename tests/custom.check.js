@@ -27,6 +27,8 @@ check('   and others are not sent the sailor’s own picture', !JSON.stringify(e
 
 const { german } = cleanExtras({ german: { s: 99, wide: 1.234, color: '#a8262a', high: 3 } }); check('a German mainsheet keeps its colour and where it runs, within limits', german.s === 20 && german.wide === 1.23 && german.color === '#a8262a' && !('high' in german));
 
+check('a bimini carries a whole number of solar panels, up to four', cleanExtras({ bimini: { n: 2.2 } }).bimini.n === 2 && cleanExtras({ bimini: { n: 9 } }).bimini.n === 4);
+
 const file = asFile(rec, look), got = fromFile(file);
 check('a file brings back the same boat', got.rec.name === 'Salty Dog' && got.rec.id === null && JSON.stringify([got.rec.finish, got.rec.extras, got.look]) === JSON.stringify([rec.finish, rec.extras, look]));
 check('   and other files are refused, in words', /not one of these/.test(throws(() => fromFile('{}'))) && /not one of these/.test(throws(() => fromFile('x'))) && /newer/.test(throws(() => fromFile(file.replace('"version": 1', '"version": 2')))) && /not among/.test(throws(() => fromFile(file.replace('mono48', 'ark')))));

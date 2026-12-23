@@ -168,7 +168,7 @@ turning the model over while you work:
 | Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
 | Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number |
 | Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
-| Add-ons | Bimini, sprayhood, stern arch with solar panels, German mainsheet (led forward along the boom and back to a winch on each side of the cabin top; single-hulled boats with a cabin), flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
+| Add-ons | Bimini (with solar panels on it if you like), sprayhood, stern arch with solar panels, German mainsheet (led forward along the boom and back to a winch on each side of the cabin top; single-hulled boats with a cabin), flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
 
 Drag a decal from the panel on to the hull or a sail, and drag it, or the painted name, to where you
 want it; the wheel over it changes its size. The logos are in `src/sail/logos/`, listed in

@@ -27,7 +27,7 @@ export const TEXTURES = {
 };
 /** Parts that can be added (extras.js): id, name, the colour it comes in, and what can be set, as [key, name, least, most] in metres or a count. */
 export const EXTRAS = [
-  ['bimini', 'Bimini', '#1d2c46', [['s', 'Fore and aft', -1, 20], ['len', 'Length', 0.6, 6], ['wide', 'Width', 0.6, 7], ['high', 'Headroom', 1.2, 3.2]]],
+  ['bimini', 'Bimini', '#1d2c46', [['s', 'Fore and aft', -1, 20], ['len', 'Length', 0.6, 6], ['wide', 'Width', 0.6, 7], ['high', 'Headroom', 1.2, 3.2], ['n', 'Solar panels', 0, 4]]],
   ['hood', 'Sprayhood', '#1d2c46', [['s', 'Fore and aft', -1, 20], ['len', 'Length', 0.5, 3], ['wide', 'Width', 0.6, 5], ['high', 'Height', 0.4, 2]]],
   ['arch', 'Stern arch with solar panels', '#d4d8db', [['s', 'Fore and aft', -1, 8], ['wide', 'Width', 0.6, 7], ['high', 'Height', 0.8, 3.5], ['n', 'Panels', 0, 4]]],
   ['german', 'German mainsheet', '#e6e4dc', [['s', 'Winches fore and aft', 0, 20], ['wide', 'Between the two sides', 0.3, 4]]],

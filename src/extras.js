@@ -52,7 +52,7 @@ export function fitExtras(model) {
   const s = clamp(B.pit.s, B.stern + 0.6, B.L * 0.4), len = clamp(B.L * 0.16, 0.9, 2.6), wide = clamp(B.across(s) * 1.75, 0.8, 4.2), head = Math.max(1.4, Math.min(2.05, B.boom(s) - B.sole - 0.18));
   const hs = B.way ? Math.min(B.way.s + 0.25, B.mast - 0.9) : Math.min(s + 1.6 * k, B.mast - 0.8), low = B.top(0, hs, B.deck + 2.2) ?? B.deck;
   return (model._fits = {
-    bimini: { s: r2(s), len: r2(len), wide: r2(wide), high: r2(head) },
+    bimini: { s: r2(s), len: r2(len), wide: r2(wide), high: r2(head), n: 0 },
     hood: { s: r2(hs), len: r2(clamp(1.35 * k, 0.6, 1.6)), wide: r2(clamp(B.across(hs) * 1.25, 0.7, 2.6)), high: r2(clamp(Math.min(1.1 * k, B.boom(hs) - low - 0.12), 0.45, 1.3)) },
     arch: { s: r2(B.stern + 0.45), wide: r2(Math.min(5.6, B.across(B.stern + 0.5) * 1.8)), high: r2(clamp(2.1 * k, 0.9, 2.3)), n: B.half > 3 ? 4 : B.L > 9 ? 2 : 1 },
     flag: { size: r2(clamp(B.L * 0.075, 0.35, 1.2)), design: 'plain' },
@@ -84,6 +84,12 @@ function leadOf(B) {
 
 /** Can she take this part? A sprayhood goes over a companionway, or on an open boat; not on a house with doors aft. A mainsheet led to both sides wants one hull with a cabin. */
 export function takes(model, id) { const B = (model._bones ||= measure(model)); if (id === 'german') return B.mono && !!B.way && !!B.hang && B.L > 6; return id !== 'hood' || !!B.way || B.L < 7; }
+
+/** The after end of her deck: the first place with deck on both sides, so not an engine or a rudder hung on the stern. */
+function transomOf(B) { for (let s = B.stern; s < B.stern + 1.5; s += 0.05) if ([0.45, 0.8].some((f) => [-1, 1].every((sd) => (B.top(sd * f * B.half, s, B.deck + 0.4) ?? -9) > B.deck - 0.5))) return s; return B.stern; }
+
+/** A bimini as it is set, but reaching aft to the stern, its forward edge where it was. */
+export function toStern(model, set) { const B = (model._bones ||= measure(model)), e = { ...fitExtras(model).bimini, ...set }, r = (v) => Math.round(v * 100) / 100, fwd = e.s + e.len / 2, aft = transomOf(B) + 0.02; return { s: r((fwd + aft) / 2), len: r(Math.max(0.6, fwd - aft)) }; }
 
 /** Things worth knowing about a part as it is set, in words, or ''. */
 export function noteExtra(model, id, set) {
@@ -174,7 +180,14 @@ const MAKE = {
     canopy(K, color('color', '#1d2c46'), w, s0, s1, () => y, c, n);
     const foot = (sd) => { let t = Math.min(w, B.rail(e.s)); const h = B.top(sd * t, e.s, y - 0.4); return [t, h ?? B.deck]; }, [t, hP] = foot(-1), [, hS] = foot(1);
     for (let i = 0; i < n; i++) { const s = lerp(s0 + 0.03, s1 - 0.03, i / (n - 1)); hoop(K, M.steel, r, [t, hP, e.s + (i / (n - 1) - 0.5) * 0.24, hS], w, y, s, c); }
-    for (const sd of [-1, 1]) for (const s of [s0, s1]) { const at = [sd * Math.min(w, B.rail(s)), 0, s + Math.sign(s - e.s) * 0.35]; at[1] = B.top(at[0], at[2], y - 0.4); if (at[1] != null && at[1] > B.sole - 0.2) K.rod([sd * w, y, s], at, 0.006, M.black); }      // straps to the deck
+    for (const sd of [-1, 1]) for (const s of [s0, s1]) { const at = [sd * Math.min(w, B.rail(s)), 0, s + Math.sign(s - e.s) * 0.35]; at[1] = B.top(at[0], at[2], y - 0.4); if (s === s0 && at[2] < transomOf(B)) { at[2] = Math.max(s0, transomOf(B)) + 0.1; at[0] = sd * Math.min(w, B.rail(at[2])); at[1] = B.top(at[0], at[2], y - 0.4); } if (at[1] != null && at[1] > B.sole - 0.2) K.rod([sd * w, y, s], at, 0.006, M.black); }      // straps to the deck, or straight down when there is none further aft
+    // solar panels side by side on top, each leaning with the canopy under it
+    const top = (t) => y + c * (1 - Math.abs(t / w) ** 2.6), each = Math.min(1.15, (e.wide * 0.94) / Math.max(1, e.n)), a = each / 2 - 0.02, dp = Math.min(each * 1.7, e.len - 0.16), up = r + 0.02, sc = Math.min(e.s, Math.max(s0 + 0.08 + dp / 2, B.boomEnd - 0.05 - dp / 2));      // clear of the boom's end if there is room
+    for (let i = 0; i < e.n; i++) {
+      const t = (i - (e.n - 1) / 2) * each, h0 = top(t - a), h1 = top(t + a), lean = Math.atan2(h1 - h0, 2 * a), mid = Math.max((h0 + h1) / 2, top(t)) + up;
+      for (const [m, x, z, lo, hi] of [[M.alu, a, dp / 2, 0, 0.025], [M.solar, a - 0.015, dp / 2 - 0.015, 0.025, 0.028]]) { const g = new THREE.BoxGeometry(2 * x, hi - lo, 2 * z); g.translate(0, (lo + hi) / 2, 0); g.rotateZ(lean); g.translate(t, mid, -sc); K.add(g, m); }
+      for (const q of [-0.4, 0.4]) for (const x of [-0.8, 0.8]) { const tt = t + x * a; K.rod([tt, top(tt) - 0.01, sc + q * dp], [tt, mid + x * a * Math.tan(lean) + 0.004, sc + q * dp], 0.012, M.black); }
+    }
   },
   hood(K, M, B, e, color) {
     // three hoops fanned out from one pivot each side: the last one upright, aft; a clear window across the front
