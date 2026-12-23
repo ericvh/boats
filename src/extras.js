@@ -1,5 +1,5 @@
 // Parts that can be added to any boat (boats/custom.js): a bimini, a sprayhood, a stern arch with solar panels, a flag, fenders,
-// paddleboards and a mainsheet led forward along the boom and back to both sides of the cabin top. Each is fitted to the boat it goes on: her cockpit from her places, and the height of her decks and the line
+// paddleboards and a mainsheet of two tackles. Each is fitted to the boat it goes on: her cockpit from her places, and the height of her decks and the line
 // of her rail by looking down on the model. What the visitor sets takes the place of what was worked out.
 //
 // They are looks only. Nothing here is walked on, weighed or blown on, and the simulator's sheets do not know of them.
@@ -9,8 +9,6 @@ import * as THREE from 'three';
 import { Kit, clamp, lerp } from './kit.js';
 import { decalArt, DECALS } from './sail/look.js';
 import { logoOf, loadLogos } from './sail/logos.js';
-import { sheetingOf } from './sail/sheeting.js';
-import { LIKE } from './sail/specs.js';
 
 const _o = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3();
 
@@ -43,7 +41,7 @@ function measure(model) {
   const staff = (() => { for (let s = stern + 0.12; s < stern + 1.5; s += 0.2) for (let f = 0.72; f >= 0; f -= 0.12) { const t = -rail(stern + 0.3) * f, y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.6) return [t, s, y]; } return [0, stern + 0.12, deck]; })();
   /** Where a flag can stand at the bow: as far forward as there is deck on the middle line, or on one bow of a catamaran. */
   const prow = (() => { for (const t of [0, half * 0.8, half * 0.7]) for (let s = L; s > L * 0.8; s -= 0.1) { const y = top(t, s, deck + 0.9); if (y != null && y > deck - 0.3) return [t, s - 0.1, y]; } return [0, L * 0.95, deck]; })();
-  return { under, hang: M && { block: 0.95, drop: 0.1, ...sheetingOf(model.id, S, LIKE).main }, foot: M?.clew[1], mono: !!S?.mono, prow, head: M?.head ?? [L * 1.2, L * 0.55], across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
+  return { under, foot: M?.clew[1], prow, head: M?.head ?? [L * 1.2, L * 0.55], across, staff, L, half, sole, deck, pit, boom, rail, side, top, stern, mast: M?.pivot ?? M?.neck[1] ?? L * 0.5, way: place('companionway'), boomEnd: M ? M.clew[1] : Infinity };
 }
 
 /** What a part is set to when the visitor has not said: { bimini: { s, len, wide, high }, ... }, fitted to the boat. */
@@ -64,8 +62,8 @@ export function fitExtras(model) {
 }
 
 /**
- * Where a sheet can run aft from the mast over the cabin top: { s: where it ends, just short of the cabin top's after edge,
- * wide: how far apart the two sides are }. Of the lanes that stay on the cabin top, the one with the least in its way.
+ * Where the two cleats of a double mainsheet go: { s, wide: how far apart, boom: where on the boom }. Just short of the cabin
+ * top's after edge, in the lane beside the companionway that is clearest of rails and hatches.
  */
 function leadOf(B) {
   const s0 = B.mast - 0.15, y0 = B.top(0.2, s0, B.deck + 1.6) ?? B.deck, way = B.way?.s ?? B.pit.s + 0.5, step = Math.max(0.12, B.L / 70), gap = Math.max(0.05, B.half / 28), lanes = []; let best = null;
@@ -79,11 +77,12 @@ function leadOf(B) {
     const ridge = Math.max(...run.map((y, j) => y - Math.min(lanes[i - 1].run[j] ?? y, lanes[i + 1].run[j] ?? y)));      // along the top of a rail or a hatch's edge, or close beside one
     const cost = over * 3 + rough + ridge * 5 + Math.max(0, end - way - 0.3) - t * 0.02; if (!best || cost < best.cost) best = { cost, t, end };
   });
-  const r2 = (v) => Math.round(v * 20) / 20; return best ? { s: r2(best.end + 0.1), wide: r2(best.t * 2) } : { s: r2(way + 0.3), wide: r2(B.half * 0.8) };
+  const r2 = (v) => Math.round(v * 20) / 20, s = r2(best ? best.end + 0.1 : way + 0.3); return { s, wide: r2(best ? best.t * 2 : B.half * 0.8), boom: r2(Math.max(s + 0.1, (B.foot ?? 0) + 0.15)) };
 }
 
-/** Can she take this part? A sprayhood goes over a companionway, or on an open boat; not on a house with doors aft. A mainsheet led to both sides wants one hull with a cabin. */
-export function takes(model, id) { const B = (model._bones ||= measure(model)); if (id === 'german') return B.mono && !!B.way && !!B.hang && B.L > 6; return id !== 'hood' || !!B.way || B.L < 7; }
+const hasStock = (model) => { let any = false; model.group.traverse((m) => { any ||= !!m.userData.stock; }); return any; };
+/** Can she take this part? A sprayhood goes over a companionway, or on an open boat; not on a house with doors aft. The two tackles take the place of a mainsheet the model can do without (Kit.stock). */
+export function takes(model, id) { const B = (model._bones ||= measure(model)); if (id === 'german') return hasStock(model); return id !== 'hood' || !!B.way || B.L < 7; }
 
 /** The after end of her deck: the first place with deck on both sides, so not an engine or a rudder hung on the stern. */
 function transomOf(B) { for (let s = B.stern; s < B.stern + 1.5; s += 0.05) if ([0.45, 0.8].some((f) => [-1, 1].every((sd) => (B.top(sd * f * B.half, s, B.deck + 0.4) ?? -9) > B.deck - 0.5))) return s; return B.stern; }
@@ -132,47 +131,31 @@ const hoop = (K, m, r, feet, w, y, s, c) => {      // a bent tube from foot to f
 
 /** A turned fitting standing on p: [radius, height] from the bottom up. */
 const turn = (K, m, [t, y, s], prof) => { const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 18); g.translate(t, y, -s); K.add(g, m); };
-/** A block on edge, its sheave turning fore and aft, or lying flat to turn a rope across the deck. */
-const sheave = (K, M, [t, y, s], r, flat) => { for (const [m, k, w] of [[M.black, 1, 0.34], [M.alu, 0.72, 0.5]]) { const g = new THREE.CylinderGeometry(r * k, r * k, r * w * 1.6, 14); if (!flat) g.rotateZ(Math.PI / 2); g.translate(t, y, -s); K.add(g, m); } };
-/** A rope pulled tight over whatever stands between two points of the deck: its corners, lifted by r. */
-function taut(B, [t0, y0, s0], [t1, y1, s1], r) {
-  const n = 28, P = []; for (let i = 0; i <= n; i++) { const f = i / n, t = lerp(t0, t1, f), s = lerp(s0, s1, f), y = lerp(y0, y1, f); P.push([t, i % n ? Math.max(y - 9, (B.top(t, s, Math.max(y0, y1) + 0.3) ?? -9) + r * 1.5) : y, s, f]); }
-  const H = []; for (const p of P) { while (H.length > 1) { const [a, b] = H.slice(-2); if ((b[1] - a[1]) * (p[3] - a[3]) <= (p[1] - a[1]) * (b[3] - a[3])) H.pop(); else break; } H.push(p); } return H.map((p) => p.slice(0, 3));
-}
+/** A block on edge, its sheave turning fore and aft. */
+const sheave = (K, M, [t, y, s], r) => { for (const [m, k, w] of [[M.black, 1, 0.34], [M.alu, 0.72, 0.5]]) { const g = new THREE.CylinderGeometry(r * k, r * k, r * w * 1.6, 14); g.rotateZ(Math.PI / 2); g.translate(t, y, -s); K.add(g, m); } };
 
 const MAKE = {
   german(K, M, B, e, color, made, aloft, legs) {
-    // One rope, both ends of it: from the block on the boom forward under the boom, down to the foot of the mast, out to each side
-    // and aft over the cabin top to a clutch and a winch, so that it can be trimmed from whichever side is to windward.
-    const line = color('color', '#e6e4dc', { side: THREE.FrontSide }), k = clamp(B.L / 9, 0.85, 1.6), r = B.L < 10 ? 0.005 : 0.007, E = B.mast - B.foot, sb = B.mast - B.hang.block * E, s1 = B.mast - 0.24 * k, w = Math.min(e.wide / 2, B.half), aft = Math.min(e.s, B.mast - 1);
-    const yf = B.under(s1), ya = Math.min(B.under(Math.max(sb, B.foot + 0.12) + 0.1), B.boom(sb)), mast = B.mast - 0.14 * k, at = (t, s) => B.top(t, s, B.deck + 1.6) ?? B.deck;
-    // where the rope turns aft: abreast of the mast, as far out as the winch or a little less, on a level spot clear of any handrail
-    const clear = (sd, s) => { let best = null; for (let f = 1; f > 0.55; f -= 0.06) { const t = sd * w * f, y = at(t, s), off = Math.max(...[-0.06, 0.06].map((d) => Math.abs(at(t + d * k, s) - y))) + (1 - f) * 0.03; if (!best || off < best.off - 1e-4) best = { off, p: [t, y, s] }; } return best.p; };
+    // Two tackles in place of the mainsheet and its traveller (dress.js takes those away): from one place on the boom down to a
+    // block with a cam cleat on each side of the companionway, the tail of each in a coil below it.
+    const line = color('color', '#e6e4dc', { side: THREE.FrontSide }), k = clamp(B.L / 9, 0.85, 1.6), r = B.L < 10 ? 0.005 : 0.007, w = Math.min(e.wide / 2, B.half), sb = clamp(e.boom, B.foot + 0.1, B.mast - 0.3), u = B.under(sb), q = 0.03 * k;
+    aloft.rod([-0.05 * k, u + 0.006, sb], [0.05 * k, u + 0.006, sb], 0.007 * k, M.steel);
     for (const sd of [-1, 1]) {
-      const t = sd * 0.042 * k, f = [t, yf - 0.03 * k, s1];
-      aloft.pipe([[sd * 0.012, B.boom(sb) - B.hang.drop, sb], [t, ya - 0.022 * k, sb + 0.14 * k], f], r, line); sheave(aloft, M, [t, f[1] + 0.02 * k, s1], 0.027 * k); aloft.rod([t, f[1] + 0.02 * k, s1], [t * 0.7, yf + 0.03 * k, s1], 0.006 * k, M.steel);
-      for (const q of [0.36, 0.7]) { const s = lerp(sb, s1, q), y = lerp(ya, yf, q); aloft.box(t - 0.009 * k, t + 0.009 * k, s - 0.012 * k, s + 0.012 * k, y - 0.03 * k, y + 0.004, M.black); }      // eyes that hold it up to the boom
-      const p = [sd * 0.1 * k, at(sd * 0.1 * k, mast), mast], o = clear(sd, mast - 0.06), end = at(sd * w, aft), c = [sd * w, end, aft + 0.24 * k];
-      c[1] = at(c[0], c[2]); const up = 0.03 * k;
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 6), line); leg.castShadow = true; leg.frustumCulled = false; legs.push({ mesh: leg, from: [t, f[1], -s1], to: [p[0], p[1] + up, -mast] });
-      sheave(K, M, [p[0], p[1] + up, mast], 0.027 * k); K.rod([p[0], p[1], mast], [p[0], p[1] + 0.01, mast], 0.022 * k, M.steel);
-      sheave(K, M, [o[0] - sd * 0.02 * k, o[1] + 0.024 * k, o[2]], 0.03 * k, true); K.rod(o, [o[0], o[1] + 0.012 * k, o[2]], 0.034 * k, M.steel);
-      K.pipe(taut(B, [p[0], p[1] + 0.02 * k, mast], [o[0], o[1] + 0.024 * k, o[2]], r), r, line); K.pipe(taut(B, [o[0], o[1] + 0.024 * k, o[2]], [c[0], c[1] + 0.028 * k, c[2]], r), r, line);
-      // the clutch, and the winch behind it
-      K.box(c[0] - 0.016 * k, c[0] + 0.016 * k, c[2] - 0.05 * k, c[2] + 0.05 * k, c[1] - 0.012, c[1] + 0.045 * k, M.black); K.box(c[0] - 0.011 * k, c[0] + 0.011 * k, c[2] - 0.045 * k, c[2] + 0.055 * k, c[1] + 0.047 * k, c[1] + 0.056 * k, M.alu);
-      const h = [sd * w, end - 0.004, aft], q = 0.95 * k; turn(K, M.steel, h, [[0.058, -0.02], [0.058, 0.006], [0.046, 0.014], [0.037, 0.022], [0.0325, 0.036], [0.033, 0.06], [0.039, 0.074], [0.043, 0.078], [0.043, 0.088], [0.036, 0.094], [0.018, 0.095], [0.012, 0.09], [0.0005, 0.09]].map(([a, b]) => [a * q, b * q]));
-      const R = 0.036 * q + r, x = sd * -1; K.rod([c[0], c[1] + 0.028 * k, c[2] - 0.05 * k], [h[0] + x * R, h[1] + 0.034 * q, h[2]], r, line);
-      const turns = Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * Math.PI * 5; return [h[0] + x * R * Math.cos(a), h[1] + 0.034 * q + (i / 40) * 0.024 * q, h[2] - R * Math.sin(a)]; }); K.pipe(turns, r, line);
-      // its tail lies coiled beside the winch, or hangs in a coil from the after edge of the cabin top if there is no room
-      const level = (tc, sc, y) => Math.max(...[-0.08, 0, 0.08].flatMap((a) => [-0.1, 0.1].map((b) => Math.abs((B.top(tc + a * k, sc + b * k, y + 0.4) ?? -9) - y))));
-      const coil = (tc, sc, y) => { const P = Array.from({ length: 85 }, (_, i) => { const a = (i / 84) * Math.PI * 7, q = (0.055 + 0.006 * (a / Math.PI)) * k; return [tc + q * Math.cos(a), y + 2 * r, sc + q * 1.25 * Math.sin(a)]; }); K.pipe(P, r, line); return P.at(-1); };
-      const from = turns.at(-1), cs = aft + 0.12 * k, tc = [w - 0.17 * k, w + 0.17 * k].map((t) => sd * t).find((t) => level(t, cs, end) < 0.035);
-      if (tc != null) { K.pipe([from, [lerp(h[0], tc, 0.5), h[1] + 0.03 * q, lerp(aft, cs, 0.5)], coil(tc, cs, end)], r, line); continue; }
-      // how far aft the face stands at each height, from the edge down
-      const face = [[end, aft - 0.06 * k]]; for (let s = aft - 0.075 * k; s > aft - 0.8; s -= 0.02) { const y = B.top(h[0], s, end + 0.1); if (y == null || y < end - 0.4 * k) break; if (y < face.at(-1)[0]) face.push([y, s]); }
-      const out = (y) => { const i = face.findIndex(([v]) => v <= y), [a, b] = i < 1 ? [face.at(i), face.at(i)] : [face[i - 1], face[i]]; return lerp(a[1], b[1], a[0] === b[0] ? 0 : (a[0] - y) / (a[0] - b[0])) - 0.02; }, brink = face.filter(([y]) => y > end - 0.05).at(-1), mid = end - 0.17 * k, low = face.at(-1)[0] < end - 0.28 * k;
-      const loops = Array.from({ length: 81 }, (_, i) => { const a = Math.PI * (0.5 + i / 8), q = 1 + 0.05 * Math.sin(i * 0.7), y = mid + 0.1 * k * q * Math.sin(a); return [h[0] + 0.038 * k * q * Math.cos(a), y, (low ? out(y) : face.at(-1)[1] - 0.03) - (i % 16) * 0.0008]; });
-      K.pipe([from, [h[0], brink[0] + 2 * r, brink[1] - 0.014], ...loops], r, line);
+      const c = [sd * w, B.top(sd * w, e.s, B.deck + 1.6) ?? B.deck, e.s], up = [sd * 0.05 * k, u - 0.055 * k, sb], lo = [c[0], c[1] + 0.062 * k, c[2]];
+      sheave(aloft, M, up, q); aloft.rod([up[0], u + 0.008, sb], up, 0.005 * k, M.steel);
+      sheave(K, M, lo, q); K.rod([c[0], c[1] - 0.01, c[2]], [c[0], c[1] + 0.01 * k, c[2]], 0.032 * k, M.steel); K.rod(c, lo, 0.008 * k, M.steel);
+      // the arm that carries the cleat, aft of the block, its two cams and the eye over them
+      const a = c[2] - 0.075 * k, y = c[1] + 0.04 * k; K.box(c[0] - 0.014 * k, c[0] + 0.014 * k, a - 0.025 * k, c[2] - 0.01 * k, y - 0.008 * k, y, M.steel);
+      for (const d of [-1, 1]) turn(K, M.black, [c[0] + d * 0.012 * k, y, a], [[0.0115, 0], [0.01, 0.009], [0.0115, 0.018], [0.004, 0.02]].map(([b, h]) => [b * k, h * k]));
+      for (const [dt, ds] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {      // four parts of rope between the two blocks: they stretch as the boom swings
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 6), line), o = [dt * 0.006 * k, ds * q * 0.75]; leg.castShadow = true; leg.frustumCulled = false; legs.push({ mesh: leg, from: [up[0] + o[0], up[1], -up[2] - o[1]], to: [lo[0] + o[0], lo[1], -lo[2] - o[1]] });
+      }
+      // how far aft the face of the cabin stands at each height, from its edge down
+      const face = [[c[1], a]]; for (let s = a; s > a - 0.8; s -= 0.02) { const h = B.top(c[0], s, c[1] + 0.1); if (h == null || h < c[1] - 0.4 * k) break; if (h < face.at(-1)[0]) face.push([h, s]); }
+      const out = (h) => { const i = face.findIndex(([v]) => v <= h), [m, n] = i < 1 ? [face.at(i), face.at(i)] : [face[i - 1], face[i]]; return lerp(m[1], n[1], m[0] === n[0] ? 0 : (m[0] - h) / (m[0] - n[0])) - 0.02; };
+      const brink = face.filter(([h]) => h > c[1] - 0.05).at(-1), mid = c[1] - 0.18 * k, low = face.at(-1)[0] < c[1] - 0.28 * k;
+      const loops = Array.from({ length: 81 }, (_, i) => { const v = Math.PI * (0.5 + i / 8), g = 1 + 0.05 * Math.sin(i * 0.7), h = mid + 0.1 * k * g * Math.sin(v); return [c[0] + 0.038 * k * g * Math.cos(v), h, (low ? out(h) : face.at(-1)[1] - 0.03) - (i % 16) * 0.0008]; });
+      K.pipe([[lo[0], lo[1] - q * 0.6, lo[2]], [c[0], y + 0.009 * k, a], [c[0], brink[0] + 2 * r, brink[1] - 0.014], ...loops], r, line);
     }
   },
   bimini(K, M, B, e, color) {
