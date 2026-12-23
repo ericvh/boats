@@ -156,6 +156,40 @@ until you take her out. A link to a boat that is not in your harbor still opens 
 in for that visit. Sailing together, you see the others' boats whether or not they are in yours.
 `tests/run.sh harbor.check.js` checks all this.
 
+### Your own boats
+
+*Customize this boat* in the walkthrough makes a boat of your own from the one on the page. Every
+change shows on her at once, and you can go on looking at her from outside, walking on board or
+turning the model over while you work:
+
+| Tab | What it changes |
+|---|---|
+| Hull | Topsides, a pattern over them in a second colour, stripes, bottom paint, the name |
+| Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
+| Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number |
+| Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
+| Add-ons | Bimini, sprayhood, stern arch with solar panels, flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
+
+Drag a decal from the panel on to the hull or a sail, and drag it, or the painted name, to where you
+want it; the wheel over it changes its size. The logos are in `src/sail/logos/`, listed in
+`src/sail/logos.js`, and belong to those they name.
+
+Save her under a name and she is in every list under *My boats*, here and in the simulator, and
+moored with the others. *Change this boat* opens her again. What you have not saved waits in the
+tab. The boats stay in this browser: *Download* makes a small file that *Open a boat file* reads
+anywhere, and *Keep a copy* in the settings takes them all.
+
+Only what you chose is kept (`src/boats/custom.js`), and she is built from her base boat each
+time. **She sails exactly as that boat does**, on the same specification and polars: add-ons have no
+weight or windage, and sheets can pass through them. The one exception is not new: racing sail
+cloth gives a little more lift, as on the simulator's Look page. Sailing together, others see
+her as you made her if they have the base boat, but not pictures of your own.
+
+Surfaces are found by the names of a boat's materials (`src/dress.js`), so a new boat gets the
+deck and cabin choices if hers are named like the others'. The paint covers the outboard sides
+of the hulls. The Vision Pro app does not have these boats: its fleet is fixed when it is built.
+`tests/run.sh custom.check.js` checks what is kept.
+
 ### The Austin Yacht Club boats alone
 
 <https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
@@ -1225,6 +1259,11 @@ src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
 src/harbor.js           which of them the visitor wants to see (My harbor)
+src/boats/custom.js     the visitor's own boats: what is kept of them, and their files
+src/customize.js        the customizer's panel in the walkthrough
+src/sail/logos.js       the logos there are to put on a boat
+src/dress.js            puts another finish on a boat's surfaces
+src/extras.js           parts that can be added: bimini, sprayhood, arch, flag, fenders, boards
 src/sail/groups.js      blue water, keelboats, multihulls, centerboards: which is which
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
@@ -1261,6 +1300,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
 tools/stamp.py          marks the published copy with its version
 tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser

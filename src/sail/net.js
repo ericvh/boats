@@ -158,11 +158,11 @@ export class Net {
   }
 }
 
-/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, hull, opts, look }. The look is checked where it is used (look.js). */
+/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, hull, opts, look, dress }. The look, and what she has been dressed in (boats/custom.js), are checked where they are used. */
 function cleanMe(m) {
   const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, n) : '');
   const num = (v, lo, hi, or) => (Number.isFinite(v) ? clamp(v, lo, hi) : or), lwl = num(m.lwl, 2, 60, 12), mono = !!m.mono, h = m.hull && typeof m.hull === 'object' ? m.hull : {};
   const hull = { c: mono ? 0 : num(h.c, 0, 15, lwl * 0.22), b: num(h.b, 0.1, 10, mono ? lwl * 0.15 : lwl * 0.05), lcg: num(h.lcg, 0, lwl, lwl * 0.45), kg: num(h.kg, -5, 10, 0), mass: num(h.mass, 50, 2e6, 4000) };      // hull: half the gap between a catamaran's hulls, half a hull's beam, where she is measured from, her weight
   const word = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v), opts = Object.fromEntries(Object.entries(m.opts && typeof m.opts === 'object' ? m.opts : {}).filter(([k, v]) => word(k) && (typeof v === 'boolean' || word(v))).slice(0, 16));      // her options as she has them (options.js): which keel, a windscreen or none
-  return { name: text(m.name, 20), boat: word(m.boat) ? m.boat : '', mono, lwl, hull, opts, look: m.look && typeof m.look === 'object' ? m.look : null };
+  return { name: text(m.name, 20), boat: word(m.boat) ? m.boat : '', mono, lwl, hull, opts, look: m.look && typeof m.look === 'object' ? m.look : null, dress: m.dress && typeof m.dress === 'object' ? m.dress : null };
 }
