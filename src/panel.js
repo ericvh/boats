@@ -8,6 +8,7 @@ import { goVR } from './xrui.js';
 import { KINDS } from './feedback.js';
 import { optionButtons, setOption } from './options.js';
 import { LAYOUTS } from './berths.js';
+import { grouped } from './harbor.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 import { buildText, newerText, loadNewer, onBuild } from './build.js';
 
@@ -95,8 +96,16 @@ export class Panel {
     if (settings.developer) btn(W - 56 - 230 - 24 - 190 - 24 - 170, 40, 170, 76, 'Report', 'page:feedback', this.page === 'feedback', true);
     if (this.page === 'boats') {
       const t3 = (W - 56 * 2 - 24 * 2) / 3; Object.entries(LAYOUTS).forEach(([id, L], i) => btn(56 + i * (t3 + 24), top, t3, 68, L.name, `layout:${id}`, settings.layout === id, true));
-      const from = top + 86, n = this.app.boats.length, across = n > 20 ? 3 : 1, down = Math.ceil(n / across), cw = across > 1 ? t3 : W - 112, row = Math.min(bh + 18, (H - 56 - bh - 10 - from) / down); // three columns when there are many, and shrink the rows to stay clear of the buttons below
-      this.app.boats.forEach((b, i) => btn(56 + Math.floor(i / down) * (cw + 24), from + (i % down) * row, cw, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+      // the boats under the names of their groups, in more columns the more there are, with the rows shrunk to stay clear of the buttons below
+      const from = top + 86, n = this.app.harbor.length, across = n > 24 ? 3 : n > 8 ? 2 : 1, cw = (W - 112 - 24 * (across - 1)) / across, cells = [];
+      const groups = grouped(this.app.harbor), down = Math.ceil((n + groups.length) / across) + (across > 1 ? 1 : 0);      // a row to spare, as a name at the foot of a column moves to the next
+      for (const g of groups) { if (cells.length % down === down - 1) cells.push(null); cells.push(g.name, ...g.boats); }
+      const row = Math.min(bh + 18, (H - 56 - bh - 10 - from) / down);
+      cells.forEach((b, i) => {
+        const x = 56 + Math.floor(i / down) * (cw + 24), y = from + (i % down) * row, h = row - Math.min(18, row * 0.14);
+        if (b?.id) btn(x, y, cw, h, b.name, `boat:${b.id}`, b.id === this.app.boat.id);
+        else if (b) { g.font = `600 ${Math.min(30, h * 0.75)}px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.6)'; g.textAlign = 'left'; g.fillText(b, x + 4, y + h * 0.6); }
+      });
     } else if (this.page === 'feedback') {
       const fb = this.app.feedback, t2 = (W - 56 * 2 - 24) / 2;
       btn(56, top, t2, bh, fb.armed ? 'Now pinch the spot\u2026' : 'Mark a spot', 'fb:mark', fb.armed, true);

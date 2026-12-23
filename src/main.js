@@ -5,6 +5,7 @@ import { BOATS, IMPORTS } from './boats/registry.js';
 import { Navigator } from './nav.js';
 import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
+import { harbor, fillPicker, mountHarbor } from './harbor.js';
 import { mountImporter } from './boats/import-ui.js';
 import { settings, onSettings, changeSettings, HEIGHT, eyeLevel, heightText } from './settings.js';
 import { mountBackup } from './backup-ui.js';
@@ -49,9 +50,11 @@ const world = new THREE.Group(); // holds the boats; scaled down for the table-t
 scene.add(world);
 
 // Standalone headsets draw only the boats on either side of the selected one; everything else the whole fleet.
-const fleet = new Fleet(BOATS, makeMaterials(), mobileGPU ? 1 : Infinity, settings.layout);
+const linked = params.get('boat'), wanted = BOATS.some((b) => b.id === linked) ? linked : (harbor()[0] || BOATS[0]).id;
+let here = harbor(wanted);      // the boats in the visitor's harbor
+const fleet = new Fleet(here, makeMaterials(), mobileGPU ? 1 : Infinity, settings.layout);
 world.add(fleet.group);
-const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, boats: BOATS, nav: null, panel: null, selectBoat, travel, board, places };
+const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, get harbor() { return here; }, nav: null, panel: null, selectBoat, travel, board, places };
 window.app = app;
 const drawFigures = mountFigures($('cards'), BOATS);      // her polars and figures, in a window of the Model view
 const figBoard = figuresBoard(BOATS); scene.add(figBoard.group);      // and in a headset, which shows no page, on a board by the model's table
@@ -136,14 +139,16 @@ function showOptions() {
   showSub(); showFigures();
 }
 
-/** How the boats lie: buttons for a line, a ring with the bows out, or a marina. */
+/** How the boats lie: buttons for a line, a ring with the bows out, or a marina. Lays them out again if that, or which boats are in the harbor, has changed. */
 function showLayouts() {
   $('layouts').replaceChildren('Moored', ...Object.entries(LAYOUTS).map(([id, L]) => {
     const b = document.createElement('button'); b.textContent = L.name; b.classList.toggle('on', settings.layout === id); b.setAttribute('aria-pressed', settings.layout === id);
     b.onclick = () => changeSettings({ layout: id }); return b;
   }));
-  if (fleet.layout === settings.layout) return;
-  app.nav?._land(); fleet.arrange(settings.layout); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill();
+  const now = harbor(app.boat?.id || wanted), same = now.length === here.length && now.every((b, i) => b === here[i]);
+  if (!same) { here = now; fillPicker($('boat'), here, app.boat?.id); app.panel?.redraw(); }
+  if (same && fleet.layout === settings.layout) return;
+  app.nav?._land(); fleet.arrange(settings.layout, here); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill();
   if (app.boat) { showPlaces(); app.nav?.relaid(); app.nav?.onChange(); app.panel?.redraw(); }
 }
 
@@ -166,7 +171,7 @@ async function showHolidays() {
 // the headset menu changes them too: follow the settings, and draw the shadows again
 onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); if (fleet.refloat()) travel(1); renderer.shadowMap.needsUpdate = true; });
 
-for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
+fillPicker($('boat'), here, wanted); mountHarbor($('harbor'));
 if (IMPORTS) mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 $('boat').onchange = async () => {
   const want = $('boat').value;
@@ -177,9 +182,11 @@ $('boat').onchange = async () => {
   if (!ok) $('hint').textContent = `${BOATS.find((b) => b.id === want).name} is not built yet.`;
 };
 
-const wanted = params.get('boat') || BOATS[0].id;
 showLayouts();
-if (!(await selectBoat(wanted)) && !(await selectBoat(BOATS[0].id))) throw new Error('No boat could be loaded');
+if (!(await selectBoat(wanted))) {
+  fleet.arrange(settings.layout, here = harbor(BOATS[0].id)); fillPicker($('boat'), here);
+  if (!(await selectBoat(BOATS[0].id))) throw new Error('No boat could be loaded');
+}
 
 app.feedback = new Feedback(scene, 'walkthrough', () => ({
   boat: { id: app.boat.id, name: app.boat.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
@@ -275,7 +282,7 @@ function refresh() {
 app.nav.onChange = refresh;
 refresh();
 if (photoNote) $('hint').textContent = photoNote;
-if (app.boat.id !== wanted) $('hint').textContent = `\u201c${wanted}\u201d could not be loaded; showing the ${app.boat.spec.name} instead.`;
+if (app.boat.id !== (linked || wanted)) $('hint').textContent = `\u201c${linked || wanted}\u201d could not be loaded; showing the ${app.boat.spec.name} instead.`;
 
 // ----------------------------------------------------------------------- VR
 
