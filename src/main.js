@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeEnvironment } from './env.js';
 import { makeMaterials } from './materials.js';
-import { BOATS } from './boats/registry.js';
+import { BOATS, IMPORTS } from './boats/registry.js';
 import { Navigator } from './nav.js';
 import { Panel } from './panel.js';
 import { Fleet } from './fleet.js';
@@ -167,7 +167,7 @@ async function showHolidays() {
 onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); if (fleet.refloat()) travel(1); renderer.shadowMap.needsUpdate = true; });
 
 for (const b of BOATS) $('boat').add(new Option(b.name, b.id));
-mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
+if (IMPORTS) mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 $('boat').onchange = async () => {
   const want = $('boat').value;
   $('hint').textContent = 'Loading…';
@@ -250,7 +250,7 @@ $('export').onclick = async () => {
 };
 
 mountBuild($('build'), () => app.boat.id);
-mountBackup($('settings'), { builtIn: BOATS, restored() { for (const b of fleet.boats?.values?.() || [app.boat]) applyOptions(b); renderer.shadowMap.needsUpdate = true; } }); mountVisits($('settings')); countVR(renderer.xr);
+mountBackup($('settings'), { builtIn: BOATS, imports: IMPORTS, restored() { for (const b of fleet.boats?.values?.() || [app.boat]) applyOptions(b); renderer.shadowMap.needsUpdate = true; } }); mountVisits($('settings')); countVR(renderer.xr);
 const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
 app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
 onSettings(() => { showDeveloper(); drawFeedback(); });

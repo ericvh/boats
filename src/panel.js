@@ -95,8 +95,8 @@ export class Panel {
     if (settings.developer) btn(W - 56 - 230 - 24 - 190 - 24 - 170, 40, 170, 76, 'Report', 'page:feedback', this.page === 'feedback', true);
     if (this.page === 'boats') {
       const t3 = (W - 56 * 2 - 24 * 2) / 3; Object.entries(LAYOUTS).forEach(([id, L], i) => btn(56 + i * (t3 + 24), top, t3, 68, L.name, `layout:${id}`, settings.layout === id, true));
-      const from = top + 86, n = this.app.boats.length, row = Math.min(bh + 18, (H - 56 - bh - 10 - from) / n); // shrink the rows to stay clear of the buttons below
-      this.app.boats.forEach((b, i) => btn(56, from + i * row, W - 112, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
+      const from = top + 86, n = this.app.boats.length, across = n > 20 ? 3 : 1, down = Math.ceil(n / across), cw = across > 1 ? t3 : W - 112, row = Math.min(bh + 18, (H - 56 - bh - 10 - from) / down); // three columns when there are many, and shrink the rows to stay clear of the buttons below
+      this.app.boats.forEach((b, i) => btn(56 + Math.floor(i / down) * (cw + 24), from + (i % down) * row, cw, row - Math.min(18, row * 0.14), b.name, `boat:${b.id}`, b.id === this.app.boat.id));
     } else if (this.page === 'feedback') {
       const fb = this.app.feedback, t2 = (W - 56 * 2 - 24) / 2;
       btn(56, top, t2, bh, fb.armed ? 'Now pinch the spot\u2026' : 'Mark a spot', 'fb:mark', fb.armed, true);

@@ -20,6 +20,8 @@ import { CLUBS, clubCourse, courseText, groupsFor, cardName } from './coursecard
 let everyWind = false;      // the Race page lists the club's courses for every wind, not only for this one
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
+/** Buttons in rows of n. */
+const rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
 export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['together', 'Together'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
@@ -239,7 +241,7 @@ export function rows(page, app) {
   }
   if (page === 'look') {
     const L = app.look, s = L.s, put = (k) => go(() => L.set(k)), swatch = (label, list, key) => ({ label, items: list.map(([text, v]) => ({ text, on: s[key] === v, act: put({ [key]: v }) })) });
-    const logos = ['None', ...L.logos], rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+    const logos = ['None', ...L.logos];
     const names = ['', app.model.spec.short, 'Wanderer', 'Seabird', 'Halcyon'], mine = [...L.designs(), ...L.shared].filter((d) => d.boat === b.id).slice(-7);
     const place = (what, shown) => {
       if (!shown) return [];
@@ -277,7 +279,7 @@ export function rows(page, app) {
       // a choice (which keel): one that changes how she sails puts her back at the start as that boat
       ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id || (sails && app.stays())) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
-      ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
+      ...rowsOf(app.boats.map((k) => ({ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) })), app.boats.length > 20 ? 4 : 1).map((items) => ({ items })),      // side by side when there are many
     ];
   }
   const P = app.player, T = P.height, places = app.model.places, out = [
