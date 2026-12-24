@@ -53,6 +53,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `cruisingcat51b` | Cruising cat 51, B | Another builder's 51 with a flybridge: owner's hull to starboard, 4 cabins, galley aft | `src/boats/cruisingcat51b/NOTES.md` |
 | `cruisingcat48` | Cruising cat 48 | Owner's version: owner's hull to port, 2 doubles to starboard | `src/boats/cruisingcat48/NOTES.md` |
 | `cruisingcat46a` | Cruising cat 46, A | Flybridge with a central helm; 3 cabins, owner's hull to starboard | `src/boats/cruisingcat46a/NOTES.md` |
+| `cruisingcat46b` | Cruising cat 46, B | Owner's version: owner's cabin aft and a double forward to starboard, a double and a utility room to port; forward cockpit, raised helm, lounge on the roof | `src/boats/cruisingcat46b/NOTES.md` |
 | `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
 | `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
 | `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |
@@ -1013,12 +1014,13 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 
 ### How close is it
 
-`tests/run.sh` sails the boats against twenty-eight speeds reported in published
-sailing tests: 14 of 28 fall inside the reported range, and all are within 17% of
+`tests/run.sh` sails the boats against thirty-two speeds reported in published
+sailing tests: 17 of 32 fall inside the reported range, and all are within 17% of
 the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
 figures; the Cruising cat 51 upwind in 12 knots and the Performance cat 54
-reaching are about 12% fast; the Performance cat 50 is 7% fast at 80 degrees apparent and
+reaching are about 12% fast; the Cruising cat 46, B is 15% fast on one beam reach of four
+sources (8.3 against 7 to 7.4, sail not stated); the Performance cat 50 is 7% fast at 80 degrees apparent and
 6% slow at 120; and the Performance cat 52 is 8% slow close reaching (but that was the
 daggerboard version). The Cruising cat 51, B is 13% fast close-hauled in 11 knots, and 7 and 17% slow under her Code 0. The Performance cat 52, aft helm is 16% fast upwind. The Cruising cat 46, A is 10% slow reaching on her jib and 11% slow under her Code 0. The Cruising cat 50 is sailed here as her reviewers had her, with ten
 aboard; the angle they sailed is not stated.
