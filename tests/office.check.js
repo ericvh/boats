@@ -34,7 +34,7 @@ const card = (c) => ({ card: c, laid: { from: 20, tws: 12, mid: [100, 50], beat:
   for (let i = 0; i < 20; i++) S.step(0.1, b); ok('and it goes on', S.on && !S.over);
   R.recall(); ok('a general recall', R.postponed && R.recalled && R.flags.has('first') && R.view); R.resume(); ok('another start', !R.postponed && R.t === -130 && !R.recalled); R.t = -5; R.recall(); ok('not before the start', !R.postponed);
   const B = new Race(() => 40); B.take(b, d.laid, { ...how, prep: 'black' }, 5); B.code = 'BFD'; B.recall(); B.resume(); ok('out under a black flag, she stays out (30.4)', B.code === 'BFD'); const U = new Race(() => 40); U.take(b, d.laid, { ...how, prep: 'U' }, 5); U.code = 'UFD'; U.recall(); U.resume(); ok('under U she may start again', U.code === null);
-  const r = cleanRan({ n: 1, next: 2, dist: 5, back: 1, late: 3.2, splits: [10, 'x', 20] }); ok('what a boat adds to her report', r.back === true && r.late === 3.2 && r.splits.join() === '10,20' && cleanRan({ n: 1 }).splits.length === 0 && cleanRan({ n: 1 }).late === null);
+  const r = cleanRan({ n: 1, next: 2, dist: 5, back: 1, late: 3.2, splits: [10, 'x', 20] }); ok('what a boat adds to her report', r.back === true && r.late === 3.2 && r.splits.join() === '10,20' && cleanRan({ n: 1 }).splits.length === 0 && cleanRan({ n: 1 }).late === null && cleanRan({ n: 1, phrf: 222, late: 2 }).phrf === 222);
 }
 
 // ---- who the committee is
