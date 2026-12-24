@@ -13,6 +13,7 @@ import { FINISH, STARTS, cleanShared, cleanRan, cleanAllow, standings } from '..
 import { ratingOf } from '../../../src/sail/phrf.js';
 import { WHY } from '../../../src/sail/rules.js';
 import { Net, RELAY, POSE, cleanRoom, roomCode, packPose, wearPose, poseWorld, poseEta } from '../../../src/sail/net.js';
+import { Office } from '../../../src/sail/office.js';
 import { Meet } from '../../../src/sail/meet.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { stream } from '../../../src/sail/live.js';
@@ -33,7 +34,7 @@ export class Together {
     const { wx } = fleet, boat = fleet.mine.boat;
     Object.assign(this, { fleet, models: models.filter((id) => SAILING[id]), boat, crew: fleet.mine.crew, wx, name: '', allow: [], opts: {}, line: [], calls: 0, ws: null, timers: [], time: 0, list: new Map(), ran: new Map(), shared: null, declined: 0, f: new Float32Array(POSE), _w: {} });
     Object.assign(this, { slow: 0, told: '', sentWorld: '', sinceWorld: 9, sentRace: '', sinceRace: 9, sentRan: '', sinceRan: 9, up: 45, lead: 0, fresh: false, ruled: 0, where: '', key: '' });
-    this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow };
+    this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow, mix: wx.mix };
     const app = (this.app = {      // as much of the web page's app as world.js and meet.js use
       wx, boat, place: null, live: null, tide: new Tide(afternoon(clock())), current: { kn: 0, to: 0, tidal: false },
       sky: { want: { ...FAIR }, moonIs: null, set(w) { Object.assign(this.want, w); } }, setMoon(m) { this.sky.moonIs = m; }, setClock(t) { this.tide.time = t; }, setTide(m) { this.tide.setRange(m); this.setCurrent(m ? null : 0); },
@@ -41,8 +42,10 @@ export class Together {
     });
     const net = (this.net = new Net({ clock, later: (f, ms) => this.timers.push({ at: this.time + ms / 1000, f }), socket: (url) => this._socket(url) })); this.meet = new Meet(app, net);
     this.meet.mark = (id) => { const R = this.race, r = this.ran.get(id), m = R.course?.legs[R.next], n = this.shared?.n; return n && R.started && !R.over && m && r?.n === n && R.n === n && r.next === R.next ? ((R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] }) : null; };
+    // Somebody in a browser may be the race committee (sail/office.js). Nobody can be from here yet, but a host here says who is, and the boats here sail that committee's races.
+    this.office = new Office({ net, boat, wx, race: this.race, standings: () => this.standings(), tell: (t, s) => this.say(t, s) }, { tag: () => TAG, called: (id) => this.called(id), told: () => { if (this.office.runs) net.say(this._raceNews()); }, took() {}, left: () => this.say(`The race committee has left. ${this.called(net.host)} runs the races now.`, 8), hazard: (kind) => (kind ? 'the Vision Pro app has no hazards.' : null) }); this.gathered = '';
     this.voice = new AppVoice(this);
-    net.on.change = () => this._changed(); net.on.joined = () => { this.voice.joined(); this.told = ''; this.sinceWorld = 9; this.sentRace = this.sentRan = ''; }; net.on.left = (id, p) => { this.voice.left(id); this.say(`${p?.me?.name || `Boat ${id}`} has left.`, 5); };
+    net.on.change = () => this._changed(); net.on.joined = () => { this.office.joined(); this.voice.joined(); this.told = ''; this.sinceWorld = 9; this.sentRace = this.sentRan = ''; }; net.on.left = (id, p) => { this.voice.left(id); this.say(`${p?.me?.name || `Boat ${id}`} has left.`, 5); };
     net.on.text = (id, m) => this._text(id, m);
   }
   get race() { return this.fleet.race; }
@@ -81,13 +84,12 @@ export class Together {
     const { net } = this; if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Join again to go on.'; this.leave(); this.say(why, 9); }
     this.voice.follow(); if (net.isHost) this.fresh = false; if (net.id && this.lead !== net.host) { if (this.lead && net.isHost) this.say('You now set the wind for everyone.', 7); this.lead = net.host; } if (!net.id) this.lead = 0;
     if (!net.room) { this.list.clear(); this.meet.clear(); this.ran.clear(); this.shared = null; this.declined = 0; this.where = ''; }
-    for (const id of this.ran.keys()) if (!net.peers.has(id)) this.ran.delete(id);
+    this.office.roster(); for (const id of this.ran.keys()) if (!net.peers.has(id)) this.ran.delete(id);
   }
   _text(id, m) {
-    const { net } = this, host = id === net.host && net.guest;
-    if (this.voice.hear(id, m)) return;
+    const { net, office } = this, host = id === net.host && net.guest; if (office.hear(id, m) || this.voice.hear(id, m)) return;
     if (m.k === 'world') { const w = host && cleanWorld(m); if (w) this._follow(w); }
-    else if (m.k === 'race') { if (host) this._raceFrom(m); }
+    else if (m.k === 'race') { if (id === office.runner && !office.runs) this._raceFrom(m); }
     else if (m.k === 'ran') this._ranFrom(id, m);
     else this.meet.hear(id, m);
   }
@@ -102,7 +104,7 @@ export class Together {
   /** Once a frame, after the steps: how this boat lies to the others, where they are, and now and then who this is and (the host) the weather and the race. */
   frame(dt) {
     this.time += dt; for (const t of this.timers.filter((q) => q.at <= this.time)) { this.timers.splice(this.timers.indexOf(t), 1); t.f(); }
-    const { net, boat: b, wx, app } = this; if (!net.room) return; const state = this.meet.stand(b, this.race, this.up);
+    const { net, boat: b, wx, app } = this; if (!net.room) return; const state = this.meet.stand(b, this.race, this.up); this.office.update(dt);
     if (net.beat(dt)) net.pose(packPose(b, net.now(), { world: TAG, eta: wx.water(b.p[0], b.p[2], this._w).h, state }));
     this._see(dt); this.meet.update(dt, TAG, state); if (this.meet.events.length) this._touches(); this._keepRace();
     if ((this.slow += dt) < 0.5 || !net.id) return; this.slow = 0; this.up = bestAngles(b.polar, Math.max(3, wx.tws / KN)).up;
@@ -110,10 +112,13 @@ export class Together {
     for (const p of net.peers.values()) if (p.me && !p.met) { p.met = true; this.say(`${this.called(p.id)} is sailing with you.`, 6); }
     if (net.isHost) {
       const s = signature(app); if (s !== this.sentWorld || (this.sinceWorld += 0.5) >= 2) { this.sentWorld = s; this.sinceWorld = 0; net.say(packWorld(app, net.now())); }
-      const r = JSON.stringify(this.shared ? { k: 'race', ...this.shared } : { k: 'race', n: 0 }); if (r !== this.sentRace || (this.shared && (this.sinceRace += 0.5) >= 2)) { this.sentRace = r; this.sinceRace = 0; net.say(JSON.parse(r)); }
+    }
+    if (this.office.runs) {
+      const r = JSON.stringify(this._raceNews()); if (r !== this.sentRace || (this.shared && (this.sinceRace += 0.5) >= 2)) { this.sentRace = r; this.sinceRace = 0; net.say(JSON.parse(r)); }
     }
     const run = this._myRun(), r = run ? JSON.stringify(run) : ''; if (r && (r !== this.sentRan || (this.sinceRan += 0.5) >= 2)) { this.sinceRan = 0; net.say(run); } this.sentRan = r;
   }
+  _raceNews() { return this.shared ? { k: 'race', ...this.shared } : { k: 'race', n: 0 }; }
   _me() { const b = this.boat, S = b.spec; return { k: 'me', name: this.name, boat: b.id, mono: !!S.mono, lwl: S.lwl, hull: { c: S.mono ? 0 : S.hull.c, b: b.hull.bMax, lcg: b.lcg, kg: S.kg, mass: Math.round(b.mass / 50) * 50 }, opts: this.opts, look: null }; }
 
   /** The other boats as they are to be drawn: each a Boat nobody steps, wearing the pose her own sailor sends (sail/others.js). */
@@ -145,6 +150,12 @@ export class Together {
     for (const back of [1, 2, 3]) for (const side of k ? [k, -k] : [0]) { const x = at.x + Math.cos(f) * side * 45 - Math.sin(f) * back * 50, z = at.z + Math.sin(f) * side * 45 + Math.cos(f) * back * 50; if (this._deep(x, z)) return { x, z, heading: at.heading }; }
     return { x: 0, z: 0, heading: at.heading };
   }
+  /** Her place to leeward of the start line, as in sail/app.js, or null. */
+  _atLine(laid) {
+    const u = laid.from * DEG, k = this.net.id - 1, wide = Math.max(45, this.boat.spec.lwl * 3);
+    for (const back of [150, 220, 290, 110, 360]) for (const side of [0, 1, -1, 2, -2]) { const a = back + Math.floor(k / 5) * 70, r = ([0, 1, -1, 2, -2][k % 5] + side * 5) * wide, x = laid.mid[0] - Math.sin(u) * a + Math.cos(u) * r, z = laid.mid[1] + Math.cos(u) * a + Math.sin(u) * r; if (this._deep(x, z)) return { x, z, heading: (this.wx.from + 290) % 360 }; }
+    return null;
+  }
   /** Put her in the water somewhere else, sailing, with whoever had the helm and the sheets still at them. */
   _put({ x, z, heading }) {
     const { boat: b, crew, wx } = this, hand = b.c.helm === 'hand', trims = b.c.autoTrim; b.reset({ x, z, heading, speed: 3 }); b._instruments(wx.wind(x, z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); crew.prepare(wx.tws / KN); if (hand) crew.hand(); else crew.holdWind(Math.max(40, Math.min(170, Math.abs(b.out.twa)))); b.c.autoTrim = trims;
@@ -154,38 +165,39 @@ export class Together {
 
   /** The host lays the course, for all of them. Returns why not, or ''. */
   begin(how) {
-    const { net, race: R, boat: b, wx } = this; if (!net.id) return 'You are not in the room yet.'; if (net.guest) return `${this.called(net.host)} runs the races while you sail together.`;
-    const all = [b.spec.lwl, ...this.seen.map((o) => net.peers.get(o.id)?.me?.lwl || 0)], no = R.begin(b, wx.from, Math.max(2, wx.tws / KN), { ...how, fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(...all), allow: cleanAllow(this.allow) }); if (no) return no;
-    const { fleet: _, longest: __, ...rest } = R.how; this.shared = { n: Math.floor(net.now() / 100) % 1e9 || 1, t0: net.now() - R.t * 1000, w: TAG, how: rest, laid: R.laid, ap: false, off: false }; R.shared = true; R.n = this.shared.n; this.ran.clear(); this.sentRace = ''; return '';
+    const { net, race: R, boat: b, wx } = this; if (!net.id) return 'You are not in the room yet.'; if (!this.office.runs) return `${this.called(this.office.runner)} runs the races while you sail together.`;
+    const all = [b.spec.lwl, ...this.seen.filter((o) => o.id !== this.office.id).map((o) => net.peers.get(o.id)?.me?.lwl || 0)], no = R.begin(b, wx.from, Math.max(2, wx.tws / KN), { ...how, fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(...all), allow: cleanAllow(this.allow) }); if (no) return no;
+    const { fleet: _, longest: __, ...rest } = R.how; this.shared = { n: Math.floor(net.now() / 100) % 1e9 || 1, t0: net.now() - R.t * 1000, w: TAG, how: rest, laid: R.laid, ap: false, off: false, rev: 0, gather: 0, recall: false }; R.shared = true; R.rev = 0; R.n = this.shared.n; this.ran.clear(); this.sentRace = ''; return '';
   }
   /** 'skip', 'postpone', 'resume', 'abandon', 'stop' or 'join'. The host is the committee; anyone may leave the race, and come back to it. */
   ask(what) {
     const { race: R, net, shared: S } = this, ours = !!S && R.n === S.n;
-    if (what === 'join') this.declined = 0; else if (what === 'stop') { if (ours && net.isHost) this.shared = null; else if (ours) this.declined = S.n; R.stop(); }
-    else if (!R.on || !['skip', 'postpone', 'resume', 'abandon'].includes(what)) return; else if (ours && !net.isHost) this.say(`${this.called(net.host)} runs this race.`, 6);
-    else { R[what](); if (ours) Object.assign(S, { ap: R.postponed, off: R.code === 'Abandoned', t0: net.now() - R.t * 1000 }); }
+    if (what === 'join') this.declined = 0; else if (what === 'stop') { if (ours && this.office.runs) this.shared = null; else if (ours) this.declined = S.n; R.stop(); }
+    else if (!R.on || !['skip', 'postpone', 'resume', 'abandon'].includes(what)) return; else if (ours && !this.office.runs) this.say(`${this.called(this.office.runner)} runs this race.`, 6);
+    else { R[what](); if (ours) Object.assign(S, { ap: R.postponed, recall: !!R.recalled, off: R.code === 'Abandoned', t0: net.now() - R.t * 1000 }); }
     this.sentRace = '';
   }
   /** Seconds after the starting signal on the clock the room shares; undefined for a race that is not theirs. */
   get at() { const S = this.shared; return S && this.race.n === S.n && this.net.id ? (this.net.now() - S.t0) / 1000 : undefined; }
   _raceFrom(m) {
     const R = this.race; if (!m.n) { if (this.shared && R.on && R.n === this.shared.n) { R.stop(); this.say('The race has been taken away.', 6); } this.shared = null; return; }
-    const r = cleanShared(m); if (!r || r.laid.fixed) return; if (this.shared?.n !== r.n) { this.declined = 0; this.ran.clear(); } this.shared = r;
+    const r = cleanShared(m); if (!r) return; if (r.laid.fixed) { if (this.unable !== r.n) this.say(`${this.called(this.office.runner)} has laid a course with marks of its own, which this app cannot show yet. You are not in this race.`, 12, 1); this.unable = r.n; if (this.shared) { if (this.race.on && this.race.n === this.shared.n) this.race.stop(); this.shared = null; } return; } if (this.shared?.n !== r.n) { this.declined = 0; this.ran.clear(); } this.shared = r;
   }
   _keepRace() {
     const { race: R, shared: S, net } = this; if (!S || S.w !== TAG || this.declined === S.n || !net.id) return;
-    if (!R.on || R.n !== S.n) { R.take(this.boat, S.laid, S.how, S.ap ? -STARTS[S.how.start].warn - 61 : (net.now() - S.t0) / 1000); R.n = S.n; }
-    if (!R.over && !net.isHost) { if (S.ap && !R.postponed) { R.t = Math.min(R.t, -1); R.postpone(); } else if (!S.ap && R.postponed) R.resume(); if (S.off) R.abandon(); }
+    const key = `${S.n}.${S.gather}`; if (this.gathered !== key) { this.gathered = key; const go = S.gather && !this.office.runs && (S.ap || net.now() < S.t0 - STARTS[S.how.start].prep * 1000) && this._atLine(S.laid); if (go) { this._put(go); this.say('The race committee has brought you to the start line.', 7); } }
+    if (!R.on || R.n !== S.n) { R.take(this.boat, S.laid, S.how, S.ap ? -STARTS[S.how.start].warn - 61 : (net.now() - S.t0) / 1000); R.n = S.n; R.rev = S.rev; }
+    if (!R.over && !this.office.runs) { if (R.rev !== S.rev) { R.rev = S.rev; R.shift(this.boat, S.laid, S.how); } if (S.ap && !R.postponed) { if (S.recall) { R.t = Math.max(R.t, 0); R.recall(); } else { R.t = Math.min(R.t, -1); R.postpone(); } } else if (!S.ap && R.postponed) R.resume(); if (S.off) R.abandon(); }
     if (R.events.length) this.fleet._pass(R.events.splice(0));
   }
   _ranFrom(id, m) {
     const r = cleanRan(m), was = this.ran.get(id); if (!r) return; this.ran.set(id, r); if (!this.shared || r.n !== this.shared.n || was?.n !== r.n) return;
     if (r.time != null && was.time == null) this.fleet._pass([{ sounds: FINISH }]); if (r.time != null && was.time == null && !r.code) this.say(`${this.called(id)} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') this.say(`${this.called(id)} is out of the race (${r.code}).`, 6);
   }
-  _myRun() { const R = this.race, n = this.shared?.n; return n && R.on && R.n === n ? { k: 'ran', n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, ...ratingOf(this.boat.id, this.boat.spec) } : null; }
+  _myRun() { const R = this.race, n = this.shared?.n; return n && R.on && R.n === n ? { k: 'ran', n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, ...ratingOf(this.boat.id, this.boat.spec), back: !R.started && !R.over && R.t >= 0 && (R.round || R.flags.has('X')), late: R.started && R.late != null ? Math.round(R.late * 10) / 10 : null, splits: R.splits.slice(0, 25).map((t) => Math.round(t)) } : null; }
   standings() {
     const n = this.shared?.n, me = this._myRun(), rows = me ? [{ ...me, id: this.net.id, name: 'You', boat: this.boat.id, me: true }] : []; if (!n) return [];
-    for (const [id, r] of this.ran) if (r.n === n && this.net.peers.get(id)?.me) rows.push({ ...r, id, name: this.called(id), boat: this.net.peers.get(id).me.boat }); return standings(rows, this.race.course?.legs || []);
+    for (const [id, r] of this.ran) if (r.n === n && id !== this.office.id && this.net.peers.get(id)?.me) rows.push({ ...r, id, name: this.called(id), boat: this.net.peers.get(id).me.boat }); return standings(rows, this.race.course?.legs || []);
   }
   /** What a race with others does not allow, kept to every step (sail/app.js keepRules). A tack begun with you at the helm is let through. */
   _keepRules(dt) {

@@ -82,12 +82,21 @@ enum Saved {
     static func set(_ v: Any, _ key: String) { d.set(v, forKey: "boatwalk." + key) }
     static func string(_ key: String) -> String? { d.string(forKey: "boatwalk." + key) }
     static func bool(_ key: String) -> Bool? { d.object(forKey: "boatwalk." + key) as? Bool }
+    static func strings(_ key: String) -> [String]? { d.stringArray(forKey: "boatwalk." + key) }
     static func double(_ key: String) -> Double? { d.object(forKey: "boatwalk." + key) as? Double }
 }
 
 @MainActor @Observable
 final class AppModel {
-    let boats = Boat.bundled()
+    let boats: [Boat]                      // every boat the app was built with
+    let groups: [BoatGroup]                // and the same boats by their groups (Harbor.swift)
+    /// Boats left out of your harbor, by id, as the web page keeps them: a boat the app gains later is in it until you take her out.
+    var notInHarbor = Set(Saved.strings("notInHarbor") ?? []) {
+        didSet {
+            Saved.set(notInHarbor.sorted(), "notInHarbor")
+            racing.ids = rivals
+        }
+    }
     var boatID: String { didSet { Saved.set(boatID, "boat") } }
     /// Where to stand aboard; changed by the place buttons, or set to nil when a tap on the deck moves you.
     var placeID: String?
@@ -109,7 +118,7 @@ final class AppModel {
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
-    let physics = Physics()
+    let physics: Physics
     let racing = RaceModel()               // the other boats, and racing them (Racing.swift)
     let together = TogetherModel()         // sailing with other people (Together.swift)
     var sailing = false
@@ -123,10 +132,14 @@ final class AppModel {
     static let gusts = [(0.0, "None"), (0.5, "Some"), (1.1, "Squally")]
     var current: Double = Saved.double("current") ?? 0 { didSet { Saved.set(current, "current") } }
     var currentTo: Double = Saved.double("currentTo") ?? 90 { didSet { Saved.set(currentTo, "currentTo") } }
-    /// Her engines and boards; the throttle and the boards as they're set, which the readout keeps in step with the physics.
+    /// How the seas run, the tide (metres from low to high water) and whether the current is its stream, and whether she sails among
+    /// the made-up islands: set on the menu while she sails (Menu.swift), and kept for the next time.
+    var seaMix = Saved.string("mix") ?? "regular" { didSet { Saved.set(seaMix, "mix") } }
+    var tide: Double = Saved.double("tide") ?? 0 { didSet { Saved.set(tide, "tide") } }
+    var tidal = Saved.bool("tidal") ?? false { didSet { Saved.set(tidal, "tidal") } }
+    var islands = Saved.bool("islands") ?? false { didSet { Saved.set(islands, "islands") } }
+    /// Her engines and boards.
     var gear = Gear()
-    var throttle: Double = 0
-    var boards: SIMD2<Float> = [1, 1]
     /// Loaded for a passage, kept for each boat; and her figures and polars so.
     var loaded = false
     var about: About?
@@ -134,11 +147,8 @@ final class AppModel {
     var waveHeight: Double = 0
     var handHelm = false
     var wheel: Double = 0
-    /// Who trims the sails: the crew, or you (at the winches, or on the panel).
-    var crewTrims = true
-    /// Her headsails by name and area, and which one you've chosen (-2: the crew picks, as on the web page; -1: none).
-    var headsails: [String] = []
-    var sailChoice = -2
+    /// The menu while she sails: the web page's own pages (Menu.swift).
+    let menu = MenuModel()
     /// The traveller's reach, degrees of boom angle (0: she has none, or it is made fast).
     var carMax: Double = 0
     /// What the crew would say about how she's going, refreshed with the readout.
@@ -155,6 +165,10 @@ final class AppModel {
     }
 
     init() {
+        let boats = Boat.bundled(), physics = Physics()
+        self.boats = boats
+        self.physics = physics
+        groups = BoatGroup.sort(boats, by: physics.groups())
         let saved = Saved.string("boat"), first = boats.first { $0.id == saved } ?? boats.first { $0.id == "cruisingcat51" } ?? boats.first
         boatID = first?.id ?? ""
         placeID = first?.places.first?.id
@@ -162,8 +176,6 @@ final class AppModel {
     }
 
     var boat: Boat? { boats.first { $0.id == boatID } }
-    /// In somebody else's room, whose wind, sea and current everyone has.
-    var following: Bool { together.status.map { !$0.host } ?? false }
     var place: Place? { boat?.places.first { $0.id == placeID } }
     var canSail: Bool { physics.canSail(boatID) }
 
@@ -200,21 +212,17 @@ final class AppModel {
     }
 
     func startSailing() {
-        let c = Conditions(from: windFrom, gust: gust, current: current, currentTo: currentTo, loaded: loaded)
+        let c = Conditions(from: windFrom, gust: gust, current: current, currentTo: currentTo, loaded: loaded,
+                           mix: seaMix, tide: tide, tidal: tidal, islands: islands)
         guard physics.start(boatID, tws: windKnots, twa: 60, sea: seaKind, c) else {
             status = physics.error ?? "The simulator has no physics for this boat."
             return
         }
         handHelm = false
         wheel = 0
-        crewTrims = true
-        headsails = physics.headsails()?.names ?? []
-        sailChoice = -2
         gear = physics.gear() ?? Gear()
-        throttle = 0
-        boards = [1, 1]
         sailing = true
-        racing.putToSea(physics, ids: boats.map(\.id).filter(physics.canSail))
+        racing.putToSea(physics, ids: rivals)
         // stand behind the wheel, or by the tiller, to sail her
         if let steer = boat?.steer { stand(at: steer.id) } else { standRequest += 1 }
     }
@@ -223,6 +231,7 @@ final class AppModel {
         physics.stop()
         racing.comeIn()
         together.comeIn()
+        menu.comeIn()
         sailing = false
         readout = SailState()
         waveHeight = 0
@@ -233,6 +242,9 @@ final class AppModel {
         handHelm = byHand
         if byHand { wheel = readout.wheel; physics.steerByHand() } else { physics.holdWind() }
     }
+
+    /// The wheel or tiller has been let go: the pilot takes her on the wind she's on, unless the View page says it stays put.
+    func letGo() { if menu.now.mate { takeHelm(false) } }
 
     /// Put the helm hard over and let go: the pilot tacks or gybes her, from the angle she was on to the same on the other side.
     func turnByHand(from twa: Double) {
@@ -259,51 +271,37 @@ final class AppModel {
     func setCurrent(_ knots: Double, to degrees: Double) {
         current = knots
         currentTo = Compass.wrap(degrees)
+        tidal = false
         if sailing { physics.current(knots, to: currentTo) }
-    }
-
-    func setThrottle(_ t: Double) {
-        throttle = t
-        physics.throttle(t)
-    }
-
-    /// Lower (1) or raise (0) a daggerboard, 0 port or 1 starboard; nil: both, or a swing keel.
-    func setBoard(_ which: Int?, to v: Float) {
-        for i in which.map({ [$0] }) ?? [0, 1] { boards[i] = v }
-        physics.board(which, to: Double(v))
-    }
-
-    func trimByCrew(_ on: Bool) {
-        crewTrims = on
-        physics.crewTrims(on)
     }
 
     /// Ease (+) or sheet in (-) by degrees: you're trimming now.
     func sheet(_ which: String, by degrees: Double) {
         physics.sheet(which, by: degrees)
-        crewTrims = false
     }
 
-    /// Let the traveller down (+) or pull it up (-) by degrees: you're trimming now.
+    /// Move the headsail cars forward (+) or aft (-).
     func lead(by d: Double) {
         physics.lead(by: d)
-        crewTrims = false
     }
 
+    /// Let the traveller down (+) or pull it up (-) by degrees.
     func traveller(by degrees: Double) {
         physics.traveller(by: degrees)
-        crewTrims = false
-    }
-
-    /// Set a headsail (-1: none, -2: leave it to the crew). The crew furls or drops the one set, then sets it.
-    func setSail(_ i: Int) {
-        sailChoice = i
-        physics.setSail(i < -1 ? nil : i)
     }
 
     func setSea(_ kind: String) {
         seaKind = kind
         if sailing { physics.sea(kind) }
+    }
+
+    /// What the menu has set of the weather and the place, for the next time she casts off: only what has changed, as each is saved.
+    func keep(_ m: MenuNow) {
+        func set<T: Equatable>(_ to: ReferenceWritableKeyPath<AppModel, T>, _ v: T) { if self[keyPath: to] != v { self[keyPath: to] = v } }
+        set(\.windKnots, m.knots.rounded()); set(\.windFrom, m.from); set(\.gust, m.gust)
+        set(\.seaKind, m.sea); set(\.seaMix, m.mix)
+        set(\.tidal, m.tidal); set(\.tide, m.tide); set(\.islands, m.islands)
+        if !m.tidal { set(\.current, m.current); set(\.currentTo, m.currentTo) }       // the tide's own stream is always on the move
     }
 
     func stand(at id: String) {

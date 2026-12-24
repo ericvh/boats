@@ -50,14 +50,20 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 |---|---|---|---|
 | `cruisingcat51` | Cruising cat 51 | Owner's version: owner's hull to port, 4 cabins | this file, below |
 | `cruisingcat51fly` | Cruising cat 51, flybridge | The Cruising cat 51 with a flybridge in place of the lounge deck: helm and sail controls forward on it, hardtop, stairs both sides | `src/boats/cruisingcat51fly/NOTES.md` |
+| `cruisingcat51b` | Cruising cat 51, B | Another builder's 51 with a flybridge: owner's hull to starboard, 4 cabins, galley aft | `src/boats/cruisingcat51b/NOTES.md` |
 | `cruisingcat48` | Cruising cat 48 | Owner's version: owner's hull to port, 2 doubles to starboard | `src/boats/cruisingcat48/NOTES.md` |
+| `cruisingcat46a` | Cruising cat 46, A | Flybridge with a central helm; 3 cabins, owner's hull to starboard | `src/boats/cruisingcat46a/NOTES.md` |
+| `cruisingcat46b` | Cruising cat 46, B | Owner's version: owner's cabin aft and a double forward to starboard, a double and a utility room to port; forward cockpit, raised helm, lounge on the roof | `src/boats/cruisingcat46b/NOTES.md` |
 | `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
 | `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
 | `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |
+| `perfcat48` | Performance cat 48 | Owner's version, suite to starboard, 3 cabins, galley to port (the boat the Performance cat 50 replaced, built from its modules) | `src/boats/perfcat48/NOTES.md` |
 | `perfcat46` | Performance cat 46 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from a sister boat's plan) | `src/boats/perfcat46/NOTES.md` |
 | `perfcat52` | Performance cat 52 | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/perfcat52/NOTES.md` |
+| `perfcat52aft` | Performance cat 52, aft helm | Another 52: wheel outside on the side deck, daggerboards, self-tacking jib; 3 cabins, owner's suite to starboard (positions estimated, no plan) | `src/boats/perfcat52aft/NOTES.md` |
 | `cruisingcat50` | Cruising cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat50/NOTES.md` |
 | `cruisingcat54` | Cruising cat 54 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat54/NOTES.md` |
+| `explorercat48` | Explorer cat 48 | Aluminium long-distance cat: roof cockpit and helm among the solar panels, balcony cockpit at the stern, owner's cabin to starboard, 3 cabins and a bunk | `src/boats/explorercat48/NOTES.md` |
 | `mono25` | Monohull 25 | Standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette); swing, fin or wing keel, chosen under Options | `src/boats/mono25/NOTES.md` |
 | `mono26` | Monohull 26, sport | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/mono26/NOTES.md` |
 | `dinghy15` | Dinghy 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/dinghy15/NOTES.md` |
@@ -66,7 +72,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `mono54b` | Monohull 54, B | In-mast furling, deep keel; 3 cabins, 2 heads, owner's suite forward | `src/boats/mono54b/NOTES.md` |
 | `mono60` | Monohull 60 | In-mast furling, deep keel; 3 cabins, 3 heads, owner's suite forward, full-beam galley | `src/boats/mono60/NOTES.md` |
 
-*Moored* (*Boats* in the headset menu) sets how all seventeen lie, and is remembered in
+*Moored* (*Boats* in the headset menu) sets how they all lie, and is remembered in
 this browser: in a *Line-up*, side by side with their sterns level; in a *Circle* with
 their bows facing out; or in a *Marina*, stern to on both sides of a floating dock. There
 is about 6 m of water between two catamarans (in the circle, at the sterns). In the marina
@@ -492,9 +498,9 @@ the link is put in the water beside you, in the boat the link names until they c
   the knock, shared out by their weights, and you hear it. Hulls that close at more than about
   three knots are damaged, and both take water for a couple of minutes. The crew tell you who
   touched whom and who was in the wrong (see *Racing each other*).
-- **One race.** A race the host begins is everyone's: see *Racing each other*.
+- **One race.** A race the host or the race committee begins is everyone's: see *Racing each other*.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
-  sees them.
+  sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
 **Voice.** The Radio button on the page, or *Turn voice on* on the Together page, asks for your
 microphone. Then there are two ways to be heard:
@@ -536,16 +542,18 @@ with the link can join, so send it only to those you mean to sail with.
   themselves never pass through it. `node tests/voice.mjs` has two browsers talk to each other, and with
   `--turn` only by way of that server.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
-  from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
+  from the invitation to the finish, and breaks one boat's line on the way. With `--committee` one
+  more comes to run the race from the committee's screen. The *Relay* workflow
   runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
   from the published site over its own relay.
 
 ### Racing each other
 
-Sailing together, the host is the race committee. *Race* on the host's Race page lays one course
+Sailing together, the host runs the races from their own boat, unless somebody takes on being the
+race committee (see *The race committee*). *Race* on the host's Race page lays one course
 for every boat in the room and begins the start. The others are told, see the same signal boat,
 line and marks, and hear the same signals at the same moment, because the sequence runs on the
-clock the room shares. Only the host can skip a signal, postpone, abandon or take the race away.
+clock the room shares. Only whoever runs the race can skip a signal, postpone, abandon or take the race away.
 Anyone else can leave the race and join it again. Someone who comes late may still start.
 
 - **The line** is long enough for the fleet: seven lengths of the longest boat, or one and a half
@@ -600,6 +608,47 @@ have avoided the touch, proper course (17), obstructions (19, 20) and tacking in
 (18.3 only takes away the tacker's own claim to room). A boat whose sailor has gone away, her
 browser in the background, stands still, and whoever runs into her is in the wrong. Not sailing
 a race, the same rules say who was in the wrong, and nothing follows from it.
+
+#### The race committee
+
+*Run a race for others*, on the Together page, makes you the race committee: one person in the
+room, who has no boat in the water while at it, and counts as one of the ten. The screen that
+opens is set out as a club's course card: a chart of the race area with the tables of courses
+round it, and everything else the committee does beside it.
+
+- **The card.** On Lake Travis it is the Austin Yacht Club's: each table under the wind it is for and
+  where the signal boat goes, in order round the chart as on a compass, those for the wind there is
+  picked out. Press a course to choose it. Elsewhere the tables are the simulator's own race card for
+  each length of beat. *Chart only* puts the tables away; in a small window the club's courses are in
+  a list instead.
+- **Laying the course.** Choose a course from the card, or a club's where its buoys are, and the
+  length of the beat and the line. *Square to the wind* turns it. Drag the line, either end of it
+  or a mark on the chart. *My own* takes the course apart: add marks and roundings, leave them out,
+  choose the side to leave each, or give it a finish line of its own. It tells you when a mark is in
+  too little water, a leg crosses land, or the line is not square, and will not lay a mark aground.
+- **Starting.** *Lay the course* sends it to every boat with the start postponed, and can bring the
+  fleet to the line. Nothing runs until *Begin the sequence*. Then you can go on to the next signal,
+  postpone, call everyone back (a general recall, after which the start is postponed again) or
+  abandon. The course can be changed until the warning signal. After the start a mark can be moved
+  only while no boat is sailing to it.
+- **What the boats may have.** The same choices as the host's: hazards, crew trims, autopilot,
+  engines, moving the boat, and whether gear may break.
+- **Following the race.** Every boat is on the chart with her track, and in a list with her place,
+  the leg she is on, her speed, and whether she is over early or owes turns. The log keeps each
+  start, rounding, penalty and finish with its time. *Finish and keep the results* puts the race among
+  the day's, to be copied as text. *Watch from the water* shows the boats in three dimensions.
+- **Hazards.** Send any hazard, in any size, to one boat or to all of them, and call it off again.
+  This works whether or not the boats may choose hazards for themselves, and a sailor cannot send
+  the committee's away. The log says how each came out of it.
+
+The wind, sky and place stay the host's. If the committee leaves or their line breaks, the host
+runs the races, and they have it back when they return. Shortening a course under way and scoring
+penalties given by the committee are not there. The Vision Pro app sails a committee's race from
+the card, but cannot be the committee, show a course with marks of its own or a club's, or meet
+hazards, and says so.
+
+`tests/run.sh office.check.js` checks laying and changing courses, who is the committee as people
+come, go and lose their line, recalls, hazards, the log and the results.
 
 `tests/run.sh meet.check.js` checks each of those rules on boats set up to break it, that two
 hulls on a collision course stop each other and both browsers hear one call, the penalty turns,
@@ -967,14 +1016,15 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 
 ### How close is it
 
-`tests/run.sh` sails the boats against seventeen speeds reported in published
-sailing tests: 9 of 17 fall inside the reported range, and all are within 17% of
+`tests/run.sh` sails the boats against thirty-two speeds reported in published
+sailing tests: 17 of 32 fall inside the reported range, and all are within 17% of
 the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
 figures; the Cruising cat 51 upwind in 12 knots and the Performance cat 54
-reaching are about 12% fast; the Performance cat 50 is 7% fast at 80 degrees apparent and
+reaching are about 12% fast; the Cruising cat 46, B is 15% fast on one beam reach of four
+sources (8.3 against 7 to 7.4, sail not stated); the Performance cat 50 is 7% fast at 80 degrees apparent and
 6% slow at 120; and the Performance cat 52 is 8% slow close reaching (but that was the
-daggerboard version). The Cruising cat 50 is sailed here as her reviewers had her, with ten
+daggerboard version). The Cruising cat 51, B is 13% fast close-hauled in 11 knots, and 7 and 17% slow under her Code 0. The Performance cat 52, aft helm is 16% fast upwind. The Cruising cat 46, A is 10% slow reaching on her jib and 11% slow under her Code 0. The Cruising cat 50 is sailed here as her reviewers had her, with ten
 aboard; the angle they sailed is not stated.
 Review speeds are themselves rough, taken in whatever sea was running, and the
 sails carried are not always stated. The fast ones have not been slowed to
@@ -1337,6 +1387,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   tackle.js               how all that gear looks
   phrf.js                 handicap ratings, and corrected time for a mixed fleet
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
+  office.js, office-view.js   the race committee: courses, fleet, log and hazards; its screen
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
@@ -1361,6 +1412,7 @@ tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
+tests/office.check.js   the race committee
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay
 tests/voice.mjs         voices between browsers

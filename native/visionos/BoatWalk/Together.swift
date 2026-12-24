@@ -8,9 +8,6 @@ import Observation
 final class TogetherModel {
     /// Your name, as the others see it.
     var name = Saved.string("sailor") ?? "" { didSet { Saved.set(name, "sailor"); tell() } }
-    /// What the boats may have in a race you lay for others: the crew to trim, and an autopilot.
-    var crewMay = Saved.bool("raceCrew") ?? false { didSet { Saved.set(crewMay, "raceCrew"); tell() } }
-    var pilotMay = Saved.bool("racePilot") ?? false { didSet { Saved.set(pilotMay, "racePilot"); tell() } }
 
     /// The room you're in; nil when you sail alone.
     private(set) var status: RoomStatus?
@@ -21,13 +18,11 @@ final class TogetherModel {
     @ObservationIgnored private var line: Line?
     @ObservationIgnored private var since: Double = 0
 
-    private var allow: [String] { (crewMay ? ["trim"] : []) + (pilotMay ? ["steer"] : []) }
-
     /// Join a room by its code or a link to it; or with "" open a new one.
     func join(_ code: String, _ model: AppModel) {
         guard model.sailing else { return }
         physics = model.physics
-        problem = model.physics.together(code, name: name, allow: allow, ids: model.boats.map(\.id).filter(model.physics.canSail))
+        problem = model.physics.together(code, name: name, ids: model.boats.map(\.id).filter(model.physics.canSail))
         refresh(model)
         if let status { voice.join(status.room, model.physics) }
     }
@@ -66,12 +61,6 @@ final class TogetherModel {
         status = now
         guard let now else { return alone(model) }
         if now.key != key { model.racing.changed() }
-        // a race with others may take the helm or the sheets from the crew
-        if now.trims != model.crewTrims { model.crewTrims = now.trims }
-        if now.hand != model.handHelm {
-            model.handHelm = now.hand
-            if now.hand { model.wheel = model.readout.wheel }
-        }
     }
 
     /// Alone again, with your own wind, sea and company.
@@ -86,11 +75,10 @@ final class TogetherModel {
         model.physics.sea(model.seaKind)
         model.physics.wind(from: model.windFrom)
         model.physics.gusts(model.gust)
-        model.physics.current(model.current, to: model.currentTo)
         model.racing.muster()
     }
 
-    private func tell() { physics?.sayWho(name, allow: allow) }
+    private func tell() { physics?.sayWho(name) }
 
     /// Hand what the simulator has to say to the line.
     private func send() {
@@ -125,7 +113,6 @@ struct RoomStatus: Equatable {
     var room = "", joining = false, host = false
     var leader = ""                            // whose wind and race they are, if not yours
     var key = ""                               // changes when the boats to draw do
-    var hand = false, trims = true             // who has the helm and the sheets of your boat
     var declined = false                       // there is a race, and you've left it
     var boats: [Sailor] = []
 
@@ -188,11 +175,11 @@ extension Physics {
         let line: Int, what: What
     }
 
-    func together(_ code: String, name: String, allow: [String], ids: [String]) -> String {
+    func together(_ code: String, name: String, ids: [String]) -> String {
         let bytes = (0..<8).map { _ in Int(UInt8.random(in: 0...255)) }      // for a new room's code: Swift's own generator, which can't be guessed
-        return sim?.invokeMethod("together", withArguments: [code, bytes, ["name": name, "allow": allow] as [String: Any], ids])?.toString() ?? ""
+        return sim?.invokeMethod("together", withArguments: [code, bytes, ["name": name], ids])?.toString() ?? ""
     }
-    func sayWho(_ name: String, allow: [String]) { _ = sim?.invokeMethod("sayWho", withArguments: [name, allow]) }
+    func sayWho(_ name: String) { _ = sim?.invokeMethod("sayWho", withArguments: [name]) }
     func leaveRoom() { _ = sim?.invokeMethod("leaveRoom", withArguments: []) }
     func roomHear(_ line: Int, _ kind: String, _ what: Any) { _ = sim?.invokeMethod("roomHear", withArguments: [line, kind, what]) }
 
@@ -214,7 +201,7 @@ extension Physics {
         let text = { (k: String) in d[k] as? String ?? "" }, yes = { (k: String) in (d[k] as? NSNumber)?.boolValue ?? false }
         var s = RoomStatus()
         s.room = text("room"); s.joining = text("state") != "on"; s.host = yes("host"); s.leader = text("leader"); s.key = text("key")
-        s.hand = yes("hand"); s.trims = yes("trims"); s.declined = yes("declined")
+        s.declined = yes("declined")
         s.boats = (d["boats"] as? [[String: Any]] ?? []).compactMap { b in
             guard let id = b["id"] as? NSNumber, let name = b["name"] as? String, let text = b["text"] as? String else { return nil }
             return .init(id: id.intValue, name: name, text: text)

@@ -40,7 +40,7 @@ final class Regatta {
             for (i, o) in others.enumerated() { show(o, i, now[i], model, eye: eye, sky: sky) }
         }
         let view = racing.status == nil ? nil : model.physics.raceView()
-        marks.update(view, face: racing.status?.face ?? [], aids: racing.aids, wind: Float(model.readout.tws), eye: eye, sky: sky)
+        marks.update(view, face: racing.status?.face ?? [], aids: model.menu.now.aids, wind: Float(model.readout.tws), eye: eye, sky: sky)
         isles.update(model, eye: eye, sky: sky)
         model.together.voice.hear(in: group, eye: eye)
         let sounds = racing.sounds

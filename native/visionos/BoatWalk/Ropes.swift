@@ -26,6 +26,9 @@ final class Ropes {
     private var guy: [ModelEntity] = [], lift: [ModelEntity] = [], down: [ModelEntity] = [], tackLines: [[ModelEntity]] = []
     private var poleFoot: SIMD3<Float> = .zero, liftAt: SIMD3<Float> = .zero, downAt: SIMD3<Float> = .zero
     private var rails: [SIMD3<Float>] = [], bows: [SIMD3<Float>] = []
+    // the trysail's sheet, to the quarter to leeward; and the whisker pole that holds a headsail out to windward, with its lift
+    private var trySheet: [ModelEntity] = [], quarters: [SIMD3<Float>] = []
+    private let whisker: ModelEntity, whiskerLift: ModelEntity, liftHeight: Float
 
     /// deck: where a line dropped down from a point (boat space) meets her deck, for a lead the sheeting doesn't give.
     init(_ sheeting: Sheeting, plan: SailPlan, parts: [String: PartInfo]?, deck: (SIMD3<Float>, Float) -> Float?) {
@@ -39,21 +42,26 @@ final class Ropes {
         let length = { (m: SimpleMaterial) -> ModelEntity in
             let e = ModelEntity(mesh: unit, materials: [m]); e.scale = [r, 1, r]; e.isEnabled = false; return e
         }
+        func lead(_ side: Sheeting.Side) -> SIMD3<Float> {
+            if let lead = side.lead { return lead }
+            guard let d = side.deck else { return .zero }
+            return [d.t, deck([d.t, d.from, -d.s], d.from + 1).map { max($0, d.low) } ?? d.low, -d.s]
+        }
+        let alloy = SimpleMaterial(color: UIColor(red: 0.79, green: 0.8, blue: 0.82, alpha: 1), roughness: 0.35, isMetallic: true)
+        whisker = ModelEntity(mesh: unit, materials: [alloy]); whisker.isEnabled = false
+        whiskerLift = length(rope)
+        liftHeight = plan.jib.map { $0.tack.x + ($0.head.x - $0.tack.x) * 0.45 } ?? 0
+        if let t = sheeting.trysail { trySheet = [length(rope), length(rope)]; quarters = t.sides.map(lead) }
         if sheeting.main != nil { mainParts = (0..<2).map { _ in (0..<2).map { _ in length(rope) } } }
         if let j = sheeting.jib {
             jibParts = (0..<(j.sides.map(\.tails.count).max() ?? 0) + 3).map { _ in length(red) }
-            leads = j.sides.map { side in
-                if let lead = side.lead { return lead }
-                guard let d = side.deck else { return .zero }
-                let y = deck([d.t, d.from, -d.s], d.from + 1).map { max($0, d.low) } ?? d.low
-                return [d.t, y, -d.s]
-            }
+            leads = j.sides.map(lead)
         }
         let size = sheeting.block
         car = ModelEntity(mesh: .generateSphere(radius: size * 0.7), materials: [black]); car.isEnabled = false
         fittings = (0..<6).map { _ in let e = ModelEntity(mesh: .generateSphere(radius: size * 0.45), materials: [black]); e.isEnabled = false; return e }
         ownCar = jibSelf != nil ? parts?["car_self"] != nil : sheeting.jib?.fitted == true
-        for e in mainParts.flatMap({ $0 }) + jibParts + fittings + [car] { group.addChild(e) }
+        for e in mainParts.flatMap({ $0 }) + jibParts + fittings + trySheet + [car, whisker, whiskerLift] { group.addChild(e) }
 
         if plan.jibPole, let k = plan.kite, let j = plan.jib {
             let blue = SimpleMaterial(color: UIColor(red: 0.184, green: 0.373, blue: 0.659, alpha: 1), roughness: 0.9, isMetallic: false)
@@ -108,7 +116,22 @@ final class Ropes {
         Self.lay(down, along: [T, downAt], r: sheeting.r)
     }
 
-    func update(_ s: SailState, clew jibClew: SIMD3<Float>?) {
+    /// The whisker pole, from its foot on the mast to the clew it holds out (sail/rig.js _whisker).
+    private func pole(_ s: SailState, clew: SIMD3<Float>?) {
+        guard s.poleOut > 0.02, s.headsail >= 0 else { whisker.isEnabled = false; whiskerLift.isEnabled = false; return }
+        var end = s.poleEnd
+        if s.poleOut > 0.6, let clew, clew.x * end.x > 0 { end = clew }          // once it is out it goes where the sail goes
+        Self.lay([whisker], along: [s.poleFoot, end], r: sheeting.r * 5)
+        Self.lay([whiskerLift], along: [s.poleFoot + (end - s.poleFoot) * 0.9, [0, liftHeight, s.poleFoot.z]], r: sheeting.r)
+    }
+
+    /// clew, trysail: where the headsail's clew is, and the trysail's, when they're set.
+    func update(_ s: SailState, clew jibClew: SIMD3<Float>?, trysail: SIMD3<Float>?) {
+        pole(s, clew: jibClew)
+        if let c = trysail, quarters.count == 2 {
+            let q = quarters[s.mainSide > 0 ? 1 : 0]
+            Self.lay(trySheet, along: [c] + (sheeting.trysail?.over.flatMap { Self.bend(c, q, $0) }.map { [$0] } ?? []) + [q], r: sheeting.r * 1.2)
+        } else { trySheet.forEach { $0.isEnabled = false } }
         if pole != nil || !bows.isEmpty { kite(s) }
         let angle = Spars.boomAngle(s, sailing: true)
         // ---- the mainsheet, from its block under the boom down to its ends, which slide with the traveller
@@ -152,7 +175,7 @@ final class Ropes {
     }
 
     /// Lay a rope's lengths along its points; the lengths it doesn't need are hidden.
-    private static func lay(_ parts: [ModelEntity], along points: [SIMD3<Float>], r: Float) {
+    static func lay(_ parts: [ModelEntity], along points: [SIMD3<Float>], r: Float) {
         for (k, e) in parts.enumerated() {
             guard k + 1 < points.count else { e.isEnabled = false; continue }
             let a = points[k], b = points[k + 1], d = b - a, L = simd_length(d)

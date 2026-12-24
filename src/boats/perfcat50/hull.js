@@ -58,7 +58,11 @@ function fan(K, ring, mat, faceZ) {
   K.add(g, mat);
 }
 
-export function buildHulls(K, M, X) {
+/**
+ * P: what a sister boat has otherwise (../perfcat48/). door: the hinged stern door; apart(name, fn): called round the
+ * pieces that keep their shape and size when the stern they are on is another length ('rudder', 'davits').
+ */
+export function buildHulls(K, M, X, { door: sternDoor = true, apart = (name, fn) => fn() } = {}) {
   const jOut = KI + 2 * NB + 1; // first outboard row above the waterline
   const jWin = jOut + 3;        // cell between the window-bottom and window-top rows
 
@@ -92,7 +96,7 @@ export function buildHulls(K, M, X) {
     K.grid(P, M.darkGlass, { flip, only: (i, j) => band(i, j) && !glazed(i, j) });
     fan(K, P[0], M.gel, 1);
     // rudder (depth and place as in the simulator; outline estimated)
-    fin(K, sd * C, { root: [0.61, 1.18], tip: [0.7, 1.16], y0: -0.2, y1: -1.16, thick: 0.07, corners: RUDDER }, M.antifoul);
+    apart('rudder', () => fin(K, sd * C, { root: [0.61, 1.18], tip: [0.7, 1.16], y0: -0.2, y1: -1.16, thick: 0.07, corners: RUDDER }, M.antifoul));
     // smoked film over the whole band, so that glass and filler read as one dark strip; its slanted ends, and the
     // shallow recess that runs on forward of it to a point (launch photo). All a few millimetres proud of the skin.
     const on = (s, y, d) => [sd * (tOut(s, y) + d), y, s], [w0, w1] = WIN_Y, [b0, b1] = BAND, side = { face: [sd, 0, 0] }, bs0 = range(b0, b1, 0.5);
@@ -153,14 +157,16 @@ export function buildHulls(K, M, X) {
     H.wallS(0.2, Do(0.2) - 0.2, Do(0.2), 0.38, sheer(0.2), -1, M.gel);
     // stern door, folded down on to the aft deck (walkthrough page, "VersaStern" down): clipped corner, hinges along its
     // after edge, two flush rings. Raised, it closes the way to the platform.
+    if (sternDoor) {
     const door = round([[2.0, 1.58], [3.36, 1.58], [3.36, 2.16], [3.1, 2.42], [2.0, 2.42]], 0.03, 2).map(([u, s]) => [sd * u, s]);
     slab(K, 'ts', door, Y.sole - 0.004, Y.sole + 0.02, M.gel, { bevel: 0.006, steps: 1, walk: true });
     for (const [u, s] of [[2.36, 2.28], [3.18, 2.06]]) { lathe(K, [sd * u, Y.sole + 0.02, s], [[0.034, 0], [0.032, 0.005], [0.022, 0.006], [0.018, 0.002], [0, 0.002]], M.steel, 12); }
     for (const u of [2.2, 2.7, 3.2]) cbox(K, sd * u - 0.035, sd * u + 0.035, 1.55, 1.61, Y.sole + 0.005, Y.sole + 0.028, M.steel, 0.006);
+    }
     // inside of the bulwark: oval fairlead, the groove the door shuts into, a black grab rail down its slope
     const bi = (s, d) => sd * (Do(s) - 0.2 - d);
     slab(K, 'sy', round(rect(2.02, 2.42, 1.33, 1.42), 0.045, 4), bi(2.2, 0.004), bi(2.2, -0.02), M.black, { bevel: 0.006, steps: 1 });
-    paint(K.quad([[bi(1.64, 0.002), 1.02, 1.63], [bi(1.65, 0.002), 1.02, 1.65], [bi(1.65, 0.002), 1.52, 1.65], [bi(1.64, 0.002), 1.5, 1.63]], X.deco, { face: [-sd, 0, 0] }), 'shadow');
+    if (sternDoor) paint(K.quad([[bi(1.64, 0.002), 1.02, 1.63], [bi(1.65, 0.002), 1.02, 1.65], [bi(1.65, 0.002), 1.52, 1.65], [bi(1.64, 0.002), 1.5, 1.63]], X.deco, { face: [-sd, 0, 0] }), 'shadow');
     tube(K, [[bi(0.42, 0), 0.8, 0.42], [bi(0.42, 0.05), 0.83, 0.42], [bi(0.5, 0.055), 0.91, 0.49], [bi(1.0, 0.055), 1.24, 1.0], [bi(1.08, 0.05), 1.3, 1.07], [bi(1.08, 0), 1.28, 1.08]], 0.013, M.black, { n: 16 });
     lathe(K, [bi(1.95, 0), 1.12, 1.95], [[0.026, 0], [0.024, 0.006], [0, 0.008]], M.steel, 10, [-sd, 0, 0]);
     for (const u of [2.5, 3.2]) lathe(K, [sd * u, 0.4, 0.3], [[0.03, 0], [0.028, 0.004], [0, 0.002]], M.steel, 10);
@@ -213,13 +219,13 @@ export function buildHulls(K, M, X) {
   K.sheet(1.79, [[-1.8, Y.under], [1.8, Y.under], [1.8, Y.sole], [1.5, 1.55], [-1.5, 1.55], [-1.8, Y.sole]], M.gel2);
   K.box(-1.48, 1.48, 1.79, 1.95, Y.sole - 0.05, 1.86, M.gel);
   K.rod([-1.48, 1.852, 1.8], [1.48, 1.852, 1.8], 0.016, M.gel, { seg: 8 });
-  for (const sd of [-1, 1]) { // davits: tapering square arms with a sheave at the end
+  apart('davits', () => { for (const sd of [-1, 1]) { // davits: tapering square arms with a sheave at the end
     const d = [[sd * 0.9, 1.72, 1.9], [sd * 0.9, 1.985, 1.1], [sd * 0.9, 2.06, 0.1]];
     beam(K, d[0], d[1], 0.13, 0.17, [0, 1, 0], M.gel, 0.035); beam(K, [sd * 0.9, 1.97, 1.16], d[2], 0.11, 0.13, [0, 1, 0], M.gel, 0.035);
     K.rod([sd * 0.9 - 0.04, 2.02, 0.1], [sd * 0.9 + 0.04, 2.02, 0.1], 0.05, M.black, { seg: 12 });
     slab(K, 'ty', round(rect(sd * 1.22 - 0.16, sd * 1.22 + 0.16, 1.6, 1.68), 0.04, 4), 1.782, 1.8, M.black, { bevel: 0.005, steps: 1 });       // fairleads through the beam
   }
-  dinghy(K, M, X);
+  dinghy(K, M, X); });
 
   // ---- bridgedeck underside and forward face
   const us = range(1.79, 11.65, 0.5);

@@ -161,6 +161,6 @@ const racing = () => { const b = sit(new Boat('mono26', spec), 0, 0, 310, 4), R 
   const P = standings(two, [1]); ok('with ratings, on corrected time: 650 / (550 + PHRF)', P.map((r) => r.name).join() === 'Cruiser,Sport,Late' && P[0].scored === 'phrf' && Math.abs(P[0].corrected - 3400 * 650 / 772) < 1e-6 && Math.abs(P[1].corrected - 3000 * 650 / 667) < 1e-6 && P[2].corrected === null, P.map((r) => `${r.place} ${r.name} ${r.text}`).join('; '));
   const same = standings(two.slice(0, 2).map((r) => ({ ...r, boat: 'j80' })), [1]); ok('boats of one kind on their times alone, whatever their ratings', same[0].name === 'Sport' && same[0].text === '50:00' && same[0].corrected === null);
   const said = cleanRan({ n: 1, phrf: 1e9, est: 1 }); ok('a rating is kept within reason, and none is none', said.phrf === 600 && said.est === true && cleanRan({ n: 1, phrf: '3' }).phrf === null);
-  ok('what a boat says of her race is cleaned', cleanRan({ n: 4, next: 99, dist: -5, code: 'DSQ<b>', owed: 2.2, time: 'x' }).code === 'DSQb' && cleanRan({ n: 4, next: 99 }).next === 9 && cleanRan({}) === null);
+  ok('what a boat says of her race is cleaned', cleanRan({ n: 4, next: 99, dist: -5, code: 'DSQ<b>', owed: 2.2, time: 'x' }).code === 'DSQb' && cleanRan({ n: 4, next: 99 }).next === 24 && cleanRan({}) === null);
 }
 log(bad ? `${bad} FAILED` : 'all ok'); if (bad && globalThis.quit) quit(1);

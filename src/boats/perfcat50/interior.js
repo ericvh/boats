@@ -19,20 +19,25 @@ const SO = Y.hull, FC = 1.94;             // hull sole; deckhead under the raise
 const ceil = (s) => sheer(s) - 0.06;      // deckhead under the side decks
 const DOOR = 1.74;                        // top of the hull doorways
 
-export function buildInterior(K, M, X) {
-  saloon(K, M, X);
-  stairs(K, M, X, -1, 6.24, 6.9, [1.77, 1.77], [2.0, 1.89], [2.25, 2.13], [2.47, 2.47], 2.35);
-  stairs(K, M, X, 1, 7.4, 8.01, [1.85, 1.85], [1.97, 2.08], [2.21, 2.12], [2.28, 2.34], 2.45);
-  portHull(K, M, X);
-  stbdHull(K, M, X);
+/**
+ * mirrored: for a sister boat with the saloon the other way round (../perfcat48/): called round it, to build it so. The after stairs
+ * then go down to starboard and the forward ones to port, and the inner walls of the passages, at |t| = `wall`, open where they come down.
+ */
+export function buildInterior(K, M, X, { mirrored = null } = {}) {
+  const aft = mirrored ? 1 : -1;
+  (mirrored || ((fn) => fn()))(() => saloon(K, M, X));
+  stairs(K, M, X, aft, true, 6.24, 6.9, [1.77, 1.77], [2.0, 1.89], [2.25, 2.13], [2.47, 2.47], 2.35);
+  stairs(K, M, X, -aft, false, 7.4, 8.01, [1.85, 1.85], [1.97, 2.08], [2.21, 2.12], [2.28, 2.34], mirrored ? 2.42 : 2.45);
+  portHull(K, M, X, !!mirrored);
+  stbdHull(K, M, X, !!mirrored);
   blinds(K, M);
 }
 
 /**
- * Companionway: three alternating ("paddle") treads between the saloon and a hull sole.
+ * Companionway (after: the one abaft the lounge, not the one abaft the nav station): three alternating ("paddle") treads between the saloon and a hull sole.
  * Each nosing line is [|t| on the aft half, |t| on the forward half], as drawn on the plan.
  */
-function stairs(K, M, X, sd, s0, s1, l0, l1, l2, l3, uWall) {
+function stairs(K, M, X, sd, after, s0, s1, l0, l1, l2, l3, uWall) {
   const H = K.side(sd), rise = (Y.sole - SO) / 4, L = [l0, l1, l2, l3];
   const a = s0 + (s1 - s0) * 0.4, b = s0 + (s1 - s0) * 0.6, line = (l) => [[l[0], s0], [l[0], a], [l[1], b], [l[1], s1]];
   for (let i = 0; i < 4; i++) {
@@ -51,7 +56,7 @@ function stairs(K, M, X, sd, s0, s1, l0, l1, l2, l3, uWall) {
     }
     if (l3[e] > uWall) H.quad([[uWall - 0.01, SO, s], [l3[e], SO, s], [l3[e], SO + rise, s], [uWall - 0.01, SO + rise, s]], M.gel2); // end of the bottom step
     const low = pts.map(([u, yy]) => [u, Math.min(yy, Y.counter - 0.04)]);
-    H.sheet(s, sd < 0 && dir < 0 ? pts.map(([u, yy]) => [u, Math.min(yy, 1.97)]) : sd > 0 && dir < 0 ? pts : low, X.walnut2);
+    H.sheet(s, dir > 0 ? low : after ? pts.map(([u, yy]) => [u, Math.min(yy, 1.97)]) : pts, X.walnut2);
   }
   H.rod([uWall + 0.02, 0.95, dirIn(s0, s1)], [uWall + 0.02, 1.6, dirIn(s0, s1)], 0.014, M.black);
 }
@@ -235,7 +240,7 @@ function forwardCabin(K, M, X, T, sd, closet) {
 
 // -------------------------------------------------------------- port: guests
 
-function portHull(K, M, X) {
+function portHull(K, M, X, flip) {
   const T = tools(K, M, X, -1), H = T.H, B = Y.bedAft;
 
   // --- aft double, s 3.05..5.35: the berth fills the cabin, under the side deck and daybed
@@ -257,7 +262,7 @@ function portHull(K, M, X) {
   H.wallU(3.58, 3.05, 5.35, B, 0.8, -1, X.walnut);
   K.band(ss.map((s) => [-3.56, 0.8, s]), ss.map((s) => [-(tLin(s, 0.8) + 0.02), 0.8, s]), X.walnut, { face: [0, 1, 0] });
   T.bulk(5.335, [[2.2, SO], [2.05, B + 0.01]], X.walnut2); 
-  T.bulk(5.36, [[2.2, SO], [1.97, 0.38], [1.9, 0.82], [1.9, ceil(5.36)]], M.liner2, [[2.4, 3.22, DOOR]]);
+  T.bulk(5.36, [[2.2, SO], [1.97, 0.38], [1.9, 0.82], [1.9, ceil(5.36)]], M.liner2, [[flip ? 2.47 : 2.4, 3.22, DOOR]]);
   T.lamp(2.7, 3.4); T.lamp(3.2, 4.8);
   for (let k = 0; k < 6; k++) paint(H.box(2.2, 2.204, 3.7, 4.1, 1.42 + k * 0.035, 1.432 + k * 0.035, X.deco), 'louvre');   // louvred locker door
   H.quad([[2.17, 1.199, 3.06], [2.19, 1.199, 3.06], [2.19, 1.199, 5.33], [2.17, 1.199, 5.33]], X.led, { face: [0, -1, 0] });   // strip light under the lockers
@@ -265,13 +270,19 @@ function portHull(K, M, X) {
 
   // --- passage, s 5.36..9.16
   T.floor(2.15, 5.33, 9.16);
-  T.ceil(2.25, 5.36, 9.16);
-  T.wall(2.35, 5.36, 6.235, SO, null, 1, X.walnut); T.doors(2.35, [5.9], SO + 0.08, 1.75, 1);
-  T.wall(2.27, 6.885, 9.16, SO, 0.95, 1, X.walnut); T.wall(2.27, 6.885, 9.16, 0.95, null, 1, M.liner); T.doors(2.27, [7.3, 7.9, 8.5], SO + 0.08, 0.95, 1);
+  T.ceil(flip ? 2.4 : 2.25, 5.36, 9.16);
+  if (flip) {
+    for (const [a, b] of [[5.36, 7.395], [7.995, 9.16]]) { T.wall(2.42, a, b, SO, 0.95, 1, X.walnut); T.wall(2.42, a, b, 0.95, null, 1, a < 6 ? X.walnut : M.liner); }
+    T.doors(2.42, [5.88, 6.4, 6.9], SO + 0.08, 1.75, 1); T.doors(2.42, [8.58], SO + 0.08, 0.95, 1);
+  } else {
+    T.wall(2.35, 5.36, 6.235, SO, null, 1, X.walnut); T.doors(2.35, [5.9], SO + 0.08, 1.75, 1);
+    T.wall(2.27, 6.885, 9.16, SO, 0.95, 1, X.walnut); T.wall(2.27, 6.885, 9.16, 0.95, null, 1, M.liner); T.doors(2.27, [7.3, 7.9, 8.5], SO + 0.08, 0.95, 1);
+  }
   T.unit(3.25, 5.37, 5.93, SO, null, X.walnut, null, M.liner2);
   // frame of the sliding door that closes off the aft cabin
-  for (const u of [2.37, 2.88]) H.box(u - 0.02, u + 0.02, 5.91, 5.97, SO, DOOR + 0.02, X.walnut);
-  H.box(2.37, 2.88, 5.91, 5.97, DOOR - 0.02, ceil(5.95), M.liner);
+  const jamb = flip ? 2.44 : 2.37;
+  for (const u of [jamb, 2.88]) H.box(u - 0.02, u + 0.02, 5.91, 5.97, SO, DOOR + 0.02, X.walnut);
+  H.box(jamb, 2.88, 5.91, 5.97, DOOR - 0.02, ceil(5.95), M.liner);
 
   // --- guest WC, s 5.95..7.03 (sliding door from the passage)
   T.partition(2.9, 5.95, 7.05, M.liner, M.liner, [6.5, 6.97]);
@@ -293,14 +304,14 @@ function portHull(K, M, X) {
   T.vanity(3.45, 7.79, 9.1, [3.47, 3.58, 7.94, 8.32], 3.612, [8.2, 8.65]);
   H.rod([3.2, ceil(8.8) - 0.03, 8.8], [3.2, ceil(8.8) - 0.015, 8.8], 0.1, M.steel, { seg: 18 }); T.showerHead(3.0, 9.08, SO);
   T.lamp(3.2, 8.2); T.lamp(2.6, 5.65); T.lamp(2.6, 7.4); T.lamp(2.6, 8.6);
-  floorHatch(K, X, -1, 2.42, 2.84, 7.12, 7.62, SO); floorHatch(K, X, -1, 2.42, 2.84, 8.58, 9.05, SO);
+  for (const [a, b] of flip ? [[6.6, 7.1], [8.58, 9.05]] : [[7.12, 7.62], [8.58, 9.05]]) floorHatch(K, X, -1, flip ? 2.47 : 2.42, 2.84, a, b, SO);
 
   forwardCabin(K, M, X, T, -1, false);
 }
 
 // ---------------------------------------------------------- starboard: owner
 
-function stbdHull(K, M, X) {
+function stbdHull(K, M, X, flip) {
   const T = tools(K, M, X, 1), H = T.H, pan = Y.pan;
 
   // --- bathroom aft: walk-in shower s 3.05..4.28 with its sole recessed, then vanity and WC
@@ -336,11 +347,12 @@ function stbdHull(K, M, X) {
 
   // --- dressing passage, s 5.38..9.16
   T.floor(2.15, 5.38, 9.16);
-  T.ceil(2.43, 5.38, 9.16);
-  for (const [a, b] of [[5.38, 7.395], [7.995, 9.16]]) {
-    T.wall(2.45, a, b, SO, 0.95, 1, X.walnut); T.wall(2.45, a, b, 0.95, null, 1, a < 6 ? M.liner : X.walnut);
+  const wall = flip ? 2.35 : 2.45;
+  T.ceil(flip ? 2.25 : 2.43, 5.38, 9.16);
+  for (const [a, b] of flip ? [[5.38, 6.235], [6.885, 9.16]] : [[5.38, 7.395], [7.995, 9.16]]) {
+    T.wall(wall, a, b, SO, 0.95, 1, X.walnut); T.wall(wall, a, b, 0.95, null, 1, a < 6 ? M.liner : X.walnut);
   }
-  T.doors(2.45, [6.0, 6.6], SO + 0.08, 0.95, 1); T.doors(2.45, [8.6], SO + 0.08, 1.75, 1);
+  T.doors(wall, flip ? [5.8] : [6.0, 6.6], SO + 0.08, 0.95, 1); T.doors(wall, flip ? [7.45, 8.02, 8.59] : [8.6], SO + 0.08, 1.75, 1);
   // desk / vanity with drawers aft and a stool in the kneehole
   T.unit(3.17, 5.4, 5.84, SO, 0.64, X.walnut, M.counter);
   for (const y of [0.15, 0.38]) H.box(3.166, 3.169, 5.42, 5.82, y - 0.004, y + 0.004, M.black);
@@ -355,7 +367,7 @@ function stbdHull(K, M, X) {
   T.unit(3.17, 8.47, 9.14, SO, null, X.walnut, null); T.doors(3.17, [8.8], SO + 0.08, 1.75);
   T.lamp(2.8, 5.8); T.lamp(2.8, 6.9); T.lamp(2.8, 8.4);
   picture(K, M, X, 'tree', 1, 5.38, 3.2, 3.48, 1.0, 1.378, 1);                                                      // gallery no. 36
-  for (const [a, b] of [[5.38, 6.0], [6.0, 6.6], [6.6, 7.395]]) for (let k = 0; k < 6; k++) paint(K.box(2.4505, 2.455, a + 0.06, b - 0.06, 0.56 + k * 0.05, 0.572 + k * 0.05, X.deco), 'louvre');
+  for (const [a, b] of flip ? [[5.38, 5.8], [5.8, 6.235]] : [[5.38, 6.0], [6.0, 6.6], [6.6, 7.395]]) for (let k = 0; k < 6; k++) paint(K.box(wall + 0.0005, wall + 0.005, a + 0.06, b - 0.06, 0.56 + k * 0.05, 0.572 + k * 0.05, X.deco), 'louvre');
   floorHatch(K, X, 1, 2.55, 3.08, 6.75, 7.25, SO); floorHatch(K, X, 1, 2.55, 3.08, 8.55, 9.0, SO);
 
   forwardCabin(K, M, X, T, 1, true);

@@ -5,6 +5,7 @@ const fail = (id, what) => { throw new Error(`${id}: ${what}`); };
 const ids = Sim.ids();
 let kites = 0, boards = 0, loads = 0;
 if (ids.length === 0) fail('Sim', 'no boats');
+if (Sim.groups().flatMap(([, , list]) => list).sort().join() !== [...ids].sort().join()) fail('groups', 'some boat is in none, or in two');
 for (const id of ids) {
   if (!Sim.start(id, 14, 60, 'bay')) fail(id, 'start() refused her');
   let v;
@@ -57,7 +58,7 @@ for (const id of ids) {
   if (Sim.race('W1', 'short', 'one', 'P')) fail('racing', 'the race was refused');
   for (let i = 0; i < 600; i++) Sim.step(1 / 60);
   const list = Sim.others(), now = Sim.othersNow(), v = Sim.raceView(), S = Sim.raceStatus();
-  if (list.length !== 3 || now.length !== 3 * 53 || !now.every(Number.isFinite)) fail('racing', `${list.length} other boats gave ${now.length} values`);
+  if (list.length !== 3 || now.length !== 3 * 63 || !now.every(Number.isFinite)) fail('racing', `${list.length} other boats gave ${now.length} values`);
   if (!list.every((b, i) => ids.includes(b.boat) && Sim.otherRig(i).main)) fail('racing', 'an other boat has no rig');
   if (!v || v.length !== 49 || !v.every(Number.isFinite) || !S || S.order.length !== 4 || !Sim.heard().some((e) => e.sounds)) fail('racing', 'the committee is not there');
   Sim.stop();

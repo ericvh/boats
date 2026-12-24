@@ -10,8 +10,8 @@ enum Compass {
     }
 }
 
-/// The web page's Weather page, but for the wind's strength and the sea, which are with the sails: where the wind blows from,
-/// its gusts, and the current. Set on the mooring, they are there when she casts off.
+/// The weather to cast off into: where the wind blows from, its gusts, and the current. Under way the menu has the web page's own
+/// Weather page (Menu.swift).
 struct WeatherSection: View {
     @Environment(AppModel.self) private var model
 
@@ -24,45 +24,12 @@ struct WeatherSection: View {
             }
             if model.current > 0 {
                 DirectionRow(label: "It runs towards", degrees: model.currentTo, step: 45) { model.setCurrent(model.current, to: $0) }
-                if model.sailing {
-                    Text(String(format: "Over the ground: %.1f kn towards %@", model.readout.sog, Compass.text(model.readout.cog)))
-                        .font(.callout.monospacedDigit())
-                }
             }
         } header: {
             Text("Weather")
         } footer: {
             Text("The waves turn with the wind. The current carries the water, the waves and her with it.")
         }
-    }
-}
-
-/// The engines, and the daggerboards or swing keel of a boat that has them.
-struct EnginesAndBoards: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let gear = model.gear, now = model.readout.boards
-        if gear.engines > 0 || gear.boards != nil {
-            Section(gear.boards == nil ? "Engines" : gear.engines > 0 ? "Engines and boards" : "Boards") {
-                if gear.engines > 0 {
-                    ChoiceRow(label: gear.engines > 1 ? "Engines" : "Engine", choices: [(-0.5, "Astern"), (0, "Stop"), (0.5, "Half"), (1, "Full")],
-                              value: model.throttle) { model.setThrottle($0) }
-                }
-                if let b = gear.boards {
-                    if b.two {
-                        board("Port board", b.depth(now.x), model.boards.x) { model.setBoard(0, to: $0) }
-                        board("Starboard board", b.depth(now.y), model.boards.y) { model.setBoard(1, to: $0) }
-                    } else {
-                        board(b.name, b.depth(now.x), model.boards.x) { model.setBoard(nil, to: $0) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func board(_ label: String, _ depth: Float, _ wanted: Float, set: @escaping (Float) -> Void) -> some View {
-        ChoiceRow(label: String(format: "%@, %.1f m deep", label, depth), choices: [(1, "Down"), (0.5, "Half"), (0, "Up")], value: Double(wanted)) { set(Float($0)) }
     }
 }
 
@@ -81,7 +48,7 @@ struct AboutSection: View {
                 Text("The boat")
             } footer: {
                 if about.loads {
-                    Text("Loaded for a passage: full tanks, a crew of four and stores. She floats deeper and sails by polars of her own. Under way, changing it starts her again.")
+                    Text("Loaded for a passage: full tanks, a crew of four and stores. She floats deeper and sails by polars of her own.")
                 }
             }
         }
