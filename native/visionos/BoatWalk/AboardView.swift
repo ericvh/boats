@@ -3,10 +3,12 @@ import RealityKit
 import SwiftUI
 
 /// Aboard at true scale, moored or sailing. The immersive space's origin is the floor where you stand,
-/// so everything else is moved round you. As in the web simulator's "steady horizon", you turn with
-/// the boat's heading but not with her heel: she heels and pitches round you, the horizon stays level.
+/// so everything else is moved round you. You go with the boat, heel, pitch and all: she keeps still round you
+/// and the horizon tilts, as the web simulator's "heel with boat" has it. With model.heelWithBoat off it is that page's
+/// "steady horizon": you turn with her heading only, and she heels and pitches round you.
 ///
-///     stage (you)
+///     stage (the room you're in)
+///      ├ near           round you: her numbers, which bring the panel, the race's line and the steering bar
 ///      └ world          turned and moved so that your place aboard is at the origin, facing the way it says
 ///         ├ pose        the boat where the physics has her (still, when moored)
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
@@ -17,7 +19,12 @@ import SwiftUI
 struct AboardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var world = Entity()
+    @State private var near = Entity()
+    @State private var head = Head()
+    @State private var foot: SIMD3<Float> = .zero        // where you are in the room: your spot aboard is brought here
+    @State private var lastFloor: SIMD3<Float>?          // where your head was over the floor, last frame
     @State private var pose = Entity()
     @State private var current: Entity?
     @State private var sails: Sails?
@@ -35,6 +42,11 @@ struct AboardView: View {
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
+    @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
+    @State private var aim: SIMD3<Float>?                // the spot aboard you've pinched and not yet gone to, boat space
+    @State private var marker = Marker()
+    @State private var bars: [Bar] = []                  // the menu bar and the steering bar
+    @State private var unclear = 0                       // frames until the bars are kept clear of the boat again
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var regatta = Regatta()               // the other boats, and the race
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
@@ -43,7 +55,9 @@ struct AboardView: View {
         RealityView { content, attachments in
             world.name = "world"
             pose.name = "pose"
+            near.name = "near"
             content.add(world)
+            content.add(near)
             world.addChild(pose)
             world.addChild(regatta.group)
             let mat = await Scenery.seaMaterial()
@@ -55,53 +69,51 @@ struct AboardView: View {
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
-            // while the panel is hidden, a button a little below your eyes, in front and to the right, brings it back; it stays put
-            // with you as the boat turns (the world turns round you), and turns to face you
-            if let button = attachments.entity(for: "panel") {
-                button.position = [0.3, 1.35, -0.7]
-                button.components.set(BillboardComponent())
-                button.isEnabled = !model.panelShown
-                content.add(button)
-            }
-            // the heads-up readout: a line of the boat's numbers, a little below your eyes, for when you're away from her screens
-            if let line = attachments.entity(for: "readout") {
-                line.position = [-0.05, 1.28, -0.8]
-                line.components.set(BillboardComponent())
-                line.isEnabled = model.sailing && model.readoutOn
-                content.add(line)
+            // her numbers and the way to the panel, at the bottom of what you see: nearer than a wheel, so that the pinch is the
+            // bar's, and drawn smaller for it. It stays put with you as the boat turns (the world turns round you), and faces you
+            if let bar = attachments.entity(for: "menu") {
+                bar.components.set(BillboardComponent())
+                near.addChild(bar)
+                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.14))
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
                 line.components.set(BillboardComponent())
                 line.isEnabled = model.sailing
-                content.add(line)
+                near.addChild(line)
             }
+            // where a pinch on the deck would take you
+            pose.addChild(marker.group)
+            if let tag = attachments.entity(for: "go") { marker.carry(tag) }
+            // her helm in front of you, just above her numbers, where the headset sees the hand that holds it
+            if let bar = attachments.entity(for: "helm") {
+                bar.components.set(BillboardComponent())
+                bar.isEnabled = model.sailing && model.helmBar
+                near.addChild(bar)
+                bars.append(Bar(entity: bar, home: [0, 1.24, -0.75], scale: 1, half: 0.18))
+            }
+            clearBars()
         } update: { _, attachments in
-            attachments.entity(for: "panel")?.isEnabled = !model.panelShown
-            attachments.entity(for: "readout")?.isEnabled = model.sailing && model.readoutOn
+            attachments.entity(for: "helm")?.isEnabled = model.sailing && model.helmBar
             attachments.entity(for: "race")?.isEnabled = model.sailing
         } attachments: {
-            Attachment(id: "race") { RaceLine(racing: model.racing) }
-            Attachment(id: "readout") {
-                let r = model.readout
-                HStack(spacing: 14) {
-                    Text(String(format: "%.1f kn", r.bsp)).foregroundStyle(Color(Reading.accent))
-                    Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
-                    Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
-                    Text(String(format: "%03.0f°  heel %.0f°", (r.heading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360), abs(r.heel)))
+            Attachment(id: "go") {
+                HStack(spacing: 8) {
+                    Button("Go here", systemImage: "figure.walk") { go() }
+                    Button("Stay", systemImage: "xmark") { aim = nil }.labelStyle(.iconOnly)
                 }
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(8)
                 .glassBackgroundEffect()
             }
-            Attachment(id: "panel") {
-                Button("Panel", systemImage: "rectangle.on.rectangle") { openWindow(id: "panel") }
-                    .padding(6)
-                    .glassBackgroundEffect()
+            Attachment(id: "helm") { HelmBar().environment(model) }
+            Attachment(id: "race") { RaceLine(racing: model.racing) }
+            Attachment(id: "menu") {
+                MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
             }
         }
         .gesture(
             DragGesture(minimumDistance: 0.003, coordinateSpace: .local).targetedToAnyEntity()
+                .updating($pinching) { _, on, _ in on = true }
                 .onChanged { value in
                     let p = value.convert(value.location3D, from: .local, to: pose)
                     hold(value.entity, at: p)
@@ -119,22 +131,42 @@ struct AboardView: View {
             SpatialTapGesture().targetedToAnyEntity().onEnded { value in
                 if Control.of(value.entity, below: pose) != nil { return }     // a pinch on the wheel or a winch isn't a step
                 if instruments?.tap(value.entity) == true { return }            // nor one on a screen: that turns its page
-                // stand where you pinched, keeping the way you face
+                // under way a pinch is for working the boat, and one that missed would throw you across her: the panel's places move you
+                if model.sailing { return }
+                // the first pinch shows where you'd go, and a second one there takes you
                 let hit = value.convert(value.location3D, from: .local, to: .scene)
                 let p = pose.convert(position: hit, from: nil)
-                model.placeID = nil
-                spot = floor(below: p + [0, 0.4, 0], depth: 1.5) ?? p
-                follow()
+                if let aim, simd_length(SIMD2(p.x - aim.x, p.z - aim.z)) < Marker.radius + 0.1, abs(p.y - aim.y) < 0.5 { go(); return }
+                aim = floor(below: p + [0, 0.4, 0], depth: 1.5)
             }
         )
+        .onChange(of: pinching) { _, on in
+            // the headset lost sight of the hand, and the pinch was called off without an end: the pilot takes her from there
+            guard !on, let g = grip else { return }
+            grip = nil
+            if g.control == .wheel || g.control == .tiller, model.sailing, model.handHelm { model.takeHelm(false) }
+        }
+        .task { await head.start() }
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
+        .onChange(of: aim) { _, to in
+            guard let to else { marker.group.isEnabled = false; return }
+            let hand = pose.convert(position: (head.floor ?? foot) + [0, 1, 0], from: nil)
+            marker.show(from: hand, to: to)
+        }
+        .task(id: aim) {
+            guard aim != nil else { return }
+            try? await Task.sleep(for: .seconds(15))            // not taken up: it goes away by itself
+            if !Task.isCancelled { aim = nil }
+        }
         .onChange(of: model.soundOn) { _, on in sounds?.on = on }
         .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); place() } }
         .onDisappear {
+            head.stop()
             model.aboard = false
             model.timing.cancel()
             if model.sailing { model.stopSailing() }
+            if !model.panelShown { openWindow.panel() }         // hidden while you were aboard: there'd be no other way back in
         }
     }
 
@@ -144,6 +176,9 @@ struct AboardView: View {
         let t0 = CACurrentMediaTime()
         var step = 0.0, waves = 0.0
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
+        recentred()
+        level()
+        if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -185,19 +220,94 @@ struct AboardView: View {
         follow()
     }
 
-    /// Turn and move the world so that your spot aboard is at the origin. As in the web app's headset view,
-    /// it is your head that keeps its place in the boat when she heels, not your feet.
+    /// Go to the spot the marker shows, keeping the way you face.
+    private func go() {
+        guard let to = aim, !model.sailing else { return }
+        aim = nil
+        model.placeID = nil
+        spot = to
+        bringHere()
+        follow()
+    }
+
+    /// You've gone to another spot aboard: it comes to where you are in the room now, and the readouts with it.
+    private func bringHere() {
+        if let floor = head.floor { foot = floor }
+        near.position = [foot.x, near.position.y, foot.z]
+        unclear = 3                                         // once the boat's shapes have moved with her
+    }
+
+    /// Keep the bars where they can be pinched: whatever of the boat is nearer than a bar takes the pinch from it, so there it
+    /// comes in front of that, and smaller, to look the same from where your eyes are.
+    private func clearBars() {
+        let eyes: SIMD3<Float> = [0, 1.6, 0], from = near.convert(position: eyes, to: nil)
+        for bar in bars {
+            let to: SIMD3<Float> = bar.home - eyes
+            var k: Float = 1
+            for x in [-bar.half, 0, bar.half] {
+                let end = near.convert(position: bar.home + SIMD3<Float>(x, 0, 0), to: nil), far = simd_distance(from, end)
+                for hit in near.scene?.raycast(from: from, to: end, query: .all, relativeTo: nil) ?? [] where aboard(hit.entity) {
+                    k = min(k, simd_distance(from, hit.position) / far * 0.85)
+                }
+            }
+            k = max(k, 0.3 / simd_length(to))               // no nearer than eyes can be easy with
+            bar.entity.position = eyes + to * k
+            bar.entity.scale = .init(repeating: bar.scale * k)
+        }
+    }
+
+    private func aboard(_ entity: Entity) -> Bool {
+        var e: Entity? = entity
+        while let x = e { if x === pose { return true }; e = x.parent }
+        return false
+    }
+
+    /// On the mooring any deck can be pinched, to go there. Under way only what works her can, so that she never takes a pinch
+    /// from a bar in front of you, below or against a bulkhead.
+    private func pinchable() {
+        guard let current else { return }
+        if model.sailing { current.components.remove(InputTargetComponent.self) } else { current.components.set(InputTargetComponent()) }
+        for name in ["wheel", "wheel2", "rudder", "car_main", "car_p", "car_s"] {
+            current.findEntity(named: name)?.components.set(InputTargetComponent())
+        }
+    }
+
+    /// The readouts are laid out for eyes 1.6 m up; sit down and they come down with you, but don't bob as you move your head.
+    private func level() {
+        guard let eyes = head.height, eyes > 0.7 else { return }
+        let to = min(eyes - 1.6, 0.4)
+        if abs(to - near.position.y) > 0.2 { near.position.y = to; unclear = 3 }
+    }
+
+    /// Holding the Digital Crown moves the room's origin to you, all at once: keep you on your spot.
+    private func recentred() {
+        let floor = head.floor
+        defer { lastFloor = floor }
+        guard let floor, let lastFloor, simd_length(floor - lastFloor) > 0.4 else { return }
+        bringHere()
+        follow()
+    }
+
+    /// Turn and move the world so that your spot aboard is where you are. Going with her heel, her deck keeps still
+    /// under you and everything else tilts. With the horizon steady, as in the web app's headset view, it is your head
+    /// that keeps its place in the boat when she heels, not your feet.
     private func follow() {
         let up: SIMD3<Float> = [0, 1.5, 0]
-        let head = pose.position + state.rotation.act(spot + up) - up
+        let eyes = pose.position + state.rotation.act(spot + up) - up
         let heading = Float(state.heading) * .pi / 180
-        let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
-        world.orientation = turn
-        world.position = -turn.act(head)
+        if model.heelWithBoat {
+            let turn = simd_quatf(angle: facing, axis: [0, 1, 0]) * state.rotation.inverse
+            world.orientation = turn
+            world.position = foot - turn.act(pose.position + state.rotation.act(spot))
+        } else {
+            let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
+            world.orientation = turn
+            world.position = foot - turn.act(eyes)
+        }
         // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water, which the current carries
-        sky?.position = head
+        sky?.position = eyes
         let tile = Scenery.rippleTile, c = state.carried
-        sea?.position = [((head.x - c.x) / tile).rounded() * tile + c.x, 0, ((head.z - c.y) / tile).rounded() * tile + c.y]
+        sea?.position = [((eyes.x - c.x) / tile).rounded() * tile + c.x, 0, ((eyes.z - c.y) / tile).rounded() * tile + c.y]
         // and its waves, as the physics has them about the sea's centre
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
@@ -214,6 +324,7 @@ struct AboardView: View {
     private func load() async {
         guard let boat = model.boat else { return }
         model.status = "Loading the \(boat.name)…"
+        aim = nil
         let started = Date()
         do {
             let entity = try await Scenery.loadBoat(boat, collide: true)
@@ -334,20 +445,37 @@ struct AboardView: View {
     }
 
     private func standAtPlace() {
+        aim = nil
         guard current != nil else { return }
+        pinchable()
         if model.sailing != (sails != nil) { rig() }
         if let place = model.place {
-            facing = place.heading * .pi / 180
-            spot = floor(below: place.point + [0, 0.6, 0], depth: 2) ?? place.point
+            let steer = model.boat?.steer
+            let at = place.id == steer?.id ? steer ?? place : place
+            facing = at.heading * .pi / 180
+            spot = [at.t, ground(at.point), -at.s]
         } else if let bounds = current?.visualBounds(relativeTo: pose) {
             // no places listed: the middle of her, on whatever is there
             let c = bounds.center
             spot = floor(below: [c.x, bounds.max.y, c.z], depth: bounds.extents.y + 1) ?? [c.x, 1, c.z]
         }
+        bringHere()
         place()
     }
 
-    /// The first surface straight down from `origin` (boat space), ignoring the sails.
+    /// The height of the floor at a listed place: the surface nearest the height it gives, or that height where there is
+    /// none within 30 cm. So a seat behind the wheel isn't stood on, a miss doesn't go on down to the saloon under a raised
+    /// helm, and nor does a winch handle count that was made this moment and isn't where it belongs until the next frame.
+    private func ground(_ p: SIMD3<Float>) -> Float {
+        guard let scene = pose.scene else { return p.y }
+        let start = pose.convert(position: p + [0, 0.35, 0], to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)
+        let heights = scene.raycast(origin: start, direction: down, length: 0.65, query: .all)
+            .filter { Control.of($0.entity, below: pose) == nil }
+            .map { pose.convert(position: $0.position, from: nil).y }
+            .filter { abs($0 - p.y) < 0.3 }
+        return heights.min { abs($0 - p.y) < abs($1 - p.y) } ?? p.y
+    }
+
     /// The top of the winch a sheet comes to, on its axis: sheeting.js gives where the sheet reaches the drum, so look
     /// down on the model within a drum's reach of there and take the middle of the highest surface, the winch's top.
     /// Where nothing like a winch stands there (a sheet led to a block on the transom, beside the outboard), nil.
@@ -384,10 +512,46 @@ struct AboardView: View {
         return out
     }
 
+    /// The first surface straight down from `origin` (boat space), ignoring the sails.
     private func floor(below origin: SIMD3<Float>, depth: Float) -> SIMD3<Float>? {
         guard let scene = pose.scene else { return nil }
         let start = pose.convert(position: origin, to: nil), down = pose.convert(direction: [0, -1, 0], to: nil)
         let hits = scene.raycast(origin: start, direction: down, length: depth, query: .nearest)
         return hits.first.map { pose.convert(position: $0.position, from: nil) }
+    }
+}
+
+/// A bar that floats in front of you: where it goes in `near`, and how large, when nothing of the boat is in the way; half its width.
+private struct Bar {
+    let entity: Entity
+    let home: SIMD3<Float>
+    let scale: Float
+    let half: Float
+}
+
+/// Her numbers while she sails (with the readout on), and the menu: pinch the bar to bring the panel, or to hide it.
+private struct MenuBar: View {
+    @Environment(AppModel.self) private var model
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 14) {
+                if model.sailing && model.readoutOn {
+                    let r = model.readout
+                    Text(String(format: "%.1f kn", r.bsp)).foregroundStyle(Color(Reading.accent))
+                    Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
+                    Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
+                    Text(String(format: "%03.0f°  heel %.0f°", Compass.wrap(r.heading), abs(r.heel)))
+                }
+                Label(model.panelShown ? "Hide menu" : "Menu", systemImage: "list.bullet")
+            }
+            .font(.system(size: 17, weight: .semibold).monospacedDigit())
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .contentShape(.capsule)
+            .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .glassBackgroundEffect(in: .capsule)
     }
 }

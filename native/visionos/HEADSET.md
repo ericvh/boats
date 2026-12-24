@@ -25,12 +25,23 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 
 ## Does it work?
 
-- [ ] Go aboard: the floor is at your feet, sizes feel right, and the horizon is level.
+- [ ] Go aboard: the floor is at your feet, sizes feel right, and on the mooring the horizon is level.
 - [ ] Every place button puts you on a floor, not in it or above it.
-- [ ] Pinch a deck to stand there. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
+- [ ] On the mooring, pinch a deck: a line and a ring show the spot, and a second pinch on the ring, or *Go here*, takes you.
+      Under way, a pinch on the deck does nothing. Lean and take a step: nothing swims. (Walk about 1.5 m and visionOS fades the
       scene out by itself.)
-- [ ] Hide the panel, and bring it back with *Panel*. The readout can be read without being in the way.
-- [ ] Cast off. Pinch the wheel and steer, let go, then flick it over to tack.
+- [ ] Hide the panel, and bring it back with a pinch on the bar low in front of you; another pinch hides it. Her numbers
+      can be read there without being in the way, standing and sitting.
+- [ ] In a tight cabin (Monohull 25, the V-berth), moored and under way, the bar can still be seen and pinched.
+- [ ] The helm button puts you behind the wheel, also after you've sat down or stepped away from where you came aboard.
+- [ ] Cast off: you're behind the wheel. She keeps still round you as she heels, and the horizon tilts; with *Heel with the
+      boat* off, the horizon stays level.
+- [ ] Hold the Digital Crown to recentre: you stay on your spot aboard.
+- [ ] Close the panel, then the model, and open the app again: the panel is there. *Menu* under the model brings it too.
+- [ ] *Model on the table*: spin, tilt, zoom and roll her, by hand and with the buttons. The panel's button then puts her away, and brings her back.
+- [ ] Pinch the wheel and steer, let go, then flick it over to tack.
+- [ ] On the Monohull 25, steer by the bar in front of you; let go, and the pilot holds her. Take a hand off the wheel out of
+      sight while you're steering: the pilot takes her then too.
 - [ ] Crank a winch, slide the traveller, slide a headsail car.
 - [ ] Pinch an instrument screen: its page turns. (The simulator never hit one, #46.)
 - [ ] Sound: wind from the mast, water from each side, flogging from the sail, winch clicks. (Never heard yet, #45.)
