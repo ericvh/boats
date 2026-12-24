@@ -161,7 +161,7 @@ function mountDials(steer) {
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
 function restart(spot) {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); app.life.reset(); sea.wakes.wakes.clear(); b.wash = null; app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
   wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
   b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
   if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
@@ -473,18 +473,13 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  stamps.length = 0; wakeStamps(b, dt); together(dt, ox, oz); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
+  stamps.length = 0; sea.wakes.wakes.step(dt); wakeStamps(b, dt); together(dt, ox, oz); sea.wakes.wakes.rock(b, wx, dt); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 
 function wakeStamps(b, dt) {
-  const S = b.spec, sp = Math.abs(b.out.bsp), k = Math.min(1, Math.max(0, (sp - 1.2) / 8)), rate = dt * 60, half = b.hull.bMax;
+  const S = b.spec, rate = dt * 60, half = b.hull.bMax; sea.wakes.wakes.add(b, dt, wx.carried);      // the waves and the white water she leaves: wake.js
   const at = (x, s, w, a) => { const p = b.toWorld(x, -S.kg, b.lcg - s); stamps.push([b.p[0] + p[0] - wx.carried[0], b.p[2] + p[2] - wx.carried[1], w, a * rate]); };
-  for (const sd of b.hull.sides) {
-    const x = sd * S.hull.c, wet = b.side ? Math.min(1, (b.side[sd].vol / b.hull.hullVol) * 1.4) : 1; if (wet < 0.08) continue;
-    at(x, -0.5, half * 2.2, k * 0.075 * wet); at(x, 0.1, half * 1.5, k * 0.06 * wet);                                       // stern wash
-    for (const e of [-1, 1]) { at(x + e * half * 0.75, S.lwl * 0.83, half * 0.9, k * k * 0.13 * wet); at(x + e * (half + 0.12), S.lwl * 0.62, half * 0.7, k * k * 0.07 * wet); }   // bow waves
-  }
   for (const e of b.wet.edge) { const a = Math.max(e.spray, Math.min(1, e.green * 2)); if (a > 0.08) at(e.x + e.sd * 0.4, e.s, half * (0.8 + a), a * 0.07); }      // where the spray falls
   const th = Math.max(...b.c.throttle.map(Math.abs)); if (th > 0.02) for (const sd of b.hull.sides) at(sd * S.hull.c, -0.9, half * 1.8, th * 0.12);
 }
