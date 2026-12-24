@@ -187,7 +187,9 @@ export class Boat {
   draft(i) { const K = this.spec.keel; return K.draftUp ? K.draftUp + (K.draft - K.draftUp) * this.boards[i] : K.draft; }
   get draftNow() { return Math.max(this.draft(0), this.spec.mono ? 0 : this.draft(1)); }
 
-  step(dt, wx) {
+  /** wash: the waves of other boats' wakes under her (wake.js), which only she feels: they are worked out for where she is. */
+  step(dt, wx) { wx.wash = this.wash || null; this._step(dt, wx); wx.wash = null; }
+  _step(dt, wx) {
     const S = this.spec, H = this.hull, c = this.c, kg = S.kg, v = this.v, w = this.w, R = this.R, F = [0, 0, 0], T = [0, 0, 0];
     const ux = R[3], uy = R[4], uz = R[5];                       // world "up" seen from the boat
     this._crew(dt);

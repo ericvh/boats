@@ -93,7 +93,7 @@ export class Player {
 
   // --------------------------------------------------------------- desktop
 
-  setMode(mode) { this.mode = mode; if (mode === 'deck' && !this.place) this.goTo(this.steer); this.app.changed(); }
+  setMode(mode) { if (this.app.office?.me) mode = 'chase'; this.mode = mode; if (mode === 'deck' && !this.place) this.goTo(this.steer); this.app.changed(); }
 
   _desktop() {
     const el = this.app.renderer.domElement; let drag = null;
@@ -103,7 +103,7 @@ export class Player {
       if (this.mode === 'chase') { this.orbit.az -= dx * 0.006; this.orbit.el = clamp(this.orbit.el + dy * 0.005, -0.08, 1.45); } else { this.yaw += dx * 0.0035; this.pitch = clamp(this.pitch + dy * 0.0035, -1.4, 1.4); }
     });
     el.addEventListener('pointerup', (e) => {
-      const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR) return;
+      const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR || this.app.office?.me) return;
       const r = el.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.app.camera);
       if (this.app.look?.pick(this.ray)) return;       // putting the name or logo where it is pointed at
       if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
@@ -114,13 +114,14 @@ export class Player {
     el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.mode === 'chase') this.orbit.dist = clamp(this.orbit.dist * Math.exp(e.deltaY * 0.001), 8, 220); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '')) return;
-      if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return;
+      if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return; if (this.app.office?.me) return;      // the race committee has no boat to work
       this.keys.add(e.code); this.app.sound.start(); const { crew, boat } = this.app;
       const act = { KeyF: () => (e.shiftKey ? this.app.plan.toggle() : this.app.plotter.toggle()), Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1), KeyO: () => crew.tune('outhaul', e.shiftKey ? -0.1 : 0.1), KeyK: () => crew.tune('backstay', e.shiftKey ? -0.1 : 0.1), KeyU: () => crew.tune('cunningham', e.shiftKey ? -0.1 : 0.1), KeyV: () => crew.tune('vang', e.shiftKey ? -0.1 : 0.1), KeyG: () => crew.tune('car', e.shiftKey ? -2 : 2), KeyJ: () => crew.tune('lead', e.shiftKey ? -0.1 : 0.1), KeyI: () => (crew.kite ? crew.tune('pole', e.shiftKey ? -4 : 4) : crew.polable && crew.whisker()), KeyY: () => crew.kite && crew.tune('poleUp', e.shiftKey ? -0.1 : 0.1), KeyH: () => this.app.sound.horn(this.app.boat.hoisted > 0.1 || this.app.boat.unfurled > 0.1), KeyL: () => { const L = this.app.lights, o = ['auto', 'deck', 'tricolour', 'off']; L.nav = o[(o.indexOf(L.nav) + 1) % 4]; } }[e.code];
+      if (e.code === 'Period' && !e.repeat && this.app.net.id) this.app.voice.talk(true);      // the radio, while it is held
       if (act && !e.repeat) { act(); this.app.changed(); } if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
     });
     addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard' && !this.inXR) this.app.say?.('Controller connected. At the helm the right stick steers and trims the main, the left the headsail and traveller; elsewhere the left stick walks.', 8); });
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Period') this.app.voice.talk(false); }); addEventListener('blur', () => { if (this.keys.delete('Period')) this.app.voice.talk(false); this.keys.clear(); });
   }
 
   _keys(dt) {
@@ -253,13 +254,13 @@ export class Player {
       s.addEventListener('selectstart', (e) => this._press(e.inputSource, e.frame)); s.addEventListener('selectend', (e) => this._lift(e.inputSource, e.frame));
       s.addEventListener('squeezestart', (e) => { const p = this._grip(e.inputSource, e.frame); if (!p || this.grab) return; const g = this._within(p); if (g) return this._take(e.inputSource, g, p, true); const a = this._aim(e.inputSource, e.frame); if (a.helm) this._take(e.inputSource, a.helm, p, false); });
       s.addEventListener('squeezeend', (e) => { if (this.grab?.src === e.inputSource) this._release(); });
-      s.addEventListener('inputsourceschange', (e) => { for (const q of e.removed) { this.aims.delete(q); if (this.grab?.src === q) this._release(); } });
+      s.addEventListener('inputsourceschange', (e) => { for (const q of e.removed) { this.aims.delete(q); if (this.held?.src === q) this._unhold(); if (this.grab?.src === q) this._release(); } });
       this.app.camera.position.set(0, 0, 0); this.app.camera.rotation.set(0, 0, 0); this.app.hud.setOpen(false);
       const p = this.place || this.steer; this.settle = { place: p, n: 3 };                  // once the headset reports where it is
       this.goTo(p); this.app.changed();
     });
     xr.addEventListener('sessionend', () => {
-      this.session = null; this.height.end(); this.aims.clear(); if (this.grab) this._release(); this.marker.visible = false; for (const o of [...this.beams, ...this.hands]) o.visible = false;
+      this.session = null; this.height.end(); this.aims.clear(); this._unhold(); if (this.grab) this._release(); this.marker.visible = false; for (const o of [...this.beams, ...this.hands]) o.visible = false;
       this.app.hud.group.visible = false; this.pitch = 0; this.goTo(this.steer); this.app.changed();
     });
   }
@@ -273,7 +274,7 @@ export class Player {
     const m = this._matrix(src.targetRaySpace, frame); if (!m) return a;
     this.app.rig.updateMatrixWorld(true); _m.fromArray(m).premultiply(this.app.rig.matrixWorld); a.origin.setFromMatrixPosition(_m); a.dir.set(0, 0, -1).transformDirection(_m);
     this.ray.set(a.origin, a.dir); this.ray.far = 50; a.kind = null; a.helm = null;
-    a.screen = false; const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.hit = ui; a.point.copy(ui.point); return a; }
+    a.screen = false; const ui = this.app.hud.raycast(this.ray); if (ui) { a.kind = 'ui'; a.act = ui.act; a.hold = ui.hold; a.hit = ui; a.point.copy(ui.point); return a; }
     _m.copy(this.group.matrixWorld).invert(); const o = a.origin.clone().applyMatrix4(_m), d = a.dir.clone().transformDirection(_m), hit = this._floorHit(this.ray, REACH), helm = this._pointsAtBoard(o, d, hit ? hit.distanceTo(o) + 0.3 : 8) || this._pointsAt(o, d);
     // a screen seen through the spokes: the trigger works its buttons, the grip still takes the wheel
     a.helm = helm; const screen = helm && helm.kind !== 'wheel' ? null : this.app.screens.raycast(this.ray);
@@ -283,10 +284,13 @@ export class Player {
     return a;
   }
   _press(src, frame) {
-    const a = this._aim(src, frame), p = this._grip(src, frame); a.down = true; if (this.grab || !p || a.kind === 'ui') return;
+    const a = this._aim(src, frame), p = this._grip(src, frame); a.down = true; if (a.kind === 'ui' && a.hold && !this.held) { this.held = { src, hold: a.hold }; a.hold(true); } if (this.grab || !p || a.kind === 'ui') return;
     const g = this._within(p); if (g) this._take(src, g, p, true); else if (a.kind === 'helm') this._take(src, a.helm, p, false);
   }
+  /** Let go of a button that works while it is held: the radio. */
+  _unhold() { const h = this.held; this.held = null; h?.hold(false); }
   _lift(src, frame) {
+    if (this.held?.src === src) { this._unhold(); this.aims.delete(src); return; }
     if (this.grab?.src === src) { this._release(); this.aims.delete(src); return; }
     const held = src.targetRayMode === 'transient-pointer' ? this.aims.get(src) : this._aim(src, frame), a = held || this._aim(src, frame); a.down = false;
     if (a.kind !== 'ui' && this.app.look?.armed) { this.ray.set(a.origin, a.dir); this.app.look.pick(this.ray); }
@@ -313,7 +317,8 @@ export class Player {
       if (!helm) this._walkStick(left, x, y, dt, L); else if (left) this._trimStick(x, y, dt); else this._helmStick(x, y, dt);   // at the helm the sticks sail the boat
       const hit = (i, f) => { const p = !!gp.buttons[i]?.pressed; if (p && !L[i]) { f(); this.app.changed(); } L[i] = p; }, { crew, boat, hud } = this.app;
       hit(3, () => this.turn(left ? -30 : 30));                                        // click a stick to turn 30° that way
-      if (left) { const { plotter, plan } = this.app; hit(4, () => hud.setOpen(!hud.open)); hit(5, () => (!plotter.on ? plotter.toggle(true) : !plan.on ? plan.toggle(true) : (plan.toggle(false), plotter.toggle(false)))); }   // Y: the plotters to the chart, then the race plan on them, then both away else { hit(4, () => crew.turn()); hit(5, () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand())); }
+      if (left) { const { plotter, plan } = this.app; hit(4, () => hud.setOpen(!hud.open)); hit(5, () => (!plotter.on ? plotter.toggle(true) : !plan.on ? plan.toggle(true) : (plan.toggle(false), plotter.toggle(false)))); }   // Y: the plotters to the chart, then the race plan on them, then both away
+      else { hit(4, () => crew.turn()); hit(5, () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand())); }
     }
     this.marker.visible = !!shown && shown.kind === 'floor'; if (this.marker.visible) { this.marker.position.copy(shown.point); this.marker.position.y += 0.012; }
     for (const w of this.app.gear.wheels) w.mark.material.emissive.setHex(this.grab?.w === w || (shown?.kind === 'helm' && shown.helm.w === w) ? 0x1aa596 : 0);

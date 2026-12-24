@@ -86,7 +86,7 @@ export const poseWorld = (f) => f[0], poseEta = (f) => f[ETA], poseLights = (f) 
 export class Net {
   /** socket: makes a WebSocket; clock: this computer's time, ms; later: setTimeout. Given so the checks can run without a browser. */
   constructor({ socket = (url) => new WebSocket(url), clock = () => Date.now(), later = (f, ms) => setTimeout(f, ms) } = {}) {
-    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0 });
+    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0, wanted: [] });
     this.on = { change() {}, joined() {}, left() {}, text() {} };      // the roster or the state changed; a boat came; one went; text(id, message)
   }
   /** The time on the clock everyone in the room shares, ms. */
@@ -128,7 +128,8 @@ export class Net {
     else if (word === 'pong') {
       const [sent, theirs] = rest.split(' ').map(Number), lag = this.clock() - sent; if (!(lag >= 0)) return;
       if (lag <= this.lag) { this.lag = lag; this.skew = theirs - (sent + lag / 2); } else this.lag *= 1.05;      // the quickest answer is the truest; let an old one age, for clocks drift
-    } else {
+    } else if (word === 'turn') { let m = null; try { m = JSON.parse(rest); } catch { return; } const list = Array.isArray(m?.iceServers) ? m.iceServers : []; for (const done of this.wanted.splice(0)) done(list); }
+    else {
       const p = this.id && this._peer(+word); let m = null; if (!p) return; try { m = JSON.parse(rest); } catch { return; } if (!m || typeof m !== 'object') return;
       if (m.k === 'me') { p.me = cleanMe(m); this.on.change(); } else this.on.text(p.id, m);
     }
@@ -136,6 +137,10 @@ export class Net {
   _ping() { this.pings++; this.pinged = 0; this._send(`ping ${this.clock()}`); }
   _send(what) { try { if (this.ws?.readyState === 1) this.ws.send(what); } catch { /* closing */ } }
 
+  /** Tell one boat something, and nobody else. */
+  tellOne(id, message) { if (this.id) this._send(`to ${id} ${JSON.stringify(message)}`); }
+  /** The servers that help two browsers find a way to each other (voice.js), from the relay; null if it does not answer, being an older one. */
+  askTurn() { return new Promise((done) => { if (!this.id) return done(null); this.wanted.push(done); this._send('turn'); this.later(() => { if (this.wanted.includes(done)) { this.wanted = this.wanted.filter((f) => f !== done); done(null); } }, 5000); }); }
   /** Tell everyone something slow: who you are ({ k: 'me', ... }), or the world (world.js). */
   say(message) { if (this.id) this._send(JSON.stringify(message)); }
   /** Each frame. True when a pose is due; send it with pose(). */
@@ -158,11 +163,11 @@ export class Net {
   }
 }
 
-/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, hull, opts, look }. The look is checked where it is used (look.js). */
+/** Who a sailor says they are, with nothing taken on trust: { name, boat, mono, lwl, hull, opts, look, dress }. The look, and what she has been dressed in (boats/custom.js), are checked where they are used. */
 function cleanMe(m) {
   const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, n) : '');
   const num = (v, lo, hi, or) => (Number.isFinite(v) ? clamp(v, lo, hi) : or), lwl = num(m.lwl, 2, 60, 12), mono = !!m.mono, h = m.hull && typeof m.hull === 'object' ? m.hull : {};
   const hull = { c: mono ? 0 : num(h.c, 0, 15, lwl * 0.22), b: num(h.b, 0.1, 10, mono ? lwl * 0.15 : lwl * 0.05), lcg: num(h.lcg, 0, lwl, lwl * 0.45), kg: num(h.kg, -5, 10, 0), mass: num(h.mass, 50, 2e6, 4000) };      // hull: half the gap between a catamaran's hulls, half a hull's beam, where she is measured from, her weight
   const word = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v), opts = Object.fromEntries(Object.entries(m.opts && typeof m.opts === 'object' ? m.opts : {}).filter(([k, v]) => word(k) && (typeof v === 'boolean' || word(v))).slice(0, 16));      // her options as she has them (options.js): which keel, a windscreen or none
-  return { name: text(m.name, 20), boat: word(m.boat) ? m.boat : '', mono, lwl, hull, opts, look: m.look && typeof m.look === 'object' ? m.look : null };
+  return { name: text(m.name, 20), boat: word(m.boat) ? m.boat : '', mono, lwl, hull, opts, look: m.look && typeof m.look === 'object' ? m.look : null, dress: m.dress && typeof m.dress === 'object' ? m.dress : null };
 }
