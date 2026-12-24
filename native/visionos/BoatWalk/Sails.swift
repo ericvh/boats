@@ -27,7 +27,7 @@ final class Sails {
     init(plan: SailPlan) {
         self.plan = plan
         group.name = "sails"
-        let m = SailCloth(kind: "main", luff: (plan.neck, plan.head), clew: plan.clew, area: plan.mainArea, battens: plan.battens, nu: 14, nv: 26)
+        let m = SailCloth(kind: "main", luff: (plan.neck, plan.head), clew: plan.clew, area: plan.mainArea, battens: plan.battens, nu: 14, nv: 26, pivot: plan.pivot, throat: plan.throat)
         m.entity.name = "main"
         group.addChild(m.entity)
         main = m
@@ -57,7 +57,7 @@ final class Sails {
             vane.addChild(e)
         }
         vane.scale = [k, k, k]
-        vane.position = [0, plan.head.x + (plan.mono ? 0.35 : 1.1), -plan.head.y]
+        vane.position = [0, plan.mast.x + (plan.mono ? 0.35 : 1.1), -plan.mast.y]
         group.addChild(vane)
         let red = UnlitMaterial(color: UIColor(red: 0.85, green: 0.2, blue: 0.17, alpha: 1))
         for sd in [Float(-1), 1] {
@@ -91,10 +91,10 @@ final class Sails {
         if let stack {
             let stowed = up < 0.04 && abs(angle) < 0.5
             stack.isEnabled = !stowed
-            let M = plan, E = M.neck.y - M.clew.y, a = angle * .pi / 180
-            let bulk = (M.mono ? 0.085 : 0.2) * (0.35 + 0.65 * sqrt(min(max(1 - up * keep, 0), 1)))
+            let M = plan, E = M.pivot - M.clew.y, a = angle * .pi / 180
+            let bulk = (M.mono ? min(0.085, 0.03 * E) : min(0.2, 0.04 * E)) * (0.35 + 0.65 * sqrt(min(max(1 - up * keep, 0), 1)))
             let d = E * 0.5, lift = (M.mono ? 0.06 : 0.13) + bulk * 0.75
-            stack.position = [sin(a) * d, M.neck.x + (M.clew.x - M.neck.x) * d / E + lift, -M.neck.y + cos(a) * d]
+            stack.position = [sin(a) * d, M.neck.x + (M.clew.x - M.neck.x) * d / E + lift, -M.pivot + cos(a) * d]
             stack.orientation = simd_quatf(angle: a, axis: [0, 1, 0]) * simd_quatf(angle: -atan2(M.clew.x - M.neck.x, E), axis: [1, 0, 0])
             stack.scale = [bulk, bulk * 1.15, E * 0.31]
         }
@@ -150,19 +150,22 @@ final class SailCloth {
     private var points: [SIMD3<Float>]
     private var normals: [SIMD3<Float>]
     private var t = Float.random(in: 0...9)
+    private let pivot: Float?                    // a main: the mast it swings about, which on a lateen rig stands aft of the tack
+    private let throat: SIMD2<Float>?            // a sprit sail: where its luff leaves the mast for the peak
     private let kiteFoot: Float                  // a symmetric spinnaker's foot (0: any other sail)
     private var ends: (SIMD3<Float>, SIMD3<Float>)?       // its two lower corners, port and starboard, easing across in a gybe
 
-    init(kind: String, luff: (SIMD2<Float>, SIMD2<Float>), clew: SIMD2<Float>, area: Float, battens: SailPlan.Battens, nu: Int, nv: Int, kite: Float = 0) {
+    init(kind: String, luff: (SIMD2<Float>, SIMD2<Float>), clew: SIMD2<Float>, area: Float, battens: SailPlan.Battens, nu: Int, nv: Int, kite: Float = 0, pivot: Float? = nil, throat: SIMD2<Float>? = nil) {
         self.kind = kind; self.nu = nu; self.nv = nv; self.battens = battens; kiteFoot = kite
+        self.pivot = pivot; self.throat = throat
         f = luff.0; h = luff.1; self.clew = clew
         P = h.x - f.x
         foot = f.y - clew.y
         points = Array(repeating: .zero, count: (nu + 1) * (nv + 1))
         normals = points
         var top: Float = 0.02, round: Float = 0
-        if kind == "main", P > 0, foot > 0 { top = min(max(2 * (area / (P * foot) - 0.075) - 1, 0.03), 0.45) }
-        let shape = (kind: kind, f: f, h: h, clew: clew, P: P, foot: foot, top: top)
+        if kind == "main", throat == nil, P > 0, foot > 0 { top = min(max(2 * (area / (P * foot) - 0.075) - 1, 0.03), 0.45) }
+        let shape = (kind: kind, f: f, h: h, clew: clew, P: P, foot: foot, top: top, throat: throat)
         let a0 = Self.base(shape, 0), a1 = Self.base(shape, 1)
         if area > 0, abs(a1 - a0) > 1e-4 { round = min(max((area - a0) / (a1 - a0), -0.12), 0.9) }
         self.top = top; self.round = round
@@ -196,13 +199,19 @@ final class SailCloth {
         entity = ModelEntity(mesh: try! MeshResource(from: mesh), materials: [Self.material(battens: kind == "main" ? battens.n : 0)])
     }
 
-    private typealias Shape = (kind: String, f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>, P: Float, foot: Float, top: Float)
-    private func chord(_ v: Float, _ b: Float) -> Float { Self.chord((kind, f, h, clew, P, foot, top), v, b) }
+    private typealias Shape = (kind: String, f: SIMD2<Float>, h: SIMD2<Float>, clew: SIMD2<Float>, P: Float, foot: Float, top: Float, throat: SIMD2<Float>?)
+    private func chord(_ v: Float, _ b: Float) -> Float { Self.chord((kind, f, h, clew, P, foot, top, throat), v, b) }
+    /// Where the luff is at fraction v of the height, metres forward of the stern.
+    private static func luffAt(_ S: Shape, _ v: Float) -> Float {
+        guard let C = S.throat else { return S.f.y + (S.h.y - S.f.y) * v }
+        let t = (C.x - S.f.x) / (S.h.x - S.f.x)
+        return v < t ? S.f.y + (C.y - S.f.y) * v / t : C.y + (S.h.y - C.y) * (v - t) / (1 - t)
+    }
     /// Width of the flat sail at fraction v of the way up, fore and aft, from the luff to the leech, with a leech round of b.
     private static func chord(_ S: Shape, _ v: Float, _ b: Float) -> Float {
         let mix = { (a: Float, b: Float, f: Float) in a + (b - a) * f }
         let leech = S.kind == "main" ? mix(S.clew.y, S.h.y - S.top * S.foot, v) : mix(S.clew.y, S.h.y, v)
-        return max(0, mix(S.f.y, S.h.y, v) - leech + b * S.foot * sin(.pi * pow(v, 0.9)))
+        return max(0, luffAt(S, v) - leech + b * S.foot * sin(.pi * pow(v, 0.9)))
     }
     /// The flat area with a leech round of b.
     private static func base(_ S: Shape, _ b: Float) -> Float {
@@ -240,10 +249,10 @@ final class SailCloth {
         // the top are still curved the old way, after a tack in light air; the cloth above them is cambered to windward
         let nb = battens.n, full = battens.full, gap = 1 / (Float(nb) + 0.6)
         let turn = aback > 0 ? (Float(nb) - aback + 0.5) / (Float(nb) + 0.6) : 2
-        let rise = clew.x - f.x
+        let rise = clew.x - f.x, spar = angle * .pi / 180
         for j in 0...nv {
             let q = Float(j) / Float(nv), v = main ? 1 - draw + draw * q : q
-            let yl = main ? f.x + P * draw * q : mix(f.x, h.x, v * up), sl = main ? mix(f.y, h.y, q * draw) : mix(f.y, h.y, v * up)
+            let yl = main ? f.x + P * draw * q : mix(f.x, h.x, v * up), sl = main ? Self.luffAt((kind, f, h, clew, P, foot, top, throat), q * draw) : mix(f.y, h.y, v * up)
             let ch = max(0.015, chord(v, round) - roll)
             let a = (angle + side * tw * sin(v * .pi / 2)) * .pi / 180, ca = cos(a), sa = sin(a)
             let sag = light ? side * 0.075 * P * sin(.pi * v) : main ? 0 : side * 0.008 * P * sin(.pi * v)
@@ -252,12 +261,14 @@ final class SailCloth {
             let near: Float = k > 0 ? exp(-pow((q - Float(k) / (Float(nb) + 0.6)) / (0.22 * gap), 2)) : 0
             let across = k > nb - full
             let way = 1 - 2 * smooth((q - turn) / (0.7 * gap) + 0.5)
+            // how far ahead of the mast this piece of the luff stands: it swings about the mast with its spar
+            let fore = pivot.map { sl - $0 } ?? 0, swing = SIMD2<Float>(-sin(spar) * fore, (1 - cos(spar)) * fore)
             for i in 0...nu {
                 let u = Float(i) / Float(nu)
                 let still = 1 - 0.92 * near * (across ? 1 : smooth((u - 1 + Self.short) / 0.08 + 1))
                 let wave = still * (shake * u * sin(t * 9 - u * 8 + v * 5) + shake * 0.5 * u * sin(t * 14.3 - u * 13 - v * 9))
                 let out = (side * way * deep * belly(u) + wave) * ch, back = u * ch
-                points[j * (nu + 1) + i] = [sag + sa * back + ca * out, yl + rise * u * (1 - v), -sl + ca * back - sa * out]
+                points[j * (nu + 1) + i] = [sag + sa * back + ca * out + swing.x, yl + rise * u * (1 - v), -sl + ca * back - sa * out + swing.y]
             }
         }
         finish { j in
@@ -451,7 +462,8 @@ struct Spars {
     private var boom: Entity?, mainStow: Entity?, jibStows: [Entity] = []
     private var mast: SIMD3<Float> = .zero          // where the boom pivots, in boat space
     private var wheels: [(entity: Entity, at: SIMD3<Float>, tilt: Float)] = []
-    private var tiller: (entity: Entity, at: SIMD3<Float>)?
+    private var rudders: [(entity: Entity, at: SIMD3<Float>)] = []     // with her tiller; a beach cat has one on each hull
+    private var tillerBar: (entity: Entity, length: Float)?     // and a bar between their tillers, which keeps square to her
     private var car: Entity?                        // the traveller car: slides across its track to the boom's side
     private var track: Float = 0, carMax: Float = 1
     private var leadCars: [Entity?] = [nil, nil]   // the headsail cars on their tracks, port and starboard
@@ -463,14 +475,15 @@ struct Spars {
         boom = boat?.findEntity(named: "boom")
         mainStow = boat?.findEntity(named: "mainStow")
         jibStows = (plan?.jibStows ?? []).compactMap { boat?.findEntity(named: $0) }
-        if let plan { mast = [0, 0, -plan.neck.y]; track = plan.track; carMax = plan.carMax }
+        if let plan { mast = [0, 0, -plan.pivot]; track = plan.track; carMax = plan.carMax }
         car = boat?.findEntity(named: "car_main")
         leadCars = ["car_p", "car_s"].map { boat?.findEntity(named: $0) }
         if let plan { jibLead = plan.jibLead; jibSelf = plan.jibSelf }
         if let e = boat?.findEntity(named: "car_self"), let at = parts?["car_self"]?.at, at.count == 3 { selfCar = (e, [at[0], at[1], at[2]]) }
         for (name, info) in parts ?? [:] {
             guard let e = boat?.findEntity(named: name), let at = info.point else { continue }
-            if name.hasPrefix("wheel") { wheels.append((e, at, info.tilt ?? 0)) } else if name == "rudder" { tiller = (e, at) }
+            if name.hasPrefix("wheel") { wheels.append((e, at, info.tilt ?? 0)) } else if ["rudder", "rudder0", "rudder1"].contains(name) { rudders.append((e, at)) }
+            else if name == "tillerbar" { tillerBar = (e, info.length ?? 0.8) }
         }
     }
 
@@ -513,11 +526,13 @@ struct Spars {
             w.entity.transform = Transform(matrix: m)
         }
         // the rudder and its tiller about the stock
-        if let tiller {
-            let a = sailing ? s.rudder : 0, z = tiller.at.z
-            tiller.entity.orientation = simd_quatf(angle: a, axis: [0, 1, 0])
-            tiller.entity.position = [-sin(a) * z, 0, z - cos(a) * z]
+        let helm = sailing ? s.rudder : 0
+        for r in rudders {
+            let p = r.at
+            r.entity.orientation = simd_quatf(angle: helm, axis: [0, 1, 0])
+            r.entity.position = [p.x - cos(helm) * p.x - sin(helm) * p.z, 0, p.z - cos(helm) * p.z + sin(helm) * p.x]
         }
+        if let (e, length) = tillerBar { e.position = [-sin(helm) * length, 0, (1 - cos(helm)) * length] }
         mainStow?.isEnabled = !sailing || (s.hoisted < 0.04 && abs(angle) < 0.5)
         for j in jibStows { j.isEnabled = !sailing || s.unfurled < 0.05 }
     }

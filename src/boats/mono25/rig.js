@@ -119,9 +119,11 @@ function boom(K, M) {
     // outhaul, clew pin, and the bail with the upper mainsheet block
     K.rod([0, GN, 1.186], [0, GN, 1.176], 0.012, M.steel); sweep(K, [[0.014, GN - 0.02, 1.18], [0.03, GN - 0.03, 1.2], [0.043, GN - 0.015, 1.24]], 0.004, M.rope, { seg: 5 });
     K.box(0.036, 0.046, 1.225, 1.275, GN - 0.022, GN - 0.008, M.alu);
-    sweep(K, [[-0.04, GN - 0.01, 1.3], [-0.038, GN - 0.06, 1.3], [0.038, GN - 0.06, 1.3], [0.04, GN - 0.01, 1.3]], 0.0045, M.steel, { R: 0.02, seg: 6 });
-    studs(K, [[0.041, GN - 0.005, 1.3]], [1, 0, 0], 0.008, 0.004, M.steel); studs(K, [[-0.041, GN - 0.005, 1.3]], [-1, 0, 0], 0.008, 0.004, M.steel);
-    block(K, M, [0, GN - 0.1, 1.3], 0.032);
+    K.stock(() => {
+      sweep(K, [[-0.04, GN - 0.01, 1.3], [-0.038, GN - 0.06, 1.3], [0.038, GN - 0.06, 1.3], [0.04, GN - 0.01, 1.3]], 0.0045, M.steel, { R: 0.02, seg: 6 });
+      studs(K, [[0.041, GN - 0.005, 1.3]], [1, 0, 0], 0.008, 0.004, M.steel); studs(K, [[-0.041, GN - 0.005, 1.3]], [-1, 0, 0], 0.008, 0.004, M.steel);
+      block(K, M, [0, GN - 0.1, 1.3], 0.032);
+    });
     // vang eye and a horn cleat near the mast
     K.box(-0.015, 0.015, 3.5, 3.56, GN - 0.066, GN - 0.046, M.steel);
   });
@@ -143,9 +145,11 @@ function stowedMain(K, M, C) {
     for (const sd of [-1, 1]) studs(K, range(1.5, 4.1, 0.325).map((s) => [sd * mix(0.031, w(s) * 0.72, 0.4), GN - 0.0218, s]), [sd * 0.5, -0.87, 0], 0.008, 0.005, M.steel);
     sweep(K, ss.slice(1, -2).map((s) => [0, GN + h(s) + 0.001, s]), 0.004, C.navy, { seg: 4 });
     K.rod([0, GN + 0.045, 1.24], [0, 10.03, 4.275], 0.002, M.rope, { seg: 4 });                     // topping lift
-    for (const d of [-0.016, 0, 0.016]) K.rod([d, 1.15, 0.07], [d, GN - 0.1, 1.3], 0.005, M.rope, { seg: 5 });   // mainsheet
-    sweep(K, [[0.012, 1.145, 0.1], [0.05, 1.02, 0.2], [0.1, 0.915, 0.32], [0.2, 0.902, 0.4]], 0.005, M.rope, { seg: 5 });
-    for (let i = 0; i < 4; i++) sweep(K, Array.from({ length: 17 }, (_, k) => { const a = (k / 16) * Math.PI * 2, r = 0.085 + 0.011 * i; return [0.36 + r * Math.cos(a + i), 0.9 + 0.004 * (i % 2) + 0.003 * Math.sin(3 * a), 0.42 + r * 1.25 * Math.sin(a + i)]; }), 0.005, M.rope, { seg: 5 });
+    K.stock(() => {
+      for (const d of [-0.016, 0, 0.016]) K.rod([d, 1.15, 0.07], [d, GN - 0.1, 1.3], 0.005, M.rope, { seg: 5 });   // mainsheet
+      sweep(K, [[0.012, 1.145, 0.1], [0.05, 1.02, 0.2], [0.1, 0.915, 0.32], [0.2, 0.902, 0.4]], 0.005, M.rope, { seg: 5 });
+      for (let i = 0; i < 4; i++) sweep(K, Array.from({ length: 17 }, (_, k) => { const a = (k / 16) * Math.PI * 2, r = 0.085 + 0.011 * i; return [0.36 + r * Math.cos(a + i), 0.9 + 0.004 * (i % 2) + 0.003 * Math.sin(3 * a), 0.42 + r * 1.25 * Math.sin(a + i)]; }), 0.005, M.rope, { seg: 5 });
+    });
     // vang from the boom to the foot of the mast (90407)
     const v0 = [0, GN - 0.09, 3.53], v1 = [0, 1.57, 4.3];
     block(K, M, v0, 0.026); block(K, M, v1, 0.026); K.box(-0.006, 0.006, 4.31, 4.37, 1.545, 1.56, M.steel);

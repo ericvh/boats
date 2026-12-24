@@ -59,6 +59,7 @@ export class Boat {
     let a22 = 0, a33 = 0, a22zz = 0, a33zz = 0, a33xx = 0;
     for (const q of H.stations) {
       const z = this.lcg - q.s, sway = RHO * (Math.PI / 2) * q.T * q.T * q.ds, heave = RHO * (Math.PI / 2) * q.b * q.b * q.ds * 0.9;
+      if (q.ama) { a33xx += 0.5 * heave * q.x * q.x; continue; }      // a trimaran has one of her floats in the water at most
       a22 += sway; a33 += heave; a22zz += sway * z * z; a33zz += heave * z * z; a33xx += heave * (q.x * q.x + 0.1 * q.b * q.b);
     }
     this.a22 = a22; this._added = { a22, a33, a22zz, a33zz, a33xx };
@@ -69,8 +70,9 @@ export class Boat {
     this._mass();
     const k = RHO * G * H.awp, mh = m + a33;
     this.heaveDamp = (2 * 0.32 * Math.sqrt(k * mh)) / H.awp;     // per m2 of waterplane
-    this.maxRM = spec.mono ? null : m * G * spec.hull.c;         // all the weight on one hull
-    this.mast = { area: spec.mono ? 0.75 : 3.6, y: (spec.main.head[0] + spec.main.neck[0]) / 2, s: spec.main.neck[1] };
+    this.maxRM = spec.mono ? null : (m * spec.hull.c + (spec.trapeze || 0) * cin.n * cin.kg) * G;         // all the weight on one hull, and the crew of a beach cat out on the trapeze
+    this.pivot = spec.main.pivot ?? spec.main.neck[1];              // the mast the boom swings about: aft of the sail's tack on a lateen rig
+    this.mast = { area: spec.mono ? spec.mastArea ?? 0.75 : 3.6, y: (spec.main.head[0] + spec.main.neck[0]) / 2, s: this.pivot };
     this.luff = spec.main.head[0] - spec.main.neck[0];
     this.foot = spec.main.neck[1] - spec.main.clew[1];
     this.battens = battensOf(spec); this.hold = battenHold(this.battens);
@@ -101,9 +103,9 @@ export class Boat {
     // the windward side: across from the heel, or the side the wind comes from if she is upright
     const wind = Math.abs(o.heel || 0) > 2 ? -Math.sign(o.heel) : Math.sign(o.awa || 1);
     if (C.at === 'windward' || C.at === 'hike' || C.at === 'leeward') C.side += clamp((C.at === 'leeward' ? -wind : wind) - C.side, -dt / 2.5, dt / 2.5);   // a few seconds to cross the boat
-    const rail = (S.mono ? lerp(S.hull.deckHalf, S.lwl * 0.42) : S.hull.c + 0.6) - 0.15, deck = S.hull.deck;
-    const want = { windward: [rail * C.side, deck + 0.35], hike: [(rail + (S.lwl < 7 ? 0.55 : 0.3)) * C.side, deck + 0.2], leeward: [rail * C.side * 0.8, deck + 0.35], middle: [0, S.kg], below: [0, Math.max(-0.2, deck - 1.6)] }[C.at] || [0, S.kg];
-    const k = Math.min(1, dt * 1.5); C.x += (want[0] - C.x) * k; C.y += (want[1] - C.y) * k;
+    const rail = (S.mono ? S.rail ?? lerp(S.hull.deckHalf, S.lwl * 0.42) : S.hull.c + 0.6) - 0.15, deck = S.hull.deck;
+    const want = { windward: [rail * C.side, deck + 0.35], hike: [(rail + (S.lwl < 7 ? 0.55 : 0.3)) * C.side, deck + 0.2], leeward: [rail * C.side * 0.8, deck + 0.35], middle: S.trapeze ? [S.trapeze * wind * clamp(this.press * 1.5 - 0.2, 0, 1), deck + 0.4] : [0, S.kg], below: [0, Math.max(-0.2, deck - 1.6)] }[C.at] || [0, S.kg];
+    const k = Math.min(1, dt * (S.trapeze ? 5 : 1.5)); C.x += (want[0] - C.x) * k; C.y += (want[1] - C.y) * k;
     C.z += ((C.at === 'middle' ? 0 : this.lcg - S.lwl * 0.42) - (C.z ?? 0)) * k;   // 'middle' is where the published figures put them: at her centre of gravity
   }
 
@@ -196,6 +198,7 @@ export class Boat {
     if (mc > 0) { this._crewSpot(dt); this._apply(F, T, -cg * ux, -cg * uy, -cg * uz, this.crew.x, this.crew.y - kg, this.crew.z); }
 
     // ---------------------------------------------------------------- hulls
+    const float = [0, 0];                                         // how much of each of a trimaran's floats is under water, m3
     const side = {}; for (const sd of H.sides) side[sd] = { vol: 0, n: 0, u: 0, w: 0, wy: 0 };
     let ua = 0, wa = 0, ha = 0, hz = 0, hx = 0, sz = 0, szz = 0, sxx = 0;      // ha: how fast the water under her is rising. hz, hx: how much faster towards her stern, and to starboard
     // What a head sea costs her is already in `chop`, so a sea pushes her by its slope only as far as she is not meeting it.
@@ -222,7 +225,7 @@ export class Boat {
       add(fx0, fy0);
       const A = Math.abs(area) / 2; if (A < 1e-6) continue;
       cx /= 3 * area; cy /= 3 * area;
-      const V = A * q.ds, B = RHO * G * V; g.vol += V;
+      const V = A * q.ds, B = RHO * G * V; g.vol += V; if (q.ama) float[q.x > 0 ? 1 : 0] += V;
       // pressure pushes square to the water's surface, not straight up: she runs down the face of a sea, and one that takes her quarter slews her
       const own = wx.waveFrom != null && wt.px != null, tx = own ? wt.px * TUNE.slope + (wt.sx - wt.qx) * slope : wt.sx * slope, tz = own ? wt.pz * TUNE.slope + (wt.sz - wt.qz) * slope : wt.sz * slope;
       const push = tx || tz ? this.toBody(-tx, 0, -tz) : FLAT;
@@ -253,8 +256,10 @@ export class Boat {
         + Math.sign(U) * Rw * Math.pow(f, 1.7) + (Math.sign(U) * chop * Math.min(1, f) * Math.min(1, Math.abs(U)));
       this._apply(F, T, 0, 0, drag, sd * S.hull.c, -0.4 * H.tMax - kg, 0);
     }
+    // the skin of a trimaran's floats: about 2.6 sqrt(V L) of it is wet on a slender hull; out there it also turns her away from the wind
+    if (S.hull.amas) for (const i of [0, 1]) this._apply(F, T, 0, 0, 0.5 * RHO * Cf * 2.6 * Math.sqrt(float[i] * S.lwl) * U * Math.abs(U), (i ? 1 : -1) * S.hull.amas.x, -kg, 0);
     T[1] += 0.4 * this.a22 * U * lat;                             // Munk moment: a hull moving at an angle tries to turn further
-    if (S.mono) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + TUNE.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
+    if (S.mono && !S.hull.amas) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + TUNE.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
 
     // ---------------------------------------------------------------- keels, boards, rudders
     const K = S.keel, slow = S.mono ? 2 : 1;                     // the Monohull 25's keel is winched up by hand
@@ -393,8 +398,8 @@ export class Boat {
       const k = Math.min(0.5 * RHO * area * Math.min(1, deep / 0.5) * V, this.mass * 0.6); this._apply(F, T, -k * vx, -k * vy, -k * vz, x, y - kg, z); return Math.min(1, deep / 0.3);
     };
     if (Math.abs(this.out.heel || 0) < 15 || this.hoisted < 0.05) return;
-    const a = this.boom * DEG, E = this.foot;
-    this.boomWet = drag(Math.sin(a) * E, M.clew[0], M.neck[1] - Math.cos(a) * E, 0.035 * E);
+    const a = this.boom * DEG, E = this.pivot - M.clew[1];
+    this.boomWet = drag(Math.sin(a) * E, M.clew[0], this.pivot - Math.cos(a) * E, 0.035 * E);
     if (this.R[4] < 0.45) for (const f of [0.6, 1]) drag(0, M.neck[0] + this.luff * f, M.neck[1], 0.02 * M.area);
   }
 
@@ -442,14 +447,14 @@ export class Boat {
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
       const torn = key === 'main' ? (kind === 'trysail' ? D.trysail : D.main).torn : jury ? 0 : D.heads[c.headsail]?.torn || 0; if (torn) { rec.luff = Math.max(rec.luff, 0.35 + 0.5 * torn); area *= 1 - 0.8 * torn; }      // what is left of it flogs
       rec.flog = rec.luff * (1 - 0.6 * (B && !torn ? this.hold : 0));
-      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth) * (S.mono ? 1 : TUNE.catUpwind + (1 - TUNE.catUpwind) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
+      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth) * (S.mono ? 1 : (S.rig?.upwind ?? TUNE.catUpwind) + (1 - (S.rig?.upwind ?? TUNE.catUpwind)) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
     };
     const keep = this.reefNow, M = S.main;
     if (this.hoisted > 0.05) {
-      const hi = this.luff * keep * this.hoisted;
+      const hi = this.luff * keep * this.hoisted, arm = this.foot * 0.38 - (M.neck[1] - this.pivot);
       this.boom = run('main', 'main', M.area * this.hoisted * (0.25 * keep + 0.75 * keep * keep), this.boom, shape.main.sheet, (a) =>
-        [Math.sin(a * DEG) * this.foot * 0.38, M.neck[0] + 0.42 * hi * (this.sails.main.lift ?? 1) - kg, this.lcg - M.neck[1] + Math.cos(a * DEG) * this.foot * 0.38], this.foot * 0.6);
+        [Math.sin(a * DEG) * arm, M.neck[0] + 0.42 * hi * (this.sails.main.lift ?? 1) - kg, this.lcg - this.pivot + Math.cos(a * DEG) * arm], this.foot * 0.6);
     }
     if (this.tryUp > 0.05) {
       const Q = S.trysail, e = Q.tack[1] - Q.clew[1]; shape.main = { depth: 1, twist: 0, entry: 0, sheet: c.mainSheet };
@@ -471,7 +476,7 @@ export class Boat {
     const Aref = parts.reduce((s, p) => s + p.area, 0) || 1, CL = parts.reduce((s, p) => s + p.cl * p.area, 0) / Aref;
     const top = M.head[0] * (0.45 + 0.55 * (this.hoisted > 0.3 ? keep : this.tryUp > 0.3 ? 0.5 : 0.8));
     for (const p of parts) {
-      const he = spanFactor(p.awa) * (S.mono ? 1 : TUNE.seal) * top, cd = p.cd + (p.cl * CL * Aref) / (Math.PI * he * he);
+      const he = spanFactor(p.awa) * (S.rig?.seal ?? (S.mono ? 1 : TUNE.seal)) * top, cd = p.cd + (p.cl * CL * Aref) / (Math.PI * he * he);
       const lx = (p.lee * p.W[1]) / p.V, lz = (-p.lee * p.W[0]) / p.V;             // lift: square to the wind, to leeward and forward
       const fx = p.q * p.area * (p.cl * lx + (cd * p.W[0]) / p.V), fz = p.q * p.area * (p.cl * lz + (cd * p.W[1]) / p.V);
       this._apply(F, T, fx, 0, fz, ...p.at); tot.fx += fx; tot.fz += fz;
@@ -545,13 +550,13 @@ export class Boat {
     if (c.autoTrim) {
       const m = this.sails.main, j = this.sails.jib, S = this.spec, J = this.damage.jury > 0.05 ? this.damage.jurySail : S.headsails[c.headsail];
       // how hard pressed: share of the static weight gone from the windward hull, or heel for a keelboat
-      const press = S.mono ? Math.abs(o.heel) / 21 : clamp(this.load, 0, 1) / 0.45;
-      this.press += (press - this.press) * Math.min(1, dt / 1.5); this.strain += (press - this.strain) * Math.min(1, dt / 6);
+      const press = S.mono ? Math.abs(o.heel) / (S.heel ?? 21) : clamp(this.load, 0, 1) / (S.trapeze ? 0.7 : 0.45) + (S.trapeze ? Math.max(0, Math.abs(o.heel) - 7) / 7 : 0), quick = S.trapeze || S.hull.amas ? 4 : 1;      // a beach cat flies a hull, and her crew play the sheet to keep it there
+      this.press += (press - this.press) * Math.min(1, (dt * quick) / 1.5); this.strain += (press - this.strain) * Math.min(1, dt / 6);
       c.flat = clamp(c.flat + (0.95 - this.press) * dt * 0.25, 0.62, 1);
-      const blow = this.wild ? 1 : 0, ease = clamp((this.press - 1) * 22, 0, 22) + 25 * blow;                 // out of control: let everything go until she stands up
+      const blow = this.wild ? 1 : 0, ease = clamp((this.press - 1) * 22, 0, quick > 1 ? 60 : 22) + 25 * blow;                 // out of control: let everything go until she stands up
       this.auto.pop = m.aback > 0.01 ? (this.auto.pop || 0) + dt : 0; if (this.auto.pop > 2.5) { this.auto.pop = 0; m.tug = 5; }      // battens stuck the old way: a sharp tug on the sheet
-      if (m.awa != null) c.mainSheet += clamp(bestTrim(this.tryUp > 0.05 ? 'trysail' : 'main', m.awa, S.main.boomMax) + ease - c.mainSheet, -14 * dt, (18 + 27 * blow) * dt); c.mainSheet = Math.min(c.mainSheet, S.main.boomMax);
-      if (J && j.awa != null) c.jibSheet += clamp((this.wing ? 88 : bestTrim(J.kind, j.awa)) + ease * (blow ? 1 : 0.35) - c.jibSheet, -14 * dt, (18 + 27 * blow) * dt);
+      if (m.awa != null) c.mainSheet += clamp(bestTrim(this.tryUp > 0.05 ? 'trysail' : 'main', m.awa, S.main.boomMax) + ease - c.mainSheet, -14 * dt, (18 * quick + 27 * blow) * dt); c.mainSheet = Math.min(c.mainSheet, S.main.boomMax);
+      if (J && j.awa != null) c.jibSheet += clamp((this.wing ? 88 : bestTrim(J.kind, j.awa)) + ease * (blow ? 1 : 0.35) - c.jibSheet, -14 * dt, (18 * quick + 27 * blow) * dt);
       if (J?.pole && j.awa != null) { c.pole += clamp(bestPole(j.awa, J.pole.max) - c.pole, -10 * dt, 10 * dt); c.poleUp += clamp(0.5 - c.poleUp, -0.1 * dt, 0.1 * dt); }
       // the crew sets the shape to match: flatter with outhaul, backstay and Cunningham as the wind rises, the traveller under the boom, vang on hard when pressed
       const u = (1 - c.flat) / 0.38; c.outhaul = c.backstay = c.cunningham = clamp(u, 0, 1); c.car = Math.min(c.mainSheet, this.carMax); c.vang = blow ? 0 : c.mainSheet > this.carMax ? 1 : clamp(0.4 + 0.6 * u, 0, 1); c.lead += clamp(-c.lead, -dt, dt);

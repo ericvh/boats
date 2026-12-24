@@ -14,7 +14,7 @@ export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, 
   const wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: !waves });
   b.reset({ heading: 360 - angle, speed: tws * 0.2 });             // starboard tack
   const i = spec.headsails.findIndex((h) => h.id === set);
-  b.c.headsail = i < 0 ? 0 : i;
+  b.c.headsail = i < 0 && spec.headsails.length ? 0 : i;
   b.c.helm = awa ? 'apparent' : 'wind'; b.c.target = angle;
   const dt = 1 / 60, n = seconds * 60, tail = 10 * 60, sum = { bsp: 0, vmg: 0, leeway: 0, heel: 0, rudder: 0, awa: 0, aws: 0, twa: 0, load: 0 };
   for (let k = 0; k < n; k++) {
@@ -22,5 +22,5 @@ export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, 
     if (trace && k % 60 === 0) trace(k / 60, b);
     if (k >= n - tail) for (const q in sum) sum[q] += (q === 'load' ? b.load : b.out[q]) / tail;
   }
-  return { ...sum, reef: b.c.reef, flat: b.c.flat, main: b.c.mainSheet, jib: b.c.jibSheet, capsized: b.capsized, set: spec.headsails[b.c.headsail].id, f: b.forces };
+  return { ...sum, reef: b.c.reef, flat: b.c.flat, main: b.c.mainSheet, jib: b.c.jibSheet, capsized: b.capsized, set: spec.headsails[b.c.headsail]?.id ?? 'main', f: b.forces };
 }

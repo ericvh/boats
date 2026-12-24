@@ -45,7 +45,7 @@ export class Meet {
   /** Another boat, from her pose: where she is now (a pose is drawn a little late; she is run on to make it up). */
   _other(o, p, f) {
     const H = p.me.hull, away = p.age > AWAY, v = poseSpeed(f), S = this.seat.set(poseAt(f), poseTurn(f), v, away ? 0 : LATE, H);
-    if (o.who !== p.me) { o.who = p.me; o.outline = outlineOf({ lwl: p.me.lwl, mono: p.me.mono, hull: { c: H.c } }, { bMax: H.b }); }
+    if (o.who !== p.me) { o.who = p.me; o.outline = outlineOf({ lwl: p.me.lwl, mono: p.me.mono, hull: { c: H.c } }, { bMax: H.b, half: H.b }); }
     flagsOf(o, poseState(f)); Object.assign(o, { id: p.id, x: S.p[0], z: S.p[2], h: S.heading, vx: away ? 0 : v[0], vz: away ? 0 : v[2], len: p.me.lwl * 1.04, away, mass: away || o.fast ? 1e12 : H.mass }); onWater(S, o.outline, o.shape);
     return o;
   }

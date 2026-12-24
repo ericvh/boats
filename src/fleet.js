@@ -11,9 +11,18 @@ import { applyOptions } from './options.js';
 import { LAYOUTS, apart, between, journey } from './berths.js';
 import { fitted } from './sail/specs.js';
 import { settings } from './settings.js';
+import { lookKept } from './boats/custom.js';
 
 /** How much lower than her marks a boat floats as she is fitted out, m: loaded (sail/specs.js, `sink`). */
 const sinkOf = (boat) => fitted(boat.id, settings.boatOptions[boat.id])?.sink || 0;
+
+/** Put a look (sail/look.js) on a boat that is only walked on. materials: those she was built with. */
+export async function paint(model, materials, look) {
+  const { Look, cleanLook } = await import('./sail/look.js'), L = new Look({ model, materials, gear: { restyle() {} }, boat: {} });
+  await L.put(cleanLook(look)); return L;
+}
+/** Free what a boat holds on the graphics card. Materials shared with other boats stay. */
+export function scrap(boat) { boat.group.traverse((m) => m.geometry?.dispose()); boat._paint?.tex.dispose(); boat.undress?.(); }
 
 const HOUSE_TOP = 5;  // boats block the view up to about here; above it there is only rigging
 
@@ -35,7 +44,7 @@ export class Fleet {
 
   _berth(id) { return this.entries.findIndex((b) => b.id === id); }
   _apart(a, b) { return apart(this.layout, this._berth(a), this._berth(b), this.entries.length); }
-  _inReach(id) { return this._apart(id, this.selected.id) <= this.reach; }
+  _inReach(id) { return this._berth(id) >= 0 && this._apart(id, this.selected.id) <= this.reach; }
 
   /** Build a boat (once) and put it in its berth. Resolves null if it is not available. */
   moor(id) {
@@ -52,7 +61,13 @@ export class Fleet {
   async _build(id) {
     const entry = this.entries.find((b) => b.id === id);
     if (!entry) return null;
-    const boat = (await entry.load()).build(this.materials);
+    const materials = entry.custom ? this.ownMaterials() : this.materials, boat = (await entry.load()).build(materials);
+    if (entry.custom) await paint(boat, materials, lookKept(id));
+    return this._enter(boat, id);
+  }
+
+  /** Put a boat just built in the berth of boat `id`. */
+  _enter(boat, id) {
     boat.id = id;
     applyOptions(boat);
     addSeaMask(boat);
@@ -72,6 +87,24 @@ export class Fleet {
     return boat;
   }
 
+  /** The shared materials with a bottom paint of a boat's own, for one that is painted. */
+  ownMaterials() { return { ...this.materials, antifoul: this.materials.antifoul.clone() }; }
+
+  /** Put another build of the same boat in her place (the customizer's, or the one that was there): returns the one taken out, which is kept by the caller. */
+  swap(boat, id) {
+    const i = this.boats.findIndex((b) => b.id === id), was = this.boats[i];
+    if (was) { this.boats.splice(i, 1); this.group.remove(was.group); if (was.moor) { this.group.remove(was.moor); was.moor = null; } }
+    if (boat.bulk) { this.boats.push(boat); this.group.add(boat.group); this._moor(boat); this._place(boat); } else this._enter(boat, id);
+    boat.group.visible = true; if (boat.moor) boat.moor.visible = true;
+    this._pending.set(id, Promise.resolve(boat)); this._floors = null; if (this.selected === was) this.selected = boat;
+    return was;
+  }
+  /** Drop what was built of a boat, so that she is built anew when next wanted. */
+  forget(id) {
+    this._pending.delete(id); const i = this.boats.findIndex((b) => b.id === id); if (i < 0) return; const [b] = this.boats.splice(i, 1);
+    this.group.remove(b.group); if (b.moor) this.group.remove(b.moor); scrap(b); this._floors = null;
+  }
+
   /** Build the rest of the fleet, nearest first, letting the page draw in between. */
   async fill() {
     const from = this.selected;
@@ -79,6 +112,7 @@ export class Fleet {
       .sort((a, b) => this._apart(a, from.id) - this._apart(b, from.id));
     for (const id of order) {
       if (this.selected !== from) return;   // another boat was chosen: that call fills it
+      if (this._berth(id) < 0) continue;    // taken out of the harbor meanwhile
       await this.moor(id);
       await new Promise((done) => setTimeout(done, 30));
     }
@@ -97,9 +131,12 @@ export class Fleet {
     g.rotation.y = -p.a; g.position.set(-(c * p.x - s * p.z), 0, -(s * p.x + c * p.z)); g.updateMatrixWorld(true);
   }
 
-  /** Lay the boats out another way: 'line', 'circle' or 'marina'. The selected one stays where it is. */
-  arrange(layout) {
-    this.layout = layout; this.at = null; this._floors = null;
+  /**
+   * Lay the boats out another way: 'line', 'circle' or 'marina', or with other boats in the berths (entries, the selected one
+   * among them). The selected one stays where it is. A boat already built that has no berth now is kept, out of sight, for when she is back.
+   */
+  arrange(layout, entries = this.entries) {
+    this.layout = layout; this.entries = entries; this.at = null; this._floors = null;
     if (this.dock) { this.group.remove(this.dock); this.dock.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); this.dock = null; }
     if (this.entries.length > 1 && LAYOUTS[layout].dock) this.group.add((this.dock = LAYOUTS[layout].dock(this.entries.length)));
     for (const b of this.boats) { this._moor(b); this._place(b); }
@@ -119,7 +156,7 @@ export class Fleet {
   _moor(boat) {
     if (boat.moor) { this.group.remove(boat.moor); boat.moor.traverse((m) => m.geometry?.dispose()); boat.moor = null; }
     this._floors = null;
-    if (!this.dock) return;
+    if (!this.dock || this._berth(boat.id) < 0) return;
     boat.moor = LAYOUTS[this.layout].moor(boat, boat.bulk.max.x - boat.bulk.min.x, sinkOf(boat)); boat.moor.visible = boat.group.visible && this.dock.visible; this.group.add(boat.moor);
   }
 

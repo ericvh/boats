@@ -29,18 +29,47 @@ export const CLOTHS = {
   carbon: { name: 'Carbon membrane', base: '#2b2e33', line: 'rgba(200,205,210,.18)', scrim: 'rgba(120,128,138,.4)', lift: 1.0 },
   tanbark: { name: 'Tanbark', base: '#9a5a36', line: 'rgba(40,20,10,.3)', lift: 0.95 },
 };
+/** How a sail of two colours is cut: (g, W, H, a, b), the luff at the left and the head at the top. a is the cloth already there. */
+export const CUTS = {
+  plain: () => {},
+  panels: (g, W, H) => { for (let i = 0; i < 8; i += 2) g.fillRect(0, (i * H) / 8, W, H / 8); },
+  halves: (g, W, H) => g.fillRect(0, H / 2, W, H / 2),
+  head: (g, W, H) => g.fillRect(0, 0, W, H * 0.3),
+  radial: (g, W, H) => { for (let i = 0; i < 12; i += 2) { const p = (t) => { const x = t * (W * 2 + H * 1.4) - W * 0.2; return x < W ? [x, H * 0.0] : [W * 1.2, (x - W) * 0.8]; }; g.beginPath(); g.moveTo(0, H); g.lineTo(...p(i / 12)); g.lineTo(...p((i + 1) / 12)); g.fill(); } },
+  chevron: (g, W, H) => { for (let i = 0; i < 3; i++) { const y = H * (0.25 + i * 0.22); g.beginPath(); g.moveTo(0, y); g.lineTo(W / 2, y + H * 0.1); g.lineTo(W, y); g.lineTo(W, y + H * 0.09); g.lineTo(W / 2, y + H * 0.19); g.lineTo(0, y + H * 0.09); g.fill(); } },
+  sunrise: (g, W, H) => { for (let i = 0; i < 9; i++) { const q = (k) => -Math.PI + (k * Math.PI) / 9; if (i % 2) continue; g.beginPath(); g.moveTo(W / 2, H * 0.86); g.lineTo(W / 2 + Math.cos(q(i)) * H * 1.2, H * 0.86 + Math.sin(q(i)) * H * 1.2); g.lineTo(W / 2 + Math.cos(q(i + 1)) * H * 1.2, H * 0.86 + Math.sin(q(i + 1)) * H * 1.2); g.fill(); } g.beginPath(); g.ellipse(W / 2, H * 0.86, W * 0.24, H * 0.09, 0, 0, 7); g.fill(); g.fillRect(0, H * 0.86, W, H * 0.14); },
+  checks: (g, W, H) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) g.fillRect((i * W) / 4, (j * H) / 10, W / 4, H / 10); },
+};
+const dark = (hex) => { const v = parseInt(hex.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255) < 110; };
 /** Weights of cloth: how much a sail flutters when it luffs. */
 export const WEIGHTS = { light: 1.45, medium: 1, heavy: 0.65 };
 
 /**
- * Draw a sail's cloth. look (optional): { cloth, window, number, logo (an image), logoOn: 'hull' | 'main' | 'both' }.
+ * Draw a sail's cloth. look (optional): { cloth, window, number, logo (an image), logoOn: 'hull' | 'main' | 'both', and from the customizer
+ * sails and kite ({ a, b, cut }: colours of their own for the white and the light sails), decals with their pictures in art }.
  * A headsail may have a window: a clear panel low down, to see under it.
  */
-function drawCloth(c, kind, battens, look = {}) {
+/**
+ * A decal on a sail, in its true proportions: the picture on the cloth is stretched to the sail's shape, wide at the foot and
+ * narrow at the head, so the decal is laid on it a strip at a time, each as much wider as the sail is narrower there.
+ */
+function stick(g, W, H, sail, d, c) {
+  const [mw, mh] = sail.decal(d, c), t = document.createElement('canvas'), n = Math.ceil(Math.hypot(c.width, c.height)), q = t.getContext('2d'), m = (n * Math.max(mw, mh)) / Math.max(c.width, c.height);      // the picture tilted, in a square n px or m metres across
+  t.width = t.height = n; q.translate(n / 2, n / 2); q.rotate((-(d.r || 0) * Math.PI) / 180); q.drawImage(c, -c.width / 2, -c.height / 2);
+  const [s0, w0] = sail.span(d.v), mid = s0 + d.f * w0, strips = 48;
+  for (let i = 0; i < strips; i++) {
+    const v = d.v + ((0.5 - (i + 0.5) / strips) * m) / sail.P; if (v < 0 || v > 0.99) continue; const [s, w] = sail.span(v);
+    g.drawImage(t, 0, (i * n) / strips, n, n / strips, ((mid - m / 2 - s) / w) * W, (1 - v) * H - (m / strips / sail.P) * H * 0.5, (m / w) * W, (m / strips / sail.P) * H + 0.6);
+  }
+}
+
+function drawCloth(c, kind, battens, look = {}, sail = null) {
   const W = c.width, H = c.height, g = c.getContext('2d'), light = isLight(kind), gale = STORM.includes(kind), C = gale ? { base: '#f26a1b', line: 'rgba(90,30,0,.35)' } : CLOTHS[look.cloth] || CLOTHS.dacron;      // the racing rules ask for a highly visible colour
   g.clearRect(0, 0, W, H);
   g.fillStyle = light ? '#f6f7f7' : C.base; g.fillRect(0, 0, W, H);
-  if (light) { // a broad band of colour, so the big sails read from a distance
+  const own = gale ? null : light ? look.kite : look.sails;
+  if (own) { g.fillStyle = own.a; g.fillRect(0, 0, W, H); g.fillStyle = own.b; CUTS[own.cut](g, W, H); }
+  else if (light) { // a broad band of colour, so the big sails read from a distance
     g.fillStyle = '#1f7f93'; g.fillRect(0, H * 0.0, W, H * 0.2); g.fillStyle = '#f0b23c'; g.fillRect(0, H * 0.2, W, H * 0.06);
     if (kind === 'symmetric') for (const [x, y] of [[0, H], [W, H]]) { // the same either way round: radial panels from both clews
       g.fillStyle = '#1f7f93'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, H * 0.62); g.lineTo(Math.abs(x - W * 0.3), H * 0.7); g.closePath(); g.fill();
@@ -61,16 +90,20 @@ function drawCloth(c, kind, battens, look = {}) {
     const { n, full } = battens;
     for (let i = 1; i <= n; i++) { const y = H - battenAt(i, n) * H, x = i > n - full ? 0 : W * (1 - SHORT); g.fillStyle = 'rgba(60,66,72,.38)'; g.fillRect(x, y - 5, W - x, 10); g.fillStyle = 'rgba(60,66,72,.55)'; g.fillRect(W - 30, y - 9, 30, 18); }
     g.fillStyle = 'rgba(60,66,72,.5)'; for (const r of [0.2, 0.38, 0.55]) for (let k = 0; k < 6; k++) g.fillRect(30 + k * 88, H - r * H, 7, 13);
-    const ink = look.cloth === 'carbon' ? '#e9ecef' : '#1b2f4a';
+    const ink = (look.sails ? dark(look.sails.a) : look.cloth === 'carbon') ? '#e9ecef' : '#1b2f4a';
     if (look.logo && (look.logoOn === 'main' || look.logoOn === 'both')) { const s = W * 0.42, k = s / Math.max(look.logo.width, look.logo.height); g.drawImage(look.logo, W * 0.16, H * 0.3, look.logo.width * k, look.logo.height * k); }
     if (look.number) { g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 120; do g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`; while (g.measureText(look.number).width > W * 0.55 && --size > 30);
+      size *= Math.min(look.numberK || 1, (W * 0.86) / g.measureText(look.number).width); g.font = `800 ${size}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const x = Math.max(W * 0.32, W * 0.05 + g.measureText(look.number).width / 2), apart = Math.max(H * 0.06, size * 0.45);
       // one for each side, as on a real sail: the other side's is drawn mirrored and lower, so that it reads from there
-      g.fillText(look.number, W * 0.32, H * 0.62); g.save(); g.translate(W * 0.32, H * 0.5); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
+      g.fillText(look.number, x, H * 0.56 + apart); g.save(); g.translate(x, H * 0.56 - apart); g.scale(-1, 1); g.fillText(look.number, 0, 0); g.restore(); }
   }
   if (look.window && !light && !gale && kind !== 'main') { // clear panel, low and a little aft of the luff
     g.clearRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16); g.fillStyle = 'rgba(200,215,225,.22)'; g.fillRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
     g.strokeStyle = 'rgba(60,66,72,.5)'; g.lineWidth = 6; g.strokeRect(W * 0.18, H * 0.06, W * 0.34, H * 0.16);
   }
+  const place = kind === 'main' ? 'main' : light ? 'kite' : gale ? null : 'head';
+  if (sail) (look.decals || []).forEach((d, i) => { const c = look.art?.[i]; if (c && d.on === place) stick(g, W, H, sail, d, c); });
   g.strokeStyle = 'rgba(60,66,72,.35)'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
 }
 
@@ -124,6 +157,7 @@ const FORE = new THREE.Vector3(0, 0, 1);
 class Sail {
   constructor(kind, luff, clew, area, opts = {}) {
     this.kind = kind; this.luff = luff; this.clew = clew;                  // luff: [foot, head] as [y, s]; clew: [y, s]
+    this.pivot = opts.pivot; this.throat = opts.throat;                      // a main whose luff leaves the mast: the mast it swings about, and the corner a sprit sail's luff turns at (specs.js)
     const nu = (this.nu = opts.nu || 14), nv = (this.nv = opts.nv || 22);
     const [f, h] = luff, P = h[0] - f[0];
     this.P = P; this.foot = f[1] - clew[1];
@@ -131,7 +165,7 @@ class Sail {
     const base = (b, top) => { let A = 0; const n = 60; if (kind !== 'main') { for (let i = 0; i < n; i++) A += Math.sin(Math.PI * Math.pow((i + 0.5) / n, 0.9)) / n; return 0.5 * Math.abs((h[0] - f[0]) * (clew[1] - f[1]) - (h[1] - f[1]) * (clew[0] - f[0])) + b * this.foot * A * (h[0] - clew[0]); }
       for (let i = 0; i < n; i++) A += this._chord((i + 0.5) / n, b, top) * (P / n); return A; };
     this.top = 0.02; this.round = 0;
-    if (kind === 'main') { const want = area / (P * this.foot); this.top = clamp(2 * (want - 0.075) - 1, 0.03, 0.45); }
+    if (kind === 'main' && !this.throat) { const want = area / (P * this.foot); this.top = clamp(2 * (want - 0.075) - 1, 0.03, 0.45); }
     const a0 = base(0, this.top), a1 = base(1, this.top);
     this.round = clamp((area - a0) / (a1 - a0), -0.12, 0.9);
     const n = (nu + 1) * (nv + 1), g = (this.geometry = new THREE.BufferGeometry()), uv = [], idx = [];
@@ -147,14 +181,23 @@ class Sail {
   }
   /** Redraw the cloth for a new look (see drawCloth). */
   restyle(look) {
-    const map = this.mesh.material.map; drawCloth(map.image, this.kind, this.battens, look); map.needsUpdate = true;
+    const map = this.mesh.material.map; drawCloth(map.image, this.kind, this.battens, look, this); map.needsUpdate = true;
     const gale = STORM.includes(this.kind), clear = !!look.window && this.kind !== 'main' && !isLight(this.kind) && !gale;
     Object.assign(this.mesh.material, { transparent: clear, alphaTest: 0, emissiveIntensity: look.cloth === 'carbon' && !gale ? 0.03 : 0.1 }); this.mesh.material.needsUpdate = true;
     this.flutter = gale ? WEIGHTS.heavy : WEIGHTS[look.weight] ?? 1;
   }
+  /** Where the luff is at fraction v of the height, metres forward of the stern. */
+  _luff(v) {
+    const [f, h] = this.luff, C = this.throat; if (!C) return mix(f[1], h[1], v);
+    const t = (C[0] - f[0]) / (h[0] - f[0]); return v < t ? mix(f[1], C[1], v / t) : mix(C[1], h[1], (v - t) / (1 - t));
+  }
+  /** The sail laid flat, at fraction v of the way up: where its luff is, in metres towards the leech, and how wide it is. */
+  span(v) { return [-this._luff(v), Math.max(0.05, this._chord(v, this.round, this.top))]; }
+  /** How large a decal is on it, [width, height] in metres. */
+  decal(d, c) { const k = (0.36 * Math.abs(this.foot) * d.k) / Math.max(c.width, c.height); return [c.width * k, c.height * k]; }
   _chord(v, b, top) { // width of the flat sail at fraction v of the way up, fore and aft, from the luff to the leech
     const [f, h] = this.luff, leech = this.kind === 'main' ? mix(this.clew[1], h[1] - top * this.foot, v) : mix(this.clew[1], h[1], v);
-    return Math.max(0, mix(f[1], h[1], v) - leech + b * this.foot * Math.sin(Math.PI * Math.pow(v, 0.9)));
+    return Math.max(0, this._luff(v) - leech + b * this.foot * Math.sin(Math.PI * Math.pow(v, 0.9)));
   }
 
   /**
@@ -169,21 +212,23 @@ class Sail {
     // battens: stiff along their length, so the cloth at each one keeps the sail's curve and does not shake. aback: how many at the
     // top are still curved the old way, after a tack in light air (boat.js); the cloth above them is cambered to windward
     const { n: nb, full } = this.battens, gap = 1 / (nb + 0.6), turn = aback > 0 ? battenAt(nb - aback + 0.5, nb) : 2;
+    const spar = angle * DEG;
     let o = 0;
     for (let j = 0; j <= nv; j++) {
-      const q = j / nv, v = main ? 1 - draw + draw * q : q, yl = main ? f[0] + (this.P * draw) * q : mix(f[0], h[0], v * up), sl = main ? mix(f[1], h[1], q * draw) : mix(f[1], h[1], v * up);
+      const q = j / nv, v = main ? 1 - draw + draw * q : q, yl = main ? f[0] + (this.P * draw) * q : mix(f[0], h[0], v * up), sl = main ? this._luff(q * draw) : mix(f[1], h[1], v * up);
       const chord = Math.max(0.015, this._chord(v, this.round, this.top) - roll), a = (angle + side * tw * Math.sin((v * Math.PI) / 2)) * DEG, ca = Math.cos(a), sa = Math.sin(a);
       const sag = light ? side * 0.075 * this.P * Math.sin(Math.PI * v) : main ? 0 : side * 0.008 * this.P * Math.sin(Math.PI * v);
       const rise = this.clew[0] - f[0], deep = d * (light ? 0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, v + 0.12)) : 1);
       const k = nb ? clamp(Math.round(q / gap), 1, nb) : 0, near = k ? Math.exp(-(((q - battenAt(k, nb)) / (0.22 * gap)) ** 2)) : 0, across = k > nb - full;      // the nearest batten, and how close
       const way = 1 - 2 * smooth((q - turn) / (0.7 * gap) + 0.5);       // 1, or -1 above the battens still the old way
+      const fore = this.pivot == null ? 0 : sl - this.pivot;             // how far ahead of the mast this piece of the luff stands: it swings about the mast with its spar
       for (let i = 0; i <= nu; i++) {
         const u = i / nu, still = 1 - 0.92 * near * (across ? 1 : smooth((u - 1 + SHORT) / 0.08 + 1));
         const wave = still * (shake * u * Math.sin(this.t * 9 - u * 8 + v * 5) + shake * 0.5 * u * Math.sin(this.t * 14.3 - u * 13 - v * 9));
         const out = (side * way * deep * belly(u) + wave) * chord, back = u * chord;
-        P[o++] = sag + sa * back + ca * out;
+        P[o++] = sag + sa * back + ca * out - Math.sin(spar) * fore;
         P[o++] = yl + rise * u * (1 - v);                              // the foot runs from the tack to the clew
-        P[o++] = -sl + ca * back - sa * out;
+        P[o++] = -sl + ca * back - sa * out + (1 - Math.cos(spar)) * fore;
       }
     }
     this._finish();
@@ -212,6 +257,7 @@ class Sail {
  */
 class Kite extends Sail {
   constructor(h) { super(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 18, nv: 24 }); this.h = h; this.ends = null; }
+  span(v) { const w = Math.max(0.05, Math.pow(Math.max(0, 1 - Math.pow(v, 1.8)), 0.8) * this.h.foot); return [-w / 2, w]; }
   update(dt, { angle, side, luff, stall, draw, wind = 8, hold = [0, ...this.h.tack] }) {
     const { nu, nv, h } = this, P = this.geometry.attributes.position.array, a = angle * DEG, k = dt && this.ends ? 1 - Math.exp(-dt * 1.6) : 1; this.t += dt * clamp(0.5 + wind * 0.22, 1, 5);
     // where the corners want to be: one at the pole's end, the other out along the sail's angle, lifting as the sail fills
@@ -240,8 +286,8 @@ export class Rig {
     this.model = model; this.spec = spec;
     this.group = new THREE.Group(); this.group.name = 'sailing-rig';
     model.group.add(this.group);
-    const M = spec.main;
-    this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: battensOf(spec) });
+    const M = spec.main; this.pivot = M.pivot ?? M.neck[1];
+    this.main = new Sail('main', [M.neck, M.head], M.clew, M.area, { nv: 26, battens: battensOf(spec), pivot: M.pivot, throat: M.throat });
     this.group.add(this.main.mesh);
     this.heads = spec.headsails.map((h) => { const s = h.pole ? new Kite(h) : new Sail(h.kind, [h.tack, h.head], h.clew, h.area, { nu: 14, nv: 24 }); s.mesh.visible = false; this.group.add(s.mesh); return s; });
     const Y = spec.trysail; this.trysail = Y ? new Sail('trysail', [Y.tack, Y.head], Y.clew, Y.area, { nu: 12, nv: 16 }) : null; if (Y) { this.trysail.mesh.visible = false; this.group.add(this.trysail.mesh); }
@@ -260,7 +306,7 @@ export class Rig {
     this.fittings = new Fittings(this.car.material, this.car.scale.x, 12, this.group);
 
     // where the sheets come down to the boat: drop a plumb line on to the deck
-    const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !inPart(m, model)) solid.push(m); });
+    const solid = []; model.group.traverse((m) => { if (m.isMesh && m !== model.navMesh && !this.group.getObjectById(m.id) && !m.material.transparent && !m.userData.extra && !inPart(m, model)) solid.push(m); });
     const ray = new THREE.Raycaster(), deckAt = (t, s, from, low) => { ray.set(_a.set(t, from, -s), _b.set(0, -1, 0)); ray.far = from + 1; const hit = ray.intersectObjects(solid, false)[0]; return new THREE.Vector3(t, hit ? Math.max(low, hit.point.y) : low, -s); };
     model.group.updateMatrixWorld(true);
     // A monohull may give these in spec.fit (boat coordinates); otherwise they are the Monohull 25's.
@@ -315,11 +361,14 @@ export class Rig {
       new THREE.CylinderGeometry(0.012, 0.012, 1, 6).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.06, 0.2, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.55), new THREE.BoxGeometry(0.012, 0.16, 0.24).translate(0, 0, 0.42),
     ].map((g) => g.toNonIndexed()));
     this.vane = new THREE.Mesh(arrow, new THREE.MeshBasicMaterial({ color: 0xff5a36 })); this.vane.scale.setScalar(k);
-    this.vane.position.set(0, M.head[0] + (spec.mono ? 0.35 : 1.1), -M.head[1]); this.group.add(this.vane);
+    const top = M.mast || M.head; this.vane.position.set(0, top[0] + (spec.mono ? 0.35 : 1.1), -top[1]); this.group.add(this.vane);
 
     // steering gear
     this.wheels = Object.entries(model.parts).filter(([n]) => n.startsWith('wheel')).map(([, p]) => ({ at: new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), r: p.r, tilt: p.tilt || 0, group: p.group }));
     this.tiller = model.parts.rudder ? { at: new THREE.Vector3(model.parts.rudder.at[0], F.tiller?.[0] ?? 1.07, -model.parts.rudder.at[2]), length: F.tiller?.[1] ?? 1.17, group: model.parts.rudder.group } : null;
+    // a beach cat has a rudder on each hull, joined by a bar that both tillers and the helmsman's extension hang on
+    this.blades = ['rudder0', 'rudder1'].map((k) => model.parts[k]).filter(Boolean).map((p) => ({ at: new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), group: p.group }));
+    if (model.parts.tillerbar) { const p = model.parts.tillerbar; this.tiller = { at: new THREE.Vector3(p.at[0], p.at[1], -p.at[2]), length: p.length, group: p.group, bar: true }; }
     for (const w of this.wheels) { // a ribbon on the king spoke shows where amidships is
       w.mark = new THREE.Mesh(new THREE.TorusGeometry(w.r, 0.0235, 8, 8, 0.24).rotateZ(Math.PI / 2 - 0.12).rotateX(w.tilt).translate(w.at.x, w.at.y, w.at.z), new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.8 }));
       w.group.add(w.mark);
@@ -360,18 +409,19 @@ export class Rig {
     const up = boat.hoisted, keep = boat.reefNow, ms = boat.sails.main, js = boat.sails.jib, aws = ms.aws ?? boat.out.aws * 0.51;
     // ---- boom and mainsail
     const gather = clamp(up * 4, 0, 1), angle = boat.boom * gather, a = angle * DEG;
-    for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -M.neck[1]).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -M.neck[1])); p.group.rotation.y = a; }
+    for (const p of [parts.boom]) if (p) { p.group.position.set(0, 0, -this.pivot).applyAxisAngle(UP, a).negate().add(_a.set(0, 0, -this.pivot)); p.group.rotation.y = a; }
+    this.model.boomAt = a; this.model.extras?.swing(a, down);
     const stowed = up < 0.04 && Math.abs(angle) < 0.5;
     if (parts.mainStow) parts.mainStow.group.visible = stowed && !down;
     this.main.mesh.visible = up > 0.04;
     const B = this.main.battens, aback = B.full && ms.bent != null ? Math.abs((ms.fill > 0 ? B.full : 0) - ms.bent) : 0;      // battens still curved the old way: see _battens in boat.js
     if (this.main.mesh.visible) this.main.update(dt, { angle, side: ms.side, luff: ms.luff, stall: ms.stall, draw: Math.max(0.03, up * keep), flat: boat.shape?.main.depth ?? 1, twist: boat.shape?.main.twist ?? 0, wind: aws, aback });
-    const E = M.neck[1] - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -M.neck[1] + Math.cos(a) * d);
-    const bulk = (S.mono ? 0.085 : 0.2) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
+    const E = this.pivot - M.clew[1], onBoom = (d, lift, out) => out.set(Math.sin(a) * d, mix(M.neck[0], M.clew[0], d / E) + lift, -this.pivot + Math.cos(a) * d);
+    const bulk = (S.mono ? Math.min(0.085, 0.03 * E) : Math.min(0.2, 0.04 * E)) * (0.35 + 0.65 * Math.sqrt(clamp(1 - up * keep, 0, 1)));
     this.stack.visible = !stowed || down;
     onBoom(E * 0.5, (S.mono ? 0.06 : 0.13) + bulk * 0.75, this.stack.position); this.stack.rotation.set(Math.atan2(M.clew[0] - M.neck[0], E) * -1, a, 0, 'YXZ'); this.stack.scale.set(bulk, bulk * 1.15, E * 0.31);
     this.mainSheet.forEach((l, i) => {
-      if (stowed) return l.hide();
+      if (stowed || this.model.extras?.sheet) return l.hide();
       const W = this.sheeting.main, slide = Math.sign(angle) * this.track * clamp(c.car / boat.carMax, 0, 1), p = new THREE.Vector3(), q = new THREE.Vector3();
       onBoom(E * (W ? W.block : S.mono ? 1.02 : 0.93), -(W?.drop ?? 0.1), p); if (W) { q.copy(this.ends[i % this.ends.length]); if (this.ends.length < 2) q.x += i ? 0.03 : -0.03; } else q.copy(this.traveller).x += (i ? 1 : -1) * (S.mono ? 0.02 : 0.5);
       q.x += slide; const over = W?.over && bend(p, q, W.over); l.set(over ? [p, over, q] : [p, q]); if (parts.car_main) parts.car_main.group.position.x = slide;
@@ -449,7 +499,9 @@ export class Rig {
       w.group.matrix.makeTranslation(w.at.x, w.at.y, w.at.z).multiply(_m1.makeRotationX(w.tilt)).multiply(_m1.makeRotationZ(turn)).multiply(_m1.makeRotationX(-w.tilt)).multiply(_m1.makeTranslation(-w.at.x, -w.at.y, -w.at.z));
       w.group.matrixWorldNeedsUpdate = true;
     }
-    if (this.tiller) { const g = this.tiller.group, p = this.tiller.at; g.rotation.y = boat.rudder; g.position.set(-Math.sin(boat.rudder) * p.z, 0, p.z - Math.cos(boat.rudder) * p.z); }
+    for (const b of this.blades) { const { group: g, at: p } = b, a = boat.rudder; g.rotation.y = a; g.position.set(p.x - Math.cos(a) * p.x - Math.sin(a) * p.z, 0, p.z - Math.cos(a) * p.z + Math.sin(a) * p.x); }
+    if (this.tiller?.bar) { const T = this.tiller; T.group.position.set(-Math.sin(boat.rudder) * T.length, 0, (1 - Math.cos(boat.rudder)) * T.length); }
+    else if (this.tiller) { const g = this.tiller.group, p = this.tiller.at; g.rotation.y = boat.rudder; g.position.set(-Math.sin(boat.rudder) * p.z, 0, p.z - Math.cos(boat.rudder) * p.z); }
   }
 
   /** The trysail, and its sheets to the two quarters: the leeward one draws, the other lies slack and is not drawn. */
@@ -491,6 +543,15 @@ export class Rig {
   ropes() { return { mainSheet: this.mainSheet, jibSheet: this.jibSheets, ...(this.trySheets && { trySheet: this.trySheets }), ...(this.kite && { guy: this.kite.guys }) }; }
 
   /** Cloth, window, number and logo on the sails (look: see drawCloth). */
+  /** Where a ray meets a sail that is set: { on: which kind, as decals say it, f from the luff, v up, far }, or null. */
+  where(ray) {
+    let best = null;
+    for (const [s, on] of [[this.main, 'main'], ...this.heads.map((h, i) => [h, isLight(this.spec.headsails[i].kind) ? 'kite' : this.spec.headsails[i].kind === 'storm' ? null : 'head'])]) {
+      if (!on || !s.mesh.visible) continue; s.mesh.geometry.boundingSphere = s.mesh.geometry.boundingBox = null; const hit = ray.intersectObject(s.mesh, false)[0];      // the cloth has moved since it was last measured
+      if (hit?.uv && (!best || hit.distance < best.far)) best = { on, sail: s, f: hit.uv.x, v: hit.uv.y, far: hit.distance };
+    }
+    return best;
+  }
   restyle(look) { this.main.restyle(look); this.trysail?.restyle(look); for (const s of this.heads) s.restyle(look); }
 
   dispose() { this.wreck.dispose(); this.scrap?.dispose(); this.trysail?.dispose(); this.main.dispose(); for (const s of this.heads) s.dispose(); }

@@ -134,6 +134,75 @@ shown is that of all of them. From `serve.py`, which lets the browser keep nothi
 the line reads *Working copy*, with the commit, whether there are changes since,
 and when a file last changed.
 
+### My harbor
+
+Under the list of boats on both pages, *My harbor* says how many of them you have in. Open it and
+tick the boats you want, one by one or a group at a time. The others stay out of the lists, the
+headset menus and, in the walkthrough, the berths. The boats are grouped there and in every list:
+
+| Group | Which boats |
+|---|---|
+| Blue water | 13 m or more on the waterline, with one hull or two |
+| Keelboats | One hull with ballast, a swing keel included |
+| Multihulls | Smaller catamarans and trimarans |
+| Centerboards | One hull, no ballast, and a board |
+
+The group comes from the boat's sailing specification (`src/sail/groups.js`), so a boat from git
+gets hers without saying so; one that cannot be sailed is under *Other boats*. *Add the Austin
+Yacht Club boats* imports that fleet, to choose from with the rest.
+
+The choice is kept in the browser as the boats left out, so a new or newly imported boat is in
+until you take her out. A link to a boat that is not in your harbor still opens her, and she stays
+in for that visit. Sailing together, you see the others' boats whether or not they are in yours.
+`tests/run.sh harbor.check.js` checks all this.
+
+### Your own boats
+
+*Customize this boat* in the walkthrough makes a boat of your own from the one on the page. Every
+change shows on her at once, and you can go on looking at her from outside, walking on board or
+turning the model over while you work:
+
+| Tab | What it changes |
+|---|---|
+| Hull | Topsides, a pattern over them in a second colour, stripes, bottom paint, the name |
+| Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
+| Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number and its size |
+| Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
+| Add-ons | Bimini (with solar panels on it if you like), sprayhood, stern arch with solar panels, German mainsheet (two tackles from the boom to a cleat on each side of the companionway, in place of the mainsheet and traveller; Monohull 25 and Catalina 25), flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
+
+Drag a decal from the panel on to the hull or a sail, and drag it, or the painted name, to where you
+want it; the wheel over it changes its size. The logos are in `src/sail/logos/`, listed in
+`src/sail/logos.js`, and belong to those they name.
+
+Save her under a name and she is in every list under *My boats*, here and in the simulator, and
+moored with the others. *Change this boat* opens her again. What you have not saved waits in the
+tab. The boats stay in this browser: *Download* makes a small file that *Open a boat file* reads
+anywhere, and *Keep a copy* in the settings takes them all.
+
+Only what you chose is kept (`src/boats/custom.js`), and she is built from her base boat each
+time. **She sails exactly as that boat does**, on the same specification and polars: add-ons have no
+weight or windage, and sheets can pass through them. The one exception is not new: racing sail
+cloth gives a little more lift, as on the simulator's Look page. Sailing together, others see
+her as you made her if they have the base boat, but not pictures of your own.
+
+Surfaces are found by the names of a boat's materials (`src/dress.js`), so a new boat gets the
+deck and cabin choices if hers are named like the others'. The paint covers the outboard sides
+of the hulls. The Vision Pro app does not have these boats: its fleet is fixed when it is built.
+`tests/run.sh custom.check.js` checks what is kept.
+
+### The Austin Yacht Club boats alone
+
+<https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
+[ericvh/ayc-boats](https://github.com/ericvh/ayc-boats) and none of the boats above: the
+walkthrough there, and the simulator at `ayc/sail.html`. There is nothing to import, and
+*Boats from git* is left out. Settings (*My harbor* among them) and looks are shared with the main site in the same
+browser. `tools/club.py` makes it when publishing: the pages run the same scripts, and only
+their list of boats differs. It takes the fleet as it is on ayc-boats' `main` at that
+moment, so after a change there run the *Publish* workflow by hand (or push here).
+
+From a working copy, with `ayc-boats` checked out beside this repository, `python3 serve.py`
+serves it at <http://localhost:8790/ayc/>.
+
 ### Counting visits
 
 `src/visits.js` counts visits to the published site with Google Analytics: each
@@ -997,6 +1066,10 @@ panel), find *Boats from git*, and paste the repository's link:
 address that serves the raw files. `./boat-template/` imports the template from
 this site, to try it.
 
+A repository can also hold a whole fleet, with a `fleet.json`. The boats of Austin Yacht Club are one:
+paste `github.com/ericvh/ayc-boats` for all 39 (Pearson 26s, Ensigns, J/24s, trimarans, Nacras, Lasers and
+the rest), or `github.com/ericvh/ayc-boats#j24` for one of them.
+
 The boat's `boat.json` lists its files. They are fetched once and kept in the
 browser, so the boat stays as it was until you press *Update*; *Remove* takes it
 away. A boat with a sailing specification can also be sailed; one without
@@ -1006,7 +1079,7 @@ of the most similar boat here. Its specification can say where her sheets run
 page, so import only boats from people you trust.**
 
 For a boat folder, `tests/run.sh make-polars.js path/to/boat > path/to/boat/polars.js`
-makes its polars from the physics.
+makes its polars from the physics. `tests/run.sh fleet.check.js` checks how boats from outside are taken in.
 
 ### Keep a copy
 
@@ -1188,6 +1261,13 @@ src/kit.js              modelling toolkit (boxes, lofts, ribbons; merges by mate
 src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
+src/harbor.js           which of them the visitor wants to see (My harbor)
+src/boats/custom.js     the visitor's own boats: what is kept of them, and their files
+src/customize.js        the customizer's panel in the walkthrough
+src/sail/logos.js       the logos there are to put on a boat
+src/dress.js            puts another finish on a boat's surfaces
+src/extras.js           parts that can be added: bimini, sprayhood, arch, German mainsheet, flag, fenders, boards
+src/sail/groups.js      blue water, keelboats, multihulls, centerboards: which is which
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
@@ -1221,7 +1301,10 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
 tools/stamp.py          marks the published copy with its version
+tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
+tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
 tests/net.check.js      sailing together, without a browser
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
