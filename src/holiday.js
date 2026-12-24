@@ -2,6 +2,7 @@
 // Loaded only when the visitor turns one of them on (season.js says when they are offered).
 
 import * as THREE from 'three';
+import { BOATS } from './boats/registry.js';
 import { SAILING } from './sail/specs.js';
 import { roofMap } from './sail/sea.js';
 import { Rain } from './sail/rain.js';
@@ -97,6 +98,9 @@ export function bulbs(S, rail) {
   return list;
 }
 
+/** What a boat sails on: a boat of this repository's from specs.js, one of another fleet's or from git with her entry in the list. */
+const specOf = (b) => SAILING[b.id] || b.sailing || BOATS.find((e) => e.id === b.id)?.sailing;
+
 /** The edge of a boat's deck, read off her model: [[s, half breadth], ...] every half metre. */
 function railOf(group, S) {
   const n = Math.floor((S.lwl - 0.6) / 0.5), out = new Float32Array(n + 1), y0 = S.hull.deck ?? 1;
@@ -158,9 +162,10 @@ export class Holiday {
 
   /** String up every boat that has been built, and dim her painted daylight. */
   _rig() {
+    for (const [b, m] of this.strung) if (!this.app.fleet.boats.includes(b)) { this.lights.remove(m); m.geometry.dispose(); this.strung.delete(b); }      // taken out of her berth, or rebuilt in the customizer
     for (const b of this.app.fleet.boats) {
       if (!this.strung.has(b)) {
-        const S = SAILING[b.id] || b.sailing, list = bulbs(S, S && railOf(b.group, S)), g = new THREE.BufferGeometry(), put = (k, n, f) => g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(f), n));
+        const S = specOf(b), list = bulbs(S, S && railOf(b.group, S)), g = new THREE.BufferGeometry(), put = (k, n, f) => g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(f), n));
         put('position', 3, (l) => l.at); put('tint', 3, (l) => l.col); put('bulb', 2, (l) => [l.size, Math.random()]);
         const m = new THREE.Points(g, this.bulb); m.frustumCulled = false; m.renderOrder = 6; this.lights.add(m); this.strung.set(b, m);
       }
