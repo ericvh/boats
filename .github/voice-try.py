@@ -4,7 +4,7 @@ B = Path('native/visionos/BoatWalk')
 def ed(p, a, b):
     s = (B / p).read_text(); assert s.count(a) == 1, (p, a); (B / p).write_text(s.replace(a, b))
 ed('BoatWalkApp.swift', "PanelView()\n                .environment(model)", "DemoView()\n                .environment(model)")
-ed('Together.swift', '["name": name, "allow": allow] as [String: Any], ids]', '["name": name, "allow": allow, "relay": "ws://127.0.0.1:8787"] as [String: Any], ids]')
+ed('Together.swift', '["name": name], ids]', '["name": name, "relay": "ws://127.0.0.1:8787"], ids]')
 ed('../project.yml', "        CFBundleDisplayName: Boat Walk\n", "        CFBundleDisplayName: Boat Walk\n        NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoads: true }\n")
 ed('Voice.swift', "            out[i] = min(max(x * level, -1), 1)\n        }\n", "            out[i] = min(max(x * level, -1), 1)\n            if evened { Probe.radio = max(Probe.radio, abs(out[i])) } else { Probe.near = max(Probe.near, abs(out[i])) }\n        }\n")
 ed('Voice.swift', "        guard n > 0, channels > 0 else { return }\n", "        guard n > 0, channels > 0 else { return }\n        Probe.format = \"\\(b.format)\"; Probe.taps += 1\n")
