@@ -40,6 +40,7 @@ from tools import club
 ROOT = Path(__file__).resolve().parent
 CERT_DIR = ROOT / ".cert"
 CLUB, FLEET = "/ayc/", ROOT.parent / "ayc-boats"      # a fleet's version of the site, and the repository its boats are in
+CLUB_START = "Lake Travis"      # where the simulator starts there, as in .github/workflows/publish.yml
 
 
 PUBLISHED = ("index.html", "sail.html", "src", "vendor", "boat-template")
@@ -240,7 +241,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if name in club.PAGES:
             return self.send_text("text/html; charset=utf-8", club.page((ROOT / name).read_text(), fleet))
         if name == "registry.js":
-            return self.send_text("text/javascript", club.registry(fleet))
+            return self.send_text("text/javascript", club.registry(fleet, CLUB_START))
         if name == "visits.html":
             return self.send_text("text/html; charset=utf-8", (ROOT / name).read_text())
         if name.startswith("fleet/") and name[len("fleet/"):] in club.files(fleet):

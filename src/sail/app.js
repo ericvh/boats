@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeEnvironment } from '../env.js';
 import { makeMaterials } from '../materials.js';
 import { Kit, SHUT, LARGE, SALOON, ALL } from '../kit.js';
-import { BOATS, IMPORTS } from '../boats/registry.js';
+import { BOATS, IMPORTS, START } from '../boats/registry.js';
 import { extrasToTell } from '../boats/custom.js';
 import { harbor, fillPicker, mountHarbor } from '../harbor.js';
 import { SAILING, fitted } from './specs.js';
@@ -53,7 +53,7 @@ import { Player } from './player.js';
 import { Screens, Track, ChartOverlay } from './screens.js';
 import { surf, onshore, AHEAD } from './surf.js';
 import { reef, coralAt } from './coral.js';
-import { share, shareLink } from './share.js';
+import { ISLANDS, share, shareLink } from './share.js';
 import { Net, relayFor, roomCode, cleanRoom, packPose, poseWorld } from './net.js';
 import { Others } from './others.js';
 import { Voice } from './voice.js';
@@ -279,7 +279,7 @@ function goToIslands(led) {
   if (net.guest && !led) return say(`${leader()} chooses the place while you sail together.`, 7);
   if (!led && stays()) return;
   going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = FAR; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
-  const url = new URL(location.href); url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
+  const url = new URL(location.href); if (START) url.searchParams.set('at', ISLANDS); else url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
 }
 function takeLive(L) {
   app.live = L; app.liveAt = performance.now(); wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open';
@@ -646,7 +646,9 @@ const wanted = params.get('boat'), first = (app.harbor[0] || sailed[0]).id; if (
 const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not ${IMPORTS ? 'in this browser' : 'one of the boats here'}, so this is the ${app.model.spec.name}.${IMPORTS ? ' If it was imported from git, import it under Settings.' : ''}`, 12) : null;
 
 const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
-if (params.has('at')) { const p = position(params.get('at')); if (p) goTo(p[0], p[1], (params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); } } else { missing?.(); invited(); }
+// Where the address says, or else where this site starts. An invitation without a place is to the made-up islands.
+const home = START && !params.has('at') && !params.has('with') && PLACES.find(([name]) => name === START), at = home ? home.slice(1) : params.has('at') && position(params.get('at'));
+if (at) goTo(at[0], at[1], (home ? START : params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); }
 
 // Where to sail: a name, a latitude and longitude, or a map link
 const hits = (list) => $('found').replaceChildren(...list.map((r) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r.where ? `${r.name}, ${r.where}` : r.name; b.onclick = () => { hits([]); $('where').value = ''; goTo(r.lat, r.lon, r.name); }; return b; }));

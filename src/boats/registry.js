@@ -6,6 +6,8 @@ import { importedEntries } from './imported.js';
 
 /** Whether visitors may add boats from git. A version of the site for one fleet has a list of its own in place of this one, and no others (tools/club.py). */
 export const IMPORTS = true;
+/** Where the simulator starts, when its address does not say: a name from PLACES (src/sail/place.js), or null for the made-up islands. */
+export const START = null;
 
 export const BOATS = [
   { id: 'cruisingcat51', name: 'Cruising cat 51', load: () => import('./cruisingcat51/index.js') },

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Make a version of the site that has one fleet's boats and no others.
 
-  python3 tools/club.py SITE FLEET FOLDER
+  python3 tools/club.py SITE FLEET FOLDER [PLACE]
 
 SITE is the folder about to be published. FLEET is a repository of boats with a fleet.json (boat-template/AGENTS.md).
 SITE/FOLDER/ gets both pages, for that fleet alone. They run the same scripts as the site's own pages, from SITE/src and
 SITE/vendor: their import maps only swap the list of boats, src/boats/registry.js, for one of the fleet. Run it before
 tools/stamp.py. serve.py makes the same pages up as they are asked for.
+
+PLACE is where the simulator starts there: a name from PLACES in src/sail/place.js. Without it, the made-up islands.
 """
 import html as entities
 import json
@@ -39,7 +41,7 @@ def files(fleet):
     return [*fleet.get("shared", []), *(f"{folder(b)}/{f}" for b in fleet["boats"] for f in dict.fromkeys(["index.js", *b.get("files", [])]))]
 
 
-def registry(fleet):
+def registry(fleet, start=None):
     """The list of boats, in place of src/boats/registry.js. A boat's model is built from her index.js when she is chosen;
     what she sails on is wanted for all of them at once."""
     lines = [f"// The boats of {json.dumps(fleet['name'])}, made by tools/club.py from its fleet.json."]
@@ -47,7 +49,7 @@ def registry(fleet):
         for name, short in (("SAILING", "S"), ("POLARS", "P")):
             if f"{name.lower()}.js" in b.get("files", []):
                 lines.append(f"import {{ {name} as {short}{i} }} from './fleet/{folder(b)}/{name.lower()}.js';")
-    lines += ["", "export const IMPORTS = false;", "export const BOATS = ["]
+    lines += ["", "export const IMPORTS = false;", f"export const START = {json.dumps(start)};", "export const BOATS = ["]
     for i, b in enumerate(fleet["boats"]):
         has = lambda f: f in b.get("files", [])
         lines.append(f"  {{ id: {json.dumps(b['id'])}, name: {json.dumps(b['name'])}, sailing: {f'S{i}' if has('sailing.js') else 'null'}, "
@@ -72,14 +74,16 @@ def page(html, fleet):
     return once(r'(<script type="module" src=")\./', lambda m: f"{m[1]}../", html)
 
 
-def main(site, source, name):
+def main(site, source, name, start=None):
     site, source, fleet = Path(site), Path(source), read(source)
+    if start and f"['{start}', " not in (site / "src/sail/place.js").read_text():
+        raise SystemExit(f"tools/club.py: no place called {start!r} in src/sail/place.js")
     out = site / name
     out.mkdir()
     for p in PAGES:
         (out / p).write_text(page((site / p).read_text(), fleet))
     shutil.copy(site / "visits.html", out)
-    (out / "registry.js").write_text(registry(fleet))
+    (out / "registry.js").write_text(registry(fleet, start))
     for f in files(fleet):
         to = out / "fleet" / f
         to.parent.mkdir(parents=True, exist_ok=True)
@@ -88,6 +92,6 @@ def main(site, source, name):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit(__doc__)
     main(*sys.argv[1:])
