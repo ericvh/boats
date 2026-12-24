@@ -1,7 +1,7 @@
 # Boat Walk for Apple Vision Pro (native prototype)
 
 A small native visionOS app (SwiftUI and RealityKit) to compare with the WebXR walkthrough.
-It shows the same boats, all 17, exported from the web app's own code with their moving parts kept
+It shows the same boats, exported from the web app's own code with their moving parts kept
 apart (`tools/export.py`, below), in two ways:
 
 - **Go aboard:** a full immersive space at true scale, with a sky, the sea and a sun that casts
@@ -122,7 +122,7 @@ open BoatWalk.xcodeproj
 
 The export page builds each boat as the sailing simulator does (`Kit.split`: the boom, wheels,
 boards and so on as named pieces, with her options as she comes from the yard) and saves her to
-`build/glb/<id>.glb`; it takes a few seconds for all 17, and `?boats=mono25,perfcat52` does just
+`build/glb/<id>.glb`; it takes a few seconds for all of them, and `?boats=mono25,perfcat52` does just
 those. Stop the server when it says *Done*. `convert.py` prefers those exports, and falls back to
 the walkthrough's merged snapshots in `../../models` (where the boom can't swing). The exports, the
 converted boats and the Xcode project are all generated, so git ignores them. After changing a
