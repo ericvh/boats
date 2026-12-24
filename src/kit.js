@@ -196,7 +196,8 @@ export class Kit {
 
   /**
    * Marks four corners [t, y, s] as a display that the sailing simulator lights up. It draws nothing itself.
-   * kind: 'chart', 'wind' or 'data' (the page it starts on), or 'num' for a small one-number display.
+   * kind: 'chart', 'wind' or 'data' (the page it starts on), 'num' for a small one-number display, or 'compass'
+   * for a round card, as wide as the square it is given, that turns with her heading.
    */
   screen(kind, pts, face) { this.screens.push({ kind, pts, face }); }
 

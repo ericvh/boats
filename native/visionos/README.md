@@ -53,7 +53,7 @@ apart (`tools/export.py`, below), in two ways:
   monohull's crew holds a jib or genoa out to windward, as on the web page, but the whisker pole itself is not drawn yet.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
-  the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
+  the app has no chart yet), and a compass card that turns with her heading. Pinch a number display for the next reading, or a big screen for the
   other page. A line of her numbers floats a little below your eyes while she sails (*Readout* on the
   panel turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
