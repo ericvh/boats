@@ -21,7 +21,7 @@ jobs:
           set +e
           xcodebuild -project BoatWalk.xcodeproj -scheme BoatWalk -sdk xrsimulator -destination 'generic/platform=visionOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build > log.txt 2>&1
           s=$?
-          grep -E "error:|BUILD (SUCC|FAIL)" log.txt | sort -u | head -9 | cut -c1-600 | while IFS= read -r l; do echo "::notice title=errors::$l"; done
+          grep -E "error:|BUILD (SUCC|FAIL)|^ld: |Undefined symbols|referenced from" log.txt | sort -u | head -9 | cut -c1-600 | while IFS= read -r l; do echo "::notice title=errors::$l"; done
           grep -E "warning:" log.txt | grep -E "Voice|Radio|Together" | sort -u | head -9 | cut -c1-400 | while IFS= read -r l; do echo "::warning title=warnings::$l"; done
           echo "::notice title=size::$(du -sh dd/Build/Products/*/BoatWalk.app/Frameworks/* | tr '\n' ' ')"
           exit $s
