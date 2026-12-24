@@ -4,6 +4,9 @@
 
 import { importedEntries } from './imported.js';
 
+/** Whether visitors may add boats from git. A version of the site for one fleet has a list of its own in place of this one, and no others (tools/club.py). */
+export const IMPORTS = true;
+
 export const BOATS = [
   { id: 'cruisingcat51', name: 'Cruising cat 51', load: () => import('./cruisingcat51/index.js') },
   { id: 'cruisingcat51fly', name: 'Cruising cat 51, flybridge', load: () => import('./cruisingcat51fly/index.js') },

@@ -4,7 +4,10 @@
 JavaScriptCore's public API runs scripts, not ES modules, so each module goes inside a function of its
 own and its imports come from the modules before it. It handles only the forms these modules use:
 `import { a, b as c } from './x.js'` and `export const|let|function|class name`. Anything else stops it,
-so it never ships a half-translated module.
+so it never ships a half-translated module. A boat's data may also be `export default` and `import D from`.
+
+The fleets in tools/fleet.py (a checkout of ayc-boats beside this one) go in too: each boat's sailing.js and
+polars.js, with the shared modules they import, handed to src/sail/adopt.js as the web page does with imports.
 
 Then it runs tools/check.js on the bundle in JavaScriptCore: every boat must put to sea and sail.
 The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
@@ -16,14 +19,20 @@ import json, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))        # python3 -I leaves it out
+from fleet import fleets
+
 NATIVE = HERE.parent
 REPO = NATIVE.parents[1]
 ENTRY = NATIVE / 'sim' / 'sim.js'
 OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
 CHECK = HERE / 'check.js'
+ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
+OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
 
 IMPORT = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?[ \t]*$", re.M)
+DEFAULT = re.compile(r"^import\s+([A-Za-z_$][\w$]*)\s+from\s*'([^']+)';?[ \t]*$", re.M)
 EXPORT = re.compile(r'^export\s+(?:async\s+)?(const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)', re.M)
 
 
@@ -49,9 +58,9 @@ def more_names(src, i):
     return names
 
 
-def read(path):
-    src = path.read_text()
-    imports = []
+def read(path, src=None):
+    src = path.read_text() if src is None else src
+    imports = [((path.parent / m.group(2)).resolve(), [('__default', m.group(1))]) for m in DEFAULT.finditer(src)]
     for m in IMPORT.finditer(src):
         names = []
         for part in m.group(1).split(','):
@@ -61,8 +70,11 @@ def read(path):
             if not a: sys.exit(f'{path}: cannot read import "{part}"')
             names.append((a.group(1), a.group(2) or a.group(1)))
         imports.append(((path.parent / m.group(2)).resolve(), names))
-    body = IMPORT.sub('', src)
+    body = DEFAULT.sub('', IMPORT.sub('', src))
     exports = []
+    if re.search(r'^export default\b', body, re.M):
+        body = re.sub(r'^export default\b', 'const __default =', body, count=1, flags=re.M)
+        exports.append('__default')
     for m in EXPORT.finditer(body):
         exports.append(m.group(2))
         if m.group(1) in ('const', 'let'): exports += more_names(body, m.end())
@@ -72,23 +84,33 @@ def read(path):
     return {'path': path, 'imports': imports, 'exports': exports, 'body': body}
 
 
+def adopted(guests):
+    """A module that hands the simulator each fleet boat's specification and polars."""
+    out = [f"import {{ adopt }} from '{REPO / 'src/sail/adopt.js'}';"]
+    for b in guests:
+        out += [f"import {{ SAILING as S_{b['id']} }} from '{b['dir'] / 'sailing.js'}';", f"import {{ POLARS as P_{b['id']} }} from '{b['dir'] / 'polars.js'}';"]
+    return '\n'.join(out + [f"adopt('{b['id']}', S_{b['id']}, P_{b['id']});" for b in guests]) + '\n'
+
+
 def main():
     mods, order = {}, []
 
-    def visit(path, trail=()):
+    def visit(path, trail=(), src=None):
         if path in trail: sys.exit('import cycle: ' + ' -> '.join(p.name for p in (*trail, path)))
         if path in mods: return
-        mods[path] = read(path)
+        mods[path] = read(path, src)
         for dep, _ in mods[path]['imports']: visit(dep, (*trail, path))
         order.append(path)
 
+    guests = fleets(OURS)
+    if guests: visit(ADOPTED, src=adopted(guests))
     visit(ENTRY.resolve())
     for m in mods.values():
         for dep, names in m['imports']:
             missing = [n for n, _ in names if n not in mods[dep]['exports']]
             if missing: sys.exit(f'{m["path"].name} imports {missing} from {dep.name}, which does not export them')
 
-    key = lambda p: str(p.relative_to(REPO))
+    key = lambda p: str(p.relative_to(REPO)) if p.is_relative_to(REPO) else f'{p.relative_to(REPO.parent)}' if p.is_relative_to(REPO.parent) else str(p)
     out = ['// Made by native/visionos/tools/bundle.py from ' + ', '.join(key(p) for p in order) + '. Do not edit.',
            "'use strict';", 'const __m = {};']
     for p in order:
@@ -105,6 +127,7 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     same = OUT.exists() and OUT.read_text() == text
     if not same: OUT.write_text(text)
+    if guests: print(f'with {len(guests)} boats from {", ".join(sorted({str(b["root"]) for b in guests}))}')
     print(f'physics.js: {len(order)} modules, {len(text) / 1e3:.0f} kB' + (', unchanged' if same else ''))
     check()
 

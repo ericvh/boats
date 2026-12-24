@@ -32,6 +32,7 @@ const DEFAULTS = {
   christmas: false,    // Christmas lights and snow in the walkthrough, in season (season.js)
   fireworks: null,     // New Year fireworks there; null = with the lights on New Year's Eve and Day
   layout: 'line',      // how the walkthrough's boats lie: line, circle or marina (berths.js)
+  notInHarbor: [],     // boats left out of the visitor's harbor, by id (harbor.js); a boat not named here is in it
   boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true }, mono25: { keel: 'fin' } }
   sailor: '',          // your name, as other boats see it when sailing together (sail/net.js); empty = your boat's name
 };
@@ -77,6 +78,7 @@ const clean = {
   christmas: (v) => v === true,
   fireworks: (v) => (typeof v === 'boolean' ? v : null),
   layout: (v) => (['line', 'circle', 'marina'].includes(v) ? v : DEFAULTS.layout),
+  notInHarbor: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))].slice(0, 500) : []),
   sailor: (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) : ''),
   boatOptions: (v) => {   // { boat id: { option id: true | false, or the id of the version chosen } }, ids of letters, digits, - and _ only
     const ok = (k) => /^[\w-]{1,40}$/.test(k), out = {};

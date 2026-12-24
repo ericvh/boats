@@ -7,7 +7,7 @@ export const DAMAGE = 1.5;                         // m/s: hulls that close fast
 
 /** A boat's outline at the waterline as [t, s] in her own coordinates: round both hulls of a catamaran. Bowsprits and rudders are left out, as in race.js. */
 export function outlineOf(spec, hull) {
-  const L = spec.lwl, b = hull.bMax, c = spec.mono ? 0 : spec.hull.c, side = [[c + 0.62 * b, 0.82 * L], [c + 0.95 * b, 0.5 * L], [c + 0.75 * b, 0]];
+  const L = spec.lwl, b = spec.mono ? hull.half : hull.bMax, c = spec.mono ? 0 : spec.hull.c, side = [[c + 0.62 * b, 0.82 * L], [c + 0.95 * b, 0.5 * L], [c + 0.75 * b, 0]];
   return [...(c ? [[c, L]] : [[0, L]]), ...side, ...side.map(([x, s]) => [-x, s]).reverse(), ...(c ? [[-c, L]] : [])];
 }
 /** That outline on the water now: [[x, z], ...] in the world. */

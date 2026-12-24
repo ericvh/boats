@@ -3,7 +3,7 @@
 
 import { collect, parse, summary, clashes, restore, repoPlace, fetchSaved, commitSaved, FILE } from './backup.js';
 import { settings, changeSettings, onSettings } from './settings.js';
-import { importBoat } from './boats/imported.js';
+import { importBoats } from './boats/imported.js';
 
 const CSS = `
 .backup { margin-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.15)); padding-top: 10px; font-size: 12.5px; }
@@ -24,8 +24,8 @@ const CSS = `
 const SEEN = 'boats.saved';        // the version of the repository's copy this browser last saved or brought back
 const day = (d) => (d ? d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'some time ago');
 
-/** Put it in el. builtIn: the site's own boats. restored(): looks and settings have changed, show them. */
-export function mountBackup(el, { builtIn, restored = () => {} }) {
+/** Put it in el. builtIn: the site's own boats. imports: whether others may join them. restored(): looks and settings have changed, show them. */
+export function mountBackup(el, { builtIn, imports = true, restored = () => {} }) {
   if (!document.getElementById('backup-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'backup-css', textContent: CSS }));
   const box = Object.assign(document.createElement('section'), { className: 'backup' }); el.append(box);
   box.innerHTML = `<h3>Keep a copy</h3>
@@ -58,7 +58,7 @@ export function mountBackup(el, { builtIn, restored = () => {} }) {
     const go = (mode) => () => {
       const { boats, left } = restore(doc, mode); restored();
       say(left ? `${left} of them found no room in this browser. Forget some designs, then try again.` : mode === 'replace' ? 'It is all back.' : 'What was missing is back.', !!left);
-      if (boats.length) offer(boats);
+      if (boats.length && imports) offer(boats);
     };
     if (clashes(doc)) ask([what, 'Some of these looks or designs differ from the ones in this browser.'], { 'Use the saved ones': go('replace'), 'Keep mine, add the rest': go('keep'), Cancel: null });
     else ask([what], { 'Bring it back': go('replace'), Cancel: null });
@@ -69,7 +69,7 @@ export function mountBackup(el, { builtIn, restored = () => {} }) {
     ask([`The copy also links to ${boats.length === 1 ? 'a boat' : 'boats'} from git. Importing runs the code in those repositories in this page, so only do it if you trust them.`, ul], {
       [boats.length === 1 ? 'Import it' : 'Import them']: async () => {
         const bad = []; let n = 0;
-        for (const b of boats) { say(`Fetching ${b.name}…`); try { await importBoat(b.url, builtIn, b.commit); n++; } catch (e) { console.warn('import:', e); bad.push(`${b.name} (${e.message})`); } }
+        for (const b of boats) { say(`Fetching ${b.name}…`); try { await importBoats(b.url, builtIn, b.commit); n++; } catch (e) { console.warn('import:', e); bad.push(`${b.name} (${e.message})`); } }
         say(`${n ? `${n === 1 ? 'One boat is' : `${n} boats are`} in. Reload the page to see ${n === 1 ? 'it' : 'them'} in the list.` : ''}${bad.length ? ` Not imported: ${bad.join('; ')}.` : ''}`.trim(), bad.length > 0);
       }, 'Leave them out': null,
     });

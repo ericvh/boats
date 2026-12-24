@@ -59,7 +59,7 @@ export class Wreck {
       for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, h = 0.1 + 0.16 * ((i * 0.618) % 1), q = new THREE.Mesh(new THREE.ConeGeometry(0.035, h, 3), spar); const x = mid[0] + Math.cos(a) * rx, z = mid[1] + Math.sin(a) * rz; q.scale.z = 0.35; q.rotation.set(Math.sin(a) * 0.35, -a, -Math.cos(a) * 0.35); q.position.set(x, yB + 0.5 * x + 0.25 * (z - zm) + h * 0.35, z); stump.add(q); this.up.geos.push(q.geometry); }
     }
     // over the lee side and aft, its butt on the side deck and its head under water
-    const half = S.mono ? boat.hull.bMax : S.hull.c + boat.hull.bMax, L = M.head[0] - yB, butt = new THREE.Vector3(side * (half - Math.min(0.7, 0.3 * half)), S.hull.deck + Math.min(0.4, 0.3 * half), -(ms - 0.6)), dir = new THREE.Vector3(side * 0.62, -(butt.y + 1.1) / L, 0.75).normalize(), flat = new THREE.Vector3(-dir.z * -side, 0, -Math.abs(dir.x)).normalize();
+    const half = S.mono ? boat.hull.half : S.hull.c + boat.hull.bMax, L = M.head[0] - yB, butt = new THREE.Vector3(side * (half - Math.min(0.7, 0.3 * half)), S.hull.deck + Math.min(0.4, 0.3 * half), -(ms - 0.6)), dir = new THREE.Vector3(side * 0.62, -(butt.y + 1.1) / L, 0.75).normalize(), flat = new THREE.Vector3(-dir.z * -side, 0, -Math.abs(dir.x)).normalize();
     this.pose = { butt, dir, flat, side, L, at: new THREE.Vector3(0, yB, zm), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, flat), dir, flat)) };
 
     // the mainsail goes with it, and spreads on the water beside it

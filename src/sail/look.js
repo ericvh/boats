@@ -10,17 +10,19 @@
 // be kept as a design: saved in this browser under a name, downloaded as a file to share, and opened again from that
 // file or from a library's "designs": [{ "name", "boat", "url" }] (or the design itself in place of "url").
 
+import { logoOf, logoArt, loadLogos } from './logos.js';
 import * as THREE from 'three';
 import { rawBase } from '../boats/imported.js';
 import { BOATS } from '../boats/registry.js';
-import { CLOTHS } from './rig.js';
+import { CLOTHS, CUTS } from './rig.js';
 
 const NO_ROOM = 'This browser has no room left to keep this look, or does not allow it: it lasts until the page closes. Download it, or forget an old design.';
 const KEY = 'boats.look.', DESIGNS = 'boats.designs', KIND = 'boats.look';
 export const HULLS = [['White', '#f3f2ee'], ['Cream', '#ece3cc'], ['Silver', '#b9bec3'], ['Navy', '#1d2c46'], ['Flag blue', '#1f5fa8'], ['Racing green', '#1f4a36'], ['Red', '#a8262a'], ['Black', '#141618']];
 export const STRIPES = [['None', null], ['Navy', '#1d2c46'], ['Red', '#b3282d'], ['Teal', '#1c8f8a'], ['Gold', '#d4a03a'], ['White', '#f3f2ee']];
 export const BOTTOMS = [['Black', '#14171a'], ['Blue', '#1c3f78'], ['Red', '#8e2522'], ['Copper', '#9c5b34']];
-export const DEFAULT = { hull: '#f3f2ee', stripe: null, bottom: '#14171a', name: '', logo: null, logoOn: 'hull', cloth: 'dacron', weight: 'medium', window: false, number: '', nameAt: null, logoAt: null };
+export const DEFAULT = { hull: '#f3f2ee', stripe: null, bottom: '#14171a', name: '', logo: null, logoOn: 'hull', cloth: 'dacron', weight: 'medium', window: false, number: '', numberK: 1, nameAt: null, logoAt: null,
+  skin: null, skinColor: '#1f5fa8', decals: [], sails: null, kite: null };      // set in the walkthrough's customizer (customize.js): a pattern on the topsides and its colour, decals, and the sails' own colours
 
 /** A look as read from a file, a library or storage: only what a look holds, each in its own form. */
 export function cleanLook(x) {
@@ -28,10 +30,13 @@ export function cleanLook(x) {
   const at = (v) => (v && [v.f, v.v].every((q) => Number.isFinite(q)) ? { f: Math.min(0.98, Math.max(0.02, v.f)), v: Math.min(0.95, Math.max(0.05, v.v)), k: Math.min(3, Math.max(0.2, Number.isFinite(v.k) ? v.k : 1)) } : null);
   if (!x || typeof x !== 'object') return o;
   o.hull = col(x.hull) ?? o.hull; o.stripe = x.stripe === null ? null : col(x.stripe) ?? o.stripe; o.bottom = col(x.bottom) ?? o.bottom;
-  o.name = txt(x.name, 24) ?? ''; o.number = txt(x.number, 8) ?? ''; o.logo = txt(x.logo, 24) || null;
+  o.name = txt(x.name, 24) ?? ''; o.number = txt(x.number, 8) ?? ''; o.numberK = Number.isFinite(x.numberK) ? Math.min(2.5, Math.max(0.4, x.numberK)) : 1; o.logo = txt(x.logo, 24) || null;
   o.logoOn = ['hull', 'main', 'both'].includes(x.logoOn) ? x.logoOn : 'hull'; o.cloth = CLOTHS[x.cloth] ? x.cloth : 'dacron';
   o.weight = ['light', 'medium', 'heavy'].includes(x.weight) ? x.weight : 'medium'; o.window = !!x.window;
   o.nameAt = at(x.nameAt); o.logoAt = at(x.logoAt);
+  o.skin = Object.hasOwn(SKINS, String(x.skin)) ? x.skin : null; o.skinColor = col(x.skinColor) ?? o.skinColor;
+  o.decals = (Array.isArray(x.decals) ? x.decals : []).filter((d) => d && (Object.hasOwn(DECALS, String(d.art)) || logoOf(d.art) || d.art === 'Text' || d.art === 'Mine')).slice(0, DECALS_MOST).map((d) => ({ art: d.art, color: col(d.color) ?? '#1d2c46', on: DECAL_ON.some(([k]) => k === d.on) ? d.on : 'hull', side: ['both', 'port', 'starboard'].includes(d.side) ? d.side : 'both', ...(d.art === 'Text' ? { text: txt(d.text, 20) ?? '' } : {}), ...(logoOf(d.art) && d.mono === true ? { mono: true } : {}), ...(Number.isFinite(d.r) && d.r ? { r: Math.max(-180, Math.min(180, Math.round(d.r))) } : {}), ...(at(d) || { f: 0.5, v: 0.5, k: 1 }) }));
+  const suit = (c) => (c && typeof c === 'object' && col(c.a) && col(c.b) ? { a: c.a, b: c.b, cut: Object.hasOwn(CUTS, String(c.cut)) ? c.cut : 'plain' } : null); o.sails = suit(x.sails); o.kite = suit(x.kite);
   if (typeof x.mine === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.mine) && x.mine.length < 1.5e6) o.mine = x.mine;
   return o;
 }
@@ -43,14 +48,53 @@ const EMBLEMS = {
   Star: (g, n) => { g.translate(n / 2, n / 2); g.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.19 : 0.46) * n, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(r * Math.cos(a), r * Math.sin(a)); } g.closePath(); g.fillStyle = '#d4a03a'; g.fill(); g.lineWidth = n * 0.02; g.strokeStyle = '#7a5a16'; g.stroke(); },
   Gull: (g, n) => { g.lineWidth = n * 0.06; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#1b2f4a'; g.beginPath(); g.moveTo(n * 0.08, n * 0.45); g.quadraticCurveTo(n * 0.28, n * 0.22, n * 0.5, n * 0.52); g.quadraticCurveTo(n * 0.72, n * 0.22, n * 0.92, n * 0.45); g.stroke(); },
 };
+
+/** Patterns for the topsides, drawn over their colour in a second one: (g, W, H, a) with the stern at the left, the bow at the right and the sheer at the top; a: px along for each px up. */
+export const SKINS = {
+  Sheer: (g, W, H) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.62); g.quadraticCurveTo(W * 0.45, H * 0.3, 0, H * 0.34); g.fill(); },
+  Bands: (g, W, H) => { g.fillRect(0, H * 0.22, W, H * 0.2); g.fillRect(0, H * 0.48, W, H * 0.07); },
+  Fade: (g, W, H) => { const c = g.fillStyle, G = g.createLinearGradient(W * 0.1, 0, W * 0.95, 0); G.addColorStop(0, c); G.addColorStop(1, `${c}00`); g.fillStyle = G; g.fillRect(0, 0, W, H); },
+  Slash: (g, W, H, a) => { for (const [x, w] of [[0.5, 0.13], [0.66, 0.045], [0.73, 0.02]]) { g.beginPath(); g.moveTo(W * x, H); g.lineTo(W * (x + w), H); g.lineTo(W * (x + w) + H * a * 1.1, 0); g.lineTo(W * x + H * a * 1.1, 0); g.fill(); } },
+  Waves: (g, W, H) => { for (const [y, k, al] of [[0.42, 9, 0.35], [0.56, 7, 0.6], [0.72, 11, 1]]) { g.globalAlpha = al; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, H * (y + 0.09 * Math.sin((x / W) * k * 6.283) + 0.03 * Math.sin((x / W) * k * 15))); g.lineTo(W, H); g.fill(); } g.globalAlpha = 1; },
+  Flames: (g, W, H) => { const tongues = [[0.3, 0.2], [0.42, 0.42], [0.22, 0.6], [0.38, 0.8], [0.5, 0.95]]; g.beginPath(); g.moveTo(W, 0); let y0 = 0; tongues.forEach(([x, y], i) => { const y1 = (y + (tongues[i + 1]?.[1] ?? 1)) / 2; g.bezierCurveTo(W * 0.8, H * y0, W * (x + 0.25), H * (y - 0.13), W * x, H * y); g.bezierCurveTo(W * (x + 0.2), H * (y + 0.02), W * 0.62, H * (y1 - 0.02), W * 0.78, H * y1); y0 = y1; }); g.lineTo(W, H); g.fill(); },
+  Checks: (g, W, H, a) => { const n = 4, h = H / 8, w = h * a, x0 = W * 0.62; for (let j = 0; j < 8; j++) for (let x = x0, i = 0; x < W; x += w, i++) if ((i + j) % 2 && (x - x0) / (W - x0) > ((j * 37) % 10) / 14) g.fillRect(x, j * h, w + 0.5, h); void n; },
+  Camouflage: (g, W, H, a) => { let q = 7; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 110; i++) { g.globalAlpha = 0.35 + 0.65 * (i % 2); g.beginPath(); g.ellipse(r() * W, r() * H, H * a * (0.12 + r() * 0.3), H * (0.05 + r() * 0.14), r() * 0.5 - 0.25, 0, 7); g.fill(); } g.globalAlpha = 1; },
+};
+/** Decals in one colour, drawn on a square of side n. */
+const star = (g, x, y, r, k = 0.42) => { g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * k : r, t = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(x + q * Math.cos(t), y + q * Math.sin(t)); } g.closePath(); g.fill(); };
+export const DECALS = {
+  Star: (g, n) => star(g, n / 2, n / 2, n * 0.48),
+  Anchor: (g, n) => { g.lineWidth = n * 0.09; g.lineCap = 'round'; g.beginPath(); g.arc(n / 2, n * 0.16, n * 0.09, 0, 7); g.moveTo(n / 2, n * 0.27); g.lineTo(n / 2, n * 0.9); g.moveTo(n * 0.33, n * 0.38); g.lineTo(n * 0.67, n * 0.38); g.moveTo(n * 0.14, n * 0.58); g.quadraticCurveTo(n * 0.2, n * 0.9, n / 2, n * 0.9); g.quadraticCurveTo(n * 0.8, n * 0.9, n * 0.86, n * 0.58); g.stroke(); },
+  Shark: (g, n) => { g.beginPath(); g.moveTo(0, n * 0.3); g.quadraticCurveTo(n * 0.6, n * 0.32, n, n * 0.14); g.quadraticCurveTo(n * 0.86, n * 0.66, 0, n * 0.8); g.closePath(); g.fill(); g.save(); g.clip(); g.fillStyle = '#ffffff'; for (let i = 0; i < 8; i++) { const x = (i * n) / 8; for (const [y, d] of [[0.27 - i * 0.012, 0.19], [0.83 - i * 0.055, -0.19]]) { g.beginPath(); g.moveTo(x, n * y); g.lineTo(x + n / 8, n * y); g.lineTo(x + n / 16, n * (y + d)); g.fill(); } } g.restore(); },
+  Bolt: (g, n) => { g.beginPath(); for (const [x, y] of [[0.6, 0.02], [0.18, 0.56], [0.46, 0.56], [0.36, 0.98], [0.82, 0.4], [0.54, 0.4]]) g.lineTo(n * x, n * y); g.closePath(); g.fill(); },
+  Dolphin: (g, n) => { g.beginPath(); g.moveTo(n * 0.98, n * 0.56); g.quadraticCurveTo(n * 0.86, n * 0.3, n * 0.6, n * 0.26); g.quadraticCurveTo(n * 0.52, n * 0.1, n * 0.38, n * 0.12); g.quadraticCurveTo(n * 0.46, n * 0.2, n * 0.44, n * 0.29); g.quadraticCurveTo(n * 0.2, n * 0.38, n * 0.12, n * 0.66); g.lineTo(n * 0.0, n * 0.82); g.quadraticCurveTo(n * 0.1, n * 0.78, n * 0.15, n * 0.8); g.quadraticCurveTo(n * 0.2, n * 0.86, n * 0.26, n * 0.92); g.quadraticCurveTo(n * 0.27, n * 0.78, n * 0.21, n * 0.7); g.quadraticCurveTo(n * 0.36, n * 0.5, n * 0.6, n * 0.52); g.quadraticCurveTo(n * 0.58, n * 0.62, n * 0.5, n * 0.7); g.quadraticCurveTo(n * 0.66, n * 0.66, n * 0.72, n * 0.54); g.quadraticCurveTo(n * 0.86, n * 0.54, n * 0.98, n * 0.56); g.fill(); },
+  Palm: (g, n) => { g.lineWidth = n * 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(n * 0.42, n * 0.98); g.quadraticCurveTo(n * 0.44, n * 0.6, n * 0.56, n * 0.34); g.stroke(); for (const [x, y] of [[0.1, 0.4], [0.2, 0.12], [0.56, 0.02], [0.9, 0.14], [0.98, 0.46]]) { g.beginPath(); g.moveTo(n * 0.56, n * 0.34); g.quadraticCurveTo(n * (0.56 + (x - 0.56) * 0.5), n * (Math.min(y, 0.34) - 0.1), n * x, n * y); g.quadraticCurveTo(n * (0.56 + (x - 0.56) * 0.5), n * (Math.min(y, 0.34) + 0.06), n * 0.56, n * 0.34); g.fill(); } },
+  Rose: (g, n) => { g.save(); g.translate(n / 2, n / 2); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); const r = n * (i % 2 ? 0.48 : 0.3); g.beginPath(); g.moveTo(0, -r); g.lineTo(n * 0.075, -n * 0.075); g.lineTo(0, 0); g.lineTo(-n * 0.075, -n * 0.075); g.fill(); } g.restore(); },
+  Stripes: (g, n) => { for (let i = 0; i < 3; i++) { g.beginPath(); const x = i * n * 0.28; g.moveTo(x, n); g.lineTo(x + n * 0.16, n); g.lineTo(x + n * 0.42, 0); g.lineTo(x + n * 0.26, 0); g.fill(); } },
+};
+export const DECAL_ON = [['hull', 'Hull'], ['main', 'Mainsail'], ['head', 'Headsail'], ['kite', 'Spinnaker']], DECALS_MOST = 8;
+/** A decal as a picture. own: the visitor's, for 'Mine'. Null when there is nothing to draw. */
+export function decalArt(d, own) {
+  if (d.art === 'Mine') return own || null; const l = logoOf(d.art);
+  if (l) { const pic = logoArt(l); if (!pic || !d.mono) return pic || null; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = pic.width; c.height = pic.height; g.drawImage(pic, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = d.color; g.fillRect(0, 0, c.width, c.height); return c; }
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (d.art === 'Text') { if (!d.text) return null; const font = 'italic 800 110px "Segoe UI", -apple-system, Roboto, sans-serif'; g.font = font; c.width = Math.ceil(g.measureText(d.text).width) + 24; c.height = 140; g.font = font; g.textBaseline = 'middle'; g.fillStyle = d.color; g.fillText(d.text, 12, 74); return c; }
+  c.width = c.height = 256; g.fillStyle = g.strokeStyle = d.color; DECALS[d.art](g, 256); return c;
+}
 function emblem(name) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); EMBLEMS[name](g, 256); return c; }
 
 /** Turn a picture (file, blob or URL) into a canvas no larger than 512 px, kept as a data URL so it can be saved. */
-async function picture(src) {
+export async function picture(src) {
   const blob = src instanceof Blob ? src : await (await fetch(src)).blob();
   const bmp = await createImageBitmap(blob), k = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c;
+}
+
+/** What is left of a triangle above the height y, as triangles. */
+function cutBelow(P, y) {
+  const out = []; for (let i = 0; i < 3; i++) { const p = P[i], q = P[(i + 1) % 3]; if (p.y >= y) out.push(p); if ((p.y >= y) !== (q.y >= y)) out.push(p.clone().lerp(q, (y - p.y) / (q.y - p.y))); }
+  return out.length < 3 ? [] : out.slice(2).map((v, i) => [out[0], out[i + 1], v]);
 }
 
 export class Look {
@@ -72,6 +116,9 @@ export class Look {
     catch { this.note = NO_ROOM; if (!this.unkept) this.app.tell?.(NO_ROOM, 10, 1); this.unkept = true; }
   }
 
+  /** Put a whole look on without keeping it. */
+  async put(s) { this.s = s; this.images.delete('Mine'); if (s.mine) await this._own(s.mine).catch(() => {}); return this.apply(); }
+
   set(changes) { Object.assign(this.s, changes); this.save(); this.apply(); }
 
   async _image(name) {
@@ -84,6 +131,8 @@ export class Look {
 
   /** A picture of your own (a File from the page): it becomes the logo, and is kept with the look. */
   async upload(file) { const c = await picture(file); this.s.mine = c.toDataURL('image/png'); this.images.set('Mine', c); this.set({ logo: 'Mine' }); }
+  /** A picture of your own for decals: kept with the look, without making it the logo. */
+  async own(file) { const c = await picture(file); this.s.mine = c.toDataURL('image/png'); this.images.set('Mine', c); }
   async _own(url) { this.images.set('Mine', await picture(url)); }
 
   /** Read a library: a folder or git repository (github.com/owner/repo/...) holding library.json, or the address of that file. */
@@ -111,14 +160,15 @@ export class Look {
   auto(what) { this.set({ [what + 'At']: null }); this.note = ''; }
   /** Point at the hull to put the name or logo there: the next click or pinch on the topsides. */
   arm(what) { this.armed = this.armed === what ? null : what; this.note = this.armed ? `Now click or pinch the hull where the ${what} should go.` : ''; }
+  /** Where a ray meets the painted topsides: { f along from the stern, v up }, or null. */
+  where(ray) { const P = this.app.model._paint, hit = P && ray.intersectObject(P.mesh, false)[0]; if (!hit?.uv) return null; const u = hit.uv.x; return { f: u < 0.5 ? u * 2 : 1 - (u - 0.5) * 2, v: hit.uv.y, side: u < 0.5 ? 1 : -1, far: hit.distance }; }
   /** A click or pinch while armed: put the name or logo where the ray meets the topsides. True if it was ours to take. */
   pick(ray) {
     const what = this.armed, P = this.app.model._paint; if (!what || !P) return false;
-    const hit = ray.intersectObject(P.mesh, false)[0];
-    if (!hit?.uv) { this.note = `That missed the hull. Click or pinch the topsides where the ${what} should go.`; this.app.changed?.(); return true; }
-    const u = hit.uv.x, f = u < 0.5 ? u * 2 : 1 - (u - 0.5) * 2;
+    const at = this.where(ray);
+    if (!at) { this.note = `That missed the hull. Click or pinch the topsides where the ${what} should go.`; this.app.changed?.(); return true; }
     this.armed = null; this.note = `The ${what} is where you put it. "Find a clear spot" lets it choose again.`;
-    this.set({ [what + 'At']: { f, v: hit.uv.y, k: this._at(what).k ?? 1 } }); this.app.changed?.();
+    this.set({ [what + 'At']: { f: at.f, v: at.v, k: this._at(what).k ?? 1 } }); this.app.changed?.();
     return true;
   }
 
@@ -131,6 +181,7 @@ export class Look {
   async _portable() {
     const s = { ...this.s }; delete s.mine;
     if (s.logo && !EMBLEMS[s.logo]) { const c = await this._image(s.logo).catch(() => null); if (c) { s.mine = s.logo === 'Mine' && this.s.mine ? this.s.mine : c.toDataURL('image/png'); s.logo = 'Mine'; } else s.logo = null; }
+    if (!s.mine && this.s.mine && s.decals.some((d) => d.art === 'Mine')) s.mine = this.s.mine;
     return s;
   }
   /** Keep the boat's look as a design. Throws if this browser has no room for it. */
@@ -164,10 +215,10 @@ export class Look {
 
   async apply() {
     const { model, gear, boat, materials } = this.app, s = this.s, turn = (this.turn = (this.turn || 0) + 1);
-    const logo = await this._image(s.logo).catch(() => null); if (turn !== this.turn) return;
-    materials.antifoul.color.set(s.bottom);
-    this._paint(model, logo);
-    gear.restyle({ ...s, logo });
+    const logo = await this._image(s.logo).catch(() => null), own = s.decals.some((d) => d.art === 'Mine') ? this.images.get('Mine') : null; if (s.decals.length) await loadLogos(s.decals.map((d) => d.art)); if (turn !== this.turn) return;
+    materials.antifoul.color.set(s.bottom); for (const m of model.bottoms || []) m.color.set(s.bottom); model.hullMat?.color.set(s.hull);
+    this._paint(model, logo, own);
+    gear.restyle({ ...s, logo, art: s.decals.map((d) => (d.on === 'hull' ? null : decalArt(d, own))) });
     boat.cloth = CLOTHS[s.cloth]?.lift;
   }
 
@@ -177,24 +228,33 @@ export class Look {
    * topsides, k size }) or, left to themselves, in the clear spot nearest their usual place: never over a window,
    * portlight or fitting in the topsides, and smaller if no spot is big enough.
    */
-  _paint(model, logo) {
+  _paint(model, logo, own = null) {
     const P = (model._paint ||= this._skin(model)); if (!P) return;
     const g = P.canvas.getContext('2d'), W = P.canvas.width, H = P.canvas.height, s = this.s, v = (y) => H * (1 - (y - P.y0) / (P.y1 - P.y0));
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = s.hull; g.fillRect(0, 0, W, H);
+    const halves = (fn, sides = [1, -1]) => { for (const side of sides) { g.save(); g.beginPath(); g.rect(side > 0 ? 0 : W / 2, 0, W / 2, H); g.clip(); if (side < 0) g.translate(W, 0), g.scale(-1, 1); fn(side); g.restore(); } };      // each side by itself, drawn with the stern at the left
+    if (s.skin) halves(() => { g.fillStyle = g.strokeStyle = s.skinColor; SKINS[s.skin](g, W / 2, H, P.aspect); });
     if (s.stripe) { g.fillStyle = s.stripe; g.fillRect(0, v(0.17), W, v(0.06) - v(0.17)); g.fillRect(0, v(P.y1 - 0.12), W, v(P.y1 - 0.16) - v(P.y1 - 0.12)); }   // boot top and a cove line under the sheer
     const ink = new THREE.Color(s.hull).getHSL({}).l > 0.5 ? '#1b2f4a' : '#f3f2ee';
     const tall = Math.min(v(0.25) - v(P.y1 - 0.1), H * 0.5), mid = v((P.y1 + 0.25) / 2 + 0.05), a = P.aspect;   // a: canvas px across for each px up, for true proportions on the hull
-    P.placed = { name: {}, logo: {} }; const taken = { 1: [], [-1]: [] };   // each side has half the canvas; the bow is to the right on the starboard half and to the left on the port half
+    P.placed = { name: {}, logo: {} }; P.items = [];      // items: what the customizer can take hold of, each { what, sides, f, v, w, h } as parts of the hull's length and height
+    const taken = { 1: [], [-1]: [] };   // each side has half the canvas; the bow is to the right on the starboard half and to the left on the port half
     if (s.name) {
       g.font = `italic 700 100px Georgia, serif`; const per = (g.measureText(s.name).width * a) / 100;   // width for each px of type
       let size = Math.max(10, tall * 0.55); if (size * per > W * 0.12) size = (W * 0.12) / per;
       for (const at of this._spots(P, 'name', s.nameAt, { f: 0.2, y: mid }, (k) => [size * k * per, size * k * 1.15], taken)) {
         g.save(); g.translate(at.x, at.y); g.scale(a, 1); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 700 ${size * at.k}px Georgia, serif`; g.fillText(s.name, 0, 0); g.restore();
+        const side = at.x < W / 2 ? 1 : -1; P.items.push({ what: 'name', sides: [side], f: side > 0 ? (2 * at.x) / W : 2 - (2 * at.x) / W, v: 1 - at.y / H, k: at.k, w: (2 * size * at.k * per) / W, h: (size * at.k * 1.15) / H });
       }
     }
     if (logo && s.logoOn !== 'main') {
       const h = tall * 0.95, w = (h * logo.width * a) / logo.height;
       for (const at of this._spots(P, 'logo', s.logoAt, { f: 0.76, y: mid }, (k) => [w * k, h * k], taken)) g.drawImage(logo, at.x - (w * at.k) / 2, at.y - (h * at.k) / 2, w * at.k, h * at.k);
+    }
+    for (const d of s.decals) {
+      const c = d.on === 'hull' && decalArt(d, own); if (!c) continue; const h = tall * 0.95 * d.k, w = (h * c.width * a) / c.height, reads = d.art === 'Text' || d.art === 'Mine' || d.art[0] === '@';      // words read from both sides; a picture looks towards the bow on both
+      halves((side) => { g.translate((d.f * W) / 2, H * (1 - d.v)); g.scale(a, 1); g.rotate((-(d.r || 0) * Math.PI) / 180); if (reads && side < 0) g.scale(-1, 1); g.drawImage(c, -w / a / 2, -h / 2, w / a, h); }, { both: [1, -1], starboard: [1], port: [-1] }[d.side]);
+      P.items.push({ what: s.decals.indexOf(d), sides: { both: [1, -1], starboard: [1], port: [-1] }[d.side], f: d.f, v: d.v, w: (2 * w) / W, h: h / H });
     }
     P.tex.needsUpdate = true;
   }
@@ -245,8 +305,10 @@ export class Look {
         a.fromBufferAttribute(Pa, I ? I.getX(i) : i).applyMatrix4(m4); b.fromBufferAttribute(Pa, I ? I.getX(i + 1) : i + 1).applyMatrix4(m4); c.fromBufferAttribute(Pa, I ? I.getX(i + 2) : i + 2).applyMatrix4(m4);
         n.crossVectors(e.subVectors(b, a), c.clone().sub(a)).multiplyScalar(flip).normalize();
         const t = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3;
-        if (Math.abs(n.y) > 0.75 || Math.abs(n.x) < 0.12 || n.x * t <= 0 || y < -0.1) continue;   // the hull sides face outboard (at a fine bow, mostly forward)
-        tris.push([a.clone(), b.clone(), c.clone(), t, y, -(a.z + b.z + c.z) / 3]);
+        const flat = Math.max(a.y, b.y, c.y) < 0.45 && n.y < 0 ? 0.95 : 0.75;   // near the water a round bilge or a flat run aft faces mostly down
+        if (Math.abs(n.y) > flat || Math.abs(n.x) < 0.12 || n.x * t <= 0 || Math.max(a.y, b.y, c.y) < 0) continue;   // the hull sides face outboard (at a fine bow, mostly forward)
+        const lean = Math.min(0.5, 0.25 * Math.abs(n.z / n.x) + 0.06 * Math.abs(n.y / n.x));   // how far she narrows across one of the bins below: a lot at a full bow
+        for (const [p, q, w] of y < -0.1 ? cutBelow([a, b, c], -0.1) : [[a, b, c]]) tris.push([p.clone(), q.clone(), w.clone(), (p.x + q.x + w.x) / 3, (p.y + q.y + w.y) / 3, -(p.z + q.z + w.z) / 3, lean]);
       }
     });
     if (!tris.length) return null;
@@ -256,7 +318,7 @@ export class Look {
     // ... and no further inboard than the hull side below them: a cabin side stands back from the sheer under it, while a fine bow is narrow all the way down
     const under = new Map();
     for (const k of [...out.keys()].sort((p, q) => +p.split(':')[2] - +q.split(':')[2])) { const [sd, st, yb] = k.split(':'), w = `${sd}:${st}`; under.set(k, under.get(w) ?? 0); under.set(w, Math.max(under.get(w) ?? 0, out.get(k))); void yb; }
-    const keep = tris.filter(([, , , t, y, s]) => { const k = bin(Math.sign(t), s, y); return Math.abs(t) > out.get(k) - 0.1 && Math.abs(t) > under.get(k) - 0.12; });
+    const keep = tris.filter(([, , , t, y, s, lean]) => { const k = bin(Math.sign(t), s, y); return Math.abs(t) > out.get(k) - 0.1 - lean && Math.abs(t) > under.get(k) - 0.12 - lean; });
     const L = this.app.model.spec.loa, y0 = 0, y1 = Math.max(...keep.map((k) => Math.max(k[0].y, k[1].y, k[2].y)));
     const W = 4096, H = 256, U = (t, s) => { const f = Math.min(1, Math.max(0, s / L)); return t > 0 ? f * 0.5 : 0.5 + (1 - f) * 0.5; }, Vf = (y) => (y - y0) / (y1 - y0);
     const pos = [], uv = [];
@@ -284,7 +346,7 @@ export class Look {
     const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3();
     g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.lineWidth = 2 * 0.06 * ((W / 2) / L + H / (y1 - y0)) / 2;
     model.group.traverse((m) => {
-      if (!m.isMesh || m === paint || m.material === gel || !m.visible) return;
+      if (!m.isMesh || m === paint || m.material === gel || !m.visible || m.userData.extra) return;
       for (let p = m.parent; p && p !== model.group; p = p.parent) if (Object.values(model.parts).some((q) => q.group === p)) return;   // the boom, the wheels: they move
       m4.multiplyMatrices(inv, m.matrixWorld); const flip = m4.determinant() < 0 ? -1 : 1;   // a mirrored mesh winds its triangles the other way
       const two = m.material.side === THREE.DoubleSide;   // which way it faces says nothing: it counts only where it stands proud of the skin

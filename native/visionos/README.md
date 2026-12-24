@@ -6,8 +6,9 @@ apart (`tools/export.py`, below), in two ways:
 
 - **Go aboard:** a full immersive space at true scale, with a sky, the sea and a sun that casts
   shadows. The place buttons are the walkthrough's own places, read from each boat's `PLACES`.
-  Pinch while looking at any deck or floor to stand there. The panel's button at its top right hides it
-  while you're aboard; pinch *Panel*, a little below your eyes and to the right, to bring it back.
+  Pinch while looking at any deck or floor, and a line and a ring show where you'd go;
+  pinch the ring, or *Go here* over it, to go. While she sails that is off, and only the place buttons move you. The panel's button at its top right hides it
+  while you're aboard; pinch the bar low in front of you to bring it back, and again to hide it.
 - **Sail:** once aboard, *Cast off and sail*. She sails on the web simulator's own physics: the
   Boat, Weather and Crew from `src/sail`, unchanged, run in JavaScriptCore (`tools/bundle.py` rolls
   them into one script, `sim/sim.js` is the small interface the app calls). Pick the wind; let the
@@ -16,6 +17,8 @@ apart (`tools/export.py`, below), in two ways:
   the pilot holds her on the wind she's on. Flick it hard over the way she turns to tack (or, off the
   wind, to gybe) and let go, and the pilot takes her through onto the same angle on the other side,
   as the web page's *A* button does. The wheels spin and the tiller swings with the rudder.
+  The headset follows a hand only while it can see it, so a tiller behind you can't be held: *Steering bar* on the panel, on by
+  itself aboard a boat with a tiller, puts a helm in front of you to slide instead. If a hand is lost from sight at the wheel, the pilot takes her.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
   (`sail/sheeting.js`), found on the model by looking down for the winch's top; crank it clockwise
   to sheet in, the other way to ease. The panel has *Ease* and *Trim* for each sheet too, says
@@ -53,8 +56,8 @@ apart (`tools/export.py`, below), in two ways:
   monohull's crew holds a jib or genoa out to windward, as on the web page, but the whisker pole itself is not drawn yet.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
-  the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
-  other page. A line of her numbers floats a little below your eyes while she sails (*Readout* on the
+  the app has no chart yet), and a compass card that turns with her heading. Pinch a number display for the next reading, or a big screen for the
+  other page. Her numbers are on the bar low in front of you while she sails (*Readout* on the
   panel turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
   She sounds as the web page's `sail/sound.js` makes her sound, from filtered noise with nothing
@@ -87,11 +90,18 @@ apart (`tools/export.py`, below), in two ways:
   host who is at a real place you aren't in sight of each other. The others see your boat without her
   options or paint, and you see theirs so. The published relay has to have been published since
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
-  As in the web app's *steady horizon*, you turn with her heading but she heels and pitches round
-  you. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
-- **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to turn her.
+  You go with her as she heels and pitches, so she keeps still round you and the horizon tilts. *Heel with the
+  boat* on the panel turns that off, for the web app's *steady horizon*: you turn with her heading only.
+  Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
+  place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
+  Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+- **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to spin and tilt her; pinch with
+  both hands and pull apart to zoom in on the spot you're looking at, or turn your hands to roll her. The buttons under her
+  zoom, roll and put her back. The panel's button for her
+  puts her away again while she's out. *Menu* brings the panel back,
+  and it comes by itself whenever the app opens on the model.
 
-What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps and the wake, weather,
+What it doesn't have yet: crossing seas and swell (`mix`), spray, whitecaps, weather,
 night, the engines' sound, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
@@ -117,6 +127,12 @@ those. Stop the server when it says *Done*. `convert.py` prefers those exports, 
 the walkthrough's merged snapshots in `../../models` (where the boom can't swing). The exports, the
 converted boats and the Xcode project are all generated, so git ignores them. After changing a
 boat's code, export and convert again.
+
+**Boats from other repositories.** A checkout of [ayc-boats](https://github.com/ericvh/ayc-boats) beside this
+repository (`boats` and `ayc-boats` in one folder) is built in as well: the export page, `convert.py` and
+`bundle.py` all take its boats with the site's own (`tools/fleet.py`). Another fleet can be named with
+`FLEET=/path/to/fleet` in front of the command, several with `:` between them, and `FLEET=` leaves them all out.
+Export and convert again after getting or updating a fleet. Every boat adds a few megabytes to the app.
 
 The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` first, which rolls
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every

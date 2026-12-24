@@ -1,4 +1,5 @@
-# Publishes the walkthrough to GitHub Pages on every push to main.
+# Publishes the walkthrough to GitHub Pages on every push to main, and with it a version for the
+# Austin Yacht Club boats alone. After a change to ericvh/ayc-boats, run it by hand.
 name: Publish
 
 on:
@@ -23,19 +24,24 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7      # the Austin Yacht Club boats, for the version of the site at /ayc/
+        with:
+          repository: ericvh/ayc-boats
+          path: ayc-boats
 
       - name: Check that every script parses
         run: |
           bad=0
           while IFS= read -r f; do
             node --input-type=module --check - < "$f" || { echo "::error file=$f::does not parse"; bad=1; }
-          done < <(find src boat-template -name '*.js')
+          done < <(find src boat-template ayc-boats/lib ayc-boats/boats -name '*.js')
           exit $bad
 
       - name: Gather the files the page needs
         run: |
           mkdir site
           cp -R index.html sail.html visits.html src vendor boat-template site/
+          python3 tools/club.py site ayc-boats ayc
           python3 tools/stamp.py site "$GITHUB_RUN_NUMBER"      # the version the pages show
 
       - uses: actions/configure-pages@v6
