@@ -46,18 +46,14 @@ for (const entry of [...BOATS, ...fleet]) {
     const screens = (out.screens || []).map(({ kind, pts, face, read }) => ({ kind, pts, face, ...(read ? { read } : {}) }));
     const r3 = await fetch(`/save/${entry.id}.screens.json`, { method: 'PUT', body: JSON.stringify(screens) });
     if (!r3.ok) throw new Error(`saving screens: ${r3.status}`);
-    // and her places to stand, with the numbers her code works out for them (a flybridge's floor, say)
+    // and her places to stand, with the numbers her code works out for them (a flybridge's floor, say); a fleet's boat's name too, as convert.py has no index.js of hers to read it from
     const places = (out.places || []).map(({ id, label, t, s, y = 1.2, heading = 0 }) => ({ id, label, t, s, y, heading }));
     if (!places.length || places.some((p) => ![p.t, p.s, p.y, p.heading].every(Number.isFinite))) throw new Error('her places are not all numbers');
-    const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify(places) });
+    const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify(entry.fleet ? { name: entry.name, places } : places) });
     if (!r5.ok) throw new Error(`saving places: ${r5.status}`);
     // and her length overall and beam, for her figures (src/sail/particulars.js)
     const r4 = await fetch(`/save/${entry.id}.hull.json`, { method: 'PUT', body: JSON.stringify({ loa: out.spec?.loa, beam: out.spec?.beam }) });
     if (!r4.ok) throw new Error(`saving hull: ${r4.status}`);
-    if (entry.fleet) {
-      const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify({ name: entry.name, places: out.places || [] }) });
-      if (!r5.ok) throw new Error(`saving places: ${r5.status}`);
-    }
     const parts = Object.keys(out.parts || {}).filter((k) => out.parts[k].group.visible);
     log(`${entry.id.padEnd(16)} ${(data.byteLength / 1e6).toFixed(1).padStart(5)} MB  ${parts.join(' ')}${screens.length ? `  screens: ${screens.map((q) => q.kind).join(' ')}` : ''}`);
     done.push(entry.id);

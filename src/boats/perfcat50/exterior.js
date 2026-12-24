@@ -23,18 +23,22 @@ export const CABIN_HATCH = [1.375, 1.925, 9.965, 10.515];  // |t| and s range of
 
 const inside = (b, t, s) => t > b.t0 && t < b.t1 && s > b.s0 && s < b.s1;
 
-export function buildExterior(K, M, X) {
-  roof(K, M, X);
-  cabin(K, M, X);
-  cockpit(K, M, X);
-  buildHelms(K, M, X);
+/** The saloon door, port and starboard edge. */
+export const DOOR = [-0.62, 0.42];
+
+/** P: what a sister boat has otherwise (../perfcat48/). door: its edges; solar: how far the panels stand off the roof, and whether there is one abaft the helm; ports: opening ports in the windscreen. */
+export function buildExterior(K, M, X, P = {}) {
+  roof(K, M, X, P);
+  cabin(K, M, X, P);
+  cockpit(K, M, X, P);
+  buildHelms(K, M, X, P);
   foredeck(K, M, X);
   buildRig(K, M, X);
 }
 
 // ------------------------------------------------------- hardtop / coachroof
 
-function roof(K, M, X) {
+function roof(K, M, X, { solar = { up: 0.012, aft: true } }) {
   const C = HELM_CUT, R = ROOF_HATCH;
   const ss = uniq([...range(2.05, 8.88, 0.2), 2.08, 2.2, 2.32, 2.45, 2.62, 2.85, C.s0, C.s1, BH, R.s0, R.s1, 7.75, 8.3, 8.6, 8.75, 8.85]);
   const ts = uniq([...range(-2.95, 2.95, 0.295), C.t0, R.t0, R.t1]);
@@ -80,12 +84,13 @@ function roof(K, M, X) {
   // solar: four recessed panels to port, one abaft the helm, each in a narrow white surround (aerial photos)
   const panel = (t0, t1, s0, s1) => {
     const a = range(s0, s1, 0.4), n = 5, ts2 = Array.from({ length: n + 1 }, (_, k) => t0 + ((t1 - t0) * k) / n);
-    K.grid(a.map((s) => ts2.map((t) => new THREE.Vector3(t, roofTop(t, s) + 0.012, -s))), M.solar, { face: [0, 1, 0] });
-    for (const s of [s0 - 0.011, s1 + 0.011]) strip(K, ts2.map((t) => [t, roofTop(t, s) + 0.008, s]), 0.022, 0.022, [0, 1, 0], M.gel);
-    for (const t of [t0 - 0.011, t1 + 0.011]) beam(K, [t, roofTop(t, s0) + 0.008, s0 - 0.02], [t, roofTop(t, s1) + 0.008, s1 + 0.02], 0.022, 0.022, [0, 1, 0], M.gel);
+    K.grid(a.map((s) => ts2.map((t) => new THREE.Vector3(t, roofTop(t, s) + solar.up, -s))), M.solar, { face: [0, 1, 0] });
+    for (const s of [s0 - 0.011, s1 + 0.011]) strip(K, ts2.map((t) => [t, roofTop(t, s) + solar.up - 0.004, s]), 0.022, 0.022, [0, 1, 0], M.gel);
+    for (const t of [t0 - 0.011, t1 + 0.011]) beam(K, [t, roofTop(t, s0) + solar.up - 0.004, s0 - 0.02], [t, roofTop(t, s1) + solar.up - 0.004, s1 + 0.02], 0.022, 0.022, [0, 1, 0], M.gel);
+    if (solar.up > 0.03) for (const t of [t0 + 0.1, t1 - 0.1]) for (const s of [s0 + 0.12, s1 - 0.12]) cbox(K, t - 0.025, t + 0.025, s - 0.04, s + 0.04, roofTop(t, s) - 0.01, roofTop(t, s) + solar.up - 0.006, M.alu, 0.006);   // feet
   };
   for (let i = 0; i < 4; i++) panel(-2.42, -0.72, 2.6 + 1.02 * i, 3.56 + 1.02 * i);
-  panel(0.08, 1.02, 2.6, 4.2);
+  if (solar.aft) panel(0.08, 1.02, 2.6, 4.2);
 
   // sliding lid that closes the helm opening, run back on its rails: raised white panel with a skylight
   const lid = [1.16, 2.58, 2.64, 3.74], yl = roofTop(1.16, 3) + 0.02, fall = Math.atan2(roofTop(1.16, 3) - roofTop(2.58, 3), 1.42), lean = (g) => g.translate(-1.16, -yl, 0).rotateZ(-fall).translate(1.16, yl, 0);
@@ -112,7 +117,7 @@ function roof(K, M, X) {
 
 // ---------------------------------------------- cabin sides, windows, bulkhead
 
-function cabin(K, M, X) {
+function cabin(K, M, X, { door: [d0, d1] = DOOR, ports = true }) {
   const foot = mirror(GLASS_FOOT), head = mirror(GLASS_HEAD), out = { face: [0, 0, -1] };
   const rail = (pts, y) => pts.map(([t, s]) => [t, typeof y === 'function' ? y(t, s) : y, s]);
   K.band(rail(foot, Y.fore - 0.03), rail(foot, Y.sill), M.gel2, out);
@@ -142,7 +147,7 @@ function cabin(K, M, X) {
     for (const u of [u0 + (u1 - u0) * 0.2, u0 + (u1 - u0) * 0.8]) { const h = P(u, v0 + 0.03); cbox(K, h[0] - 0.02, h[0] + 0.02, h[2] - 0.045, h[2] - 0.005, h[1] - 0.012, h[1] + 0.012, M.black, 0.005); }
   };
   const mid = (u, v) => { const a = pane(3, 0)(0, v), b = pane(4, 0)(1, v); return a.map((x, k) => x + (b[k] - x) * u); };
-  port(mid, 0.26, 0.74, 0.6, 0.9); port(pane(2, 0), 0.22, 0.78, 0.6, 0.9); port(pane(5, 0), 0.22, 0.78, 0.6, 0.9);
+  if (ports) { port(mid, 0.26, 0.74, 0.6, 0.9); port(pane(2, 0), 0.22, 0.78, 0.6, 0.9); port(pane(5, 0), 0.22, 0.78, 0.6, 0.9); }
 
   // solid cabin side aft of the windows, curving out past the bulkhead to shelter the cockpit
   for (const sd of [-1, 1]) {
@@ -157,25 +162,25 @@ function cabin(K, M, X) {
 
   // cockpit bulkhead: door to the sole, and the window above the counters either side of it
   const top = [2.8, 2.4, 1.6, 0.8, 0, -0.8, -1.6, -2.4, -2.8].map((t) => [t, roofLow(t, BH) + 0.015]);
-  const yT = 2.95, hole = [[-0.62, 1.015], [0.42, 1.015], [0.42, 1.93], [1.47, 1.93], [1.47, yT], [-1.22, yT], [-1.22, 1.93], [-0.62, 1.93]];
+  const yT = 2.95, hole = [[d0, 1.015], [d1, 1.015], [d1, 1.93], [1.47, 1.93], [1.47, yT], [-1.22, yT], [-1.22, 1.93], [d0, 1.93]];
   K.sheet(BH, [[-1.9, Y.sole - 0.03], [1.85, Y.sole - 0.03], [1.85, 1.8], [2.84, 1.9], ...top, [-2.84, 1.9], [-1.9, 1.8]], M.gel2, { holes: [hole] });
   const fr = [...hole.slice(1), hole[0]], bar = (a, b, w, d, s, mat = M.black, r = 0.008) => beam(K, [a[0], a[1], s], [b[0], b[1], s], w, d, [0, 0, -1], mat, r);
   fr.slice(0, -1).forEach((p, i) => { const q = fr[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), e = 0.02 / l, x = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; bar(x(-e), x(1 + e), 0.052, 0.075, BH); });
-  K.box(-0.62, 0.42, BH - 0.06, BH + 0.1, Y.sole, Y.sole + 0.012, M.black);       // sill, with the steel tracks of the three panels
-  for (const s of [BH - 0.03, BH + 0.015, BH + 0.06]) K.box(-0.6, 0.4, s - 0.005, s + 0.005, Y.sole + 0.012, Y.sole + 0.017, M.steel);
-  K.shut(() => { K.leaves(BH, -0.62, 0.42, Y.sole + 0.012, yT, 1, M.black); K.leaves(BH, -1.22, -0.62, 1.93, yT, 1, M.black); K.leaves(BH, 0.42, 1.47, 1.93, yT, 2, M.black); }, [-0.1, Y.sole, BH]);
+  K.box(d0, d1, BH - 0.06, BH + 0.1, Y.sole, Y.sole + 0.012, M.black);       // sill, with the steel tracks of the three panels
+  for (const s of [BH - 0.03, BH + 0.015, BH + 0.06]) K.box(d0 + 0.02, d1 - 0.02, s - 0.005, s + 0.005, Y.sole + 0.012, Y.sole + 0.017, M.steel);
+  K.shut(() => { K.leaves(BH, d0, d1, Y.sole + 0.012, yT, 1, M.black); K.leaves(BH, -1.22, d0, 1.93, yT, 1, M.black); K.leaves(BH, d1, 1.47, 1.93, yT, 2, M.black); }, [(d0 + d1) / 2, Y.sole, BH]);
   K.ajar(() => { for (const [k, s] of [BH + 0.055, BH + 0.1].entries()) {                        // sliding panels, parked to port
-    const a = -1.19 + 0.02 * k, b = -0.655 + 0.02 * k, c = [[a, 1.965], [b, 1.965], [b, yT - 0.035], [a, yT - 0.035]];
+    const a = -1.19 + 0.02 * k, b = d0 - 0.035 + 0.02 * k, c = [[a, 1.965], [b, 1.965], [b, yT - 0.035], [a, yT - 0.035]];
     K.quad(c.map(([t, y]) => [t, y, s]), M.glass); c.forEach((p, i) => { const q = c[(i + 1) % 4]; bar(p, q, 0.042, 0.03, s, M.black, 0.006); });
   }
-  cbox(K, -0.665, -0.645, BH + 0.02, BH + 0.04, 2.25, 2.47, M.steel, 0.007); lathe(K, [-0.655, 2.14, BH + 0.037], [[0.016, 0], [0.014, 0.012], [0, 0.013]], M.steel, 10, [0, 0, -1]);
+  cbox(K, d0 - 0.045, d0 - 0.025, BH + 0.02, BH + 0.04, 2.25, 2.47, M.steel, 0.007); lathe(K, [d0 - 0.035, 2.14, BH + 0.037], [[0.016, 0], [0.014, 0.012], [0, 0.013]], M.steel, 10, [0, 0, -1]);
   for (const [k, s] of [BH + 0.055, BH + 0.1].entries()) bar([1.43 - 0.03 * k, 1.965], [1.43 - 0.03 * k, yT - 0.03], 0.045, 0.034, s);   // the window's own panels, parked to starboard: only their leading frames show
   cbox(K, 1.415, 1.435, BH + 0.02, BH + 0.04, 2.1, 2.26, M.steel, 0.007); });
 }
 
 // ----------------------------------------------------------------- cockpit
 
-function cockpit(K, M, X) {
+function cockpit(K, M, X, { door: [d0, d1] = DOOR }) {
   const y = Y.sole, seat = 1.42, P = (...a) => pad(K, X, ...a), back = (t0, t1, s0, s1, y0, y1, way) => pad(K, X, t0, t1, s0, s1, y0, y1, X.pewter, { upright: way });
   const e = (a, b) => range(a, b, 0.3).map((s) => [Do(s) - 0.2, s]);
   // sole: aft decks over the engine rooms (non-skid) and the cockpit proper (woven covering)
@@ -184,7 +189,7 @@ function cockpit(K, M, X) {
   }
   K.box(-1.5, 1.5, 1.9, 3.0, y - 0.05, y, X.weaveOut, { walk: true });
   K.box(-1.9, 1.85, 3.0, BH, y - 0.05, y, X.weaveOut, { walk: true });
-  K.box(-0.5, 0.4, 4.78, 5.32, y, y + 0.012, X.pewter, { walk: true });          // door mat
+  K.box((d0 + d1) / 2 - 0.4, (d0 + d1) / 2 + 0.5, 4.78, 5.32, y, y + 0.012, X.pewter, { walk: true });          // door mat
 
   // port: L-shaped settee round the table, on a recessed plinth, with a raised daybed over the aft cabin behind it
   const base = (pts) => { K.prism(pts(0.05), y, y + 0.07, M.black); slab(K, 'ts', pts(0), y + 0.07, seat, M.gel, { bevel: 0.015 }); };

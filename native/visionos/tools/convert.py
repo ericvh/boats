@@ -38,7 +38,9 @@ def names():
 def places(boat):
     """Her places to stand as export.html saved them; or, without those, the PLACES list in src/boats/<id>/index.js: t to starboard, s forward of the stern, y rough floor, heading clockwise from the bow."""
     saved = EXPORTED / f'{boat}.places.json'
-    if saved.exists(): return json.loads(saved.read_text())
+    if saved.exists():
+        saved = json.loads(saved.read_text())
+        return saved['places'] if isinstance(saved, dict) else saved      # a fleet's boat has her name there too
     src = REPO / 'src' / 'boats' / boat / 'index.js'
     if not src.exists(): return []
     m = re.search(r'PLACES\s*=\s*\[(.*?)\];', src.read_text(), re.S)
@@ -81,7 +83,9 @@ def convert(glb, name):
         shutil.copy(work / 'boat.usdz', OUT / f'{boat}.usdz')
     info = {'id': boat, 'name': name, 'places': places(boat)}
     stand = EXPORTED / f'{boat}.places.json'               # a fleet's boat (tools/fleet.py): her name and places, from export.html
-    if glb.parent == EXPORTED and stand.exists() and not info['places']: info.update(json.loads(stand.read_text()))
+    if glb.parent == EXPORTED and stand.exists():
+        stand = json.loads(stand.read_text())
+        if isinstance(stand, dict): info['name'] = stand['name']
     parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
     if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
     screens = EXPORTED / f'{boat}.screens.json'            # her instrument screens, from export.html

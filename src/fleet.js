@@ -11,9 +11,18 @@ import { applyOptions } from './options.js';
 import { LAYOUTS, apart, between, journey } from './berths.js';
 import { fitted } from './sail/specs.js';
 import { settings } from './settings.js';
+import { lookKept } from './boats/custom.js';
 
 /** How much lower than her marks a boat floats as she is fitted out, m: loaded (sail/specs.js, `sink`). */
 const sinkOf = (boat) => fitted(boat.id, settings.boatOptions[boat.id])?.sink || 0;
+
+/** Put a look (sail/look.js) on a boat that is only walked on. materials: those she was built with. */
+export async function paint(model, materials, look) {
+  const { Look, cleanLook } = await import('./sail/look.js'), L = new Look({ model, materials, gear: { restyle() {} }, boat: {} });
+  await L.put(cleanLook(look)); return L;
+}
+/** Free what a boat holds on the graphics card. Materials shared with other boats stay. */
+export function scrap(boat) { boat.group.traverse((m) => m.geometry?.dispose()); boat._paint?.tex.dispose(); boat.undress?.(); }
 
 const HOUSE_TOP = 5;  // boats block the view up to about here; above it there is only rigging
 
@@ -52,7 +61,13 @@ export class Fleet {
   async _build(id) {
     const entry = this.entries.find((b) => b.id === id);
     if (!entry) return null;
-    const boat = (await entry.load()).build(this.materials);
+    const materials = entry.custom ? this.ownMaterials() : this.materials, boat = (await entry.load()).build(materials);
+    if (entry.custom) await paint(boat, materials, lookKept(id));
+    return this._enter(boat, id);
+  }
+
+  /** Put a boat just built in the berth of boat `id`. */
+  _enter(boat, id) {
     boat.id = id;
     applyOptions(boat);
     addSeaMask(boat);
@@ -70,6 +85,24 @@ export class Fleet {
     boat.group.visible = false;     // until show() has looked at it
     if (boat.moor) boat.moor.visible = false;
     return boat;
+  }
+
+  /** The shared materials with a bottom paint of a boat's own, for one that is painted. */
+  ownMaterials() { return { ...this.materials, antifoul: this.materials.antifoul.clone() }; }
+
+  /** Put another build of the same boat in her place (the customizer's, or the one that was there): returns the one taken out, which is kept by the caller. */
+  swap(boat, id) {
+    const i = this.boats.findIndex((b) => b.id === id), was = this.boats[i];
+    if (was) { this.boats.splice(i, 1); this.group.remove(was.group); if (was.moor) { this.group.remove(was.moor); was.moor = null; } }
+    if (boat.bulk) { this.boats.push(boat); this.group.add(boat.group); this._moor(boat); this._place(boat); } else this._enter(boat, id);
+    boat.group.visible = true; if (boat.moor) boat.moor.visible = true;
+    this._pending.set(id, Promise.resolve(boat)); this._floors = null; if (this.selected === was) this.selected = boat;
+    return was;
+  }
+  /** Drop what was built of a boat, so that she is built anew when next wanted. */
+  forget(id) {
+    this._pending.delete(id); const i = this.boats.findIndex((b) => b.id === id); if (i < 0) return; const [b] = this.boats.splice(i, 1);
+    this.group.remove(b.group); if (b.moor) this.group.remove(b.moor); scrap(b); this._floors = null;
   }
 
   /** Build the rest of the fleet, nearest first, letting the page draw in between. */

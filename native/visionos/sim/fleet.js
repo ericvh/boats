@@ -9,6 +9,7 @@ import { Boat } from '../../../src/sail/boat.js';
 import { KN } from '../../../src/sail/weather.js';
 import { Crew, bestAngles } from '../../../src/sail/crew.js';
 import { Race, CARD, BEATS, STARTS, PREPS, PREP_MEANS, SIGNAL_BOAT, standings } from '../../../src/sail/race.js';
+import { ratingOf } from '../../../src/sail/phrf.js';
 import { Meet } from '../../../src/sail/meet.js';
 import { STATE } from '../../../src/sail/net.js';
 import { Watch, WHY } from '../../../src/sail/rules.js';
@@ -115,7 +116,7 @@ export class Fleet {
   standings() {
     if (this.people) return this.people.standings();
     const R = this.race; if (!R.on) return [];
-    return standings(this.all.filter((e) => e.race.on).map((e) => { const r = e.race; return { id: e.id, name: e.name, boat: e.boat.id, me: e === this.mine, next: r.next, dist: Math.round(r.view?.dist || 0), time: r.over && r.time ? r.time : null, code: r.code || '', owed: r.penalty?.left || 0, of: r.over && r.time && Number.isFinite(r.ofPar) ? r.ofPar : null }; }), R.course.legs);
+    return standings(this.all.filter((e) => e.race.on).map((e) => { const r = e.race; return { id: e.id, name: e.name, boat: e.boat.id, me: e === this.mine, next: r.next, dist: Math.round(r.view?.dist || 0), time: r.over && r.time ? r.time : null, code: r.code || '', owed: r.penalty?.left || 0, of: r.over && r.time && Number.isFinite(r.ofPar) ? r.ofPar : null, ...ratingOf(e.boat.id, e.boat.spec) }; }), R.course.legs);
   }
 
   // ------------------------------------------------------------- boats that touch
@@ -174,7 +175,7 @@ export class Fleet {
   status() {
     const R = this.race; if (!R.on) return null; const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     return {
-      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, runs: !this.people || this.people.net.isHost, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
+      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, runs: !this.people || this.people.office.runs, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
       flags: [...R.flags].join(', '), log: R.log.slice(-4), legs: R.over && !R.code ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}.` : R.code && R.why ? `${R.why}.` : '',
       order: this.others.length || this.people ? this.standings().map((r) => ({ id: r.id, name: r.name, text: r.text, me: r.me })) : [],
     };

@@ -76,7 +76,7 @@ final class MenuModel {
         if model.together.status == nil { model.keep(now) }
         guard model.panelShown, page != Self.together, page != Self.app else { return }
         let made = model.physics.menuPage(page, know: [
-            "boats": model.boats.filter { model.physics.canSail($0.id) }.map { ["id": $0.id, "name": $0.name] },
+            "boats": model.harbor.flatMap(\.boats).filter { model.physics.canSail($0.id) }.map { ["id": $0.id, "name": $0.name] },
             "places": (model.boat?.places ?? []).map { ["id": $0.id, "label": $0.label] },
             "place": model.placeID ?? "", "loaded": model.loaded,
             "heel": model.heelWithBoat, "sound": model.soundOn, "readout": model.readoutOn, "bar": model.helmBar,

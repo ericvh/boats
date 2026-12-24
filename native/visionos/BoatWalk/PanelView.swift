@@ -36,7 +36,12 @@ struct PanelView: View {
         Form {
             Section {
                 Picker("Boat", selection: Binding(get: { model.boatID }, set: { model.choose(boat: $0) })) {
-                    ForEach(model.boats) { Text($0.name).tag($0.id) }
+                    ForEach(model.harbor) { group in
+                        Section(group.name) { ForEach(group.boats) { Text($0.name).tag($0.id) } }
+                    }
+                }
+                NavigationLink { HarborView() } label: {
+                    LabeledContent("My harbor", value: "\(model.boats.count - model.boats.count(where: { model.notInHarbor.contains($0.id) })) of \(model.boats.count) boats")
                 }
                 aboardAndModel
             }

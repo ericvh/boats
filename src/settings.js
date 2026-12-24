@@ -21,6 +21,7 @@ const DEFAULTS = {
   raceStart: 'five',
   racePrep: 'P',
   raceAllow: [],       // what the boats may have in a race the host lays for others (ALLOWS in sail/race.js): none unless chosen
+  raceDamage: null,    // sails tearing and masts coming down in a race the committee lays: true or false for every boat, null as each has it
   raceStartAt: '',    // a club course's start line: '' where the card has it, a buoy's name ('D', '7'), or a spot dropped on the chart ('@x,z', metres)
   raceFinishAt: '',   // and its finish line: '' through the start line, or a line of its own, as raceStartAt
   raceAids: true,      // the beam over the next mark and the band along the starting line
@@ -68,6 +69,7 @@ const clean = {
   raceFinishAt: (v) => (typeof v === 'string' && /^([A-Z]{1,2}|[0-9]{1,2}|@-?\d{1,5}(\.\d+)?,-?\d{1,5}(\.\d+)?)?$/.test(v) ? v : ''),
   raceAids: (v) => v !== false,
   raceAllow: (v) => (Array.isArray(v) ? ['hazards', 'trim', 'steer', 'engine', 'move'].filter((k) => v.includes(k)) : []),
+  raceDamage: (v) => (typeof v === 'boolean' ? v : null),
   palmMenu: (v) => v !== false,
   developer: (v) => v === true,
   ghToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),

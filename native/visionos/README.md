@@ -1,7 +1,7 @@
 # Boat Walk for Apple Vision Pro (native prototype)
 
 A small native visionOS app (SwiftUI and RealityKit) to compare with the WebXR walkthrough.
-It shows the same boats, all 17, exported from the web app's own code with their moving parts kept
+It shows the same boats, exported from the web app's own code with their moving parts kept
 apart (`tools/export.py`, below), in two ways:
 
 - **Go aboard:** a full immersive space at true scale, with a sky, the sea and a sun that casts
@@ -65,7 +65,7 @@ apart (`tools/export.py`, below), in two ways:
   monohull's crew holds a jib or genoa out to windward, as on the web page, on a whisker pole.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
-  the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
+  the app has no chart yet), and a compass card that turns with her heading. Pinch a number display for the next reading, or a big screen for the
   other page. Her numbers are on the bar low in front of you while she sails (the *View* page
   turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
@@ -103,13 +103,18 @@ apart (`tools/export.py`, below), in two ways:
   the *View* page turns that off, for the web app's *steady horizon*: you turn with her heading only.
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
+  Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+- **My harbor**, on the panel under the boat while she lies on the mooring: tick the boats you want, one by one or a group at a time (blue water, keelboats,
+  multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the lists of boats, here and on the *Boat* page, and out of a
+  mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
+  Sailing together you still see whatever the others sail. The headset keeps its own choice, apart from a browser's.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to spin and tilt her; pinch with
   both hands and pull apart to zoom in on the spot you're looking at, or turn your hands to roll her. The buttons under her
   zoom, roll and put her back. The panel's button for her
   puts her away again while she's out. *Menu* brings the panel back,
   and it comes by itself whenever the app opens on the model.
 
-What it doesn't have yet: spray, whitecaps and the wake, weather,
+What it doesn't have yet: spray, whitecaps, weather,
 night, the engines' sound, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
@@ -130,7 +135,7 @@ open BoatWalk.xcodeproj
 
 The export page builds each boat as the sailing simulator does (`Kit.split`: the boom, wheels,
 boards and so on as named pieces, with her options as she comes from the yard) and saves her to
-`build/glb/<id>.glb`; it takes a few seconds for all 17, and `?boats=mono25,perfcat52` does just
+`build/glb/<id>.glb`; it takes a few seconds for all of them, and `?boats=mono25,perfcat52` does just
 those. Stop the server when it says *Done*. `convert.py` prefers those exports, and falls back to
 the walkthrough's merged snapshots in `../../models` (where the boom can't swing). The exports, the
 converted boats and the Xcode project are all generated, so git ignores them. After changing a

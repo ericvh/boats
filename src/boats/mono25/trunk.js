@@ -179,13 +179,16 @@ function handrailBay(K, C, a, b, first, last) {
 }
 
 /**
- * Bulkhead compass to starboard of the companionway (92013, 94826 from inside), with its back inside the cabin. No
+ * Bulkhead compass to starboard of the companionway (92013, 94826 from inside), with its back inside the cabin.
+ * The simulator lays a turning card over the painted one. No
  * instruments: the round digital ones in owners' photos (97344, 92013) are later retrofits, not early-1980s fittings.
  */
 function aftFaceFittings(K, M, C) {
   const n = [0, 0.573, -0.819], t = 0.565, y = 1.2, at = (o) => [t, y + o * n[1], aftFace(y) + o * n[2]];
   turned(K, at(0), [[0.062, 0], [0.062, 0.012], [0.05, 0.018], [0.05, 0.03]], M.black, { dir: n, seg: 20 });
   dial(K, C, 'compass', at(0.0305), n, 0.05);
+  const card = (dt, up) => { const [ct, cy, cs] = at(0.0305); return [ct + dt, cy - up * n[2], cs + up * n[1]]; }, r = 0.044;
+  K.screen('compass', [card(-r, -r), card(r, -r), card(r, r), card(-r, r)], [0, n[1], -n[2]]);
   turned(K, at(0.0335), [[0.053, -0.004], [0.053, 0.003], [0.046, 0.006]], M.black, { dir: n, seg: 20 });
   // and to port of it, a small chart plotter of the kind owners add (a retrofit, as the round instruments are), so the helm can see it
   const q = (dt, dy) => [-t + dt, y + dy, aftFace(y + dy) - 0.006];

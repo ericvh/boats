@@ -23,7 +23,7 @@ const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'anchor', 'storm', 'pl
 export const PAGES = HERE.map((id) => ALL.find((p) => p[0] === id));
 /** Rows (by how their label begins) and buttons (by theirs) of the web page's that mean nothing in this app: page, or '' for any. tools/menu.check.js sees that each is still there to leave out. */
 export const NOT_HERE = {
-  rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet:']],
+  rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:']],
   items: [['view', 'Turn left'], ['view', 'Turn right'], ['boat', 'Walk through']],
 };
 /** Pages whose settings are the host's when you sail in somebody else's room. */
@@ -122,12 +122,13 @@ export class Menu {
   // ------------------------------------------------------------- the page's `app`
 
   _app() {
-    const me = this, { boat, crew, wx, fleet, model } = this, none = { id: 0, guest: false, isHost: true, room: '', peers: new Map() };
+    const me = this, { boat, crew, wx, fleet, model } = this, none = { id: 0, guest: false, isHost: true, room: '', peers: new Map() }, nobody = { me: false, other: 0, asking: 0, runs: true };      // the race committee, for the Race page: somebody in a browser may be it, but nobody here (together.js)
     return {
       boat, crew, wx, model, race: fleet.race, place: null, live: null, places: [], scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
       get harbor() { return me.gear.boats?.length ? me.gear.boats : [{ id: boat.id, name: model.spec.short }]; }, get boats() { return this.harbor; },
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
-      together: { leader: () => me.room?.called(me.room.net.host) || '' },
+      together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },
+      get office() { return me.room?.office || nobody; },
       player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn() {}, goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
       sound: { get on() { return !!me.gear.sound; }, toggle() { me.ask('sound', !me.gear.sound); } },
       best: () => bestAngles(boat.polar, boat.out.tws || wx.tws / KN), depthAt: (x, z) => me._depth(x, z),
@@ -137,7 +138,7 @@ export class Menu {
       load(id) { if (me.stays()) return; if (id === boat.id) me.ask('load', settings.boatOptions[id]?.load === 'loaded'); else me.ask('boat', id); },
       startRace() { const s = settings; if (me.room) me.room.allow = s.raceAllow; const no = fleet.begin({ card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep }); if (no) me.say(no, 8, 1); },
       raceDo: (what) => fleet.ask(what),
-      fleetRace: () => { const R = me.room, S = R?.shared; return S ? { ...S, mine: fleet.race.on && fleet.race.n === S.n, runs: R.net.isHost } : null; }, standings: () => fleet.standings().map((r, i) => ({ place: i + 1, ...r })),
+      fleetRace: () => { const R = me.room, S = R?.shared; return S ? { ...S, mine: fleet.race.on && fleet.race.n === S.n, runs: R.office.runs } : null; }, standings: () => fleet.standings().map((r, i) => ({ place: i + 1, ...r })),
     };
   }
 
