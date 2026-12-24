@@ -1,10 +1,15 @@
 // A link that opens the simulator with the same boat in the same place. app.js reads it back from the address.
 
+import { START } from '../boats/registry.js';
+
+/** What `at` says for the made-up islands, on a site that starts somewhere else. */
+export const ISLANDS = 'islands';
+
 /** The link for what is being sailed now. Built afresh, so nothing else in this page's address (vr, emulate, ...) goes with it. `room`: sailing together (net.js), the room to join. */
 export function shareLink(page, boat, place, room) {
   const u = new URL(page); u.hash = ''; u.search = '';
   u.searchParams.set('boat', boat);
-  if (place) { u.searchParams.set('at', `${place.lat.toFixed(4)},${place.lon.toFixed(4)}`); u.searchParams.set('name', place.name); }
+  if (place) { u.searchParams.set('at', `${place.lat.toFixed(4)},${place.lon.toFixed(4)}`); u.searchParams.set('name', place.name); } else if (START) u.searchParams.set('at', ISLANDS);
   if (room) u.searchParams.set('with', room);
   return u.href;
 }

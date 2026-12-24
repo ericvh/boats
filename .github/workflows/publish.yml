@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir site
           cp -R index.html sail.html visits.html src vendor boat-template site/
-          python3 tools/club.py site ayc-boats ayc
+          python3 tools/club.py site ayc-boats ayc "Lake Travis"      # where its simulator starts
           python3 tools/stamp.py site "$GITHUB_RUN_NUMBER"      # the version the pages show
 
       - uses: actions/configure-pages@v6

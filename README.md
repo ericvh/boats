@@ -201,9 +201,10 @@ of the hulls. The Vision Pro app does not have these boats: its fleet is fixed w
 <https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
 [ericvh/ayc-boats](https://github.com/ericvh/ayc-boats) and none of the boats above: the
 walkthrough there, and the simulator at `ayc/sail.html`. There is nothing to import, and
-*Boats from git* is left out. Settings (*My harbor* among them) and looks are shared with the main site in the same
+*Boats from git* is left out. The simulator starts on Lake Travis, in the wind there now, unless its
+address says otherwise; every other place is still in the menu of places, the made-up islands too (`&at=islands`). Settings (*My harbor* among them) and looks are shared with the main site in the same
 browser. `tools/club.py` makes it when publishing: the pages run the same scripts, and only
-their list of boats differs. It takes the fleet as it is on ayc-boats' `main` at that
+their list of boats and the place they start differ. It takes the fleet as it is on ayc-boats' `main` at that
 moment, so after a change there run the *Publish* workflow by hand (or push here).
 
 From a working copy, with `ayc-boats` checked out beside this repository, `python3 serve.py`
