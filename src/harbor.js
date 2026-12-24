@@ -7,12 +7,13 @@ import { importBoats } from './boats/imported.js';
 import { SAILING } from './sail/specs.js';
 import { GROUPS, groupOf } from './sail/groups.js';
 import { settings, changeSettings, onSettings } from './settings.js';
+import './boats/custom.js';      // puts the visitor's own boats in the list
 
 const CLUB = { name: 'Austin Yacht Club', url: 'github.com/ericvh/ayc-boats' };      // a fleet offered by name to those who have not imported it
 
-const kind = (b) => groupOf(b.sailing || SAILING[b.id]);
+const kind = (b) => (b.custom ? 'mine' : groupOf(b.sailing || SAILING[b.id])), ALL = [['mine', 'My boats'], ...GROUPS];      // mine: those made in the customizer (boats/custom.js)
 /** Boats by their groups, in order, without the empty ones: [{ id, name, boats }]. */
-export const grouped = (boats) => GROUPS.map(([id, name]) => ({ id, name, boats: boats.filter((b) => kind(b) === id) })).filter((g) => g.boats.length);
+export const grouped = (boats) => ALL.map(([id, name]) => ({ id, name, boats: boats.filter((b) => kind(b) === id) })).filter((g) => g.boats.length);
 
 let guest = null;
 /**
@@ -47,27 +48,30 @@ const CSS = `
 .harbor p.status { margin: 6px 0 0; }
 `;
 
-/** Put the choice of boats in el, a <details>. boats: those this page can show. */
+/** Put the choice of boats in el, a <details>. boats: those this page can show. Returns a function that fills it again when boats have come or gone. */
 export function mountHarbor(el, boats = BOATS) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-  const top = make('summary'), box = make('div', {}, make('p', { textContent: 'Tick the boats you want, or a whole group. The boat you are on stays for now.' })), show = [];
+  const top = make('summary'), box = make('div'); let show = [];
   const tick = (list, on) => { const ids = new Set(list.map((b) => b.id)); changeSettings({ notInHarbor: [...settings.notInHarbor.filter((id) => !ids.has(id)), ...(on ? [] : ids)] }); };
   const box1 = (list, label) => { const c = make('input', { type: 'checkbox' }); if (label) c.setAttribute('aria-label', label); c.onchange = () => { tick(list, c.checked); c.blur(); }; return c; };      // the keys go back to the boat
   const count = (list) => list.filter((b) => !settings.notInHarbor.includes(b.id)).length;
-  for (const g of grouped(boats)) {
-    const all = box1(g.boats, `All ${g.name}`), n = make('small'), each = g.boats.map((b) => [b, box1([b])]);
-    box.append(make('div', { className: 'group' }, all, make('details', {}, make('summary', {}, `${g.name} `, n), ...each.map(([b, c]) => make('label', {}, c, b.name)))));
-    show.push(() => { const k = count(g.boats); all.checked = k > 0; all.indeterminate = k > 0 && k < g.boats.length; n.textContent = `${k} of ${g.boats.length}`; for (const [b, c] of each) c.checked = count([b]) > 0; });
-  }
-  if (IMPORTS && !boats.some((b) => b.imported?.startsWith(CLUB.url))) {
-    const add = make('button', { type: 'button', className: 'add', textContent: `Add the ${CLUB.name} boats` }), said = make('p', { className: 'status' }); said.setAttribute('role', 'status');
-    add.onclick = async () => {
-      add.disabled = true; said.textContent = `Fetching the boats of ${CLUB.url}…`;
-      try { await importBoats(CLUB.url, BOATS); location.reload(); } catch (e) { console.warn('import:', e); said.textContent = e.message || String(e); add.disabled = false; }
-    };
-    box.append(add, said);
-  }
+  const fill = () => {
+    show = []; box.replaceChildren(make('p', { textContent: 'Tick the boats you want, or a whole group. The boat you are on stays for now.' }));
+    for (const g of grouped(boats)) {
+      const all = box1(g.boats, `All ${g.name}`), n = make('small'), each = g.boats.map((b) => [b, box1([b])]);
+      box.append(make('div', { className: 'group' }, all, make('details', {}, make('summary', {}, `${g.name} `, n), ...each.map(([b, c]) => make('label', {}, c, b.name)))));
+      show.push(() => { const k = count(g.boats); all.checked = k > 0; all.indeterminate = k > 0 && k < g.boats.length; n.textContent = `${k} of ${g.boats.length}`; for (const [b, c] of each) c.checked = count([b]) > 0; });
+    }
+    if (IMPORTS && !boats.some((b) => b.imported?.startsWith(CLUB.url))) {
+      const add = make('button', { type: 'button', className: 'add', textContent: `Add the ${CLUB.name} boats` }), said = make('p', { className: 'status' }); said.setAttribute('role', 'status');
+      add.onclick = async () => {
+        add.disabled = true; said.textContent = `Fetching the boats of ${CLUB.url}…`;
+        try { await importBoats(CLUB.url, BOATS); location.reload(); } catch (e) { console.warn('import:', e); said.textContent = e.message || String(e); add.disabled = false; }
+      };
+      box.append(add, said);
+    }
+  };
   const draw = () => { top.textContent = `My harbor: ${count(boats)} of ${boats.length} boats`; for (const f of show) f(); };
-  el.classList.add('harbor'); el.replaceChildren(top, box); onSettings(draw); draw();
+  el.classList.add('harbor'); el.replaceChildren(top, box); fill(); onSettings(draw); draw(); return () => { fill(); draw(); };
 }

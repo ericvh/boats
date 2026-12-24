@@ -22,12 +22,16 @@ final class Sea {
     private let device: MTLDevice
     private var hull: MTLBuffer                 // HullMap.low, or one empty cell
     private var map: HullMap?
+    private let wake: Wake?                     // the boats' waves and foam (Wake.swift)
+    private var foam: (mesh: LowLevelMesh, count: Int)?      // the white of them: the middle of the disc again, a hair above the water
+    private static let foamReach: Float = 60
 
     /// SeaFrame in the kernel: the same fields in the same places.
     private struct Frame {
         var count: UInt32, waves: UInt32, spacing: Float, tile: Float
         var toBoat: simd_float4x4, fromBoat: simd_float4x4
         var mapMin: SIMD2<Float>, mapCell: Float, nx: UInt32, ny: UInt32, hasMap: UInt32
+        var wake: UInt32, foam: UInt32
     }
 
     /// The kernel, compiled when the sea is made (a few milliseconds), so building the app needs no Metal toolchain.
@@ -55,6 +59,8 @@ struct SeaFrame {
     float mapCell;
     uint nx, ny;
     uint hasMap;
+    uint wake;                  // there are wakes to add
+    uint foam;                  // this is the foam's mesh: raised a little, its uv across the foam's picture
 };
 
 kernel void seaWaves(device const float2 *flat [[buffer(0)]],
@@ -62,6 +68,8 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
                      constant float4 *waves [[buffer(2)]],   // kx, kz, amplitude, phase at the disc's centre
                      constant SeaFrame &frame [[buffer(3)]],
                      device const float *hull [[buffer(4)]],             // her lowest surface over each cell, boat space; 4: none
+                     texture2d<float> wakeNear [[texture(0)]],          // Wake.swift: height, slope x, slope z, foam
+                     texture2d<float> wakeFar [[texture(1)]],
                      uint id [[thread_position_in_grid]]) {
     if (id >= frame.count) return;
     float2 p = flat[id];
@@ -75,6 +83,14 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         h += a * cos(ph);
         g -= c.xy * (a * sin(ph));
     }
+    if (frame.wake != 0) {      // the fine map near, the coarse one where the mesh is coarse too, and none where it can't show them
+        constexpr sampler s(filter::linear, address::clamp_to_zero);
+        float r = max(abs(p.x), abs(p.y)), n = (1.0 - smoothstep(WAKE_NEAR * 0.38, WAKE_NEAR * 0.48, r)) * (1.0 - smoothstep(0.8, 1.6, gap));
+        float4 w = mix(wakeFar.sample(s, p / WAKE_FAR + 0.5), wakeNear.sample(s, p / WAKE_NEAR + 0.5), n) * (1.0 - smoothstep(1.8, 4.5, gap));
+        h += w.x;
+        g += w.yz;
+    }
+    if (frame.foam != 0) h += 0.012 + 0.0012 * length(p);
     float3 at = float3(p.x, h, p.y);
     if (frame.hasMap != 0) {    // inside her: down to just under her bottom, where it can't be seen
         float3 b = (frame.toBoat * float4(at, 1.0)).xyz;
@@ -88,26 +104,29 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     out[id].position = packed_float3(at);
     out[id].normal = packed_float3(normalize(float3(-g.x, 1.0, -g.y)));
     out[id].tangent = packed_float3(normalize(float3(1.0, g.x, 0.0)));
-    out[id].uv = packed_float2(p / frame.tile);
+    out[id].uv = packed_float2(frame.foam != 0 ? float2(p.x, -p.y) / WAKE_NEAR + 0.5 : p / frame.tile);      // a picture's v runs up
 }
 """#
 
-    init?(material: some RealityKit.Material) {
+    /// physics: whose boats leave wakes on it (none: a sea without).
+    init?(material: some RealityKit.Material, physics: Physics? = nil) {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let function = (try? device.makeLibrary(source: Self.source, options: nil))?.makeFunction(name: "seaWaves"),
+              let function = (try? device.makeLibrary(source: "#define WAKE_NEAR float(\(Wake.near))\n#define WAKE_FAR float(\(Wake.far))\n" + Self.source, options: nil))?.makeFunction(name: "seaWaves"),
               let kernel = try? device.makeComputePipelineState(function: function) else { return nil }
         self.device = device
         self.queue = queue
         self.kernel = kernel
         guard let none = device.makeBuffer(bytes: [Float(HullMap.dry)], length: 4) else { return nil }
         hull = none
+        wake = physics.flatMap { Wake(device: device, physics: $0) }
 
         // the disc: a centre, then rings each a fixed fraction further out than the last
         let n = Self.around, step = 2 * Float.pi / Float(n), ratio = 1 + step * 0.95
-        var points: [SIMD2<Float>] = [.zero], r: Float = 0.6, rings = 0
+        var points: [SIMD2<Float>] = [.zero], r: Float = 0.6, rings = 0, inner = 0      // inner: the rings the foam's mesh has
         while r < Self.reach {
             for i in 0..<n { points.append([r * cos(Float(i) * step), r * sin(Float(i) * step)]) }
             rings += 1
+            if r < Self.foamReach { inner = rings }
             r = max(r * ratio, r + 0.3)
         }
         var indices: [UInt32] = []
@@ -123,8 +142,30 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         guard let flat = device.makeBuffer(bytes: points, length: points.count * MemoryLayout<SIMD2<Float>>.stride) else { return nil }
         self.flat = flat
 
+        guard let mesh = Self.mesh(vertices: count, indices: indices[...], reach: Self.reach), let resource = try? MeshResource(from: mesh) else { return nil }
+        self.mesh = mesh
+        entity = ModelEntity(mesh: resource, materials: [material])
+        entity.name = "sea"
+        let some = 3 * n + (inner - 1) * n * 6                    // the first rings' triangles come first
+        if let wake, let top = Self.mesh(vertices: 1 + inner * n, indices: indices[..<some], reach: Self.foamReach + 5),
+           let shape = try? MeshResource(from: top), let picture = try? TextureResource(from: wake.foam) {
+            var white = PhysicallyBasedMaterial()
+            white.baseColor = .init(tint: .init(red: 0.93, green: 0.96, blue: 0.97, alpha: 1))
+            white.roughness = 0.9
+            white.blending = .transparent(opacity: .init(scale: 1, texture: .init(picture)))
+            white.faceCulling = .none
+            let lace = ModelEntity(mesh: shape, materials: [white])
+            lace.name = "foam"
+            entity.addChild(lace)
+            foam = (top, 1 + inner * n)
+        }
+        update(waves: [], boat: matrix_identity_float4x4)
+    }
+
+    /// A mesh the kernel can write.
+    private static func mesh(vertices: Int, indices: ArraySlice<UInt32>, reach: Float) -> LowLevelMesh? {
         var desc = LowLevelMesh.Descriptor()
-        desc.vertexCapacity = count
+        desc.vertexCapacity = vertices
         desc.indexCapacity = indices.count
         desc.indexType = .uint32
         desc.vertexAttributes = [
@@ -135,18 +176,13 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         ]
         desc.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 44)]
         guard let mesh = try? LowLevelMesh(descriptor: desc) else { return nil }
-        self.mesh = mesh
         mesh.withUnsafeMutableIndices { raw in
             let out = raw.bindMemory(to: UInt32.self)
             for (i, v) in indices.enumerated() { out[i] = v }
         }
-        let reach = Self.reach
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: indices.count, topology: .triangle,
                                                  bounds: BoundingBox(min: [-reach, -8, -reach], max: [reach, 8, reach]))])
-        guard let resource = try? MeshResource(from: mesh) else { return nil }
-        entity = ModelEntity(mesh: resource, materials: [material])
-        entity.name = "sea"
-        update(waves: [], boat: matrix_identity_float4x4)
+        return mesh
     }
 
     /// Keep the water out of this boat (nil: no boat).
@@ -156,14 +192,16 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     }
 
     /// Draw the waves: for each, kx, kz, amplitude and its phase at the disc's centre (Physics.waves); none, a flat sea.
-    /// boat: the boat's space to the disc's.
-    func update(waves: [SIMD4<Float>], boat: simd_float4x4) {
-        guard let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return }
+    /// boat: the boat's space to the disc's. at: the disc's centre in the world, for the wakes; nil, there are none.
+    func update(waves: [SIMD4<Float>], boat: simd_float4x4, at: SIMD2<Double>? = nil) {
+        guard let commands = queue.makeCommandBuffer() else { return }
+        wake?.draw(commands, x: at?.x ?? 0, z: at?.y ?? 0, sailing: at != nil)
+        guard let encoder = commands.makeComputeCommandEncoder() else { return commands.commit() }
         var list = waves.isEmpty ? [SIMD4<Float>.zero] : waves
         var frame = Frame(count: UInt32(count), waves: UInt32(waves.count), spacing: spacing, tile: Scenery.rippleTile,
                           toBoat: boat.inverse, fromBoat: boat,
                           mapMin: map?.min ?? .zero, mapCell: map?.cell ?? 1, nx: UInt32(map?.nx ?? 0), ny: UInt32(map?.ny ?? 0),
-                          hasMap: map == nil ? 0 : 1)
+                          hasMap: map == nil ? 0 : 1, wake: wake == nil || at == nil ? 0 : 1, foam: 0)
         let out = mesh.replace(bufferIndex: 0, using: commands)
         encoder.setComputePipelineState(kernel)
         encoder.setBuffer(flat, offset: 0, index: 0)
@@ -171,8 +209,17 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         encoder.setBytes(&list, length: list.count * MemoryLayout<SIMD4<Float>>.stride, index: 2)
         encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
         encoder.setBuffer(hull, offset: 0, index: 4)
+        encoder.setTexture(wake?.maps[0], index: 0)
+        encoder.setTexture(wake?.maps[1], index: 1)
         let width = min(kernel.maxTotalThreadsPerThreadgroup, 256)
         encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
+        if let foam {
+            frame.count = UInt32(foam.count)
+            frame.foam = 1
+            encoder.setBuffer(foam.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 1)
+            encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
+            encoder.dispatchThreads(MTLSize(width: foam.count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
+        }
         encoder.endEncoding()
         commands.commit()
     }

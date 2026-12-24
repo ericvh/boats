@@ -48,7 +48,7 @@ export class Buoys {
   update(dt) {
     if (!this.list.length) return; const app = this.app, R = app.race, C = R.on ? R.course : null, K = C?.fixed ? clubCourse(C.card) : null, a = K ? K.a : 'AA', start = CLUBS[this.club].start, lv = app.tide.level, wx = app.wx, [bx, , bz] = app.boat.p;
     for (const o of this.list) {
-      const m = o.mesh; m.visible = (o.text !== 'A' || o.name === a) && !(K && o.name === start); if (!m.visible) continue;
+      const m = o.mesh; m.visible = (o.text !== 'A' || o.name === a) && !(K && o.name === start) && !(C && Math.hypot(o.at[0] - C.boat[0], o.at[1] - C.boat[1]) < 8); if (!m.visible) continue;
       const far = Math.hypot(o.at[0] - bx, o.at[1] - bz); if (far > 4000) { m.position.set(o.at[0], lv, o.at[1]); m.rotation.set(0, 0, 0); continue; }
       const w = wx.water(o.at[0], o.at[1], this._w); m.position.set(o.at[0], w.h + lv, o.at[1]); m.rotation.set(w.u * 0.12, 0, -w.w * 0.12);
     }

@@ -130,6 +130,8 @@ to see that there is no hole where the interior was.
 
 Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 `K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.
+A compass is `K.screen('compass', corners, face)`, the corners a square round its card:
+the simulator lays a card there that turns with her heading. A painted one never moves.
 
 ## The sailing specification (`sailing.js`)
 
