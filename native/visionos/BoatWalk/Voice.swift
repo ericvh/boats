@@ -380,6 +380,7 @@ final class Tape: @unchecked Sendable {
     private var gain: Float = 0, top: Float = 12_000
     // the playing thread's own
     private var level: Float = 0, run = false, low1: Float = 0, low2: Float = 0, loud: Float = 0, even: Float = 1
+    private var late = [Float](repeating: 0, count: rate / 200), at = 0      // 5 ms, so that the evening out comes before a loud sound and not after
 
     init(evened: Bool) { self.evened = evened }
 
@@ -410,13 +411,15 @@ final class Tape: @unchecked Sendable {
         if some < n { run = false }
         guard some > 0 else { return false }
         let ease = 1 - exp(-1 / (0.03 * Float(Self.rate))), cut = 1 - exp(-2 * Float.pi * top / Float(Self.rate))
-        let up = 1 - exp(-1 / (0.005 * Float(Self.rate))), down = 1 - exp(-1 / (0.15 * Float(Self.rate)))
+        let up = 1 - exp(-1 / (0.001 * Float(Self.rate))), down = 1 - exp(-1 / (0.15 * Float(Self.rate)))
         for i in 0..<some {
             var x = out[i]
             if evened {                                           // the page's compressor: 6 to 1 over -30 dB, and 15 dB made up
                 let a = abs(x)
                 loud += (a - loud) * (a > loud ? up : down)
                 if i % 16 == 0 { even = pow(10, (15 - max(0, 20 * log10(max(loud, 1e-6)) + 30) * 5 / 6) / 20) }
+                swap(&x, &late[at])
+                at = (at + 1) % late.count
                 x *= even
             } else {
                 low1 += (x - low1) * cut
