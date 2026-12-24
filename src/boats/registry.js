@@ -10,6 +10,7 @@ export const IMPORTS = true;
 export const BOATS = [
   { id: 'cruisingcat51', name: 'Cruising cat 51', load: () => import('./cruisingcat51/index.js') },
   { id: 'cruisingcat51fly', name: 'Cruising cat 51, flybridge', load: () => import('./cruisingcat51fly/index.js') },
+  { id: 'cruisingcat51b', name: 'Cruising cat 51, B', load: () => import('./cruisingcat51b/index.js') },
   { id: 'cruisingcat48', name: 'Cruising cat 48', load: () => import('./cruisingcat48/index.js') },
   { id: 'perfcat54', name: 'Performance cat 54, U galley', load: () => import('./perfcat54/index.js') },
   { id: 'perfcat54l', name: 'Performance cat 54, L galley', load: () => import('./perfcat54l/index.js') },

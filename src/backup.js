@@ -1,5 +1,5 @@
 // Everything a visitor has made here, gathered into one document they can keep: the look of each boat, the saved
-// designs, the settings and links to the boats they imported. It goes into a file, or into a GitHub repository of
+// designs, the boats of their own (boats/custom.js), the settings and links to the boats they imported. It goes into a file, or into a GitHub repository of
 // their own (backup-ui.js has the controls for both).
 //
 // The document is also a design library (look.js): its "designs" are in a library.json's own form, so a public
@@ -8,6 +8,7 @@
 
 import { settingsToKeep, restoreSettings } from './settings.js';
 import { saved as savedBoats } from './boats/imported.js';
+import { customs, cleanCustom, keep, lookKept, register } from './boats/custom.js';
 
 const KIND = 'boats.backup', DESIGN = 'boats.look', LOOK = 'boats.look.', DESIGNS = 'boats.designs';
 const MOST = 8e6, DESIGNS_MOST = 200, BOATS_MOST = 60;
@@ -24,6 +25,7 @@ export function collect() {
   return {
     kind: KIND, version: 1, at: new Date().toISOString(), settings: settingsToKeep(), looks,
     designs: designsHere().map(({ name, boat, look, at }) => ({ name, boat, look, at })),
+    custom: customs(),
     boats: savedBoats().map(({ id, name, url, commit }) => ({ id, name, url, ...(commit ? { commit } : {}) })),
   };
 }
@@ -40,6 +42,7 @@ export function parse(text, cleanLook) {
     at: Number.isFinite(Date.parse(x.at)) ? new Date(x.at) : null, settings: Object.keys(obj(x.settings)).length ? x.settings : null,
     looks: Object.entries(obj(x.looks)).filter(([id, v]) => okId(id) && v && typeof v === 'object').map(([id, v]) => [id, cleanLook(v)]),
     designs: list(x.designs).filter((d) => d && okId(d.boat) && d.look && typeof d.look === 'object').slice(0, DESIGNS_MOST).map((d) => ({ name: str(d.name, 32) || 'Design', boat: d.boat, look: cleanLook(d.look), at: str(d.at, 30) })),
+    custom: list(x.custom).map(cleanCustom).filter((r) => r?.id).slice(0, 100),
     boats: list(x.boats).filter((b) => b && okId(b.id) && typeof b.url === 'string' && b.url.length < 400).slice(0, BOATS_MOST).map((b) => ({ id: b.id, name: str(b.name, 60) || b.id, url: b.url, commit: /^[0-9a-f]{40}$/.test(b.commit) ? b.commit : null })),
   };
 }
@@ -48,13 +51,14 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** "3 looks, 2 designs, your settings and a link to 1 boat". */
 export function summary(doc) {
   const n = Array.isArray(doc.looks) ? doc.looks.length : Object.keys(doc.looks).length;
-  const bits = [n && plural(n, 'look'), doc.designs.length && plural(doc.designs.length, 'design'), doc.settings && 'your settings', doc.boats.length && `${doc.boats.length === 1 ? 'a link' : 'links'} to ${plural(doc.boats.length, 'imported boat')}`].filter(Boolean);
+  const own = (doc.custom || []).length, bits = [own && `${plural(own, 'boat')} of your own`, n && plural(n, 'look'), doc.designs.length && plural(doc.designs.length, 'design'), doc.settings && 'your settings', doc.boats.length && `${doc.boats.length === 1 ? 'a link' : 'links'} to ${plural(doc.boats.length, 'imported boat')}`].filter(Boolean);
   return bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits[0] || 'nothing';
 }
 
 /** Is there anything in this browser that restoring doc would write over? */
 export function clashes(doc) {
-  return doc.looks.some(([id, v]) => { const mine = read(LOOK + id); return mine && JSON.stringify(mine) !== JSON.stringify(v); })
+  const here = customs(), bare = (r) => JSON.stringify({ ...r, at: 0 });
+  return (doc.custom || []).some((r) => here.some((m) => m.id === r.id && bare(m) !== bare(r))) || doc.looks.some(([id, v]) => { const mine = read(LOOK + id); return mine && JSON.stringify(mine) !== JSON.stringify(v); })
     || designsHere().some((m) => doc.designs.some((d) => d.boat === m.boat && d.name === m.name && JSON.stringify(d.look) !== JSON.stringify(m.look)));
 }
 
@@ -68,6 +72,7 @@ export function restore(doc, mode) {
   const replace = mode === 'replace'; let left = 0;
   const put = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
   for (const [id, look] of doc.looks) if ((replace || !read(LOOK + id)) && !put(LOOK + id, look)) left++;
+  for (const r of doc.custom || []) { if (!replace && customs().some((m) => m.id === r.id)) continue; try { register(keep(r, lookKept(r.id) || {})); } catch { left++; } }      // their looks are among the looks above
   let list = designsHere(); const stamp = Date.now().toString(36);
   doc.designs.forEach((d, i) => {
     const there = list.findIndex((m) => m.boat === d.boat && m.name === d.name); if (there >= 0 && !replace) return;
