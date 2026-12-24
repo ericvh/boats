@@ -6,6 +6,7 @@ import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { bestPole } from './aero.js';
 import { GALE } from './crew.js';
 import { goVR } from '../xrui.js';
+import { grouped } from '../harbor.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
 import { KINDS } from '../feedback.js';
@@ -20,6 +21,18 @@ import { CLUBS, clubCourse, courseText, groupsFor, cardName } from './coursecard
 let everyWind = false;      // the Race page lists the club's courses for every wind, not only for this one
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
+/** Buttons in rows of n. */
+const rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+let looking = null;      // the group of boats the Boat page has open, if the visitor has asked for another than their own boat's: [the boat they were on, the group]
+/** The boats of the harbor, to change to: the groups, and the boats of one of them, as a headset's menu has no room for all at once. */
+function boatRows(app, b, go) {
+  const groups = grouped(app.harbor), asked = looking?.[0] === b.id && looking[1], open = groups.find((g) => g.id === asked) || groups.find((g) => g.boats.some((k) => k.id === b.id)) || groups[0];
+  return [
+    ...(groups.length > 1 ? [{ label: 'Boats in my harbor', items: groups.map((g) => ({ text: g.name, on: g === open, act: go(() => { looking = [b.id, g.id]; }) })) }] : []),
+    ...rowsOf(open.boats.map((k) => ({ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) })), open.boats.length > 8 ? 4 : 2).map((items, i) => ({ label: i ? '' : open.name, items })),
+  ];
+}
 
 export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['together', 'Together'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
@@ -239,7 +252,7 @@ export function rows(page, app) {
   }
   if (page === 'look') {
     const L = app.look, s = L.s, put = (k) => go(() => L.set(k)), swatch = (label, list, key) => ({ label, items: list.map(([text, v]) => ({ text, on: s[key] === v, act: put({ [key]: v }) })) });
-    const logos = ['None', ...L.logos], rowsOf = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+    const logos = ['None', ...L.logos];
     const names = ['', app.model.spec.short, 'Wanderer', 'Seabird', 'Halcyon'], mine = [...L.designs(), ...L.shared].filter((d) => d.boat === b.id).slice(-7);
     const place = (what, shown) => {
       if (!shown) return [];
@@ -258,7 +271,7 @@ export function rows(page, app) {
       { label: `Sail cloth. ${CLOTHS[s.cloth].lift > 0.95 ? `A racing cloth: keeps its shape, ${Math.round((CLOTHS[s.cloth].lift / 0.95 - 1) * 100)}% more lift` : 'Cruising cloth'}`, items: Object.entries(CLOTHS).map(([k, C]) => ({ text: C.name, on: s.cloth === k, act: put({ cloth: k }) })) },
       { label: 'Weight of cloth: light cloth flutters more when it luffs', items: [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']].map(([text, v]) => ({ text, on: s.weight === v, act: put({ weight: v }) })) },
       { label: 'Window in the headsail', items: [['None', false], ['Window', true]].map(([text, v]) => ({ text, on: s.window === v, act: put({ window: v }) })) },
-      { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
+      { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, ...(s.number ? [{ text: 'Smaller', act: put({ numberK: Math.max(0.4, s.numberK / 1.15) }) }, { text: 'Larger', act: put({ numberK: Math.min(2.5, s.numberK * 1.15) }) }] : []), { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
       ...rowsOf([...mine.map((d) => ({ text: d.name.slice(0, 18), act: go(() => L.use(d)) })), { text: 'Save this look', act: go(() => L.saveDesign().then((d) => { L.said = `Saved as “${d.name}”.`; app.changed(); }, (e) => { L.said = `Not saved: ${e.message}`; app.changed(); })) }], 4)
         .map((r, i) => ({ label: i ? '' : L.said || `Designs for this boat${mine.length ? '' : ': none saved yet'}`, items: r })),
     ];
@@ -277,7 +290,7 @@ export function rows(page, app) {
       // a choice (which keel): one that changes how she sails puts her back at the start as that boat
       ...(app.model.options || []).filter((k) => k.choices).map((k) => { const sails = !!SAILING[b.id]?.variants?.[k.id]; return { label: `${k.label}${sails ? '. Changing it starts her again' : ''}`, items: k.choices.map((q) => ({ text: q.label, on: optionOn(b.id, k) === q.id, act: go(() => { if (optionOn(b.id, k) === q.id || (sails && app.stays())) return; setOption(app.model, k.id, q.id); if (sails) app.load(b.id); }) })) }; }),
       { items: [{ text: `Walk through the ${app.model.spec.short} ›`, act: () => goVR(`./index.html?boat=${encodeURIComponent(b.id)}`) }] },
-      ...app.boats.map((k) => ({ items: [{ text: k.name, on: k.id === b.id, act: go(() => app.load(k.id)) }] })),
+      ...boatRows(app, b, go),
     ];
   }
   const P = app.player, T = P.height, places = app.model.places, out = [

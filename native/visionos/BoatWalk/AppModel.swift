@@ -22,11 +22,12 @@ struct PartInfo: Codable, Hashable, Sendable {
     let r: Float?
     let tilt: Float?
     let top: Float?, tip: Float?, root: Float?
+    let length: Float?                          // a beach cat's tiller bar: from the rudder stocks forward to it
     /// `at` in boat space (x to starboard, y up, -z forward).
     var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
 }
 
-/// One of her instrument screens, from the boat's code (K.screen): what it shows (chart, wind or num, a number display),
+/// One of her instrument screens, from the boat's code (K.screen): what it shows (chart, wind, num, a number display, or compass),
 /// its corners [t, y, s], the way it faces (boat space), and for a number display, what it reads first.
 struct ScreenInfo: Codable, Hashable, Sendable {
     let kind: String

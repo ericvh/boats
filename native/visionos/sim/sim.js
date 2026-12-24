@@ -82,7 +82,7 @@ function rigOf(boat) {
     }
     return out;
   };
-  return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
+  return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, pivot: S.main.pivot ?? S.main.neck[1], throat: S.main.throat || null, mast: S.main.mast || S.main.head, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
     jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, kite: J.pole ? kite(J) : null, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
@@ -160,7 +160,7 @@ export function winches() {
   const S = sheeting(boat), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
   const mirror = (p) => [-p[0], p[1], p[2]], last = (l) => l?.[l.length - 1];
   let jib = null;
-  if (H && !H.track && H.stbd) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
+  if (H && !H.track && H.stbd?.length) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
   return { main: S.main?.ends || [], jib };
 }
 
@@ -257,7 +257,7 @@ export function about(id, loaded = false, loa = 0, beam = 0) {
   const spec = fitted(id, chosen(loaded)), P = spec && POLARS[spec.polar || LIKE[id] || id];
   if (!spec) return null;
   return { loads: !!spec.variants?.load, sink: spec.sink || 0, figures: figures(spec, { loa, beam }).map(([name, value, note]) => [name, value, note || '']),
-    polars: P ? { tws: TWS, twa: TWA, speed: P.speed, sail: P.sail.map((r) => r.map((k) => spec.headsails[k]?.name || '')), ...rings(P) } : null };
+    polars: P ? { tws: TWS, twa: TWA, speed: P.speed, sail: P.sail.map((r) => r.map((k) => spec.headsails[k]?.name || (spec.headsails.length ? '' : 'Mainsail'))), ...rings(P) } : null };
 }
 
 const _waves = new Array(1 + WAVES * 4).fill(0);

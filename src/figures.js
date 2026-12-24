@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { SAILING, LIKE, fitted } from './sail/specs.js';
 import { TWS, TWA, POLARS } from './sail/polars.js';
+import { outside } from './sail/adopt.js';
 import { figures, rings } from './sail/particulars.js';
 import { settings } from './settings.js';
 
@@ -15,8 +16,9 @@ const el = (parent, tag, attrs = {}, text) => { const e = tag === 'svg' || paren
 
 /** What the simulator knows of a boat as her options are set: { spec, polars }, either of them null if it has none. entry: her line in the registry. */
 export function sailingOf(id, entry, chosen = settings.boatOptions[id]) {
-  const spec = SAILING[id] ? fitted(id, chosen) : entry?.sailing || null;
-  return { spec, polars: spec ? POLARS[spec.polar || LIKE[id] || id] || (entry?.polars?.speed ? entry.polars : null) : null };
+  if (!SAILING[id]) return outside(entry?.sailing, entry?.polars, chosen);
+  const spec = fitted(id, chosen);
+  return { spec, polars: POLARS[spec.polar || LIKE[id] || id] || null };
 }
 
 /** Where a speed at a true wind angle falls on the diagram. */
@@ -73,7 +75,7 @@ export function mountFigures(host, boats) {
     D.ring.setAttribute('visibility', best ? 'visible' : 'hidden');
     if (!best) { read.textContent = idle; return; }
     D.ring.setAttribute('cx', f(best.x)); D.ring.setAttribute('cy', f(best.y)); D.ring.setAttribute('stroke', WIND[best.i]);
-    const sail = now.spec.headsails[now.polars.sail[best.i][best.j]]?.name;
+    const sail = now.spec.headsails[now.polars.sail[best.i][best.j]]?.name || (now.spec.headsails.length ? undefined : 'mainsail alone');
     read.textContent = `${now.polars.speed[best.i][best.j].toFixed(2)} kn in ${TWS[best.i]} kn of wind at ${TWA[best.j]}°${sail ? `, ${sail.toLowerCase()}` : ''}`;
   };
   svg.addEventListener('pointermove', point); svg.addEventListener('pointerdown', point); svg.addEventListener('pointerleave', () => point({ clientX: -1e4, clientY: -1e4 }));

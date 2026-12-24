@@ -53,7 +53,7 @@ apart (`tools/export.py`, below), in two ways:
   monohull's crew holds a jib or genoa out to windward, as on the web page, but the whisker pole itself is not drawn yet.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
   puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
-  the app has no chart yet). Pinch a number display for the next reading, or a big screen for the
+  the app has no chart yet), and a compass card that turns with her heading. Pinch a number display for the next reading, or a big screen for the
   other page. A line of her numbers floats a little below your eyes while she sails (*Readout* on the
   panel turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
@@ -118,6 +118,12 @@ those. Stop the server when it says *Done*. `convert.py` prefers those exports, 
 the walkthrough's merged snapshots in `../../models` (where the boom can't swing). The exports, the
 converted boats and the Xcode project are all generated, so git ignores them. After changing a
 boat's code, export and convert again.
+
+**Boats from other repositories.** A checkout of [ayc-boats](https://github.com/ericvh/ayc-boats) beside this
+repository (`boats` and `ayc-boats` in one folder) is built in as well: the export page, `convert.py` and
+`bundle.py` all take its boats with the site's own (`tools/fleet.py`). Another fleet can be named with
+`FLEET=/path/to/fleet` in front of the command, several with `:` between them, and `FLEET=` leaves them all out.
+Export and convert again after getting or updating a fleet. Every boat adds a few megabytes to the app.
 
 The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` first, which rolls
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
