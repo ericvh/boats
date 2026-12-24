@@ -55,6 +55,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `perfcat54` | Performance cat 54, U galley | Owner's hull to port, 3 cabins, U-shaped galley | `src/boats/perfcat54/NOTES.md` |
 | `perfcat54l` | Performance cat 54, L galley | The same boat with the L-shaped galley, and the saloon, starboard stairs and after cabin that go with it | `src/boats/perfcat54l/NOTES.md` |
 | `perfcat50` | Performance cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/perfcat50/NOTES.md` |
+| `perfcat48` | Performance cat 48 | Owner's version, suite to starboard, 3 cabins, galley to port (the boat the Performance cat 50 replaced, built from its modules) | `src/boats/perfcat48/NOTES.md` |
 | `perfcat46` | Performance cat 46 | Owner's version, suite to starboard, 3 cabins (furniture positions carried over from a sister boat's plan) | `src/boats/perfcat46/NOTES.md` |
 | `perfcat52` | Performance cat 52 | Forward cockpit and central helm; 3 cabins, owner's suite to port | `src/boats/perfcat52/NOTES.md` |
 | `perfcat52aft` | Performance cat 52, aft helm | Another 52: wheel outside on the side deck, daggerboards, self-tacking jib; 3 cabins, owner's suite to starboard (positions estimated, no plan) | `src/boats/perfcat52aft/NOTES.md` |
@@ -1011,8 +1012,8 @@ if the wind shifts. Ten seconds of engine is this simulator's own allowance; the
 
 ### How close is it
 
-`tests/run.sh` sails the boats against twenty-four speeds reported in published
-sailing tests: 12 of 24 fall inside the reported range, and all are within 17% of
+`tests/run.sh` sails the boats against twenty-five speeds reported in published
+sailing tests: 13 of 25 fall inside the reported range, and all are within 17% of
 the middle of it. The misses: the Monohull 48 is fast upwind in a breeze (8.8
 against 7.2 to 7.8) and the Monohull 60 a tenth of a knot over both its upwind
 figures; the Cruising cat 51 upwind in 12 knots and the Performance cat 54

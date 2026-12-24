@@ -192,6 +192,31 @@ export const SAILING = {
     windage: { front: 19, side: 37, y: 1.8 },
     engine: { n: 2, kw: 34, sep: 2.77 },
   },
+  // Performance cat 48: the boat the Performance cat 50 replaced, 0.54 m shorter at the stern (model: ../boats/perfcat48/). Her hull and the corners of her
+  // sails are the longer boat's, moved to her stations and mast height; the weights, draft and sail areas are her own.
+  perfcat48: {
+    displacement: 11500, lwl: 14.71,                             // pub: builder and designer at her launch, YACHT (11.3 to 13.3 t elsewhere)
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {
+      c: 2.77,
+      wl: [[0, 0.6], [0.96, 0.67], [2.46, 0.7], [4.86, 0.715], [6.66, 0.7], [8.46, 0.63], [9.66, 0.54], [10.96, 0.415], [11.96, 0.3], [12.96, 0.185], [13.96, 0.08], [14.56, 0.025], [14.71, 0.004]],
+      // The longer boat's depths less 0.1 m: as drawn they hold 14.7 t, near her full load, so at her light weight she floats that much higher.
+      yk: [[0, -0.12], [0.96, -0.3], [2.46, -0.43], [4.46, -0.54], [6.46, -0.58], [8.46, -0.58], [10.46, -0.52], [12.46, -0.42], [14.26, -0.32], [14.71, -0.2]],
+      deck: 1.85,
+    },
+    kg: 1.4,
+    keel: { kind: 'board', draft: 2.2, draftUp: 0.7, chord: 0.85, s: 7.06 },    // draft pub
+    rudder: { draft: 1.16, chord: 0.5, s: 0.55 },
+    main: { area: 89.6, neck: [3.76, 8.51], clew: [4.46, 0.91], head: [21.2, 7.37], boomMax: 58 },   // pub: designer
+    tackle: { roller: [1.53, 14.32] },                       // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 36.25, [1.9, 13.89], [19.41, 7.51], [3, 8.76], 'pub'),   // the 43.5 m2 also given is her whole foretriangle, of which the jib is 82%
+      sail('screecher', 'Screecher', 'code0', 72.9, [1.7, 14.76], [20.63, 7.41], [3, 5.06], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 183.1, [1.7, 14.86], [21.1, 7.38], [3, 1.26], 'pub'),
+    ],
+    windage: { front: 19, side: 36, y: 1.8 },
+    engine: { n: 2, kw: 34, sep: 2.77 },                         // pub: 2 x 45 hp
+  },
   perfcat46: {
     displacement: 11900, lwl: 14.19,                             // pub: builder
     weighed: 'light ship, cruise equipped: no crew, fuel, water or stores',
@@ -503,6 +528,7 @@ export const CRUISING = {
   cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
   perfcat54: { light: 12800, fuel: 500, water: 400, sink: 0.045 },
   perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },
+  perfcat48: { light: 11500, fuel: 800, water: 780, max: 15000, sink: 0.072 },
   perfcat46: { light: 11900, fuel: 800, water: 780, max: 17550, sink: 0.081 },
   perfcat52: { light: 13000, fuel: 600, water: 500, max: 17500, sink: 0.052 },
   perfcat52aft: { light: 12800, fuel: 550, water: 430, max: 15700, sink: 0.054 },
@@ -564,6 +590,7 @@ export const TRIALS = [
   { boat: 'perfcat54', tws: 11, angle: 100, set: 'gennaker', low: 7.7, high: 8.7, says: '8 kn and better reaching in 11 kn, gennaker', src: 'Cruising World' },
   { boat: 'perfcat50', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
   { boat: 'perfcat50', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
+  { boat: 'perfcat48', tws: 12, angle: 100, set: 'jib', low: 8.2, high: 9, says: '8.6 kn in 12 kn, wind just aft of abeam, flat sea', src: 'SAIL' },
   { boat: 'perfcat52', tws: 15, angle: 65, set: 'solent', low: 9.2, high: 10.5, says: '10 kn close reaching in 14 to 16 kn (daggerboard version)', src: 'Cruising World' },
   { boat: 'perfcat52aft', tws: 13.5, angle: 50, set: 'jib', low: 7.4, high: 8.0, says: 'about 7.7 kn at roughly 50 deg true in 12 to 15 kn, waves of 0.5 m', src: 'YACHT' },
   { boat: 'perfcat52aft', tws: 15, angle: 120, set: 'gennaker', low: 9, high: 12, says: 'over 9 kn on average at 120 deg true in 15 kn, 11 to 12 with the gennaker drawing', src: 'Yachting World' },

@@ -23,6 +23,7 @@ const perfcat54Sheets = {
   gennaker: { ...quarter([3.57, 2.2, 3.1], [3.1, 2.2, 4]), winch: true },
 };
 const b502 = quarter([3.77, 1.7, 2.3], [3.16, 1.93, 3.2]), b464 = { car: [3.55, 1.61, 2.1], stbd: [[2.55, 1.95, 3.25]], port: [[-3.64, 1.62, 2.5]] };
+const cat48 = quarter([3.77, 1.7, 1.76], [3.16, 1.93, 2.66]);
 const xq = (horse, over, hood = []) => ({
   main: { block: 0.93, drop: 0.3, ends: [[-0.5, 3.72, horse], [0.5, 3.72, horse]], track: 0.7, over },
   jib: { track: { y: 2.1, s: 10.4, half: 1.2, bow: -0.05, over: { t: 1.8, y: 2.72 } } },
@@ -47,6 +48,7 @@ export const SHEETING = {
   },
   perfcat54: perfcat54Sheets,
   perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
+  perfcat48: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.34], [0.62, 1.98, 1.34]], track: 0, over: { s: 1.46, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.1, half: 1.95, bow: 0.07 } }, screecher: cat48, spinnaker: cat48 },
   perfcat46: { main: { block: 0.95, drop: 0.2, ends: [[-0.55, 1.58, 1.95], [0.55, 1.58, 1.95]], track: 0, over: { s: 2, y: 3.21 } }, jib: { track: { y: 2.075, s: 9.24, half: 1.45, bow: -0.08 } }, screecher: b464, screecher2: b464, spinnaker: b464 },
   perfcat52: {
     main: { block: 0.968, drop: 0.2, ends: [[0, 3.1, 2.5]], track: 0.85 },
