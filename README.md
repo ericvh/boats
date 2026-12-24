@@ -492,9 +492,9 @@ the link is put in the water beside you, in the boat the link names until they c
   the knock, shared out by their weights, and you hear it. Hulls that close at more than about
   three knots are damaged, and both take water for a couple of minutes. The crew tell you who
   touched whom and who was in the wrong (see *Racing each other*).
-- **One race.** A race the host begins is everyone's: see *Racing each other*.
+- **One race.** A race the host or the race committee begins is everyone's: see *Racing each other*.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
-  sees them.
+  sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
 **Voice.** The Radio button on the page, or *Turn voice on* on the Together page, asks for your
 microphone. Then there are two ways to be heard:
@@ -535,16 +535,18 @@ with the link can join, so send it only to those you mean to sail with.
   themselves never pass through it. `node tests/voice.mjs` has two browsers talk to each other, and with
   `--turn` only by way of that server.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
-  from the invitation to the finish, and breaks one boat's line on the way. The *Relay* workflow
+  from the invitation to the finish, and breaks one boat's line on the way. With `--committee` one
+  more comes to run the race from the committee's screen. The *Relay* workflow
   runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
   from the published site over its own relay.
 
 ### Racing each other
 
-Sailing together, the host is the race committee. *Race* on the host's Race page lays one course
+Sailing together, the host runs the races from their own boat, unless somebody takes on being the
+race committee (see *The race committee*). *Race* on the host's Race page lays one course
 for every boat in the room and begins the start. The others are told, see the same signal boat,
 line and marks, and hear the same signals at the same moment, because the sequence runs on the
-clock the room shares. Only the host can skip a signal, postpone, abandon or take the race away.
+clock the room shares. Only whoever runs the race can skip a signal, postpone, abandon or take the race away.
 Anyone else can leave the race and join it again. Someone who comes late may still start.
 
 - **The line** is long enough for the fleet: seven lengths of the longest boat, or one and a half
@@ -599,6 +601,47 @@ have avoided the touch, proper course (17), obstructions (19, 20) and tacking in
 (18.3 only takes away the tacker's own claim to room). A boat whose sailor has gone away, her
 browser in the background, stands still, and whoever runs into her is in the wrong. Not sailing
 a race, the same rules say who was in the wrong, and nothing follows from it.
+
+#### The race committee
+
+*Run a race for others*, on the Together page, makes you the race committee: one person in the
+room, who has no boat in the water while at it, and counts as one of the ten. The screen that
+opens is set out as a club's course card: a chart of the race area with the tables of courses
+round it, and everything else the committee does beside it.
+
+- **The card.** On Lake Travis it is the Austin Yacht Club's: each table under the wind it is for and
+  where the signal boat goes, in order round the chart as on a compass, those for the wind there is
+  picked out. Press a course to choose it. Elsewhere the tables are the simulator's own race card for
+  each length of beat. *Chart only* puts the tables away; in a small window the club's courses are in
+  a list instead.
+- **Laying the course.** Choose a course from the card, or a club's where its buoys are, and the
+  length of the beat and the line. *Square to the wind* turns it. Drag the line, either end of it
+  or a mark on the chart. *My own* takes the course apart: add marks and roundings, leave them out,
+  choose the side to leave each, or give it a finish line of its own. It tells you when a mark is in
+  too little water, a leg crosses land, or the line is not square, and will not lay a mark aground.
+- **Starting.** *Lay the course* sends it to every boat with the start postponed, and can bring the
+  fleet to the line. Nothing runs until *Begin the sequence*. Then you can go on to the next signal,
+  postpone, call everyone back (a general recall, after which the start is postponed again) or
+  abandon. The course can be changed until the warning signal. After the start a mark can be moved
+  only while no boat is sailing to it.
+- **What the boats may have.** The same choices as the host's: hazards, crew trims, autopilot,
+  engines, moving the boat, and whether gear may break.
+- **Following the race.** Every boat is on the chart with her track, and in a list with her place,
+  the leg she is on, her speed, and whether she is over early or owes turns. The log keeps each
+  start, rounding, penalty and finish with its time. *Finish and keep the results* puts the race among
+  the day's, to be copied as text. *Watch from the water* shows the boats in three dimensions.
+- **Hazards.** Send any hazard, in any size, to one boat or to all of them, and call it off again.
+  This works whether or not the boats may choose hazards for themselves, and a sailor cannot send
+  the committee's away. The log says how each came out of it.
+
+The wind, sky and place stay the host's. If the committee leaves or their line breaks, the host
+runs the races, and they have it back when they return. Shortening a course under way and scoring
+penalties given by the committee are not there. The Vision Pro app sails a committee's race from
+the card, but cannot be the committee, show a course with marks of its own or a club's, or meet
+hazards, and says so.
+
+`tests/run.sh office.check.js` checks laying and changing courses, who is the committee as people
+come, go and lose their line, recalls, hazards, the log and the results.
 
 `tests/run.sh meet.check.js` checks each of those rules on boats set up to break it, that two
 hulls on a collision course stop each other and both browsers hear one call, the penalty turns,
@@ -1336,6 +1379,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   tackle.js               how all that gear looks
   phrf.js                 handicap ratings, and corrected time for a mixed fleet
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
+  office.js, office-view.js   the race committee: courses, fleet, log and hazards; its screen
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
@@ -1360,6 +1404,7 @@ tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
+tests/office.check.js   the race committee
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay
 tests/voice.mjs         voices between browsers

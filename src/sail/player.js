@@ -93,7 +93,7 @@ export class Player {
 
   // --------------------------------------------------------------- desktop
 
-  setMode(mode) { this.mode = mode; if (mode === 'deck' && !this.place) this.goTo(this.steer); this.app.changed(); }
+  setMode(mode) { if (this.app.office?.me) mode = 'chase'; this.mode = mode; if (mode === 'deck' && !this.place) this.goTo(this.steer); this.app.changed(); }
 
   _desktop() {
     const el = this.app.renderer.domElement; let drag = null;
@@ -103,7 +103,7 @@ export class Player {
       if (this.mode === 'chase') { this.orbit.az -= dx * 0.006; this.orbit.el = clamp(this.orbit.el + dy * 0.005, -0.08, 1.45); } else { this.yaw += dx * 0.0035; this.pitch = clamp(this.pitch + dy * 0.0035, -1.4, 1.4); }
     });
     el.addEventListener('pointerup', (e) => {
-      const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR) return;
+      const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR || this.app.office?.me) return;
       const r = el.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.app.camera);
       if (this.app.look?.pick(this.ray)) return;       // putting the name or logo where it is pointed at
       if (this.app.feedback?.pick(this.ray)) return;   // marking a spot for design feedback
@@ -114,7 +114,7 @@ export class Player {
     el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.mode === 'chase') this.orbit.dist = clamp(this.orbit.dist * Math.exp(e.deltaY * 0.001), 8, 220); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '')) return;
-      if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return;
+      if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return; if (this.app.office?.me) return;      // the race committee has no boat to work
       this.keys.add(e.code); this.app.sound.start(); const { crew, boat } = this.app;
       const act = { KeyF: () => (e.shiftKey ? this.app.plan.toggle() : this.app.plotter.toggle()), Space: () => crew.turn(), KeyP: () => (boat.c.helm === 'hand' ? crew.holdCourse() : crew.hand()), KeyC: () => this.setMode(this.mode === 'chase' ? 'deck' : 'chase'), KeyR: () => crew.reef(boat.c.reef + (e.shiftKey ? -1 : 1)), KeyT: () => { boat.c.autoTrim = !boat.c.autoTrim; }, KeyB: () => crew.swapBoard(null), KeyN: () => crew.swapBoard(0), KeyM: () => crew.swapBoard(1), KeyO: () => crew.tune('outhaul', e.shiftKey ? -0.1 : 0.1), KeyK: () => crew.tune('backstay', e.shiftKey ? -0.1 : 0.1), KeyU: () => crew.tune('cunningham', e.shiftKey ? -0.1 : 0.1), KeyV: () => crew.tune('vang', e.shiftKey ? -0.1 : 0.1), KeyG: () => crew.tune('car', e.shiftKey ? -2 : 2), KeyJ: () => crew.tune('lead', e.shiftKey ? -0.1 : 0.1), KeyI: () => (crew.kite ? crew.tune('pole', e.shiftKey ? -4 : 4) : crew.polable && crew.whisker()), KeyY: () => crew.kite && crew.tune('poleUp', e.shiftKey ? -0.1 : 0.1), KeyH: () => this.app.sound.horn(this.app.boat.hoisted > 0.1 || this.app.boat.unfurled > 0.1), KeyL: () => { const L = this.app.lights, o = ['auto', 'deck', 'tricolour', 'off']; L.nav = o[(o.indexOf(L.nav) + 1) % 4]; } }[e.code];
       if (e.code === 'Period' && !e.repeat && this.app.net.id) this.app.voice.talk(true);      // the radio, while it is held

@@ -57,7 +57,7 @@ function compassCard() {
 }
 
 let paths = null;
-const shapes = () => (paths ||= SHADES.map(([d, col]) => ({ col, d, path: ISLANDS.reduce((P, o) => { contour(o, d).forEach(([x, z], i) => (i ? P.lineTo(x, z) : P.moveTo(x, z))); P.closePath(); return P; }, new Path2D()) })));
+export const shapes = () => (paths ||= SHADES.map(([d, col]) => ({ col, d, path: ISLANDS.reduce((P, o) => { contour(o, d).forEach(([x, z], i) => (i ? P.lineTo(x, z) : P.moveTo(x, z))); P.closePath(); return P; }, new Path2D()) })));
 
 export class Screens {
   constructor(app, model, small) {
