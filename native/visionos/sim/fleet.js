@@ -69,10 +69,12 @@ export class Fleet {
   /** Move the others on by dt, judge the races and keep the hulls apart. Yours has been stepped already. */
   step(dt) {
     const { wx } = this; this.clock += dt; this.mine.up = bestUp(this.mine.boat);
+    const bed = wx.bed; if (!this.people) wx.bed = null;      // the skippers know nothing of rocks and shoals, so the ground lets them by
     for (const e of this.others) {
       if ((e.due -= dt) <= 0) { e.due += THINK; e.up = bestUp(e.boat); const o = this.all.filter((q) => q !== e).map((q) => q.me); e.skipper.think(e.me, o, this._posts(e), e.race, [this.mine.boat.p[0], this.mine.boat.p[2]]); }
       e.crew.update(dt); e.boat.step(dt, wx);
     }
+    if (bed) wx.bed = bed;
     this._judge(dt); this._meet(dt); this._committee(dt);
   }
   /** What stands in the water that she may not touch: the ends of the line and the marks, each [x, z, radius]. */
@@ -173,7 +175,7 @@ export class Fleet {
   status() {
     const R = this.race; if (!R.on) return null; const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     return {
-      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, runs: !this.people || this.people.net.isHost, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
+      text: R.view.text, over: R.over, postponed: R.postponed, before: R.t < 0, canSkip: R.canSkip, runs: !this.people || this.people.office.runs, course: `Course ${R.how.card}, ${R.board}. ${R.rounding}.`, face: R.face, bias: R.started ? '' : `${R.bias(this.mine.boat.out.twd)}.`,
       flags: [...R.flags].join(', '), log: R.log.slice(-4), legs: R.over && !R.code ? `Legs ${R.splits.map((t, i) => time(t - (R.splits[i - 1] || 0))).join(', ')}; her polars allow ${R.course.par.map(time).join(', ')}.` : R.code && R.why ? `${R.why}.` : '',
       order: this.others.length || this.people ? this.standings().map((r) => ({ id: r.id, name: r.name, text: r.text, me: r.me })) : [],
     };

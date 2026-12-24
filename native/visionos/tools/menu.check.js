@@ -1,0 +1,56 @@
+// A check of the menus on the bundled physics (sim/menu.js), run by tools/bundle.py after check.js: jsc physics.js menu.check.js.
+// Every page has its rows, every button of every page can be pressed and leaves her afloat, and a few do what they say. It also
+// sees that the rows the app leaves out are still in the web page's menus, so that one renamed there does not turn up here.
+const fail = (what) => { throw new Error(`menus: ${what}`); };
+const pages = Sim.menuPages().map((p) => p[0]), know = { boats: [{ id: 'mono25', name: 'A' }, { id: 'perfcat50', name: 'B' }], places: [{ id: 'helm', label: 'Helm' }, { id: 'bow', label: 'Bow' }], place: 'helm', heel: true, sound: true, readout: true, bar: false };
+if (pages.length < 10) fail(`only ${pages.length} pages`);
+const sail = (s) => { let v; for (let i = 0; i < 60 * s; i++) v = Sim.step(1 / 60); if (!v.every(Number.isFinite)) fail(`a value is not a number after ${last}`); return v; };
+let last = '', pressed = 0;
+const find = (page, text, label = '') => { const list = Sim.menuPage(page, know); for (let r = 0; r < list.length; r++) if (list[r][0].startsWith(label)) { const i = list[r][1].findIndex((b) => b[0].startsWith(text)); if (i >= 0) return { r, i, b: list[r][1][i] }; } return null; };
+const press = (page, text, label) => { const f = find(page, text, label); if (!f) fail(`no "${text}" on the ${page} page`); last = `${page}: ${f.b[0]}`; pressed++; return Sim.menuPress(f.r, f.i, f.b[0]); };
+const on = (page, text, label) => { const f = find(page, text, label); return !!f && f.b[1]; };
+
+// every button there is, on three kinds of boat, on the open sea and among the islands
+for (const [id, islands] of [['mono25', false], ['perfcat50', true], ['dinghy15', true]]) {
+  if (!Sim.start(id, 12, 60, 'bay', { islands, tide: islands ? 3 : 0, tidal: islands })) fail(`${id} would not start`);
+  Sim.menuPress(0, 0, 'nothing shown yet');
+  for (const page of pages) {
+    const list = Sim.menuPage(page, know); if (!list.length) fail(`${id}: the ${page} page is empty`);
+    for (const [label, items] of list) if (typeof label !== 'string' || /undefined|NaN|null/.test(label) || items.some((b) => !b[0] || /undefined|NaN/.test(b[0]))) fail(`${id}: ${page} says "${label}" ${items.map((b) => b[0])}`);
+    for (let r = 0; r < 40; r++) for (let i = 0; i < 40; i++) {
+      const now = Sim.menuPage(page, know), b = now[r]?.[1][i]; if (!b) break; last = `${id}: ${page}: ${b[0]}`; pressed++;
+      const asks = Sim.menuPress(r, i, b[0]); if (!asks.every((a) => ['stand', 'heel', 'sound', 'readout', 'bar', 'boat', 'load', 'others', 'mixed', 'muster'].includes(a[0]))) fail(`${last} asks for ${JSON.stringify(asks)}`); sail(0.2);
+    }
+  }
+  sail(5); if (Sim.tackle()?.flat(2).some((n) => !Number.isFinite(n))) fail(`${id}: her lines are nowhere`); Sim.stop();
+}
+
+// what a few of them do
+Sim.start('mono25', 12, 60, 'bay'); let v = sail(2);
+press('sail', 'Pilot: course'); press('sail', '+10'); v = sail(20); if (Math.abs(((v[12] - Sim.menuNow().target + 540) % 360) - 180) > 6) fail(`steering ${Sim.menuNow().target}, she heads ${v[12]}`);
+press('sail', 'I steer'); if (sail(0.1)[53] !== 1 || !on('sail', 'I steer')) fail('she is not yours to steer');
+press('sail', 'Reach'); press('trim', 'Reef 1'); v = sail(15); if (!(v[32] < 0.95) || v[53] !== 0) fail(`with a reef in, ${v[32]} of the luff is set`);
+press('weather', '20', 'Wind'); press('weather', 'Confused'); if (Math.round(Sim.menuNow().knots) !== 20 || Sim.menuNow().mix !== 'confused') fail('the weather did not change');
+press('storm', 'Trysail'); v = sail(60); if (!(v[54] > 0.9) || !Sim.rig().trysail || !Sim.sheets().trysail) fail(`the trysail is ${v[54]} up`);
+if (JSON.stringify(press('view', 'Heel with boat')) !== '[["heel",true]]' || JSON.stringify(press('view', 'Bow')) !== '[["stand","bow"]]') fail('what it asks of the app');
+Sim.stop();
+Sim.start('mono48', 12, 60, 'bay'); if (JSON.stringify(press('boat', 'Loaded')) !== '[["load",true]]') fail('loading her asks nothing of the app'); Sim.stop();
+// poled out on a run
+Sim.start('mono48', 12, 172, 'flat', { gust: 0 }); if (find('trim', 'Out', 'Whisker')) press('trim', 'Out', 'Whisker'); press('trim', 'Genoa'); sail(30); press('trim', 'Out', 'Whisker'); v = sail(40); if (!(v[56] > 0.9) || !(Math.hypot(v[60], v[62] - v[59]) > 1)) fail(`the whisker pole: ${v.slice(56)}`); Sim.stop();
+// at anchor, and on a mooring, among the islands
+Sim.start('mono48', 10, 60, 'sheltered', { islands: true, tide: 1 }); press('anchor', 'Take me there'); sail(3); if (!(Sim.tackle()?.[1].length > 2)) fail('there are no mooring balls to be seen');
+press('anchor', 'Anchor here'); sail(100); let k = Sim.tackle(); if (!k?.[0].length || Sim.menuPage('anchor', know)[0][0].includes('She carries')) fail(`not anchored: ${Sim.menuPage('anchor', know)[0][0]}`); Sim.stop();
+Sim.start('mono48', 10, 60, 'sheltered', { islands: true, tide: 1 }); press('anchor', 'Take me there'); sail(2); press('anchor', 'Pick one up'); for (let i = 0; i < 40 && !find('anchor', 'Let go of the mooring'); i++) sail(10); if (!find('anchor', 'Let go of the mooring') || !Sim.tackle()?.[0].length) fail('she did not pick up a mooring'); Sim.stop();
+// racing: the page's own button lays the course
+Sim.start('mono25', 12, 60, 'bay'); press('race', '1 minute'); press('race', 'Race'); sail(1); if (!Sim.raceStatus() || Sim.raceStatus().over) fail('no race'); press('race', 'Take it away'); if (Sim.raceStatus()) fail('the race is still on'); Sim.stop();
+
+// what is left out is there to leave out
+{
+  const m = (p) => __m[p], S = m('src/sail/specs.js'), id = 'mono25', boat = new (m('src/sail/boat.js').Boat)(id, S.fitted(id, {})), crew = new (m('src/sail/crew.js').Crew)(boat), wx = new (m('src/sail/weather.js').Weather)({ tws: 6 });
+  const fleet = new (m('native/visionos/sim/fleet.js').Fleet)(boat, crew, wx), M = m('native/visionos/sim/menu.js'), menu = new M.Menu(boat, crew, wx, fleet), all = (page) => m('src/sail/controls.js').rows(page, menu.app); boat.reset({});
+  for (const [page, text] of M.NOT_HERE.rows) if (page !== 'race' && !all(page).some((r) => (r.label || '').startsWith(text))) fail(`the web page's ${page} page has no row "${text}" now: look at NOT_HERE in sim/menu.js`);
+  for (const [page, text] of M.NOT_HERE.items) if (!all(page).some((r) => r.items.some((i) => i.text.startsWith(text)))) fail(`the web page's ${page} page has no button "${text}" now: look at NOT_HERE in sim/menu.js`);
+  // and pages new to the web page are to be thought about here
+  const known = ['sail', 'trim', 'shape', 'anchor', 'storm', 'race', 'weather', 'life', 'hazards', 'sky', 'lights', 'place', 'together', 'boat', 'look', 'view', 'report'], fresh = m('src/sail/controls.js').PAGES.filter((p) => !known.includes(p[0])); if (fresh.length) fail(`the web page has a new page, ${fresh}: put it in HERE in sim/menu.js if the app can show it, and in this list`);
+}
+print(`menus checked: ${pages.length} pages, ${pressed} buttons pressed`);

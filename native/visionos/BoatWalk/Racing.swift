@@ -3,7 +3,8 @@ import JavaScriptCore
 import Observation
 import simd
 
-/// The race and the other boats as the panel has them: what you've chosen, kept between launches, and how it goes.
+/// The other boats, as many as you've chosen, kept between launches; and how the race goes. The race itself is chosen on the menu's
+/// Race page (Menu.swift), and kept with the web page's settings.
 /// The sailing and the judging are sim/fleet.js; Regatta.swift draws them.
 @MainActor @Observable
 final class RaceModel {
@@ -12,18 +13,10 @@ final class RaceModel {
     /// How many other boats sail near you, and whether they're boats like yours or a mixture near her size.
     var others = Int(Saved.double("others") ?? 0) { didSet { Saved.set(Double(others), "others"); muster() } }
     var mixed = Saved.bool("othersMixed") ?? false { didSet { Saved.set(mixed, "othersMixed"); muster() } }
-    var card = Saved.string("raceCard") ?? "W1" { didSet { Saved.set(card, "raceCard") } }
-    var beat = Saved.string("raceBeat") ?? "short" { didSet { Saved.set(beat, "raceBeat") } }
-    var start = Saved.string("raceStart") ?? "three" { didSet { Saved.set(start, "raceStart") } }
-    var prep = Saved.string("racePrep") ?? "P" { didSet { Saved.set(prep, "racePrep") } }
-    /// A beam over the next mark and a band along the line, which no real course has.
-    var aids = Saved.bool("raceAids") ?? true { didSet { Saved.set(aids, "raceAids") } }
-
     /// How the race goes, refreshed a few times a second; nil when there is none.
     private(set) var status: RaceStatus?
     /// What was last said: by the committee, or of boats that touched.
     private(set) var said = ""
-    private(set) var choices = RaceChoices()
     /// Bumped when other boats come out or go in, for Regatta to draw them afresh.
     @ObservationIgnored private(set) var fleet = 0
     /// Sounds not yet made (Regatta.swift): the committee's horn, and knocks.
@@ -38,7 +31,6 @@ final class RaceModel {
     func putToSea(_ physics: Physics, ids: [String]) {
         self.physics = physics
         self.ids = ids
-        if choices.cards.isEmpty { choices = physics.raceChoices() }
         muster()
     }
 
@@ -58,20 +50,6 @@ final class RaceModel {
         guard let physics else { return }
         physics.muster(others, mixed: mixed, ids: ids)
         fleet += 1
-        refresh()
-    }
-
-    func begin() {
-        guard let physics else { return }
-        let no = physics.race(card: card, beat: beat, start: start, prep: prep)
-        if !no.isEmpty { say(no, for: 8) }
-        refresh()
-    }
-
-    /// 'skip', 'postpone', 'resume', 'abandon', or 'stop': take the course away.
-    func ask(_ what: String) {
-        physics?.raceAsk(what)
-        if what == "stop" { said = "" }
         refresh()
     }
 
@@ -107,12 +85,6 @@ struct RaceStatus: Equatable {
     var face: [String] = []                    // the signal boat's course board, two lines
     var log: [String] = []
     var order: [Row] = []
-}
-
-/// What there is to choose from in laying a race, from the web simulator's race card (sail/race.js): key, name and, for a flag, its meaning.
-struct RaceChoices {
-    struct Choice: Identifiable { var id: String, name: String, means = "" }
-    var cards: [Choice] = [], beats: [Choice] = [], starts: [Choice] = [], preps: [Choice] = []
 }
 
 enum RaceSound {
@@ -171,16 +143,6 @@ extension Physics {
     }
 
     func otherPlan(_ i: Int) -> SailPlan? { sailPlan(call("otherRig", [i])) }
-
-    func raceChoices() -> RaceChoices {
-        guard let d = call("raceChoices")?.toDictionary() else { return RaceChoices() }
-        let list = { (key: String) in (d[key] as? [[String]] ?? []).filter { $0.count > 1 }.map { RaceChoices.Choice(id: $0[0], name: $0[1], means: $0.count > 2 ? $0[2] : "") } }
-        return RaceChoices(cards: list("cards"), beats: list("beats"), starts: list("starts"), preps: list("preps"))
-    }
-
-    /// Lay a course to windward and begin the starting sequence. Says why not, or "".
-    func race(card: String, beat: String, start: String, prep: String) -> String { call("race", [card, beat, start, prep])?.toString() ?? "" }
-    func raceAsk(_ what: String) { _ = call("raceAsk", [what]) }
 
     func raceView() -> RaceView? {
         guard let v = call("raceView"), v.isArray else { return nil }

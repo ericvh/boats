@@ -9,7 +9,10 @@ so it never ships a half-translated module. A boat's data may also be `export de
 The fleets in tools/fleet.py (a checkout of ayc-boats beside this one) go in too: each boat's sailing.js and
 polars.js, with the shared modules they import, handed to src/sail/adopt.js as the web page does with imports.
 
-Then it runs tools/check.js on the bundle in JavaScriptCore: every boat must put to sea and sail.
+The menus come from src/sail/controls.js, which names a few things from modules that draw with three.js or need a web
+page; sim/web-only.js stands in for those (STAND_INS).
+
+Then it runs tools/check.js and tools/menu.check.js on the bundle in JavaScriptCore: every boat must put to sea and sail.
 The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
 carries the physics src/sail has now; physics.js is rewritten only when it changes.
 
@@ -27,6 +30,8 @@ REPO = NATIVE.parents[1]
 ENTRY = NATIVE / 'sim' / 'sim.js'
 OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
 CHECK = HERE / 'check.js'
+STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').resolve() for p in ('sail/look.js', 'sail/rig.js', 'sail/sea.js', 'xrui.js', 'feedback.js', 'harbor.js')}
+MENUS = HERE / 'menu.check.js'
 ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
 OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
@@ -60,7 +65,8 @@ def more_names(src, i):
 
 def read(path, src=None):
     src = path.read_text() if src is None else src
-    imports = [((path.parent / m.group(2)).resolve(), [('__default', m.group(1))]) for m in DEFAULT.finditer(src)]
+    where = lambda name: STAND_INS.get(at := (path.parent / name).resolve(), at)
+    imports = [(where(m.group(2)), [('__default', m.group(1))]) for m in DEFAULT.finditer(src)]
     for m in IMPORT.finditer(src):
         names = []
         for part in m.group(1).split(','):
@@ -69,7 +75,7 @@ def read(path, src=None):
             a = re.fullmatch(r'([\w$]+)(?:\s+as\s+([\w$]+))?', part)
             if not a: sys.exit(f'{path}: cannot read import "{part}"')
             names.append((a.group(1), a.group(2) or a.group(1)))
-        imports.append(((path.parent / m.group(2)).resolve(), names))
+        imports.append((where(m.group(2)), names))
     body = DEFAULT.sub('', IMPORT.sub('', src))
     exports = []
     if re.search(r'^export default\b', body, re.M):
@@ -133,14 +139,15 @@ def main():
 
 
 def check():
-    """Sail every boat on the bundle in JavaScriptCore; if it won't, say why and stop."""
+    """Sail every boat on the bundle in JavaScriptCore, and press every button of the menus; if it won't, say why and stop."""
     if not JSC.exists():
         print('warning: no JavaScriptCore shell here, so the bundle is not checked')
         return
-    run = subprocess.run([str(JSC), str(OUT), str(CHECK)], capture_output=True, text=True, timeout=120)
-    said = (run.stdout + run.stderr).strip()
-    if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/check.js:\n{said}')
-    print(said)
+    for test in (CHECK, MENUS):
+        run = subprocess.run([str(JSC), str(OUT), str(test)], capture_output=True, text=True, timeout=120)
+        said = (run.stdout + run.stderr).strip()
+        if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/{test.name}:\n{said}')
+        print(said)
 
 
 if __name__ == '__main__':

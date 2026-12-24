@@ -169,7 +169,7 @@ struct HelmBar: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 Text("Port").font(.caption)
-                Slider(value: $model.wheel, in: -1...1) { holding in model.takeHelm(holding) }
+                Slider(value: $model.wheel, in: -1...1) { holding in if holding { model.takeHelm(true) } else { model.letGo() } }
                     .frame(width: 260)
                 Text("Starboard").font(.caption)
             }

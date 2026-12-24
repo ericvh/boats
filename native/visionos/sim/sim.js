@@ -8,10 +8,11 @@ import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
+import { settings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
-import { stream } from '../../../src/sail/live.js';
+import { Menu, PAGES, seat, prefs } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
@@ -23,7 +24,7 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null, fleet = null, room = null, load = {}, flowing = { kn: 0, to: 90 };
+let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, load = {};
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
@@ -35,14 +36,16 @@ export function groups() { return GROUPS.map(([id, name]) => [id, name, ids().fi
  * Put her on the water: wind of tws knots, on a heading that makes twa degrees with it, the crew holding that angle.
  * sea: 'flat', or how far the wind has blown over open water, as the web page's ?sea= ('sheltered', 'bay', 'open').
  * more: from, where the wind blows from (degrees); gust, how gusty it is (0 none, 0.5 some, 1.1 squally, as the web page's
- * Weather page has it); kn and to, the current's speed (knots) and the way it runs (degrees); loaded, for a passage (about().loads).
+ * Weather page has it); kn and to, the current's speed (knots) and the way it runs (degrees);
+ * loaded, for a passage (about().loads); mix, how the seas run ('regular', 'crossing', 'confused'); tide, metres from low to high water, and
+ * tidal, whether the current is the tide's own; islands, to sail among the web page's made-up islands. Who is aboard is a setting (the Boat page).
  */
 export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
-  const { from = 0, gust = 0.5, kn = 0, to = 90, loaded = false } = more, spec = fitted(id, chosen(loaded));
+  const { from = 0, gust = 0.5, loaded = false, mix } = more, spec = fitted(id, chosen(loaded));
   if (!spec) return false;
   wx = new Weather({ tws: tws * KN, from, gust, sea: sea === 'flat' ? 'bay' : sea, flat: sea === 'flat' });
-  current(kn, to);
-  boat = new Boat(id, spec);
+  if (mix) wx.setMix(mix);
+  boat = new Boat(id, spec); seat(boat);
   crew = new Crew(boat);
   boat.reset({ heading: (from - twa + 720) % 360, speed: 3 });
   boat._instruments(wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0);
@@ -50,14 +53,14 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
   crew.holdWind(twa);
   fleet = new Fleet(boat, crew, wx);
   wakes.clear();
-  room = null; load = chosen(loaded);
+  room = null; load = chosen(loaded); menu = new Menu(boat, crew, wx, fleet, more);
   return true;
 }
 
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -86,6 +89,7 @@ function rigOf(boat) {
     return out;
   };
   return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, pivot: S.main.pivot ?? S.main.neck[1], throat: S.main.throat || null, mast: S.main.mast || S.main.head, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
+    trysail: S.trysail ? { area: S.trysail.area, tack: S.trysail.tack, head: S.trysail.head, clew: S.trysail.clew } : null,
     jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, kite: J.pole ? kite(J) : null, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
@@ -106,14 +110,16 @@ function rigOf(boat) {
  * (-1 port .. 1 starboard, in between while the crew gybes it); zeros for any other sail;
  * then how far down each daggerboard is now, port and starboard (0 up .. 1 down; a swing keel has both the same), how far down each
  * is wanted, the engines' throttle (-1 full astern .. 1 full ahead), how far the current has carried the water, x and z (m), and
- * her speed (kn) and course over the ground.
+ * her speed (kn) and course over the ground;
+ * then whether you have the helm (1) or the pilot has (0), how much of the trysail is up (0..1) and its angle (as the boom's), and the whisker
+ * pole: how far out (0 stowed .. 1), its foot on the mast and its end, [t, y, s] each.
  */
 export function step(dt, wheel) {
   if (!boat) return null;
   if (wheel != null && boat.c.helm === 'hand') boat.wheel = Math.max(-1, Math.min(1, wheel));
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
-  for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); crew.update(h); boat.step(h, wx); fleet.step(h); }
+  for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); }
   room?.frame(t);
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
@@ -124,11 +130,20 @@ function stateOf(boat) {
   const sh = boat.shape || { main: { depth: 1, twist: 0 }, jib: { depth: 1, twist: 0 } }, aws = M.aws ?? u.aws * 0.51, B = boat.battens;
   const aback = B.full && M.bent != null ? Math.abs((M.fill > 0 ? B.full : 0) - M.bent) : 0;      // as sail/rig.js works it out
   const K = boat.spec.headsails?.[boat.c.headsail], hold = K?.pole ? boat.poleEnd(K) : [0, 0, 0];
+  const pole = whiskerOf(boat);
   return [o[0], o[1] - sink, o[2], q[0], q[1], q[2], q[3], boat.boom, boat.jib, boat.sails.main.side, boat.sails.jib.side,
     u.bsp, u.heading, u.heel, u.tws, u.twa, u.aws, u.awa, boat.wheel, boat.hoisted, boat.unfurled,
     boat.rudder, boat.c.mainSheet, boat.c.jibSheet, boat.c.autoTrim ? 1 : 0, M.luff, M.stall, J.luff, J.stall, boat.c.headsail, boat.c.car, boat.c.lead,
     boat.reefNow, sh.main.depth, sh.main.twist, sh.jib.depth, sh.jib.twist, aws, J.aws ?? aws, aback, hold[0], hold[1], hold[2], K?.pole ? boat.poleSide : 0,
-    boat.boards[0], boat.boards[1], boat.c.boards[0], boat.c.boards[1], boat.c.throttle[0], wx.carried[0], wx.carried[1], u.sog, u.cog];
+    boat.boards[0], boat.boards[1], boat.c.boards[0], boat.c.boards[1], boat.c.throttle[0], wx.carried[0], wx.carried[1], u.sog, u.cog,
+    boat.c.helm === 'hand' ? 1 : 0, boat.tryUp || 0, boat.tryAng || 0, ...pole];
+}
+const STOWED = [0, 0, 0, 0, 0, 0, 0];
+/** The whisker pole as sail/rig.js draws it (_whisker): up from the foot of the mast to the clew as it is rigged, then with the clew. */
+function whiskerOf(boat) {
+  const P = boat.whisker, h = boat.spec.headsails?.[boat.c.headsail]; if (!h || !(P.out > 0.02) || !P.side) return STOWED;
+  const there = boat.wing && boat.jib * P.side > 0 ? Math.abs(boat.jib) : 0, [m, e] = boat.whiskerAt(h, Math.max(there, boat.whiskerMin(h)), P.side), k = Math.min(1, P.out / 0.6), up = k * k * (3 - 2 * k);
+  const start = [0, h.tack[0] + 0.35 - m[1], (h.tack[1] - m[2]) * 0.8]; return [P.out, ...m, ...m.map((v, i) => v + start[i] + (e[i] - v - start[i]) * up)];
 }
 
 /** Her headsails, as the web page's Sails page lists them; which one the crew wants set now (-1: none); and whether the crew picks. */
@@ -147,6 +162,22 @@ export function sheet(which, d) { if (crew) crew.sheet(which === 'main' ? 'mainS
 export function lead(d) { if (crew) crew.tune('lead', d); }
 
 export function traveller(d) { if (crew) crew.tune('car', d); }
+
+/** The pages of the menu while she sails, [[id, name], ...]: the web page's own (menu.js). */
+export function menuPages() { return PAGES; }
+/** A page now, [[label, [[button, on, big, off], ...]], ...]. know: what the pages show that only the app knows (menu.js know). */
+export function menuPage(page, know) { if (!menu) return []; menu.know(know || {}); return menu.show(page); }
+/** Button i of row r of the page last asked for has been pressed; text is what it said. Returns what the app is asked to do itself, [[what, value], ...]. */
+export function menuPress(r, i, text) { return menu ? menu.press(r, i, text) : []; }
+/** The weather and the helm as they are now, for the app to keep (menu.js now), and the settings it draws by. */
+export function menuNow() { return menu ? { ...menu.now(), ...prefs() } : null; }
+/** Begin again beside another boat in the room, by her id. */
+export function alongside(id) { menu?.alongside(id); }
+/** Come up or turn to starboard by d degrees, and tack or gybe: the Sail page's own buttons (crew.js nudge, turn). */
+export function turnBy(d) { crew?.nudge(d); }
+export function turn() { crew?.turn(); }
+/** What holds her, or could: the lines and floats in the water, to draw (menu.js tackle), or null. */
+export function tackle() { return menu ? menu.tackle() : null; }
 
 /** Leave the trimming to the crew (true), or take it yourself (false). */
 export function autoTrim(on) { if (boat) boat.c.autoTrim = !!on; }
@@ -175,6 +206,7 @@ export function winches() {
  * jib (the headsail set now, or null): for port and starboard, lead: where its sheet turns down (a self-tacker's track,
  * at the centreline), or deck: where to drop a line on to the deck for it, { t, s, from (height to drop it from), low (no lower) };
  * tails, the points it passes on its way aft, the winch or cleat last; over, as for main; fitted, the model has its own cars.
+ * trysail, port and starboard: the quarter each of its sheets comes to, lead or deck as for the headsail; over, as for main; or null.
  */
 export function sheets() {
   if (!boat) return null;
@@ -193,7 +225,13 @@ export function sheets() {
     };
     jib = { port: side(-1), stbd: side(1), over: (H?.track || H)?.over || null, fitted: !!H?.fitted };
   }
-  return { r: S.mono ? 0.005 : 0.008, block: S.mono && S.lwl < 9 ? 0.026 : 0.042, main, jib };
+  let trysail = null;
+  if (S.trysail) {      // sheeted to the quarters, clear of the boom, where the light sails are
+    const light = S.headsails.filter((h) => !h.pole && (isLight(h.kind) || h.kind === 'code0')).map((h) => W[h.id]).filter(Boolean).at(-1), Q = W.trysail?.car || light?.car;
+    const at = (sd) => (Q?.[1] ? { lead: [sd * Q[0], Q[1], Q[2]] } : { deck: Q ? { t: sd * Q[0], s: Q[2], from: S.hull.deck + 1.2, low: S.hull.deck - 0.1 } : { t: sd * (S.mono ? (F.traveller ? S.hull.deckHalf[0][1] * 0.85 : 0.8) : S.hull.c + 0.5), s: S.mono ? 1 : 1.6, from: S.hull.deck + 1.2, low: S.hull.deck - 0.1 } });
+    trysail = { port: at(-1), stbd: at(1), over: W.trysail?.over || null };
+  }
+  return { r: S.mono ? 0.005 : 0.008, block: S.mono && S.lwl < 9 ? 0.026 : 0.042, main, jib, trysail };
 }
 
 /** Take the wheel yourself. */
@@ -231,7 +269,7 @@ export function windFrom(from) { if (wx && !room?.net.guest) wx.from = wx.waveFr
 export function gusts(g) { if (wx && !room?.net.guest) wx.gust = Math.max(0, g); }
 
 /** The current: kn knots, running towards `to` degrees. It carries the water, its waves and the boat with it. */
-export function current(kn, to) { if (!wx || room?.net.guest) return; flowing = { kn, to }; if (room?.on) room.app.setCurrent(kn, to); else wx.flow = stream(kn, to); }
+export function current(kn, to) { if (menu && !room?.net.guest) menu.world.setCurrent(kn, to); }
 
 /** The engines, both together: -1 full astern .. 1 full ahead, 0 stopped. */
 export function throttle(t) { if (boat) boat.c.throttle = [t, t].map((v) => Math.max(-1, Math.min(1, v))); }
@@ -286,7 +324,7 @@ export function wakesNear(x, z, reach) { if (!wx) return [0, 0, 0, 0, 0, 0]; con
 // ---------------------------------------------------------------- other boats, and racing them (fleet.js)
 
 /** Put n other boats in the water near her, like her or (mixed) of those in `ids` nearest her in size. */
-export function muster(n, mixed, ids) { if (fleet) fleet.muster(n, !!mixed, ids); }
+export function muster(n, mixed, ids) { if (!fleet) return; menu.company = { n, mixed: !!mixed }; fleet.muster(n, !!mixed, ids); }
 /** Each of the other boats: { id, name, boat (which model), top (her masthead's height, m) }. */
 export function others() { return near().map((e) => ({ id: e.id, name: e.name, boat: e.boat.id, top: e.boat.spec.main.head[0] })); }
 const near = () => (room?.on ? room.seen : fleet ? fleet.others : []);
@@ -317,10 +355,10 @@ export function heard() { return fleet ? fleet.heard() : []; }
  */
 export function together(code, bytes, who, models) {
   if (!fleet) return 'Set sail first.';
-  room?.leave(); room = fleet.room ||= new Together(fleet, models); sayWho(who.name, who.allow); room.opts = load; room.app.setCurrent(flowing.kn, flowing.to); return room.join(code, bytes, who.relay);
+  room?.leave(); room = fleet.room ||= new Together(fleet, models); sayWho(who.name, who.allow); room.opts = load; menu.lend(room); return room.join(code, bytes, who.relay);
 }
-/** Your name, as the others see it, and what a race you host allows. */
-export function sayWho(name, allow) { if (room) Object.assign(room, { name: name || '', allow: allow || [] }); }
+/** Your name, as the others see it, and what a race you host allows (left out: as the Race page has it). */
+export function sayWho(name, allow = settings.raceAllow) { if (room) Object.assign(room, { name: name || '', allow }); }
 export function leaveRoom() { room?.leave(); }
 /** For the panel (together.js status), or null when you sail alone. */
 export function roomStatus() { return room ? room.status() : null; }

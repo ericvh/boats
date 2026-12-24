@@ -15,6 +15,7 @@ import SwiftUI
 ///         │  └ sails
 ///         ├ sea         round you at y = 0, moved in whole tiles of ripples; the physics' waves on it (Sea.swift)
 ///         ├ regatta     the other boats, the marks and the signal boat (Regatta.swift)
+///         ├ tackle      what holds her: chain and lines in the water, mooring balls (GroundTackle.swift)
 ///         ├ sky, sun
 struct AboardView: View {
     @Environment(AppModel.self) private var model
@@ -49,6 +50,7 @@ struct AboardView: View {
     @State private var unclear = 0                       // frames until the bars are kept clear of the boat again
     @State private var grip: Grip?                       // a pinch held on the wheel, tiller or a winch handle
     @State private var regatta = Regatta()               // the other boats, and the race
+    @State private var tackle = GroundTackle()           // the anchor's chain, a mooring, a drogue
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
 
     var body: some View {
@@ -60,6 +62,7 @@ struct AboardView: View {
             content.add(near)
             world.addChild(pose)
             world.addChild(regatta.group)
+            world.addChild(tackle.group)
             let mat = await Scenery.seaMaterial()
             let water: Entity
             if let s = Sea(material: mat, physics: model.physics) { waves = s; water = s.entity } else { water = await Scenery.sea() }
@@ -68,6 +71,7 @@ struct AboardView: View {
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
+            Scenery.receiveSky(tackle.group, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
             // her numbers and the way to the panel, at the bottom of what you see: nearer than a wheel, so that the pinch is the
             // bar's, and drawn smaller for it. It stays put with you as the boat turns (the world turns round you), and faces you
@@ -122,7 +126,7 @@ struct AboardView: View {
                     // let go of the wheel or tiller and the pilot holds her on the wind she's on, as on the web page;
                     // flick it hard over the way she'd tack or gybe and let go, and the pilot takes her through
                     if let g = grip, g.control == .wheel || g.control == .tiller, model.sailing {
-                        if g.flicked(to: model.wheel) { model.turnByHand(from: g.twa) } else { model.takeHelm(false) }
+                        if g.flicked(to: model.wheel) { model.turnByHand(from: g.twa) } else { model.letGo() }
                     }
                     grip = nil
                 }
@@ -144,7 +148,7 @@ struct AboardView: View {
             // the headset lost sight of the hand, and the pinch was called off without an end: the pilot takes her from there
             guard !on, let g = grip else { return }
             grip = nil
-            if g.control == .wheel || g.control == .tiller, model.sailing, model.handHelm { model.takeHelm(false) }
+            if g.control == .wheel || g.control == .tiller, model.sailing, model.handHelm { model.letGo() }
         }
         .task { await head.start() }
         .task(id: model.boatID) { await load() }
@@ -160,7 +164,7 @@ struct AboardView: View {
             if !Task.isCancelled { aim = nil }
         }
         .onChange(of: model.soundOn) { _, on in sounds?.on = on }
-        .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); place() } }
+        .onChange(of: model.sailing) { _, on in if !on { state = SailState(); regatta.clear(); tackle.update(nil, boat: current); place() } }
         .onDisappear {
             head.stop()
             model.aboard = false
@@ -184,11 +188,16 @@ struct AboardView: View {
         let ms = (CACurrentMediaTime() - t0) * 1000
         step = ms
         state = s
+        // the menu, the race's rules or the pilot may have given you the helm, or taken it
+        if model.handHelm != s.handHelm { model.handHelm = s.handHelm; model.wheel = s.wheel }
         if s.headsail != rigged { rig() }              // the crew has changed headsails: her sails and winches with it
         place()
         waves = model.physics.wavesMs
         model.racing.tick(dt)
         model.together.tick(dt, model)
+        model.menu.tick(dt, model)
+        sails?.show(model.menu.now.tales, size: model.menu.now.taleSize)
+        tackle.update(model.physics.tackle(), boat: current)
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.update(s, dt: Float(dt))
         instruments?.update(s, dt: Float(dt))
@@ -200,9 +209,6 @@ struct AboardView: View {
             model.physicsMs = cost
             model.readout = s
             if !model.handHelm { model.wheel = s.wheel }
-            if model.crewTrims != s.crewTrims { model.crewTrims = s.crewTrims }
-            if model.throttle != s.throttle { model.throttle = s.throttle }
-            if model.boards != s.boardsWanted { model.boards = s.boardsWanted }
             let hint = model.physics.hint()
             if hint != model.hint { model.hint = hint }
         }
@@ -216,7 +222,7 @@ struct AboardView: View {
         sails?.update(state)
         spars.update(state, sailing: model.sailing, clew: sails?.jibClew)
         boards?.update(state)
-        ropes?.update(state, clew: sails?.jibClew)
+        ropes?.update(state, clew: sails?.jibClew, trysail: sails?.trysailClew)
         follow()
     }
 
