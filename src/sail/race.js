@@ -6,6 +6,7 @@
 import { polarSpeed, bestAngles } from './crew.js';
 import { wrap } from './boat.js';
 import { clubCourse, courseText, cardName } from './coursecard.js';
+import { corrected, RANGE } from './phrf.js';
 
 const DEG = Math.PI / 180, KN = 0.514444, NM = 1852;
 const clock = (s) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
@@ -70,15 +71,24 @@ function cleanFixed(f) {
   if (!names.length || names.length > 24 || !names.every((n) => /^[A-Z0-9]{1,3}$/.test(n) && at(f.marks[n])) || !Array.isArray(f.legs) || !f.legs.length || f.legs.length > 24 || !f.legs.every(ok) || !Array.isArray(f.sides) || f.sides.length !== f.legs.length || !f.sides.every((d) => d === 'p' || d === 's')) return null;
   return { marks: Object.fromEntries(names.map((n) => [n, [f.marks[n][0], f.marks[n][1]]])), legs: [...f.legs], sides: [...f.sides] };
 }
-/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of }, or null. */
+/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of, phrf, est }, or null. phrf: her rating (phrf.js), null from a version that sends none; est: it is an estimate. */
 export function cleanRan(m) {
   const int = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo); if (!Number.isFinite(m?.n)) return null;
-  return { n: m.n, next: int(m.next, -1, 9), dist: int(m.dist, 0, 99999), time: Number.isFinite(m.time) && m.time > 0 ? m.time : null, code: typeof m.code === 'string' ? m.code.replace(/[^A-Za-z]/g, '').slice(0, 9) : '', owed: int(m.owed, 0, 9), of: Number.isFinite(m.of) && m.of > 0 ? m.of : null };
+  return { n: m.n, next: int(m.next, -1, 9), dist: int(m.dist, 0, 99999), time: Number.isFinite(m.time) && m.time > 0 ? m.time : null, code: typeof m.code === 'string' ? m.code.replace(/[^A-Za-z]/g, '').slice(0, 9) : '', owed: int(m.owed, 0, 9), of: Number.isFinite(m.of) && m.of > 0 ? m.of : null, phrf: Number.isFinite(m.phrf) ? int(m.phrf, ...RANGE) : null, est: !!m.est };
 }
-/** A fleet in order: those who have finished (by time, or in a mixed fleet by how near each came to what her polars allow), those still sailing, those yet to start, those who are out. Each gets `place` and `text`. */
+/**
+ * A fleet in order: those who have finished, those still sailing (furthest round first), those yet to start, those who are out. Boats of one
+ * kind are placed by their times. A mixed fleet is placed by corrected time, from each boat's PHRF rating (phrf.js); if any of them sends no
+ * rating (an older version), by how near each came to what her polars allow. Each gets `place`, `text`, `corrected` (seconds, or null) and
+ * `scored`: 'time', 'phrf' or 'polar', the same for all.
+ */
 export function standings(rows, legs) {
-  const mixed = new Set(rows.map((r) => r.boat)).size > 1, rank = (r) => (r.code ? 3 : r.time != null ? 0 : r.next >= 0 ? 1 : 2), key = (r) => (rank(r) === 0 ? (mixed && r.of ? r.of : r.time) : rank(r) === 1 ? -r.next * 1e6 + r.dist : 0);
-  return [...rows].sort((a, b) => rank(a) - rank(b) || key(a) - key(b)).map((r, i) => ({ ...r, place: i + 1, text: r.code ? (r.code === 'Abandoned' ? 'abandoned' : r.code) : r.time != null ? `${clock(r.time)}${mixed && r.of ? `, ${Math.round(r.of * 100)}%` : ''}` : `${r.next < 0 ? 'yet to start' : `${r.next < legs.length ? `mark ${legs[r.next]}` : 'finish'} ${r.dist} m`}${r.owed ? `, ${r.owed} ${r.owed > 1 ? 'turns' : 'turn'} owed` : ''}` }));
+  const mixed = new Set(rows.map((r) => r.boat)).size > 1, scored = !mixed ? 'time' : rows.every((r) => Number.isFinite(r.phrf)) ? 'phrf' : 'polar';
+  const rank = (r) => (r.code ? 3 : r.time != null ? 0 : r.next >= 0 ? 1 : 2), fix = (r) => (scored === 'phrf' && r.time != null ? corrected(r.time, r.phrf) : null);
+  const key = (r) => (rank(r) === 0 ? fix(r) ?? (scored === 'polar' && r.of ? r.of : r.time) : rank(r) === 1 ? -r.next * 1e6 + r.dist : 0), rating = (r) => `PHRF ${r.phrf}${r.est ? ' est.' : ''}`;
+  const done = (r) => (scored === 'phrf' ? `${clock(fix(r))} corrected (${clock(r.time)}, ${rating(r)})` : `${clock(r.time)}${scored === 'polar' && r.of ? `, ${Math.round(r.of * 100)}%` : ''}`);
+  const sailing = (r) => `${r.next < 0 ? 'yet to start' : `${r.next < legs.length ? `mark ${legs[r.next]}` : 'finish'} ${r.dist} m`}${r.owed ? `, ${r.owed} ${r.owed > 1 ? 'turns' : 'turn'} owed` : ''}${scored === 'phrf' ? `, ${rating(r)}` : ''}`;
+  return [...rows].sort((a, b) => rank(a) - rank(b) || key(a) - key(b)).map((r, i) => ({ ...r, place: i + 1, scored, corrected: fix(r), text: r.code ? (r.code === 'Abandoned' ? 'abandoned' : r.code) : r.time != null ? done(r) : sailing(r) }));
 }
 
 export class Race {

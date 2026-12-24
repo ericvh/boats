@@ -560,8 +560,16 @@ Anyone else can leave the race and join it again. Someone who comes late may sti
   her finish, the engine (unless the host allowed engines).
 - **The fleet.** The Race page lists the boats in order: those who have finished, then whoever is
   furthest round, then those yet to start, then those who are out. Boats of one kind are placed by
-  their times. A mixed fleet is placed by how near each came to what her own polars allow, so a
-  26-foot monohull can beat a 50-foot catamaran that finished ahead of her.
+  their times. A mixed fleet is placed on corrected time: see *Handicaps*.
+- **Handicaps.** Each boat has a PHRF rating, seconds a mile, lower for a faster boat. Her corrected time is her time
+  × 650 / (550 + rating), so a 26-foot monohull can beat a 50-foot catamaran that finished ahead of her. That is time on time with
+  [US Sailing's figures](https://ussailing.org/competition/offshore/phrf/) for average conditions, the same in every wind; the
+  Austin Yacht Club scores its keelboats and trimarans time on time too. A rating is the one published for her design where there is one
+  (`phrf` in `src/sail/specs.js`, or in an imported boat's own specification). Without one she is rated from her polars,
+  by a line drawn through the club's keelboats, and the list says *est.* That line misses a published rating by 21 seconds a mile on average
+  and by as much as 63. How she is loaded, her keel and her sails change nothing. Boats that sail better or worse here than their
+  real sisters do keep the real rating. If a boat in the race runs an older version that sends no rating, everyone is placed by how near each came
+  to what her own polars allow. `tests/run.sh phrf.check.js` prints every rating.
 - **When boats touch**, whoever was in the wrong owes **two turns**, each with a tack and a gybe
   and both the same way round (rule 44), and cannot finish until they are done. If the touch did
   **damage** she is **disqualified** instead. A mark touched in the same incident costs nothing
@@ -1326,6 +1334,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
   drag.js                 the drogue and the sea anchor
   tackle.js               how all that gear looks
+  phrf.js                 handicap ratings, and corrected time for a mixed fleet
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
   life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
@@ -1349,6 +1358,7 @@ tests/harbor.check.js   the groups of boats, and choosing which are in the harbo
 tests/hazards.check.js  how each boat takes each hazard
 tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
+tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay

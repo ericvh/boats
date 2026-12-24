@@ -30,6 +30,7 @@ import { Creatures } from './creatures.js';
 import { Hazards } from './hazards.js';
 import { HazardView } from './hazards-view.js';
 import { Race, STARTS, FINISH, cleanShared, cleanRan, standings } from './race.js';
+import { ratingOf } from './phrf.js';
 import { Meet } from './meet.js';
 import { WHY } from './rules.js';
 import { Committee } from './committee.js';
@@ -393,7 +394,7 @@ app.standings = () => {
   for (const [id, r] of ran) { const p = net.peers.get(id); if (p?.me && r.n === shared.n) rows.push({ ...r, id, name: p.me.name || `Boat ${id}`, boat: p.me.boat }); }
   return standings(rows, R.course?.legs || []);
 };
-const myRun = () => { const R = app.race; return shared && R.on && R.n === shared.n ? { k: 'ran', n: shared.n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null } : null; };
+const myRun = () => { const R = app.race; return shared && R.on && R.n === shared.n ? { k: 'ran', n: shared.n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, ...ratingOf(app.boat.id, app.boat.spec) } : null; };
 
 /** What has come of boats touching (meet.js): the knock is heard, and the call on it is passed on. Whoever was in the wrong owes two turns if she is racing, and is out if there was damage. */
 function touches() {
