@@ -25,7 +25,7 @@ check('a burgee keeps its design, and nonsense in it is dropped', burgee.shape =
 check('   a picture that is not one is refused', !cleanExtras({ burgee: { pic: 'https://example.com/a.png' } }).burgee.pic && !cleanExtras({ burgee: { art: '<b>' } }).burgee.art);
 check('   and others are not sent the sailor’s own picture', !JSON.stringify(extrasToTell({ burgee })).includes('data:') && burgee.pic === pic);
 
-const { german } = cleanExtras({ german: { s: 99, wide: 1.234, color: '#a8262a', high: 3 } }); check('a German mainsheet keeps its colour and where it runs, within limits', german.s === 20 && german.wide === 1.23 && german.color === '#a8262a' && !('high' in german));
+const { german } = cleanExtras({ german: { s: 99, wide: 1.234, color: '#a8262a', high: 3 } }); check('a German mainsheet keeps its colour and where its cleats are, within limits', german.s === 20 && german.wide === 1.23 && german.color === '#a8262a' && !('high' in german));
 
 check('a bimini carries a whole number of solar panels, up to four', cleanExtras({ bimini: { n: 2.2 } }).bimini.n === 2 && cleanExtras({ bimini: { n: 9 } }).bimini.n === 4);
 
