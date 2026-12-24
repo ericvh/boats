@@ -30,7 +30,7 @@ const DEFAULTS = {
   ghToken: '',         // GitHub token for filing them; kept in this browser only
   saveRepo: '',        // the visitor's own GitHub repository for saving to: owner/repo[/folder] (backup.js)
   saveToken: '',       // a token for that repository alone; kept in this browser only
-  christmas: false,    // Christmas lights and snow in the walkthrough, in season (season.js)
+  christmas: null,     // Christmas lights and snow in the walkthrough, in season: true, 'off', or null = as season.js has it that day
   fireworks: null,     // New Year fireworks there; null = with the lights on New Year's Eve and Day
   layout: 'line',      // how the walkthrough's boats lie: line, circle or marina (berths.js)
   notInHarbor: [],     // boats left out of the visitor's harbor, by id (harbor.js); a boat not named here is in it
@@ -77,7 +77,7 @@ const clean = {
   saveToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
-  christmas: (v) => v === true,
+  christmas: (v) => (v === true || v === 'off' ? v : null),      // false was once kept for everyone who had not turned them on
   fireworks: (v) => (typeof v === 'boolean' ? v : null),
   layout: (v) => (['line', 'circle', 'marina'].includes(v) ? v : DEFAULTS.layout),
   notInHarbor: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))].slice(0, 500) : []),

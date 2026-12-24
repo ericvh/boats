@@ -61,11 +61,12 @@ const bare = (id) => { const b = new Boat(id, SAILING[id]); b.c.headsail = -1; b
   changeSettings({ height: 1.76, ghToken: '', saveToken: '', saveRepo: '' }); if (was) globalThis.localStorage = was; else delete globalThis.localStorage;
 }
 { // the holidays: 13 December to 6 January, with the fireworks joining the lights at New Year
-  const day = (m, d) => new Date(2026, m - 1, d, 12), none = { christmas: false, fireworks: null }, lit = { christmas: true, fireworks: null }, s = (c, d, a) => { const r = shown(c, d, a); return `${+r.christmas}${+r.fireworks}`; };
+  const day = (m, d) => new Date(2026, m - 1, d, 12), none = { christmas: null, fireworks: null }, off = { christmas: 'off', fireworks: null }, lit = { christmas: true, fireworks: null }, s = (c, d, a) => { const r = shown(c, d, a); return `${+r.christmas}${+r.fireworks}`; };
   check('holidays are offered within twelve days of Christmas', [[12, 12], [12, 13], [12, 25], [12, 31], [1, 1], [1, 6], [1, 7], [7, 1]].map(([m, d]) => +inSeason(day(m, d))).join('') === '01111100');
-  check('both start off, even at New Year', s(none, day(12, 25)) === '00' && s(none, day(12, 31)) === '00');
+  check('both start off, even at New Year', s(none, day(12, 20)) === '00' && s(none, day(12, 31)) === '00');
+  check('but the lights start on from 24 to 26 December 2026, unless turned off', [23, 24, 25, 26, 27].map((d) => s(none, day(12, d))).join() === '00,10,10,10,00' && s(none, new Date(2027, 11, 25)) === '00' && s(off, day(12, 25)) === '00');
   check('fireworks join the lights at New Year only, unless turned off', s(lit, day(12, 25)) === '10' && s(lit, day(12, 31)) === '11' && s(lit, day(1, 1)) === '11' && s({ christmas: true, fireworks: false }, day(12, 31)) === '10');
-  check('fireworks can be had alone any day of the season', s({ christmas: false, fireworks: true }, day(12, 20)) === '01');
+  check('fireworks can be had alone any day of the season', s({ christmas: 'off', fireworks: true }, day(12, 20)) === '01');
   check('nothing shows out of season, unless asked for in the address', s({ christmas: true, fireworks: true }, day(7, 1)) === '00' && s(none, day(7, 1), 'christmas') === '10' && s(none, day(7, 1), 'fireworks') === '01');
 }
 

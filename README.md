@@ -1119,7 +1119,8 @@ and under sail, and sails by polars of her own, a little slower in light air.
 Within twelve days of Christmas (13 December to 6 January) the walkthrough offers
 *Christmas lights*, which strings coloured lights up the mast and rigging of every boat on a
 snowy night, and *Fireworks*, which go up in the direction you are looking. Both start
-off. With the lights on, the fireworks come on by themselves on New Year's Eve and
+off, except that the lights start on from 24 to 26 December 2026 (`LIT` in `src/season.js`) for
+everyone who has not turned them off. With the lights on, the fireworks come on by themselves on New Year's Eve and
 New Year's Day unless you turned them off. To see them on any other day, add
 `?holiday=christmas` or `?holiday=fireworks` to the address.
 
