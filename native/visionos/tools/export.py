@@ -6,6 +6,7 @@ boom can't swing. This serves the repo and tools/export.html, which builds each 
 sailing simulator does (Kit.split: the boom, wheels, boards and so on as named pieces) and saves her
 here, to native/visionos/build/glb/<id>.glb, which convert.py then prefers to models/<id>.glb, with
 <id>.parts.json: each moving piece's own data (a wheel's centre, radius and tilt; a rudder's stock),
+<id>.places.json: the places to stand, their heights worked out (some are the boat's own constants),
 <id>.screens.json: her instrument screens (K.screen), for the app to put live pages on, and
 <id>.hull.json: her length overall and beam, for her figures.
 

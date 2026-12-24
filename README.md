@@ -156,6 +156,40 @@ until you take her out. A link to a boat that is not in your harbor still opens 
 in for that visit. Sailing together, you see the others' boats whether or not they are in yours.
 `tests/run.sh harbor.check.js` checks all this.
 
+### Your own boats
+
+*Customize this boat* in the walkthrough makes a boat of your own from the one on the page. Every
+change shows on her at once, and you can go on looking at her from outside, walking on board or
+turning the model over while you work:
+
+| Tab | What it changes |
+|---|---|
+| Hull | Topsides, a pattern over them in a second colour, stripes, bottom paint, the name |
+| Decals | Up to eight pictures, logos (clubs, builders, makers), words or a picture of your own, on the hull or a sail |
+| Sails | Colours and cut of the white sails and the spinnaker, cloth, window, sail number and its size |
+| Deck, Cabin | Colour and texture of each surface the boat has: planking, non-slip, covers, cushions, woodwork |
+| Add-ons | Bimini (with solar panels on it if you like), sprayhood, stern arch with solar panels, German mainsheet (two tackles from the boom to a cleat on each side of the companionway, in place of the mainsheet and traveller; Monohull 25 and Catalina 25), flag, fenders, paddleboards, and a burgee of your own design: shape, pattern and colours, with a logo, letters or your own picture, flown from the starboard rigging, the masthead or the bow |
+
+Drag a decal from the panel on to the hull or a sail, and drag it, or the painted name, to where you
+want it; the wheel over it changes its size. The logos are in `src/sail/logos/`, listed in
+`src/sail/logos.js`, and belong to those they name.
+
+Save her under a name and she is in every list under *My boats*, here and in the simulator, and
+moored with the others. *Change this boat* opens her again. What you have not saved waits in the
+tab. The boats stay in this browser: *Download* makes a small file that *Open a boat file* reads
+anywhere, and *Keep a copy* in the settings takes them all.
+
+Only what you chose is kept (`src/boats/custom.js`), and she is built from her base boat each
+time. **She sails exactly as that boat does**, on the same specification and polars: add-ons have no
+weight or windage, and sheets can pass through them. The one exception is not new: racing sail
+cloth gives a little more lift, as on the simulator's Look page. Sailing together, others see
+her as you made her if they have the base boat, but not pictures of your own.
+
+Surfaces are found by the names of a boat's materials (`src/dress.js`), so a new boat gets the
+deck and cabin choices if hers are named like the others'. The paint covers the outboard sides
+of the hulls. The Vision Pro app does not have these boats: its fleet is fixed when it is built.
+`tests/run.sh custom.check.js` checks what is kept.
+
 ### The Austin Yacht Club boats alone
 
 <https://ericvh.github.io/boats/ayc/> is the same site with the 39 boats of
@@ -399,7 +433,7 @@ water. The other boats have fixed keels.
 
 The boats' own displays are live: chart plotters, the instruments round each
 helm and nav station, the Performance cat 54s' television and the laptop on the Performance
-cat 46's desk. The Monohull 25 has none. Point at one and pull the trigger (or look
+cat 46's desk. The Monohull 25 has a small chart plotter. Point at one and pull the trigger (or look
 and pinch, or click) to use it:
 
 - Larger screens have *Chart*, *Wind* and *Data* pages. The chart has − and + for
@@ -408,6 +442,9 @@ and pinch, or click) to use it:
   minutes, and in a race the course, the line and the laylines (green on starboard
   tack, red on port). It warns when the water gets shallow.
 - Small displays show one reading; each press steps to the next.
+
+The Monohull 25's bulkhead compass and the Performance cat 52's at the helm turn with
+her heading: read it at the amber line.
 
 What each screen shows is this simulator's own layout, not a copy of any maker's.
 In VR an extra instrument panel floats at helms with fewer than two screens of
@@ -457,7 +494,21 @@ the link is put in the water beside you, in the boat the link names until they c
   touched whom and who was in the wrong (see *Racing each other*).
 - **One race.** A race the host or the race committee begins is everyone's: see *Racing each other*.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
-  sees them. That goes for a hazard the race committee sends, too: each boat meets her own. There is no voice.
+  sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
+
+**Voice.** The Radio button on the page, or *Turn voice on* on the Together page, asks for your
+microphone. Then there are two ways to be heard:
+
+- **Nearby.** While your microphone is open, boats around you hear you from where you lie, fainter and
+  duller with distance and not at all beyond 500 m. *Nearby boats hear me* shuts and opens it.
+- **Radio.** Hold the Radio button, or the full stop key, and everyone in the room hears you loud and
+  clear however far off they are, with the wind hushed under you. The button and the name over your boat
+  show who is on. In a headset, turn voice on before you go in; then hold the *Radio* pill beside *Menu*.
+
+Voice is off until you turn it on, and works only between those who have. Voices are encrypted and
+go straight from browser to browser, so the others in the room could learn your internet address.
+Where a network does not allow that they go through a TURN server, `relay/turn`, whose README says how
+to put it up on k3s. The Vision Pro app has no voice yet; the page in its Safari can.
 
 Each browser sails its own boat and tells the rest how she lies ten times a second; the others
 draw her about 0.15 s late, between two reports, so she moves smoothly. The waves are not sent.
@@ -479,6 +530,10 @@ with the link can join, so send it only to those you mean to sail with.
   `npx wrangler login --device` on a computer with no browser). A copy of the site at another
   address must be named in `ORIGINS` (`relay/wrangler.toml`) to be let in, or point `RELAY` at a
   relay of its own.
+- For voices the relay also introduces two browsers to each other, and gives them the way to the TURN
+  server if it has the secret for it (`TURN_HOST` in `relay/wrangler.toml` and `TURN_SECRET`). The voices
+  themselves never pass through it. `node tests/voice.mjs` has two browsers talk to each other, and with
+  `--turn` only by way of that server.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
   from the invitation to the finish, and breaks one boat's line on the way. With `--committee` one
   more comes to run the race from the committee's screen. The *Relay* workflow
@@ -507,8 +562,16 @@ Anyone else can leave the race and join it again. Someone who comes late may sti
   her finish, the engine (unless the host allowed engines).
 - **The fleet.** The Race page lists the boats in order: those who have finished, then whoever is
   furthest round, then those yet to start, then those who are out. Boats of one kind are placed by
-  their times. A mixed fleet is placed by how near each came to what her own polars allow, so a
-  26-foot monohull can beat a 50-foot catamaran that finished ahead of her.
+  their times. A mixed fleet is placed on corrected time: see *Handicaps*.
+- **Handicaps.** Each boat has a PHRF rating, seconds a mile, lower for a faster boat. Her corrected time is her time
+  × 650 / (550 + rating), so a 26-foot monohull can beat a 50-foot catamaran that finished ahead of her. That is time on time with
+  [US Sailing's figures](https://ussailing.org/competition/offshore/phrf/) for average conditions, the same in every wind; the
+  Austin Yacht Club scores its keelboats and trimarans time on time too. A rating is the one published for her design where there is one
+  (`phrf` in `src/sail/specs.js`, or in an imported boat's own specification). Without one she is rated from her polars,
+  by a line drawn through the club's keelboats, and the list says *est.* That line misses a published rating by 21 seconds a mile on average
+  and by as much as 63. How she is loaded, her keel and her sails change nothing. Boats that sail better or worse here than their
+  real sisters do keep the real rating. If a boat in the race runs an older version that sends no rating, everyone is placed by how near each came
+  to what her own polars allow. `tests/run.sh phrf.check.js` prints every rating.
 - **When boats touch**, whoever was in the wrong owes **two turns**, each with a tack and a gybe
   and both the same way round (rule 44), and cannot finish until they are done. If the touch did
   **damage** she is **disqualified** instead. A mark touched in the same incident costs nothing
@@ -564,7 +627,8 @@ round it, and everything else the committee does beside it.
 - **What the boats may have.** The same choices as the host's: hazards, crew trims, autopilot,
   engines, moving the boat, and whether gear may break.
 - **Following the race.** Every boat is on the chart with her track, and in a list with her place,
-  the leg she is on, her speed, and whether she is over early or owes turns. The log keeps each
+  the leg she is on, her speed, and whether she is over early or owes turns. A mixed fleet has each
+  boat's PHRF rating too, and is placed on corrected time. The log keeps each
   start, rounding, penalty and finish with its time. *Finish and keep the results* puts the race among
   the day's, to be copied as text. *Watch from the water* shows the boats in three dimensions.
 - **Hazards.** Send any hazard, in any size, to one boat or to all of them, and call it off again.
@@ -709,6 +773,26 @@ capsize. A keelboat knocked flat comes back up; a catamaran or a dinghy does not
 How fast the rudder lets go, how much lift it loses and how hard a heeled hull turns
 are this project's own estimates, not measurements. Not modelled: rolling to
 windward and gybing by accident, spinnakers collapsing and refilling, and broken gear.
+
+### Wakes
+
+Every boat leaves the waves her own hull would make: yours, and those of people you sail with. Waves run
+across her track and out along two arms, 19.5° either side of it, as behind any ship (Kelvin's
+pattern). They grow longer and higher as she speeds up, bend when she turns and run on past
+her when she stops. How high they are at each angle is worked out from her lines and her speed
+by thin-ship theory (Michell's), then scaled to carry off as much energy as her wave drag costs her. So a heavy
+monohull heaps up a bigger wake than a slim catamaran does, and a catamaran's two hulls each make a set, which add up in
+some places and cancel in others. Steep crests break white. Under each stern the water is churned white, thins to lace and stays
+smooth for a while after.
+
+Cross another boat's wake and it lifts, pitches and rolls you, as the same waves would in the sea: a small boat much more than a big
+catamaran. A Monohull 48 passing 25 m off at 8 knots heaves a Monohull 25 about 14 cm and pitches her through 6°. Beyond 50 m or
+so there is little left to feel. Each sailor's own browser works out how the others' wakes rock them, so everyone sees it.
+Marks, buoys and sea life do not feel wakes.
+
+How fast foam fades and how wide it spreads are this project's own estimates. Not modelled: shoal water does not
+bend a wake, and it is drawn out to about 300 m. `tests/run.sh wake.check.js` checks the pattern
+and prints how big each boat's waves are at 3, 6, 9 and 12 knots.
 
 ### Spray and water aboard
 
@@ -1268,24 +1352,33 @@ src/seamask.js          keeps the sea out of cabins that lie below the waterline
 src/materials.js        shared procedural materials
 src/boats/registry.js   the list of boats
 src/harbor.js           which of them the visitor wants to see (My harbor)
+src/boats/custom.js     the visitor's own boats: what is kept of them, and their files
+src/customize.js        the customizer's panel in the walkthrough
+src/sail/logos.js       the logos there are to put on a boat
+src/dress.js            puts another finish on a boat's surfaces
+src/extras.js           parts that can be added: bimini, sprayhood, arch, German mainsheet, flag, fenders, boards
 src/sail/groups.js      blue water, keelboats, multihulls, centerboards: which is which
 sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
 src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
 src/sail/others.js      the other boats, drawn
+src/sail/voice.js       the others' voices: nearby, and by radio
 src/sail/world.js       one wind, sky, clock and chart for everyone in a room: the host's
 relay/worker.js         the relay for the published site, on Cloudflare (serve.py is the relay for a working copy)
+relay/turn/             the TURN server that carries voices where a network lets nothing straight through, on k3s
 src/sail/coral.js       where coral heads stand, for the keel and the picture alike
 src/sail/surf.js        what shoaling water does to the waves, likewise
   specs.js                each boat's sailing data, with where it came from
   boat.js, hydro.js, aero.js, weather.js   the physics (no graphics library)
   sheeting.js             where each boat's sheets run: travellers, cars, blocks, winches
   polars.js               target speeds, made by tests/make-polars.js
+  wake.js, wake-view.js   the waves and foam boats leave: how they are worked out; how they are drawn
   wet.js, spray.js        water over the decks and below; how it and the spray look
   moor.js, jobs.js        anchors, chain, bridles and mooring balls; how the crew work them
   drag.js                 the drogue and the sea anchor
   tackle.js               how all that gear looks
+  phrf.js                 handicap ratings, and corrected time for a mixed fleet
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   office.js, office-view.js   the race committee: courses, fleet, log and hazards; its screen
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
@@ -1305,13 +1398,17 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
 tools/stamp.py          marks the published copy with its version
 tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
+tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
+tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/office.check.js   the race committee
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay
+tests/voice.mjs         voices between browsers
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
 tests/photopose.test.js checks those sums

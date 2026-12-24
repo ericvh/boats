@@ -172,6 +172,7 @@ export function checkSailing(S) {
   for (const [k, lo, hi] of [['rail', 0.2, 12], ['trapeze', 0.5, 6], ['heel', 4, 40], ['mastArea', 0.02, 20]]) if (S[k] != null && !num(S[k], lo, hi)) return `${k} is out of range`;
   for (const k of ['upwind', 'seal']) if (S.rig?.[k] != null && !num(S.rig[k], 0.4, 1.2)) return `rig.${k} must be between 0.4 and 1.2`;
   for (const k of ['poleMax', 'whiskerMax']) if (S[k] != null && !num(S[k], 10, 90)) return `${k} must be between 10 and 90 degrees`;
+  if (S.phrf != null && !num(S.phrf.rating, -250, 600)) return 'phrf needs rating, seconds a mile (-250 to 600)';
   const W = S.windage || {};
   if (!num(W.front, 0.1, 500) || !num(W.side, 0.1, 1000) || !Number.isFinite(W.y)) return 'windage needs front, side and y';
   const E = S.engine || {};

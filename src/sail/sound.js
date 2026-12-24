@@ -3,7 +3,7 @@
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export class Sound {
-  constructor() { this.on = true; this.ctx = null; this.deep = 0; }      // deep: how loud a hazard is, 0 to 1 (hazards-view.js)
+  constructor() { this.on = true; this.ctx = null; this.deep = 0; this.low = false; }      // deep: how loud a hazard is, 0 to 1 (hazards-view.js)
   /** Browsers only allow sound after a click or key press. */
   start() {
     if (this.ctx) { if (this.on && this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -11,13 +11,16 @@ export class Sound {
     const A = (this.ctx = new AC()), n = A.sampleRate * 4, buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0); let b = 0;
     for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.12 * w; d[i] = b * 0.9 + w * 0.12; }
     for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[n - 4000 + i] * (1 - i / 4000);          // no click where it repeats
-    this.out = A.createGain(); this.out.gain.value = this.on ? 0.8 : 0; this.out.connect(A.destination);
+    this.out = A.createGain(); this.out.gain.value = this.level; this.out.connect(A.destination);
     const layer = (type, f, q) => { const s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * 3); F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F).connect(g).connect(this.out); return { F, g }; };
     this.wind = layer('bandpass', 380, 0.7); this.howl = layer('bandpass', 720, 9); this.wash = layer('lowpass', 900, 0.3); this.hiss = layer('highpass', 2400, 0.3); this.flog = layer('bandpass', 170, 1.1); this.rain = layer('highpass', 1800, 0.2); this.drum = layer('bandpass', 420, 0.5); this.buf = buf; this.crash = layer('lowpass', 1100, 0.4); this.patter = layer('highpass', 3000, 0.3); this.chain = layer('bandpass', 1500, 2.2); this.rumble = layer('lowpass', 260, 0.6);
     this.motor = A.createOscillator(); this.motor.type = 'sawtooth'; this.motor.frequency.value = 30; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; this.hum = A.createGain(); this.hum.gain.value = 0; this.motor.connect(f).connect(this.hum).connect(this.out); this.motor.start();
     this.t = 0;
   }
-  toggle() { this.on = !this.on; this.start(); if (this.ctx) this.out.gain.setTargetAtTime(this.on ? 0.8 : 0, this.ctx.currentTime, 0.1); }
+  toggle() { this.on = !this.on; this.start(); if (this.ctx) this.out.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.1); }
+  get level() { return !this.on ? 0 : this.low ? 0.25 : 0.8; }
+  /** Keep it all down, or not, while somebody talks on the radio (voice.js). */
+  hush(low) { if (low === this.low) return; this.low = low; if (this.ctx) this.out.gain.setTargetAtTime(this.level, this.ctx.currentTime, low ? 0.05 : 0.4); }
   /** A rumble, as late and as dull as it is far (metres). */
   thunder(far) {
     if (!this.ctx || !this.on) return; const A = this.ctx, at = A.currentTime + far / 340, near = clamp(2500 / far, 0.2, 1), s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; s.playbackRate.value = 0.5; F.type = 'lowpass'; F.frequency.setValueAtTime(120 + 700 * near * near, at); F.frequency.exponentialRampToValueAtTime(70, at + 4);
