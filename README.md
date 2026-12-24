@@ -633,7 +633,8 @@ round it, and everything else the committee does beside it.
 - **What the boats may have.** The same choices as the host's: hazards, crew trims, autopilot,
   engines, moving the boat, and whether gear may break.
 - **Following the race.** Every boat is on the chart with her track, and in a list with her place,
-  the leg she is on, her speed, and whether she is over early or owes turns. The log keeps each
+  the leg she is on, her speed, and whether she is over early or owes turns. A mixed fleet has each
+  boat's PHRF rating too, and is placed on corrected time. The log keeps each
   start, rounding, penalty and finish with its time. *Finish and keep the results* puts the race among
   the day's, to be copied as text. *Watch from the water* shows the boats in three dimensions.
 - **Hazards.** Send any hazard, in any size, to one boat or to all of them, and call it off again.
