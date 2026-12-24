@@ -149,8 +149,8 @@ private final class Switchboard {
     var ears: [Int: Ear] { lines.compactMapValues(\.ear) }
 
     func run(_ order: VoiceOrder, news: @escaping News) {
-        let done = { @MainActor (x: Any) in news(order.n, "done", [order.ask, x]) }
-        let failed = { @MainActor (why: String) in news(order.n, "failed", [order.ask, why]) }
+        let done: @MainActor (Any) -> Void = { x in news(order.n, "done", [order.ask, x]) }
+        let failed: @MainActor (String) -> Void = { why in news(order.n, "failed", [order.ask, why]) }
         switch order.what {
         case "mic":
             Task {
@@ -228,10 +228,10 @@ private final class Line: NSObject, LKRTCPeerConnectionDelegate {
 
     func run(_ order: VoiceOrder, mic: LKRTCAudioTrack?, done: @escaping @MainActor (Any) -> Void, failed: @escaping @MainActor (String) -> Void) {
         guard let pc else { return failed("hung up") }
-        let ended = { (error: Error?) in
+        let ended = { @Sendable (error: Error?) in
             DispatchQueue.main.async { if let error { failed(error.localizedDescription) } else { done(NSNull()) } }
         }
-        let made = { (d: LKRTCSessionDescription?, error: Error?) in
+        let made = { @Sendable (d: LKRTCSessionDescription?, error: Error?) in
             let sdp = d?.sdp, why = error?.localizedDescription ?? "nothing came of it"
             DispatchQueue.main.async { if let sdp { done(sdp) } else { failed(why) } }
         }

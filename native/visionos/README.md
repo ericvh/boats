@@ -90,6 +90,13 @@ apart (`tools/export.py`, below), in two ways:
   host who is at a real place you aren't in sight of each other. The others see your boat without her
   options or paint, and you see theirs so. The published relay has to have been published since
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
+  *Voice* in a room is the web page's (`src/sail/voice.js`, through `sim/voice.js`), so the app talks with browsers
+  and other headsets. Pinch *Radio* beside *Menu*, or *Turn voice on* on the panel, and boats nearby hear you from
+  where you lie, fainter with distance; hold *Radio* and everyone hears you loud and clear. The connections and the
+  sound are `Voice.swift`, with Google's WebRTC as [LiveKit builds it](https://github.com/livekit/webrtc-xcframework),
+  which Xcode fetches the first time it opens the project (about 700 MB, nearly all of it debugging symbols that don't go
+  into the app). That build doesn't know the authority that signs our TURN server's certificate, so the app doesn't check
+  it; the voices are encrypted from end to end regardless.
   You go with her as she heels and pitches, so she keeps still round you and the horizon tilts. *Heel with the
   boat* on the panel turns that off, for the web app's *steady horizon*: you turn with her heading only.
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
@@ -140,7 +147,8 @@ boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a mod
 won't put to sea on the bundle, the build stops with the reason, so the app never carries stale or
 broken physics. `python3 -I tools/bundle.py` does the same from the command line. Two longer checks need
 only node: `node native/visionos/tools/fleet.check.js` sails whole races with computer skippers (about
-20 s), and `node native/visionos/tools/together.check.js` puts two boats in a room through `relay/worker.js`.
+20 s), and `node native/visionos/tools/together.check.js` puts two boats in a room through `relay/worker.js`,
+and has them call each other.
 
 **Simulator:** choose the *Apple Vision Pro* simulator and press Run.
 

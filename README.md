@@ -508,7 +508,8 @@ microphone. Then there are two ways to be heard:
 Voice is off until you turn it on, and works only between those who have. Voices are encrypted and
 go straight from browser to browser, so the others in the room could learn your internet address.
 Where a network does not allow that they go through a TURN server, `relay/turn`, whose README says how
-to put it up on k3s. The Vision Pro app has no voice yet; the page in its Safari can.
+to put it up on k3s. The Vision Pro app has voice too, and talks with
+browsers and other headsets alike: see its [README](native/visionos/README.md).
 
 Each browser sails its own boat and tells the rest how she lies ten times a second; the others
 draw her about 0.15 s late, between two reports, so she moves smoothly. The waves are not sent.
