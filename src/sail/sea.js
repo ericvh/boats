@@ -9,11 +9,12 @@ import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
 import { AIR } from './sky.js';
 import { FIELD, RINGS } from './hazards.js';
 import { SURF, AHEAD } from './surf.js';
+import { WAKE, SLICK, WakeView } from './wake-view.js';
 import { HEADS, CELL as CORAL, CELLS, TALLEST, LEAVE, grows } from './coral.js';
 
 const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
-const WAKE_SIZE = 112, WAKE_PX = 512;     // the wake map covers this many metres, wrapping round
+const WAKE_SIZE = 112, WAKE_PX = 512;     // the foam map covers this many metres, wrapping round
 export const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
 export const LAMPS = 6;                    // lights that show on the water
 const BED = 160, BED_CELL = 8;             // the bottom: a map this many cells across, metres a cell
@@ -34,6 +35,7 @@ const VERT = /* glsl */ `
   ${FIELD}
   ${BOTTOM}
   ${SURF}
+  ${WAKE}
   varying vec3 vPos;
   varying vec3 vWave;             // height, slope x, slope z
   void main() {
@@ -54,6 +56,7 @@ const VERT = /* glsl */ `
       g *= k * (1.0 + 2.0 * sharp * up * known); h = k * (h + sharp * up * up * known);
     }
     if (uOdd > 0) { vec3 odd = field(w.xz); w.y += odd.x; g += odd.yz; }
+    vec4 wake = wakeAt(w.xz); float shown = 1.0 - smoothstep(0.9, 2.6, gap); h += wake.x * shown;      // the boats' waves; further out they show only in the light on them (the slopes below)
     w.y += h;
     vPos = w.xyz; vWave = vec3(h, g);
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -77,6 +80,7 @@ const FRAG = /* glsl */ `
   varying vec3 vWave;
   ${BOTTOM}
   ${SURF}
+  ${WAKE}
   /** Coral at a place on the bottom: its colour, and how high it stands. The same sums as coralAt in coral.js, which the keel feels. */
   vec4 coral(vec2 q, vec2 bed) {
     float d = bed.x;
@@ -106,11 +110,12 @@ const FRAG = /* glsl */ `
     float rough = uRough * clamp(1.0 + uGust * gust * 0.55, 0.45, 2.0);
     vec2 rip = ((r0.xy - 0.5) * 0.62 + (r1.yx - 0.5) * 0.6 + (r2.xy - 0.5) * 0.5) * 6.0 * rough;
     if (uRain > 0.01) { vec4 hop = texture2D(uRipple, vPos.xz / 0.83 + floor(uTime * 11.0) * vec2(0.371, 0.713)); rip += (hop.xy - 0.5) * uRain * 1.5 / (1.0 + dist * 0.05); rough += uRain * 0.05; }
-    vec2 g = vWave.yz + rip;
+    vec4 trail = wakeAt(vPos.xz);
+    vec2 g = vWave.yz + trail.yz + rip;
 
-    // foam: whitecaps on the crests, and the wake
+    // foam: whitecaps on the crests, the boats' wakes, and what spray and sea life stir up
     float wakeNear = 1.0 - smoothstep(36.0, 52.0, length(vPos.xz));
-    float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0;
+    float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0; if (trail.w > 0.0) wake += max(0.0, trail.w - ${SLICK.toFixed(2)}) * clamp(0.55 + (r1.z - 0.35) * 1.3 + (r2.z - 0.35) * 1.5, 0.15, 1.5);      // in patches and streaks
     float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
     float caps = uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);
     if (uOdd > 0) caps += froth(vPos.xz, uRipple) + ringFroth(vPos.xz);
@@ -122,7 +127,7 @@ const FRAG = /* glsl */ `
     float cover = clamp(wake + caps, 0.0, 1.0);
     float lace = r0.z * 0.62 + texture2D(uRipple, vPos.zx / 2.3 + uRip[0].yx).z * 0.38;
     float foam = cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12);
-    g *= 1.0 - 0.35 * wake;
+    g -= rip * 0.6 * min(1.0, trail.w * ${(1 / SLICK).toFixed(1)});      // churned water lies smoother than the ripples round it
 
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(cameraPosition - vPos);
     float c = max(dot(n, v), 0.0), s = rough * (0.4 + smoothstep(20.0, 400.0, dist));
@@ -135,7 +140,7 @@ const FRAG = /* glsl */ `
     vec3 body = uLit * uDeep * uMurk * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
     float seen = known;
     if (deep * uK.b < 2.6 && deep < 60.0) { // the bottom shows: follow the line of sight down to it, bent by the surface
-      vec3 rd = refract(-v, normalize(vec3(-(vWave.y + rip.x * 0.45), 1.0, -(vWave.z + rip.y * 0.45))), 0.75); vec2 run = rd.xz / max(-rd.y, 0.3); float top = vPos.y;
+      vec3 rd = refract(-v, normalize(vec3(-(vWave.y + trail.y + rip.x * 0.45), 1.0, -(vWave.z + trail.z + rip.y * 0.45))), 0.75); vec2 run = rd.xz / max(-rd.y, 0.3); float top = vPos.y;
       vec2 bed = bedAt(vPos.xz + run * max(deep, 0.0)); deep = clamp(bed.x + uBedTide + top, 0.02, 80.0); vec2 at = vPos.xz + run * deep; vec4 reef = coral(at, bed), tall = coral(vPos.xz + run * max(0.02, deep - 1.3), bed);
       if (tall.a >= 1.3) reef = tall;       // the line of sight meets a tall head before it gets to the bottom
       if (reef.a > 0.0) { at = vPos.xz + run * max(0.02, deep - reef.a); vec4 near = coral(at, bed); reef = near.a > 0.0 ? near : vec4(reef.rgb * 0.6, 0.0); }
@@ -253,8 +258,9 @@ export class Sea {
     const { geometry, spacing } = disc(light ? 144 : 224, 0.6, 3100);
     const none = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(DRY)]), 1, 1, THREE.RedFormat, THREE.HalfFloatType); none.needsUpdate = true;
     this.wake = new THREE.WebGLRenderTarget(WAKE_PX, WAKE_PX, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.wakes = new WakeView(light);
     this.u = {
-      ...sky, uDeep: deep, uRain: { value: 0 },
+      ...sky, ...this.wakes.u, uDeep: deep, uRain: { value: 0 },
       uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uLampD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(0, 0, -1)) }, uSpacing: { value: spacing },
       uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
       uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
@@ -270,7 +276,7 @@ export class Sea {
   }
 
   // Foam is kept in a map fixed to the world that wraps round every WAKE_SIZE metres. Each frame the
-  // old foam fades a little and the hulls, rudders and bows stamp in new foam.
+  // old foam fades a little and spray, splashes and sea life stamp in new foam. The boats' own wakes are in wake-view.js.
   _wakePass() {
     const fade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(0.,0.,0.,k);}',
@@ -303,6 +309,7 @@ export class Sea {
     renderer.xr.enabled = false; renderer.autoClear = false;
     renderer.setRenderTarget(this.wake); renderer.render(scene, camera);
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.autoClear = clear;
+    this.wakes.draw(renderer, ...this.at);
   }
 
   /** clarity: a CLARITY; ground: a GROUND. Where coral grows is in coral.js. */
@@ -324,7 +331,7 @@ export class Sea {
   /** ox, oz: where the scene's origin is in the world. toBoat: scene to boat coordinates. */
   update(wx, gox, goz, toBoat, dt) {
     const ox = gox - wx.carried[0], oz = goz - wx.carried[1];      // everything on the water drifts with the current; the gusts do not
-    const u = this.u, mod = (x) => x - Math.floor(x);
+    const u = this.u, mod = (x) => x - Math.floor(x); this.at = [ox, oz];
     wx.waves.forEach((c, i) => u.uWaves.value[i].set(c.kx, c.kz, c.a, (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU));
     const d = ((wx.from + 180) * Math.PI) / 180, dx = Math.sin(d), dz = -Math.cos(d);
     RIPPLE.forEach((tile, i) => { // ripples run downwind at about the speed waves of their size do

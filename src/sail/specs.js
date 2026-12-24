@@ -7,6 +7,7 @@
 // Lengths in metres, areas in m2, masses in kg. Positions are boat coordinates:
 // s = forward of the stern, y = above the waterline (see src/boats/README.md).
 // main.boomMax is how far the boom swings before it meets the shrouds, less a degree or so (boomStop in tests/clearance.js).
+// phrf: { rating, src, est }: her PHRF rating where one is published for her design (est: true if it is not quite that). Without it she is rated from her polars (phrf.js).
 // poleMax, whiskerMax: the same for a spinnaker pole and for the whisker pole of a jib or genoa (monohulls only), degrees round from dead ahead (75 if not given).
 // The heights of the clews are set so that the sails clear the coachroof (tests/clearance.js); the physics does not use them.
 //
@@ -104,6 +105,29 @@ export const SAILING = {
     windage: { front: 26, side: 47, y: 2.4 },                    // est from the model
     engine: { n: 2, kw: 42, sep: 2.9 },                          // pub: Cruising cat 51, 2 x 57 hp
   },
+  // Cruising cat 51, B: another builder's 51, with a flybridge as standard (model: ../boats/cruisingcat51b/). Published: the builder's
+  // specification sheet of November 2023; YACHT; Yachting World.
+  cruisingcat51b: {
+    displacement: 19914, lwl: 14.31,                             // pub: builder
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {
+      c: 2.75,
+      wl: [[0.87, 0.66], [2.0, 0.74], [4.0, 0.81], [6.5, 0.83], [9.0, 0.8], [11.0, 0.7], [13.0, 0.48], [14.3, 0.23], [15.15, 0]],
+      yk: [[0.87, -0.12], [2.0, -0.38], [4.0, -0.62], [6.0, -0.72], [8.5, -0.73], [11.0, -0.7], [13.0, -0.62], [14.4, -0.52], [15.15, -0.4]],
+      deck: 1.85,
+    },
+    kg: 1.65,                                                    // est: the flybridge, bimini and high boom
+    keel: { kind: 'fixed', draft: 1.4, chord: 3.2, s: 7.4 },     // draft pub; chord est
+    rudder: { draft: 1.12, chord: 0.55, s: 1.85 },               // est
+    main: { area: 95, neck: [5.4, 9.57], clew: [5.67, 1.74], head: [22.85, 8.2], boomMax: 40 },    // area pub; corners from the builder's profile drawing; the boom meets the swept shrouds at 41 deg
+    tackle: { roller: [1.46, 14.95] },                       // model: bow roller
+    headsails: [
+      sail('genoa', 'Genoa', 'genoa', 53, [2.1, 14.58], [19.6, 8.72], [4.1, 7.93], 'pub'),
+      sail('code0', 'Code 0', 'code0', 101, [1.95, 15.48], [22.2, 8.45], [4.2, 5.2], 'pub'),
+    ],
+    windage: { front: 27, side: 46, y: 2.4 },                    // est from the model
+    engine: { n: 2, kw: 60, sep: 2.75 },                         // pub: 2 x 80 hp
+  },
   cruisingcat48: {
     displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
     weighed: 'light ship: no crew, fuel, water or stores',
@@ -192,6 +216,31 @@ export const SAILING = {
     windage: { front: 19, side: 37, y: 1.8 },
     engine: { n: 2, kw: 34, sep: 2.77 },
   },
+  // Performance cat 48: the boat the Performance cat 50 replaced, 0.54 m shorter at the stern (model: ../boats/perfcat48/). Her hull and the corners of her
+  // sails are the longer boat's, moved to her stations and mast height; the weights, draft and sail areas are her own.
+  perfcat48: {
+    displacement: 11500, lwl: 14.71,                             // pub: builder and designer at her launch, YACHT (11.3 to 13.3 t elsewhere)
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {
+      c: 2.77,
+      wl: [[0, 0.6], [0.96, 0.67], [2.46, 0.7], [4.86, 0.715], [6.66, 0.7], [8.46, 0.63], [9.66, 0.54], [10.96, 0.415], [11.96, 0.3], [12.96, 0.185], [13.96, 0.08], [14.56, 0.025], [14.71, 0.004]],
+      // The longer boat's depths less 0.1 m: as drawn they hold 14.7 t, near her full load, so at her light weight she floats that much higher.
+      yk: [[0, -0.12], [0.96, -0.3], [2.46, -0.43], [4.46, -0.54], [6.46, -0.58], [8.46, -0.58], [10.46, -0.52], [12.46, -0.42], [14.26, -0.32], [14.71, -0.2]],
+      deck: 1.85,
+    },
+    kg: 1.4,
+    keel: { kind: 'board', draft: 2.2, draftUp: 0.7, chord: 0.85, s: 7.06 },    // draft pub
+    rudder: { draft: 1.16, chord: 0.5, s: 0.55 },
+    main: { area: 89.6, neck: [3.76, 8.51], clew: [4.46, 0.91], head: [21.2, 7.37], boomMax: 58 },   // pub: designer
+    tackle: { roller: [1.53, 14.32] },                       // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 36.25, [1.9, 13.89], [19.41, 7.51], [3, 8.76], 'pub'),   // the 43.5 m2 also given is her whole foretriangle, of which the jib is 82%
+      sail('screecher', 'Screecher', 'code0', 72.9, [1.7, 14.76], [20.63, 7.41], [3, 5.06], 'pub'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 183.1, [1.7, 14.86], [21.1, 7.38], [3, 1.26], 'pub'),
+    ],
+    windage: { front: 19, side: 36, y: 1.8 },
+    engine: { n: 2, kw: 34, sep: 2.77 },                         // pub: 2 x 45 hp
+  },
   perfcat46: {
     displacement: 11900, lwl: 14.19,                             // pub: builder
     weighed: 'light ship, cruise equipped: no crew, fuel, water or stores',
@@ -237,6 +286,29 @@ export const SAILING = {
     windage: { front: 17, side: 36, y: 1.7 },
     engine: { n: 2, kw: 28, sep: 2.87 },                         // pub: 2 x 38 hp (SAIL)
   },
+  // The 52 with her helm outside on the side deck, daggerboards and a self-tacking jib (model: ../boats/perfcat52aft/). Her hull lines are estimated.
+  perfcat52aft: {
+    displacement: 12800, lwl: 15.71,                             // pub: Yachting World (light ship)
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {
+      c: 2.86,
+      wl: [[0, 0.55], [1.5, 0.64], [3, 0.69], [5.4, 0.71], [7.4, 0.7], [9.2, 0.63], [10.5, 0.545], [11.8, 0.42], [12.9, 0.3], [13.9, 0.185], [14.9, 0.075], [15.5, 0.02], [15.73, 0.003]],
+      yk: [[0, -0.12], [1.5, -0.32], [3, -0.48], [5, -0.61], [7, -0.66], [9, -0.65], [11, -0.59], [13, -0.5], [15.2, -0.4], [15.73, -0.3]],
+      deck: 1.86,
+    },
+    kg: 1.35,
+    keel: { kind: 'board', draft: 2.3, draftUp: 0.66, chord: 0.85, s: 7.6 },    // draft pub
+    rudder: { draft: 1.07, chord: 0.48, s: 0.84 },               // draft pub (boards up)
+    main: { area: 95, neck: [3.62, 9.12], clew: [4.2, 1.75], head: [22.3, 7.98], boomMax: 58 },    // area pub: Yachting World
+    tackle: { roller: [1.5, 15.11] },                        // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 44.6, [1.92, 14.8], [20.4, 8.12], [3.0, 9.45], 'pub'),     // YACHT
+      sail('gennaker', 'Gennaker', 'gennaker', 140, [1.83, 15.85], [21.9, 8.12], [3.0, 3.1], 'pub'),    // SAIL, Multihulls World
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 211, [1.83, 15.9], [22.1, 8.0], [3.1, 1.3], 'pub'),
+    ],
+    windage: { front: 17, side: 35, y: 1.7 },
+    engine: { n: 2, kw: 37, sep: 2.86 },                         // pub: 2 x 50 hp
+  },
   cruisingcat50: {
     displacement: 16500, lwl: 15.24,                             // pub: builder; SAIL (50 ft)
     weighed: 'light ship: no crew, fuel, water or stores',
@@ -263,6 +335,7 @@ export const SAILING = {
     displacement: 1882 + 160,                                    // pub: 4,150 lb, plus a crew of two
     weighed: 'as published, with a crew of two (160 kg): no fuel, water or stores',
     crewIn: { n: 2, kg: 80 },                                    // the crew counted in that displacement (the menu's Crew changes it)
+    phrf: { rating: 222, src: 'Austin Yacht Club, for her design' },      // pub: most of the club's; some are 228. Used for every keel
     mono: true, lwl: 6.76,                                       // pub
     hull: {
       c: 0,
@@ -296,6 +369,7 @@ export const SAILING = {
     displacement: 1315 + 350,                                    // pub: 2,900 lb, plus the class's 350 kg crew limit (pub)
     weighed: 'as published, with the 350 kg of crew her class allows',
     crewIn: { n: 4, kg: 87.5 },                                  // that crew, as the menu's Crew counts it
+    phrf: { rating: 117, src: 'Austin Yacht Club, for her design' },      // pub
     mono: true, lwl: 6.71,                                       // pub
     hull: {
       c: 0,
@@ -474,12 +548,15 @@ SAILING.perfcat54l = SAILING.perfcat54;
 export const CRUISING = {
   cruisingcat51: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
   cruisingcat51fly: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
+  cruisingcat51b: { light: 19914, fuel: 1040, water: 830, sink: 0.076 },
   cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
   cruisingcat46a: { light: 16300, fuel: 1040, water: 600, sink: 0.074 },
   perfcat54: { light: 12800, fuel: 500, water: 400, sink: 0.045 },
   perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },
+  perfcat48: { light: 11500, fuel: 800, water: 780, max: 15000, sink: 0.072 },
   perfcat46: { light: 11900, fuel: 800, water: 780, max: 17550, sink: 0.081 },
   perfcat52: { light: 13000, fuel: 600, water: 500, max: 17500, sink: 0.052 },
+  perfcat52aft: { light: 12800, fuel: 550, water: 430, max: 15700, sink: 0.054 },
   cruisingcat50: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
   cruisingcat54: { light: 16500, fuel: 780, water: 860, sink: 0.063 },
   mono48: { light: 13900, fuel: 250, water: 530, sink: 0.037 },
@@ -530,6 +607,10 @@ export const TRIALS = [
   { boat: 'cruisingcat51', tws: 12, angle: 50, set: 'genoa', low: 5.7, high: 6.3, says: 'nearly 6 kn beating in 12 kn', src: 'SAIL' },
   { boat: 'cruisingcat51', tws: 13.5, angle: 90, set: 'genoa', low: 8, high: 9, says: '8 to 9 kn on the beam, 11 to 16 kn wind', src: 'Yacht Style' },
   { boat: 'cruisingcat51', tws: 6.5, angle: 50, set: 'genoa', low: 3.6, high: 4.6, says: 'over 4 kn close-hauled in 5 to 8 kn', src: 'Cruising World' },
+  { boat: 'cruisingcat51b', tws: 11, angle: 50, set: 'genoa', low: 5, high: 5.5, says: '5.2 kn at about 50 deg in 10 to 12 kn', src: 'YACHT' },
+  { boat: 'cruisingcat51b', tws: 12, angle: 50, set: 'genoa', low: 6, high: 6.4, says: 'low 6s close-hauled in 10 to 14 kn', src: 'Cruising World' },
+  { boat: 'cruisingcat51b', tws: 11, angle: 112, set: 'code0', low: 6.7, high: 7.3, says: 'about 7 kn at 110 to 115 deg, code 0, 10 to 12 kn', src: 'Yachting World' },
+  { boat: 'cruisingcat51b', tws: 11, angle: 120, set: 'code0', low: 7.1, high: 7.7, says: '7.4 kn at 120 deg true, code 0, 10 to 12 kn', src: 'YACHT' },
   { boat: 'cruisingcat48', tws: 12, angle: 55, set: 'genoa', low: 6.2, high: 6.8, says: 'about 6.5 kn close-hauled in 12 kn', src: 'YACHT' },
   { boat: 'cruisingcat46a', tws: 15, angle: 90, set: 'jib', low: 9, high: 10, says: '9 to 10 kn on the beam in 15 kn', src: 'SAIL' },
   { boat: 'cruisingcat46a', tws: 18, angle: 90, set: 'code0', low: 11, high: 12, says: '11 to 12 kn with the Code 0 in 18 kn (angle not stated; the beam assumed)', src: 'SAIL' },
@@ -537,7 +618,11 @@ export const TRIALS = [
   { boat: 'perfcat54', tws: 11, angle: 100, set: 'gennaker', low: 7.7, high: 8.7, says: '8 kn and better reaching in 11 kn, gennaker', src: 'Cruising World' },
   { boat: 'perfcat50', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
   { boat: 'perfcat50', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
+  { boat: 'perfcat48', tws: 12, angle: 100, set: 'jib', low: 8.2, high: 9, says: '8.6 kn in 12 kn, wind just aft of abeam, flat sea', src: 'SAIL' },
   { boat: 'perfcat52', tws: 15, angle: 65, set: 'solent', low: 9.2, high: 10.5, says: '10 kn close reaching in 14 to 16 kn (daggerboard version)', src: 'Cruising World' },
+  { boat: 'perfcat52aft', tws: 13.5, angle: 50, set: 'jib', low: 7.4, high: 8.0, says: 'about 7.7 kn at roughly 50 deg true in 12 to 15 kn, waves of 0.5 m', src: 'YACHT' },
+  { boat: 'perfcat52aft', tws: 15, angle: 120, set: 'gennaker', low: 9, high: 12, says: 'over 9 kn on average at 120 deg true in 15 kn, 11 to 12 with the gennaker drawing', src: 'Yachting World' },
+  { boat: 'perfcat52aft', tws: 12, angle: 150, set: 'spinnaker', low: 8, high: 9.5, says: '8 to 9.5 kn at 150 deg true in 12 kn, asymmetric spinnaker', src: 'Yachting World' },
   { boat: 'cruisingcat50', tws: 10, angle: 80, set: 'genoa', aboard: 10, low: 5.8, high: 7, says: 'over 60% of the wind speed in 8 to 12 kn, ten aboard', src: 'SAIL' },
   { boat: 'mono25', tws: 8, angle: 48, set: 'genoa', low: 3.8, high: 5, says: '3.6 to 5 kn close-hauled in 8 to 10 kn apparent (tall rig)', src: 'Good Old Boat' },
   { boat: 'mono25', tws: 12, angle: 90, set: 'genoa', low: 5.5, high: 6.3, says: 'about 6 kn in 10+ kn; hull speed 6.3 kn', src: 'Good Old Boat' },
