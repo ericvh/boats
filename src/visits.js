@@ -48,7 +48,7 @@ function send(event) { if (ready && now) frame.contentWindow.postMessage({ event
 function view() { if (!ready || !now || page().title === sent) return; sent = page().title; send('page_view'); }
 
 /** A boat is on the screen: entry is hers in the list of boats, what is 'walkthrough' or 'simulator'. */
-export function boatOpened(entry, what) { now = entry.imported ? { name: 'An imported boat', what } : { id: entry.id, name: entry.name, what }; view(); }
+export function boatOpened(entry, what) { now = entry.imported ? { name: 'An imported boat', what } : { id: entry.base || entry.id, name: entry.baseName || entry.name, what };      /* a boat of the visitor's own counts as the one she is made from: her name is theirs */ view(); }
 
 /** Count each time this page goes into VR. */
 export function countVR(xr) { xr.addEventListener('sessionstart', () => send('enter_vr')); }

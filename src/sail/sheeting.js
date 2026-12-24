@@ -23,6 +23,7 @@ const perfcat54Sheets = {
   gennaker: { ...quarter([3.57, 2.2, 3.1], [3.1, 2.2, 4]), winch: true },
 };
 const b502 = quarter([3.77, 1.7, 2.3], [3.16, 1.93, 3.2]), b464 = { car: [3.55, 1.61, 2.1], stbd: [[2.55, 1.95, 3.25]], port: [[-3.64, 1.62, 2.5]] };
+const cat48 = quarter([3.77, 1.7, 1.76], [3.16, 1.93, 2.66]);
 const xq = (horse, over, hood = []) => ({
   main: { block: 0.93, drop: 0.3, ends: [[-0.5, 3.72, horse], [0.5, 3.72, horse]], track: 0.7, over },
   jib: { track: { y: 2.1, s: 10.4, half: 1.2, bow: -0.05, over: { t: 1.8, y: 2.72 } } },
@@ -36,10 +37,20 @@ const cat25 = { car: [1.17, 1.14, 2.785], stbd: [[0.89, 1.2, 1.58]], fitted: tru
 export const SHEETING = {
   cruisingcat51: { ...cat51, genoa: { car: [1.8, 3.44, 6.9], stbd: [[2.07, 3.45, 6.28]], port: [[-0.8, 3.53, 6.7], [0.8, 3.53, 6.36], [1.5, 3.45, 6.22]] } },
   cruisingcat51fly: { ...cat51, main: { ...cat51.main, over: { t: 2.4, y: 4.43 } }, genoa: { car: [2, 3.45, 7.2], stbd: [[1.38, 3.95, 6.92]], port: [[-1.67, 3.95, 6.92]] } },
+  cruisingcat51b: {
+    main: { block: 0.955, drop: 0.25, ends: [[0, 3.66, 2.07]], track: 1.6, over: { t: 1.95, y: 5.01 } },
+    genoa: { car: [1.62, 3.52, 7.55], stbd: [[1.71, 3.56, 6.57]], port: [[-1.36, 3.62, 6.57]] },
+    code0: { ...quarter([3.7, 1.87, 2.4], [3.0, 1.9, 3.75]), winch: true }, symmetric: { ...quarter([3.72, 1.88, 2.7], [3.0, 1.9, 3.75]), winch: true },
+  },
   cruisingcat48: {
     main: { block: 0.947, drop: 0.2, ends: [[0, 3.64, 1.79]], track: 1.3, over: { t: 1.6, y: 3.97 } },
     genoa: { car: [1.74, 3.28, 7.58], stbd: [[2.12, 3.36, 6.26]], port: [[0.9, 3.27, 6.98], [1.63, 3.36, 6.05]], fitted: true },
     gennaker: quarter([3.49, 2.04, 3.1], [3.72, 1.95, 2.55]),
+  },
+  cruisingcat46a: {
+    main: { block: 0.93, drop: 0.35, ends: [[0, 3.64, 1.4]], track: 1.35 },
+    jib: { track: { y: 3.44, s: 7.32, half: 1.2, bow: -0.045 } },
+    code0: quarter([3.72, 1.85, 2.9], [3.42, 1.89, 3.4]), symmetric: quarter([3.72, 1.85, 2.9], [3.42, 1.89, 3.4]),
   },
   cruisingcat46b: {
     main: { block: 0.95, drop: 0.2, ends: [[0, 3.69, 0.8]], track: 1.3 },
@@ -48,11 +59,17 @@ export const SHEETING = {
   },
   perfcat54: perfcat54Sheets,
   perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
+  perfcat48: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.34], [0.62, 1.98, 1.34]], track: 0, over: { s: 1.46, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.1, half: 1.95, bow: 0.07 } }, screecher: cat48, spinnaker: cat48 },
   perfcat46: { main: { block: 0.95, drop: 0.2, ends: [[-0.55, 1.58, 1.95], [0.55, 1.58, 1.95]], track: 0, over: { s: 2, y: 3.21 } }, jib: { track: { y: 2.075, s: 9.24, half: 1.45, bow: -0.08 } }, screecher: b464, screecher2: b464, spinnaker: b464 },
   perfcat52: {
     main: { block: 0.968, drop: 0.2, ends: [[0, 3.1, 2.5]], track: 0.85 },
     solent: { car: [3.2, 2.03, 6.2], stbd: [[2.85, 2.1, 4.35], [2.6, 2.66, 4.2], [2.08, 2.12, 3.65]], over: { t: 2.4, y: 2.97 } },
     reacher: quarter([3.47, 1.74, 1.9], [2.2, 2.1, 3.42]),
+  },
+  perfcat52aft: {
+    main: { block: 0.95, drop: 0.19, ends: [[0, 1.98, 1.87]], track: 1.3, over: { s: 2.15, y: 3.09 } }, jib: { track: { y: 2.06, s: 9.78, half: 1.45, bow: -0.05 } },
+    gennaker: quarter([3.6, 1.75, 2.2], [2.295, 1.94, 3.14]), spinnaker: quarter([3.6, 1.75, 2.2], [2.295, 1.94, 3.14]),
+    guy: 14.8,
   },
   cruisingcat50: xq(2.75, { t: -2.1, y: 4.13 }), cruisingcat54: xq(2.95, undefined, [[-0.58, 4.18, 5.69]]),
   mono25: { main: { block: 1.02, drop: 0.1, ends: [[0, 1.17, 0.07]], track: 0.2 }, jib: cat25, genoa: cat25, symmetric: quarter([0.92, 1.17, 0.75], [0.95, 1.22, 1.5]) },
@@ -81,7 +98,7 @@ export const SHEETING = {
 };
 
 /** The edge of the coachroof or deck that the storm jib's sheet bears on when it is pulled in hard (see `over` above). */
-for (const [id, t, y] of [['cruisingcat51', 2.84, 2.45], ['cruisingcat51fly', 2.84, 2.45], ['cruisingcat48', 2.1, 3.26], ['cruisingcat50', 2.28, 3.06], ['cruisingcat54', 2.28, 3.06], ['perfcat46', 2.69, 2.07], ['mono25', 1.09, 1.18]]) SHEETING[id] = { ...SHEETING[id], storm: { over: { t, y } } };
+for (const [id, t, y] of [['cruisingcat51', 2.84, 2.45], ['cruisingcat51fly', 2.84, 2.45], ['cruisingcat51b', 2.5, 3.1], ['cruisingcat48', 2.1, 3.26], ['cruisingcat46a', 2.75, 3.4], ['cruisingcat50', 2.28, 3.06], ['cruisingcat54', 2.28, 3.06], ['perfcat46', 2.69, 2.07], ['mono25', 1.09, 1.18]]) SHEETING[id] = { ...SHEETING[id], storm: { over: { t, y } } };
 
 /** The sheeting of a boat: from this file, from the boat's own spec (imported boats: spec.sheeting), or none. */
 export const sheetingOf = (id, spec, like = {}) => spec.sheeting || SHEETING[id] || SHEETING[like[id]] || {};

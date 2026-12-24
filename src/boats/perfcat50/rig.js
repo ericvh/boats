@@ -132,7 +132,7 @@ function headsails(K, M, X) {
   K.rod(tack, J(0.06), 0.011, M.black, { seg: 6 }); K.rod(J(0.94), hound, 0.007, M.black, { seg: 5 });
   K.rod(J(0.004), J(0.012), 0.1, M.black, { seg: 14 }); K.rod(J(0.012), J(0.02), 0.07, M.black, { seg: 14 }); K.rod(J(0.02), J(0.027), 0.1, M.black, { seg: 14 }); K.rod(J(0.027), J(0.045), 0.04, M.black, { seg: 10 });
   K.as('jibStow', () => {
-    furled(K, X, J(0.045), J(0.95), 0.075, X.canvas, 'rust');
+    furled(K, X, J(0.045), J(0.95), 0.075, X.canvas, X.sunStrip ?? 'rust');
     const c = J(0.2), d = [c[0], c[1] + 0.55, c[2] - 0.2];
     K.band([[0, c[1] + 0.75, c[2] - 0.33], [0.03, c[1] + 0.3, c[2] - 0.15], [0, c[1] - 0.1, c[2] + 0.02]], [[0, d[1] + 0.02, d[2] - 0.2], [-0.02, c[1] + 0.05, c[2] - 0.42], [0, c[1] - 0.14, c[2] - 0.02]], X.canvas, {});
     const e = [0, c[1] + 0.0, c[2] - 0.42]; block(K, M, e, 0.035, [1, 0, 0]);
