@@ -5,8 +5,10 @@ import { SPEC, Y } from './lines.js';
 import { buildHulls } from './hull.js';
 import { buildDeck } from './deck.js';
 import { buildRig } from './rig.js';
-import { buildSaloon } from './saloon.js';
+import { buildOutfit } from './outfit.js';
+import { buildSaloon, DOWN } from './saloon.js';
 import { buildCabins, dryOutlines } from './cabins.js';
+import { buildLiving } from './living.js';
 import { explorerFinishes } from './finishes.js';
 import { paints } from '../cruisingcat51/paint.js';
 
@@ -27,6 +29,7 @@ export const PLACES = [
   { id: 'bath', label: 'Owner’s bathroom', t: 3.35, s: 7.35, y: -0.35, heading: 215 },
   { id: 'paft', label: 'Port cabin', t: -3.2, s: 6.95, y: -0.35, heading: 180 },
   { id: 'phead', label: 'Port head', t: -3.15, s: 9.1, y: -0.35, heading: 185 },
+  { id: 'engine', label: 'Engine room', t: -2.85, s: 3.45, y: 0.3, heading: 0 },
   { id: 'sfwd', label: 'Stbd fwd cabin', t: 3.2, s: 9.8, y: -0.35, heading: -15 },
 ];
 
@@ -36,7 +39,8 @@ export function build(M) {
   K.window(() => buildHulls(K, F));
   buildDeck(K, F);
   buildRig(K, F);
-  K.below(() => { buildSaloon(K, F); buildCabins(K, F); }, Y.sole);
+  buildOutfit(K, F);
+  K.below(() => { buildSaloon(K, F); buildCabins(K, F); buildLiving(K, F, DOWN[-1][0]); }, Y.sole);
   const out = K.build();
   out.group.name = 'explorercat48';
   return { ...out, places: PLACES, spec: SPEC, dry: dryOutlines(), topsides: F.paint };

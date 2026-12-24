@@ -116,7 +116,7 @@ function decks(K, M, sd, H) {
   K.band(bs2.map((s) => [sd * bi(s), y(s), s]), bs2.map((s) => [sd * Do(s), y(s), s]), M.grey, { walk: true, face: [0, 1, 0] });
   H.prism([[1.95, 12.31], [Do(12.31) - 0.15, 12.31], [Do(12.74) - 0.15, 12.74], [2.4, 12.74], [2.36, 12.4], [1.95, 12.4]], y(12.4), y(12.4) + 0.012, M.deck);
   const lock = (g, h) => [[Di(12.8) + 0.05 + g, 12.79 + g], [Do(12.8) - 0.18 - g, 12.79 + g], [Do(13.85) - 0.16 - g, 13.85 - g], [Di(13.85) + 0.12 + g, 13.85 - g]].map(([t, s]) => [t, s]);
-  H.prism(lock(0), y(13), y(13) + 0.13, M.white); H.prism(lock(0.03), y(13) + 0.13, y(13) + 0.16, M.white, { walk: true });
+  H.prism(lock(0), y(13), y(13) + 0.13, M.grey); H.prism(lock(0.03), y(13) + 0.13, y(13) + 0.16, M.grey, { walk: true });
   H.box(2.72, 2.95, 12.8, 12.82, y(13) + 0.09, y(13) + 0.11, M.black);
   for (const s of [2.55, 8.3, 14.02]) cleat(K, M, [sd * (Do(s) - 0.1), y(s) + 0.005, s]);
   // flush hatch and deck filler
@@ -182,16 +182,10 @@ function net(K, M) {
   K.rod([-2.95, yB, sB], [2.95, yB, sB], 0.06, M.grey, { seg: 12 });
   for (const sd of [-1, 1]) {
     tube(K, [[sd * 2.9, yB, 14.4], [sd * 1.25, yB + 0.02, 14.5], [0, 1.96, 14.55]], 0.05, M.grey, { seg: 10, bend: 0.2 });
-    K.rod([sd * 0.02, 1.94, 14.54], [sd * 0.1, yB, sB], 0.035, M.grey, { seg: 8 });
     tube(K, [[sd * 2.86, 0.62, 14.2], [sd * 2.3, 1.02, 14.34], [sd * 1.5, 1.3, 14.37], [sd * 1.0, yB - 0.04, sB]], 0.035, M.grey, { seg: 8, bend: 0.5 });
     tube(K, [[sd * 2.7, 0.95, 14.1], [sd * 2.5, 1.3, 14.34]], 0.025, M.grey);
     K.rod([sd * 1.9, 1.17, 14.36], [sd * 1.9, yB, sB], 0.018, M.grey, { seg: 6 });
   }
-  K.as('anchor', () => {                                                                            // bower anchor in its roller beside the gangway
-    bar(K, [0.2, 1.34, 14.0], [0.2, 1.28, 14.62], 0.04, 0.07, M.steel);
-    for (const k of [-1, 1]) K.quad([[0.2, 1.24, 14.7], [0.2 + k * 0.2, 1.3, 14.35], [0.2, 1.2, 14.38], [0.2, 1.24, 14.7]], M.steel, { face: [0, 1, 0] });
-  });
-  K.box(0.12, 0.28, 14.2, 14.5, 1.24, 1.32, M.steel);
   K.rbox(0.45, 0.95, 11.85, 12.2, Y.fore, Y.fore + 0.26, M.white, 0.03); K.rod([0.7, Y.fore + 0.26, 12.03], [0.7, Y.fore + 0.36, 12.03], 0.08, M.winch, { seg: 14 });    // windlass box
-  K.pipe([[0.62, Y.fore + 0.3, 12.1], [0.2, 1.4, 12.5], [0.2, 1.36, 14.1]], 0.012, M.steel, { seg: 4 });
+  K.pipe([[0.62, Y.fore + 0.3, 12.1], [0.5, 1.4, 12.4], [2.3, 1.42, 14.1], [2.7, 1.38, 14.3]], 0.012, M.steel, { seg: 4 });
 }

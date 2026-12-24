@@ -48,8 +48,8 @@ export function explorerFinishes(M) {
   F.grey = std('grey', { color: 0x9aa3aa, roughness: 0.5, metalness: 0.2, ...two });            // deck margins, rails, beam
   F.white = std('white', { color: 0xf1f2f1, roughness: 0.4, ...two });
   F.gel = F.white; F.gel2 = F.white;
-  F.deck = std('paulownia', { map: panels('#cda061', 'rgba(84,52,22,.55)', 2.6, 34, 3), roughness: 0.72 });
-  F.wood = std('wood', { map: grain('#bd9166', '104,66,34', '232,200,160', 9), roughness: 0.55, ...two });
+  F.deck = std('paulownia', { map: panels('#cfa569', 'rgba(84,52,22,.2)', 2.6, 34, 3), roughness: 0.72 });
+  F.wood = std('wood', { map: grain('#c79e70', '104,66,34', '232,200,160', 9), roughness: 0.55, ...two });
   F.limed = std('limed', { map: grain('#e4ddd5', '150,134,120', '255,252,248', 11), roughness: 0.6, ...two });
   F.carpet = std('carpet', { map: tex(128, 0.2, 0.2, (g, n) => { const r = rng(8); g.fillStyle = '#8b8b8d'; g.fillRect(0, 0, n, n); for (let i = 0; i < 2600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(40,40,44,.16)' : 'rgba(230,230,232,.16)'; g.fillRect(r() * n, r() * n, 2, 2); } }), roughness: 1 });
   F.sofa = std('sofa', { map: tex(128, 0.12, 0.12, (g, n) => { const r = rng(4); g.fillStyle = '#55565a'; g.fillRect(0, 0, n, n); for (let y = 0; y < n; y += 2) for (let x = 0; x < n; x += 2) { g.fillStyle = r() < 0.5 ? 'rgba(20,20,22,.18)' : 'rgba(220,220,224,.1)'; g.fillRect(x, y, 2, 2); } }), roughness: 1 });
@@ -58,6 +58,8 @@ export function explorerFinishes(M) {
   F.mesh = std('mesh', { map: tex(64, 0.05, 0.05, (g, n) => { g.clearRect(0, 0, n, n); g.fillStyle = '#5e6468'; g.fillRect(0, 0, n, 17); g.fillRect(0, 0, 17, n); }), alphaTest: 0.5, roughness: 0.9, ...two });      // the nets
   F.mesh.userData.noShadow = true;
   F.cloth = std('teal', { color: 0x1f5a63, roughness: 1 }); F.ochre = std('ochre', { color: 0xd3a02c, roughness: 1 }); F.orange = std('orange', { color: 0xc4491f, roughness: 1 });
+  F.blue = std('blue', { color: 0x2f7fc0, roughness: 0.45 });
+  F.solar = std('solar', { map: tex(256, 0.65, 0.65, (g, n) => { g.fillStyle = '#1b2030'; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(190,200,215,.5)'; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 64, n, 1.5); g.fillRect(i * 64, 0, 1.5, n); } g.fillStyle = 'rgba(150,165,190,.22)'; for (let i = 0; i < n; i += 13) g.fillRect(i, 0, 1, n); g.fillStyle = '#c9d0da'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.save(); g.translate(i * 64, j * 64); g.rotate(0.785); g.fillRect(-4, -4, 8, 8); g.restore(); } }), roughness: 0.22, metalness: 0.2 });
   F.cushionLight = std('pad', { color: 0xe4e1d8, roughness: 1 });
   F.lilac = std('lilac', { color: 0xa24a9c, roughness: 0.9 }); F.ropeOrange = base.ropeTan;
   F.leaf = std('leaf', { color: 0x3f6a34, roughness: 0.8, ...two }); F.sock = std('sock', { color: 0x8d745c, roughness: 0.95 });

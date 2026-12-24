@@ -3,7 +3,8 @@
 
 import { sheer, MAST, mastS } from './lines.js';
 import { crown, roofY } from './deck.js';
-import { tube, loft, bar, lathe, disc } from '../cruisingcat51/fittings.js';
+import { roundPoly } from '../cruisingcat50/util.js';
+import { tube, loft, bar, lathe, disc, slab } from '../cruisingcat51/fittings.js';
 import { SAILING } from '../../sail/specs.js';
 
 export function buildRig(K, M) {
@@ -26,14 +27,16 @@ export function buildRig(K, M) {
     for (const f of [foot, foot2]) lathe(K, f, [[0.013, 0], [0.013, 0.3], [0.008, 0.34]], M.steel, 8);
     const b = [sd * 3.36, roofY(3.36, 0.92), 0.92]; wire([sd * 0.03, y1, s1 - 0.32], b); lathe(K, b, [[0.03, 0], [0.012, 0.06], [0.012, 0.4], [0.006, 0.44]], M.steel, 8);
   }
-  // bracket on the front of the mast: radar, camera, and a guard round them
-  const sm = mastS(7.7) + 0.18;
-  tube(K, [[0, 7.15, sm], [0, 7.15, sm + 0.62], [0, 8.25, sm + 0.7], [0, 8.25, sm]], 0.02, M.gloss, { bend: 0.08 });
-  lathe(K, [0, 7.17, sm + 0.32], [[0, 0], [0.22, 0.01], [0.24, 0.05], [0.24, 0.13], [0.2, 0.18], [0, 0.2]], M.gloss, 18);
-  K.rod([0, 8.27, sm + 0.42], [0, 8.42, sm + 0.42], 0.05, M.black, { seg: 10 });
+  // on the front of the mast just above the first spreaders: a small platform to stand on with its guard, a camera under it, the radar above
+  const sm = mastS(8.35) + 0.17, yp = 8.35;
+  slab(K, roundPoly([[-0.12, sm], [0.12, sm], [0.23, sm + 0.2], [0.2, sm + 0.5], [-0.2, sm + 0.5], [-0.23, sm + 0.2]], 0.07), yp, yp + 0.03, M.gloss, 0.008); bar(K, [0, yp - 0.22, sm], [0, yp, sm + 0.34], 0.05, 0.02, M.gloss);
+  tube(K, [[-0.19, yp + 0.03, sm + 0.24], [-0.2, yp + 0.72, sm + 0.2], [-0.19, yp + 0.76, sm + 0.5], [0.19, yp + 0.76, sm + 0.5], [0.2, yp + 0.72, sm + 0.2], [0.19, yp + 0.03, sm + 0.24]], 0.016, M.gloss, { bend: 0.1, seg: 7 });
+  for (const sd of [-1, 1]) { K.rod([sd * 0.17, yp + 0.03, sm + 0.47], [sd * 0.18, yp + 0.76, sm + 0.5], 0.014, M.gloss, { seg: 6 }); K.rod([sd * 0.2, yp + 0.72, sm + 0.2], [sd * 0.08, yp + 0.6, sm - 0.02], 0.014, M.gloss, { seg: 6 }); }
+  lathe(K, [0, yp - 0.005, sm + 0.3], [[0.05, 0], [0.065, 0.03], [0.065, 0.1], [0.05, 0.15], [0, 0.18]], M.gloss, 14, [0, -1, 0]); lathe(K, [0, yp - 0.12, sm + 0.3], [[0.055, 0], [0.05, 0.05], [0, 0.085]], M.black, 14, [0, -1, 0]);
+  const yr = 9.6, sr = mastS(yr) + 0.17; bar(K, [0, yr - 0.14, sr - 0.02], [0, yr, sr + 0.34], 0.12, 0.04, M.gloss); lathe(K, [0, yr, sr + 0.36], [[0, 0], [0.24, 0.01], [0.275, 0.05], [0.275, 0.13], [0.22, 0.2], [0, 0.22]], M.gloss, 22);
   for (const y of [5.4, 13.1]) K.box(-0.05, 0.05, mastS(y) + 0.18, mastS(y) + 0.26, y, y + 0.1, M.black);  // steaming and deck lights
   // steps: folding, up both sides
-  for (let y = 4.6, k = 1; y < 23; y += 0.45, k = -k) K.box(k * 0.1, k * 0.2, mastS(y) - 0.02, mastS(y) + 0.02, y, y + 0.02, M.alu);
+  for (let y = 4.6, k = 1; y < 23; y += 0.45, k = -k) { K.box(k * 0.1, k * 0.125, mastS(y) - 0.03, mastS(y) + 0.03, y - 0.05, y + 0.05, M.black); K.box(k * 0.12, k * 0.21, mastS(y) - 0.022, mastS(y) + 0.022, y, y + 0.018, M.black); }
 
   // boom: slim, rising a little aft, no bag because the sail furls into the mast
   const [yN, sN] = S.main.neck, [yE, sE] = S.main.clew, yb = (s) => yN - 0.12 + ((yE - yN) * (sN - s)) / (sN - sE);
@@ -47,6 +50,10 @@ export function buildRig(K, M) {
   K.as('mainStow', () => {                                                                          // sheet, and the topping lift
     for (const d of [-0.03, 0, 0.03]) K.rod([d, yb(4.72) - 0.18, 4.72], [d, crown(4.72) + 0.16, 4.72], 0.006, d ? M.rope : M.ropeOrange, { seg: 4 });
     wire([0, yb(sE) + 0.12, sE - 0.1], [0, y1 - 0.05, s1 - 0.3], 0.004);
+    // the corner of the mainsail that stays out when she is furled, with its block and the outhaul to the boom
+    const c = [0, 4.75, mastS(4.75) - 1.15], tri = [[0, 4.95, mastS(4.95) - 0.19], c, [0, 6.6, mastS(6.6) - 0.62], [0, 8.1, mastS(8.1) - 0.19]];
+    for (const k of [-1, 1]) K.quad(tri.map(([, y, s]) => [k * 0.004, y, s]), M.sail, { face: [k, 0, 0] }); for (const k of [-1, 1]) K.quad([[k * 0.006, 4.76, c[2]], [k * 0.006, 4.8, c[2] + 0.18], [k * 0.006, 6.66, mastS(6.66) - 0.5], [k * 0.006, 6.6, mastS(6.6) - 0.62]], M.uv, { face: [k, 0, 0] });
+    disc(K, [-0.02, c[1], c[2] - 0.05], 0.07, 0.04, M.black, [1, 0, 0], 14); K.pipe([[0.015, c[1] - 0.04, c[2] - 0.08], [0.015, yb(6.2) + 0.13, 6.2]], 0.006, M.rope, { seg: 4 }); K.pipe([[-0.015, c[1] - 0.04, c[2] - 0.08], [-0.015, yb(6.2) + 0.13, 6.2]], 0.006, M.rope, { seg: 4 }); K.box(-0.03, 0.03, 6.12, 6.28, yb(6.2) + 0.11, yb(6.2) + 0.16, M.black);
   });
 
   // forestay, and the jib on it in its sleeve

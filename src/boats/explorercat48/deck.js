@@ -5,6 +5,7 @@ import { C, Y, Do, Di, sheer, topY, GLASS, ROOM, pl } from './lines.js';
 import { range, uniq, panel, roundPoly } from '../cruisingcat50/util.js';
 import { tube, bar, slab, winch, lathe, disc, block, cushionCut, ring, bottle } from '../cruisingcat51/fittings.js';
 import { pillow } from '../cruisingcat51/soft.js';
+import { web } from './web.js';
 
 const V = ([t, y, s]) => new THREE.Vector3(t, y, -s), both = (fn) => [-1, 1].forEach(fn);
 
@@ -117,30 +118,16 @@ function helm(K, M) {
 }
 
 // ------------------------------------------------------------------ glazing
-/** Lattice of wooden struts behind a strip of smoked glass. rail0 and rail1: foot and head, functions of u in metres; n: struts. */
-export function lattice(K, M, L, p0, p1, face, seed = 0) {
-  const at = (u, v, d = 0) => { const a = p0(u), b = p1(u); return a.map((x, i) => x + (b[i] - x) * v + face[i] * d); }, n = Math.max(1, Math.round(L / 0.62)), x = (i) => (L * i) / n + (i && i < n ? ((((i * 7 + seed) % 5) - 2) * L) / n / 16 : 0);
-  const N = Math.max(2, Math.ceil(L / 1.2)), us = Array.from({ length: N + 1 }, (_, i) => (L * i) / N);
-  K.window(() => K.band(us.map((u) => at(u, 0)), us.map((u) => at(u, 1)), M.smoke));
-  const strut = (a, b) => bar(K, at(...a, 0.04), at(...b, 0.04), 0.055, 0.05, M.wood);
-  for (let i = 0; i < N; i++) for (const v of [0.03, 0.97]) strut([us[i], v], [us[i + 1], v]);
-  strut([0.02, 0], [0.02, 1]); strut([L - 0.02, 0], [L - 0.02, 1]);
-  for (let i = 0; i < n; i++) {                                                                      // zigzag, with short ties that cut its corners into hexagons
-    const a = [x(i), i % 2 ? 1 : 0], b = [x(i + 1), i % 2 ? 0 : 1], m = (p, q, f) => p.map((v, k) => v + (q[k] - v) * f); strut(a, b);
-    if (i + 1 < n && (i + seed) % 3 !== 2) { const c = [x(i + 2), i % 2 ? 1 : 0]; strut(m(b, a, 0.42), m(b, c, 0.42)); }
-  }
-}
-
 function glazing(K, M) {
   both((sd) => {
-    const run = (A, B, y0, seed, face) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), p = (u) => A.map((v, i) => v + ((B[i] - v) * u) / L); lattice(K, M, L, (u) => { const [t, s] = p(u); return [sd * t, y0(s), s]; }, (u) => { const [t, s] = p(u); return [sd * t, under(t, s), s]; }, face, seed); };
+    const run = (A, B, y0, seed, face) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), p = (u) => A.map((v, i) => v + ((B[i] - v) * u) / L); web(K, M, L, (u) => { const [t, s] = p(u); return [sd * t, y0(s), s]; }, (u) => { const [t, s] = p(u); return [sd * t, under(t, s), s]; }, face, seed); };
     const f = GLASS;
-    run(f[4], [2.95, ROOM], topY, 0, [-sd, 0, 0]); run([2.95, ROOM], f[3], topY, 1, [-sd, 0, 0]); run(f[3], f[2], topY, 2, [-sd * 0.65, 0, -0.76].map((v, i) => (i === 2 ? v : v)));
+    run(f[4], [2.95, ROOM], topY, 0, [-sd, 0, 0]); run([2.95, ROOM], f[3], topY, 1, [-sd, 0, 0]); run(f[3], f[2], topY, 2, [-sd * 0.65, 0, -0.76]);
     run(f[2], f[1], () => Y.fore, 1, [-sd * 0.62, 0, -0.78]);
     // the after bulkhead: glass either side of the sliding door, and over the deckhouse
     run([1.75, ROOM], [2.95, ROOM], () => Y.house, 1, [0, 0, 1]); run([1.0, ROOM], [1.75, ROOM], () => Y.step, 0, [0, 0, 1]);
   });
-  const front = (a, b, seed) => lattice(K, M, b - a, (u) => [a + u, Y.fore, 9.83], (u) => [a + u, under(0, 9.83), 9.83], [0, 0, -1], seed);
+  const front = (a, b, seed) => web(K, M, b - a, (u) => [a + u, Y.fore, 9.83], (u) => [a + u, under(0, 9.83), 9.83], [0, 0, -1], seed);
   front(-1.15, 0.42, 0); front(1.02, 1.15, 1);
   // opening window to the foredeck, a rounded wooden frame hinged outwards
   const fr = [[0.45, 1.36], [0.99, 1.36], [0.99, 2.6], [0.45, 2.6]]; tube(K, fr.map(([t, y]) => [t, y, 9.81]), 0.035, M.wood, { closed: true, bend: 0.14, seg: 5 });

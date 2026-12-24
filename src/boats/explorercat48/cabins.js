@@ -1,4 +1,4 @@
-// Rooms in the hulls. Port: workshop aft (behind its slatted door), double cabin, head with shower, small cabin forward.
+// Rooms in the hulls. Port: engine room aft (behind its slatted door), double cabin, head with shower, small cabin forward.
 // Starboard: the owner's study by the after deck, bed across the hull above the bridgedeck, bathroom, passage, forward double cabin.
 
 import * as THREE from 'three';
@@ -131,13 +131,9 @@ function aftRoom(K, M, sd, mat, flr) {
   return { H, y0, top };
 }
 
-function workshop(K, M) {
-  const { H, y0 } = aftRoom(K, M, -1, M.white, M.nonskid);
+function aftPort(K, M) {
+  const { H } = aftRoom(K, M, -1, M.white, M.nonskid);
   H.wallS(ROOM - 0.02, 1.8, 3.3, 0.3, Y.house - G, -1, M.white);
-  H.box(2.75, 3.2, 3.24, 4.25, y0 + 0.82, y0 + 0.87, M.wood); fronts(K, M, 't', -2.76, 1, [0, 1].map((i) => [3.25 + i * 0.5, 3.73 + i * 0.5, y0 + 0.05, y0 + 0.8, M.gloss, 'slot']));
-  K.box(-3.0, -2.85, 3.5, 3.72, y0 + 0.87, y0 + 0.98, M.black); K.rod([-2.9, y0 + 0.98, 3.5], [-2.9, y0 + 0.98, 3.78], 0.03, M.steel, { seg: 8 });      // vice
-  for (let i = 0; i < 6; i++) K.box(-2.7 + i * 0.13, -2.66 + i * 0.13, 4.24, 4.27, 1.75 - (i % 3) * 0.08, 1.98, i % 2 ? M.orange : M.steel);                     // tools on the bulkhead
-  H.box(1.82, 2.2, 3.75, 4.25, 0.6, 1.1, M.black); H.box(1.84, 2.18, 3.77, 4.23, 1.1, 1.14, M.steel);
 }
 
 function ownerHull(K, M) {
@@ -147,7 +143,6 @@ function ownerHull(K, M) {
   bulk(K, M, sd, ROOM, 1.72, W, [hex]); hexFrame(K, M, hex, (t, y) => [t, y, ROOM], 0.05, 0.05);
   H.box(2.72, 3.24, 3.3, 4.26, y0 + 0.7, y0 + 0.74, W); K.box(2.78, 3.0, 3.55, 3.85, y0 + 0.74, y0 + 0.755, M.appliance); K.quad([[3.02, y0 + 0.755, 3.55], [3.02, y0 + 0.755, 3.85], [3.08, y0 + 0.95, 3.85], [3.08, y0 + 0.95, 3.55]], M.appliance);
   lathe(K, [2.95, y0 + 0.74, 4.12], [[0.06, 0], [0.06, 0.015], [0.01, 0.02], [0.01, 0.26]], M.steel, 12); lathe(K, [2.95, y0 + 0.98, 4.12], [[0.11, 0], [0.09, 0.07], [0, 0.1]], M.glassDark, 14);
-  block(K, [2.4, y0, 3.85], 0.4, 0.42, 0.4, M.wood, { r: 0.02 });
   // --- bed across the boat, over the bridgedeck; the leaning wall behind its head backs the saloon's sofa
   const s0 = ROOM + 0.02, s1 = 5.72, wall = (a, b, f0 = 0.72) => { const p = [[STBD[0][0] + 0.05, f0], [STBD[1][0] + 0.05, STBD[1][1]], [STBD[2][0] + 0.05, topY(5) - G]]; for (let i = 0; i < 2; i++) K.quad([[p[i][0], p[i][1], a], [p[i][0], p[i][1], b], [p[i + 1][0], p[i + 1][1], b], [p[i + 1][0], p[i + 1][1], a]], W, { face: [1, -0.2, 0] }); };
   wall(s0, 7.52);
@@ -163,8 +158,7 @@ function ownerHull(K, M) {
   const a = s1, b = 6.2, n = 5, w = 0.17; H.floor(1.76, 2.24, a, b, 0.86, M.carpet);
   for (let i = 0; i < n; i++) { const u = 2.24 + w * i, r = (0.86 - S0) / n, y = 0.86 - r * i; H.wallU(u, a, b, y - r, y, 1, W); if (i < n - 1) H.floor(u, u + w, a, b, y - r, M.carpet); }
   cheek(K, sd, b - 0.006, 2.92, 0.86, W); lamp(K, M, sd, 2.55, 5.0); lamp(K, M, sd, 2.6, 5.95);
-  // vase with dried flowers on the shelf by the window
-  H.box(3.05, 3.3, 5.35, 5.68, 1.46, 1.48, W); lathe(K, [3.15, 1.48, 5.5], [[0.04, 0], [0.06, 0.06], [0.03, 0.14], [0.035, 0.17]], M.ceramic, 12); for (let i = 0; i < 9; i++) K.rod([3.15, 1.62, 5.5], [3.11 + ((i * 5) % 7) * 0.012, 1.88 + (i % 3) * 0.03, 5.4 + i * 0.025], 0.005, M.wicker, { seg: 4 });
+  H.box(3.1, 3.33, 4.34, 6.16, 1.345, 1.37, W); H.box(3.1, 3.115, 4.34, 6.16, 1.37, 1.4, W);                       // ledge under the windows
   // --- bathroom
   const d1 = door(3.02, 3.56, S0 + 0.04, 1.5); bulk(K, M, sd, b, 1.76, M.white, [d1]); const d2 = door(3.02, 3.56); bulk(K, M, sd, 7.52, 1.76, M.white, [d2]); dogged(K, M, sd, 7.52, d2, -1);
   H.box(1.8, 2.95, 6.22, 7.5, 0.76, 0.8, M.wet); H.wallU(2.95, 6.22, 7.5, S0, 0.8, 1, M.wet); H.box(2.35, 2.94, 6.75, 7.48, 0.8, 0.84, M.wood); K.rbox(2.52, 2.9, 6.9, 7.32, 0.84, 0.97, M.ceramic, 0.05); mixer(K, M, [2.44, 0.84, 7.1], [1, 0], 0.26, 0.13);
@@ -183,7 +177,7 @@ function ownerHull(K, M) {
   arm(K, sd, 9.6, 12.18, M.wood); bulk(K, M, sd, 12.18, 1.95, M.wood); lamp(K, M, sd, 2.8, 9.95); lamp(K, M, sd, 2.7, 11.2); readingLamp(K, M, [2.45, 0.95, f0 - 0.4], [0.4, 0.6]);
 }
 
-export function buildCabins(K, M) { portHull(K, M); workshop(K, M); ownerHull(K, M); }
+export function buildCabins(K, M) { portHull(K, M); aftPort(K, M); ownerHull(K, M); }
 
 /** Waterplane of each hull just inside the plating, so that the sea does not show over the soles. */
 export function dryOutlines() {
