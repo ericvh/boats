@@ -6,19 +6,21 @@ struct BoatWalkApp: App {
     @State private var immersion: ImmersionStyle = .full
 
     var body: some Scene {
-        WindowGroup(id: "panel") {
+        // Each window has one value, always the same, so opening it again brings back the one there is.
+        WindowGroup(id: "panel", for: String.self) { _ in
             PanelView()
                 .environment(model)
-        }
+        } defaultValue: { "panel" }
         .defaultSize(width: 520, height: 640)
 
         // The boat on the table: the whole of her, small enough to walk round.
-        WindowGroup(id: "model") {
+        WindowGroup(id: "model", for: String.self) { _ in
             ModelVolume()
                 .environment(model)
-        }
+        } defaultValue: { "model" }
         .windowStyle(.volumetric)
-        .defaultSize(width: 0.9, height: 0.45, depth: 0.9, in: .meters)
+        .defaultSize(width: CGFloat(ModelVolume.size.x), height: CGFloat(ModelVolume.size.y), depth: CGFloat(ModelVolume.size.z), in: .meters)
+        .neverFirst()
 
         // Aboard at true scale, with the sea and the sky all round.
         ImmersiveSpace(id: "aboard") {
@@ -26,5 +28,21 @@ struct BoatWalkApp: App {
                 .environment(model)
         }
         .immersionStyle(selection: $immersion, in: .full)
+    }
+}
+
+extension OpenWindowAction {
+    func panel() { callAsFunction(id: "panel", value: "panel") }
+    func model() { callAsFunction(id: "model", value: "model") }
+}
+
+extension Scene {
+    /// Not a window for the app to open on, nor to come back to from last time. Before visionOS 26 the window has to see
+    /// to it itself (ModelVolume.bringPanel).
+    func neverFirst() -> some Scene {
+        if #available(visionOS 26.0, *) {
+            return restorationBehavior(.disabled).defaultLaunchBehavior(.suppressed)
+        }
+        return self
     }
 }

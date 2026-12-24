@@ -1,0 +1,12 @@
+# Only if the cluster has no ClusterIssuer yet (`kubectl get clusterissuer`): certificates from Let's Encrypt, which looks at
+# http://turn.ageddon.com to see that the name is yours, so TCP 80 must reach Traefik. Needs cert-manager (README.md).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: { name: letsencrypt-account }
+    solvers:
+      - http01: { ingress: { ingressClassName: traefik } }

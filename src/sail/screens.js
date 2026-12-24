@@ -2,7 +2,8 @@
 //
 // Where the screens are comes from the boat models (K.screen, or `screen` on a K.quad). Each has its own
 // canvas and its own page, like separate units on one network. Point at a screen and pull the trigger (or
-// pinch, or click) to use its buttons; a small display steps to the next reading.
+// pinch, or click) to use its buttons; a small display steps to the next reading. A 'compass' is no screen but a real
+// card, which stays pointing north while the boat turns round it.
 
 import * as THREE from 'three';
 import { C, FONT, rr } from './hud.js';
@@ -44,18 +45,30 @@ export class Track {
   add(x, z) { const p = this.pts, e = p[p.length - 1], d = e ? Math.hypot(x - e[0], z - e[1]) : 1e9; if (e && d > 250) p.length = 0; else if (d < 8) return; p.push([x, z]); if (p.length > 900) p.splice(0, 100); }
 }
 
+/** A compass card seen from above, north up; its tens of degrees as compasses print them (3 = 030). */
+function compassCard() {
+  const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d'), R = n / 2; g.fillStyle = '#0d1512'; g.fillRect(0, 0, n, n); g.translate(R, R); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let a = 0; a < 360; a += 5) {
+    const big = a % 30 === 0; g.save(); g.rotate(a * DEG); g.strokeStyle = '#a9e3bb'; g.lineWidth = big ? 8 : 4; g.beginPath(); g.moveTo(0, -R * 0.95); g.lineTo(0, -R * (big ? 0.8 : a % 10 ? 0.89 : 0.85)); g.stroke();
+    if (big) { const q = a % 90 === 0; g.fillStyle = a ? '#a9e3bb' : '#ff6a5a'; g.font = `700 ${R * (q ? 0.34 : 0.2)}px ${FONT}`; g.fillText(q ? 'NESW'[a / 90] : `${a / 10}`, 0, -R * (q ? 0.6 : 0.67)); }
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex;
+}
+
 let paths = null;
-const shapes = () => (paths ||= SHADES.map(([d, col]) => ({ col, d, path: ISLANDS.reduce((P, o) => { contour(o, d).forEach(([x, z], i) => (i ? P.lineTo(x, z) : P.moveTo(x, z))); P.closePath(); return P; }, new Path2D()) })));
+export const shapes = () => (paths ||= SHADES.map(([d, col]) => ({ col, d, path: ISLANDS.reduce((P, o) => { contour(o, d).forEach(([x, z], i) => (i ? P.lineTo(x, z) : P.moveTo(x, z))); P.closePath(); return P; }, new Path2D()) })));
 
 export class Screens {
   constructor(app, model, small) {
-    this.app = app; this.group = new THREE.Group(); this.group.name = 'screens'; this.list = []; let count = 0;
+    this.app = app; this.group = new THREE.Group(); this.group.name = 'screens'; this.list = []; this.cards = []; let count = 0;
     for (const q of model.screens || []) {
       const v = q.pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2])), n = new THREE.Vector3().crossVectors(_a.subVectors(v[1], v[0]), _b.subVectors(v[2], v[0])).normalize();
       if (n.dot(_a.fromArray(q.face)) < 0) n.negate();
       // upright for whoever stands in front of it
       const right = new THREE.Vector3(0, 1, 0).cross(n).normalize(), up = new THREE.Vector3().crossVectors(n, right), mid = v.reduce((m, p) => m.add(p), new THREE.Vector3()).multiplyScalar(0.25);
       const w = 2 * Math.max(...v.map((p) => Math.abs(_a.subVectors(p, mid).dot(right)))), h = 2 * Math.max(...v.map((p) => Math.abs(_a.subVectors(p, mid).dot(up)))), num = q.kind === 'num';
+      if (q.kind === 'compass') { this._compass(new THREE.Matrix4().makeBasis(right, up, n).setPosition(mid.addScaledVector(n, 0.004)), Math.min(w, h) / 2); continue; }
       const canvas = document.createElement('canvas'), most = small ? 768 : 1024; canvas.width = Math.round(Math.min(most, Math.max(num ? 220 : 480, w * 2400))); canvas.height = Math.round((canvas.width * h) / w);
       const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false })); mesh.name = `screen-${q.kind}`;
@@ -66,8 +79,16 @@ export class Screens {
     this.small = small;
   }
 
-  /** Redraw at most one screen a frame, and only those the viewer could be reading. */
+  /** A compass: the card, and the lubber line at its forward edge, where the heading is read. Both take the light, and glow a little at night. */
+  _compass(at, r) {
+    const map = compassCard(), card = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2 }));
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.07, r * 0.2), new THREE.MeshStandardMaterial({ color: 0xffb03b, roughness: 0.5, emissive: 0xffb03b, emissiveIntensity: 0.2 })), g = new THREE.Group();
+    card.name = 'compass-card'; line.position.set(0, r * 0.89, 0.001); g.name = 'compass'; g.matrixAutoUpdate = false; g.matrix.copy(at); g.add(card, line); this.group.add(g); this.cards.push(card);
+  }
+
+  /** Turn the compasses; redraw at most one screen a frame, and only those the viewer could be reading. */
   update(dt, eye, look) {
+    for (const c of this.cards) c.rotation.z = this.app.boat.heading * DEG;      // the heading comes round to the lubber line
     if (!this.list.length || !this.app.hud?.v) return;
     _a.copy(eye).applyMatrix4(_m.copy(this.group.matrixWorld).invert()); _f.copy(look).transformDirection(_m); let pick = null, most = 1;
     for (const s of this.list) { s.age += dt; _b.subVectors(_a, s.at); const d = _b.length(); if (d > 7 || _b.dot(s.n) < 0 || _f.dot(_b) > 0.3 * d) continue; const late = s.age / (s.period * (this.small ? 2 : 1)); if (late > most) { most = late; pick = s; } }

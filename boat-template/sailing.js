@@ -30,6 +30,7 @@ export const SAILING = {
     sail('genoa', '135% genoa', 'genoa', 28, [1.35, 9.0], [12.0, 5.05], [1.6, 3.6]),
     sail('gennaker', 'Gennaker', 'gennaker', 58, [1.4, 9.6], [12.6, 5.05], [2.4, 2.4]),
   ],
+  // phrf: { rating: 180, src: 'where it is published' },     // her PHRF rating, for races between boats of different kinds; add est: true if it is a guess. Without it she is rated from her polars
   windage: { front: 3.2, side: 9.5, y: 0.9 },                  // est: hull, cabin and rig, m2 and the height of their centre
   engine: { n: 1, kw: 15, sep: 0 },                            // n engines of kw each, sep metres apart
 

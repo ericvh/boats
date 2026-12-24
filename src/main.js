@@ -17,6 +17,7 @@ import { LAYOUTS } from './berths.js';
 import { applyOptions, optionButtons, optionNotes, setOption } from './options.js';
 import { HOLIDAYS, holidaysOffered, holidaysOn, setHoliday } from './season.js';
 import { mountFigures, figuresBoard } from './figures.js';
+import { Customizer } from './customize.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -54,7 +55,7 @@ const linked = params.get('boat'), wanted = BOATS.some((b) => b.id === linked) ?
 let here = harbor(wanted);      // the boats in the visitor's harbor
 const fleet = new Fleet(here, makeMaterials(), mobileGPU ? 1 : Infinity, settings.layout);
 world.add(fleet.group);
-const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, get harbor() { return here; }, nav: null, panel: null, selectBoat, travel, board, places };
+const app = { renderer, scene, camera, rig, env, world, fleet, boat: null, get harbor() { return here; }, nav: null, panel: null, customizer: null, selectBoat, travel, board, places, say: (t) => { $('hint').textContent = t; }, shown(boat) { showBoat(boat); app.nav?.onChange(); } };
 window.app = app;
 const drawFigures = mountFigures($('cards'), BOATS);      // her polars and figures, in a window of the Model view
 const figBoard = figuresBoard(BOATS); scene.add(figBoard.group);      // and in a headset, which shows no page, on a board by the model's table
@@ -68,6 +69,7 @@ function travel(f) { fleet.travel(f); env.setFleet(fleet.corners(), fleet.group,
 let asked = 0;
 /** Make a boat the one in focus, building it first if need be. Resolves false if it is not available. */
 async function selectBoat(id) {
+  if (app.customizer?.on && id !== app.customizer.id) app.customizer.close();      // what is not saved waits there
   const turn = ++asked;
   const boat = await fleet.moor(id);
   if (!boat) return false;
@@ -84,6 +86,7 @@ async function selectBoat(id) {
 
 /** A visitor has walked from the dock on to another boat or her gangplank: she is now the chosen one, and nothing is seen to move. */
 function board(boat) {
+  app.customizer?.close();
   asked++;
   const g = fleet.group, was = g.matrix.clone().invert(), turn = g.rotation.y;
   fleet.select(boat); app.boat = boat; travel(1);
@@ -95,7 +98,7 @@ function board(boat) {
 /** Put the chosen boat's name, places and options on the page, and in the address. */
 function showBoat(boat) {
   $('title').textContent = boat.spec.name;
-  showSub();
+  showSub(); app.customizer?.label();
   $('boat').value = boat.id;
   showPlaces();
   $('stats').textContent = `${Math.round(boat.tris / 1000)}k triangles · ${boat.draws} materials`;
@@ -139,13 +142,14 @@ function showOptions() {
   showSub(); showFigures();
 }
 
+let wantedNow = null;      // the boat about to be chosen, when the one on the page is going
 /** How the boats lie: buttons for a line, a ring with the bows out, or a marina. Lays them out again if that, or which boats are in the harbor, has changed. */
 function showLayouts() {
   $('layouts').replaceChildren('Moored', ...Object.entries(LAYOUTS).map(([id, L]) => {
     const b = document.createElement('button'); b.textContent = L.name; b.classList.toggle('on', settings.layout === id); b.setAttribute('aria-pressed', settings.layout === id);
     b.onclick = () => changeSettings({ layout: id }); return b;
   }));
-  const now = harbor(app.boat?.id || wanted), same = now.length === here.length && now.every((b, i) => b === here[i]);
+  const now = harbor(wantedNow || app.boat?.id || wanted), same = now.length === here.length && now.every((b, i) => b === here[i]);
   if (!same) { here = now; fillPicker($('boat'), here, app.boat?.id); app.panel?.redraw(); }
   if (same && fleet.layout === settings.layout) return;
   app.nav?._land(); fleet.arrange(settings.layout, here); travel(1); if (world.scale.x !== 1) env.setFocus(world.position); /* the model on its table in a headset */ fleet.fill();
@@ -171,7 +175,7 @@ async function showHolidays() {
 // the headset menu changes them too: follow the settings, and draw the shadows again
 onSettings(() => { if (!app.boat) return; showLayouts(); showOptions(); showHolidays(); if (fleet.refloat()) travel(1); renderer.shadowMap.needsUpdate = true; });
 
-fillPicker($('boat'), here, wanted); mountHarbor($('harbor'));
+fillPicker($('boat'), here, wanted); const refillHarbor = mountHarbor($('harbor'));
 if (IMPORTS) mountImporter($('imports'), { builtIn: BOATS, go: (id) => { const u = new URL(location.href); u.searchParams.set('boat', id); location.href = u.href; } });
 $('boat').onchange = async () => {
   const want = $('boat').value;
@@ -189,11 +193,15 @@ if (!(await selectBoat(wanted))) {
 }
 
 app.feedback = new Feedback(scene, 'walkthrough', () => ({
-  boat: { id: app.boat.id, name: app.boat.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
+  boat: { id: BOATS.find((b) => b.id === app.boat.id)?.base || app.boat.id, name: app.boat.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.boat.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.boat.navMesh],
 }));
 app.nav = new Navigator(app);
 app.panel = new Panel(app);
+app.customizer = new Customizer(app, $('custom-open'), {
+  async changed(next) { refillHarbor(); if (next) wantedNow = next; showLayouts(); wantedNow = null; app.panel.redraw(); },
+  go: async (id) => { await selectBoat(id); refresh(); },
+});
 
 // ?photos lays 360-degree photos over the boat (see photos.js); ?photos=test uses pictures of the model instead.
 let photoNote = '';
@@ -257,7 +265,7 @@ $('export').onclick = async () => {
 };
 
 mountBuild($('build'), () => app.boat.id);
-mountBackup($('settings'), { builtIn: BOATS, imports: IMPORTS, restored() { for (const b of fleet.boats?.values?.() || [app.boat]) applyOptions(b); renderer.shadowMap.needsUpdate = true; } }); mountVisits($('settings')); countVR(renderer.xr);
+mountBackup($('settings'), { builtIn: BOATS, imports: IMPORTS, restored() { refillHarbor(); showLayouts(); for (const b of fleet.boats?.values?.() || [app.boat]) applyOptions(b); renderer.shadowMap.needsUpdate = true; } }); mountVisits($('settings')); countVR(renderer.xr);
 const showDeveloper = mountDeveloper($('settings')), drawFeedback = mountFeedback($('feedback'), app.feedback);
 app.feedback.onChange = () => { drawFeedback(); app.panel?.redraw(); };
 onSettings(() => { showDeveloper(); drawFeedback(); });

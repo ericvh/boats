@@ -28,10 +28,10 @@ export class Hud {
     this.page = 'sail'; this.open = false; this.buttons = [];
     this.pod = null; this.spare = false;   // pod: show the extra panel? null = only where the boat's own screens are not enough
     this.group = new THREE.Group(); this.group.visible = false;
-    this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17);
-    for (const s of [this.menu, this.pill]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
-    this.group.add(this.menu.mesh, this.pill.mesh); app.rig.add(this.group);
-    this._pill(false);
+    this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17); this.radio = sheet(512, 160, 0.17); this.radio.mesh.position.x = 0.19;      // the radio's button, beside Menu while voice is on
+    for (const s of [this.menu, this.pill, this.radio]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
+    this.group.add(this.menu.mesh, this.pill.mesh, this.radio.mesh); app.rig.add(this.group);
+    this._pill(false); this._radio(false);
     this.dom = { dials: document.getElementById('dials'), tabs: document.getElementById('tabs'), rows: document.getElementById('rows') };
     this.dom.dials.replaceChildren(this.dials.canvas);
     this.dom.tabs.replaceChildren(...PAGES.map(([id, name]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.page = id; b.onclick = () => { this.page = id; this.refresh(); }; return b; }));
@@ -39,9 +39,15 @@ export class Hud {
   }
 
   /** The Menu pill, lit up while a pointer is on it. */
-  _pill(lit) {
-    const { g, canvas, tex } = this.pill; g.clearRect(0, 0, canvas.width, canvas.height); rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74); g.fillStyle = lit ? 'rgba(56,214,196,.55)' : C.bg; g.fill(); g.lineWidth = lit ? 10 : 4; g.strokeStyle = lit ? '#ffd166' : 'rgba(255,255,255,.35)'; g.stroke();
-    g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('☰  Menu', canvas.width / 2, canvas.height / 2 + 4); tex.needsUpdate = true;
+  _pill(lit) { this._label(this.pill, '☰  Menu', lit); }
+  /** The Radio pill: hold it to talk. It says who else is on. */
+  _radio(lit) {
+    const V = this.app.voice, on = V?.state === 'on', text = !on ? 'Radio' : V.talking ? 'On the radio' : this.app.onAir() || 'Hold: radio', key = `${text} ${lit}`; this.radio.mesh.visible = on && !this.open;
+    if (key !== this.radioKey) { this.radioKey = key; this._label(this.radio, text, lit || !!V?.talking); }
+  }
+  _label({ g, canvas, tex }, text, lit) {
+    g.clearRect(0, 0, canvas.width, canvas.height); rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74); g.fillStyle = lit ? 'rgba(56,214,196,.55)' : C.bg; g.fill(); g.lineWidth = lit ? 10 : 4; g.strokeStyle = lit ? '#ffd166' : 'rgba(255,255,255,.35)'; g.stroke();
+    g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, canvas.width / 2, canvas.height / 2 + 4, canvas.width - 50); tex.needsUpdate = true;
   }
 
   // ------------------------------------------------------------ instruments
@@ -140,12 +146,13 @@ export class Hud {
 
   update(dt) {
     this.dials.mesh.visible = this.app.player.inXR && this.podOn; this._read(dt); this.beat += dt; this.slow += dt;
-    if (this.beat > 0.2) { this.beat = 0; this._dials(); }
+    if (this.beat > 0.2) { this.beat = 0; this._dials(); } this._radio(!!this.radioLit);
     if (this.slow > 0.5) { this.slow = 0; this.refresh(); }
   }
 
   raycast(ray) {
     if (!this.group.visible) return null;
+    if (this.radio.mesh.visible) { const r = ray.intersectObject(this.radio.mesh, false)[0]; if (r) return { point: r.point, act: () => {}, hold: (down) => this.app.voice.talk(down), at: -2 }; }
     const h = ray.intersectObject(this.open ? this.menu.mesh : this.pill.mesh, false)[0]; if (!h) return null;
     if (!this.open) return { point: h.point, act: () => this.setOpen(true), at: -1 };
     const x = h.uv.x * W, y = (1 - h.uv.y) * H, i = this.buttons.findIndex((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); return { point: h.point, act: i >= 0 ? this.buttons[i].act : null, at: i };
@@ -153,7 +160,7 @@ export class Hud {
 
   /** Light up what a pointer is on: hit from raycast, or null. Redraws only when that changes. */
   hover(hit) {
-    const pill = !!hit && !this.open, at = hit && this.open ? hit.at : -1;
+    this.radioLit = hit?.at === -2; const pill = !!hit && !this.open && !this.radioLit, at = hit && this.open ? hit.at : -1;
     if (pill !== !!this.pillLit) { this.pillLit = pill; this._pill(pill); }
     if (at !== (this.hoverAt ?? -1)) { this.hoverAt = at; if (this.open) this._menu(); }
   }
