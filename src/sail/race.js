@@ -72,11 +72,11 @@ function cleanFixed(f) {
   if (!names.length || names.length > 24 || !names.every((n) => /^[A-Z0-9]{1,3}$/.test(n) && at(f.marks[n])) || !Array.isArray(f.legs) || !f.legs.length || f.legs.length > 24 || !f.legs.every(ok) || !Array.isArray(f.sides) || f.sides.length !== f.legs.length || !f.sides.every((d) => d === 'p' || d === 's')) return null;
   return { marks: Object.fromEntries(names.map((n) => [n, [f.marks[n][0], f.marks[n][1]]])), legs: [...f.legs], sides: [...f.sides] };
 }
-/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of, back, late, splits, phrf, est }, or null. phrf: her rating (phrf.js), null from a version that sends none; est: it is an estimate. back: over at the start, and to go back; late: seconds after the signal that she started; splits: when she rounded each mark. */
+/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of, phrf, est, back, late, splits }, or null. phrf: her rating (phrf.js), null from a version that sends none; est: it is an estimate; back: over at the start, and to go back; late: seconds after the signal that she started; splits: when she rounded each mark. */
 export function cleanRan(m) {
   const int = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo); if (!Number.isFinite(m?.n)) return null;
-  return { n: m.n, next: int(m.next, -1, 24), dist: int(m.dist, 0, 99999), time: Number.isFinite(m.time) && m.time > 0 ? m.time : null, code: typeof m.code === 'string' ? m.code.replace(/[^A-Za-z]/g, '').slice(0, 9) : '', owed: int(m.owed, 0, 9), of: Number.isFinite(m.of) && m.of > 0 ? m.of : null,
-    back: !!m.back, late: Number.isFinite(m.late) && m.late >= 0 ? m.late : null, splits: Array.isArray(m.splits) ? m.splits.filter((v) => Number.isFinite(v) && v > 0).slice(0, 25) : [], phrf: Number.isFinite(m.phrf) ? int(m.phrf, ...RANGE) : null, est: !!m.est };
+  return { n: m.n, next: int(m.next, -1, 24), dist: int(m.dist, 0, 99999), time: Number.isFinite(m.time) && m.time > 0 ? m.time : null, code: typeof m.code === 'string' ? m.code.replace(/[^A-Za-z]/g, '').slice(0, 9) : '', owed: int(m.owed, 0, 9), of: Number.isFinite(m.of) && m.of > 0 ? m.of : null, phrf: Number.isFinite(m.phrf) ? int(m.phrf, ...RANGE) : null, est: !!m.est,
+    back: !!m.back, late: Number.isFinite(m.late) && m.late >= 0 ? m.late : null, splits: Array.isArray(m.splits) ? m.splits.filter((v) => Number.isFinite(v) && v > 0).slice(0, 25) : [] };
 }
 /**
  * A fleet in order: those who have finished, those still sailing (furthest round first), those yet to start, those who are out. Boats of one

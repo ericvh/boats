@@ -353,10 +353,11 @@ net.on.change = () => {
   office.roster(); for (const id of ran.keys()) if (!net.peers.has(id)) ran.delete(id);
   const url = new URL(location.href); if (net.room) url.searchParams.set('with', net.room); else url.searchParams.delete('with'); history.replaceState(null, '', url); voice.on.change();
 };
-net.on.joined = () => { office.joined(); voice.joined(); told = ''; sinceWorld = 9; sentRace = sentRan = ''; };
+net.on.joined = () => { voice.joined(); office.joined(); told = ''; sinceWorld = 9; sentRace = sentRan = ''; };
 net.on.left = (id, p) => { voice.left(id); office.left(id, p?.me?.name || `Boat ${id}`, p?.me?.boat || '', ran.get(id), shared?.n); tell(`${p?.me?.name || `Boat ${id}`} has left.`, 5); };
 net.on.text = (id, m) => {
-  if (office.hear(id, m) || voice.hear(id, m)) return;
+  if (voice.hear(id, m)) return;
+  if (office.hear(id, m)) return;
   if (m.k === 'world') { if (id === net.host && net.guest) { const w = cleanWorld(m); if (w) follow(w); } }
   else if (m.k === 'race') { if (id === office.runner && !office.runs) raceFrom(m); }
   else if (m.k === 'ran') { const r = cleanRan(m), was = ran.get(id), who = net.peers.get(id)?.me?.name || `Boat ${id}`; if (!r) return; ran.set(id, r); if (!shared || r.n !== shared.n) return; office.ran(id, was?.n === r.n ? was : null, r); if (was?.n !== r.n) return; if (r.time != null && was.time == null) horn(FINISH); if (r.time != null && was.time == null && !r.code) tell(`${who} has finished.`, 6); else if (r.code && !was.code && r.code !== 'Abandoned') tell(`${who} is out of the race (${r.code}).`, 6); app.changed(); }
@@ -431,7 +432,7 @@ app.standings = () => {
   for (const [id, r] of ran) { const p = net.peers.get(id); if (p?.me && r.n === shared.n && id !== office.id) rows.push({ ...r, id, name: p.me.name || `Boat ${id}`, boat: p.me.boat }); }
   if (office.me) rows.push(...office.gone.values()); return standings(rows, R.course?.legs || []);
 };
-const myRun = () => { const R = app.race; return shared && !office.me && R.on && R.n === shared.n ? { k: 'ran', n: shared.n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, back: !R.started && !R.over && R.t >= 0 && (R.round || R.flags.has('X')), late: R.started && R.late != null ? Math.round(R.late * 10) / 10 : null, splits: R.splits.slice(0, 25).map((t) => Math.round(t)), ...ratingOf(app.boat.id, app.boat.spec) } : null; };
+const myRun = () => { const R = app.race; return shared && !office.me && R.on && R.n === shared.n ? { k: 'ran', n: shared.n, next: R.next, dist: Math.round(R.view?.dist || 0), time: R.over && R.time ? Math.round(R.time * 10) / 10 : null, code: R.code || '', owed: R.penalty?.left || 0, of: R.over && R.time && Number.isFinite(R.ofPar) ? Math.round(R.ofPar * 1000) / 1000 : null, ...ratingOf(app.boat.id, app.boat.spec), back: !R.started && !R.over && R.t >= 0 && (R.round || R.flags.has('X')), late: R.started && R.late != null ? Math.round(R.late * 10) / 10 : null, splits: R.splits.slice(0, 25).map((t) => Math.round(t)) } : null; };
 
 /** What has come of boats touching (meet.js): the knock is heard, and the call on it is passed on. Whoever was in the wrong owes two turns if she is racing, and is out if there was damage. */
 function touches() {
@@ -543,7 +544,7 @@ function place(dt) {
     if (shadowAge === 1) lightKeep.copy(H.shadow.matrix);
     H.shadow.matrix.copy(lightKeep).multiply(shadowRef).multiply(_m.copy(g.matrixWorld).invert());
   }
-  stamps.length = 0; sea.wakes.wakes.step(dt); if (!office.me) wakeStamps(b, dt); together(dt, ox, oz); if (!office.me) sea.wakes.wakes.rock(b, wx, dt); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
+  stamps.length = 0; sea.wakes.wakes.step(dt); if (!office.me) wakeStamps(b, dt); together(dt, ox, oz); sea.wakes.wakes.rock(b, wx, dt); breakers(dt, ox, oz); app.hazardView.update(dt, ox, oz, stamps); app.creatures.update(dt, app.life, wx, ox, oz, stamps);
 }
 const lightKeep = new THREE.Matrix4();
 
