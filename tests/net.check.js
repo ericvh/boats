@@ -6,7 +6,8 @@ import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { Net, packPose, readPose, wearPose, blendPose, relayFor, RELAY, roomCode, cleanRoom, POSE, MOST } from '../src/sail/net.js';
 import { worldKey, worldTag, packWorld, cleanWorld, followWorld, signature } from '../src/sail/world.js';
-import relay, { Room } from '../relay/worker.js';
+import relay, { Room, iceServers } from '../relay/worker.js';
+import { Voice, loudness, REACH } from '../src/sail/voice.js';
 
 const log = globalThis.print || console.log; let bad = 0;
 const ok = (what, pass, more = '') => { log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };
@@ -23,6 +24,7 @@ function socket(delay) {
     ws.send = (data) => post(time + delay, () => {
       if (!room.includes(me)) return;
       if (typeof data === 'string' && data.startsWith('ping ')) return hear(`pong ${data.slice(5)} ${time}`);
+      const one = typeof data === 'string' && /^to (\d+) /.exec(data); if (one) return room.find((s) => s.id === +one[1])?.hear(`${me.id} ${data.slice(one[0].length)}`);
       for (const s of room) if (s !== me) { if (typeof data === 'string') s.hear(`${me.id} ${data}`); else { const out = new Uint8Array(data.byteLength + 1); out[0] = me.id; out.set(new Uint8Array(data), 1); s.hear(out.buffer); } }
     });
     ws.close = () => { if (ws.readyState > 1) return; ws.readyState = 3; const i = room.indexOf(me); if (i >= 0) { room.splice(i, 1); for (const s of room) s.hear(`out ${me.id} ${host()}`); } };
@@ -73,6 +75,18 @@ ok('drawn where she was', n > 1000 && worst < 0.25, `${worst.toFixed(3)} m at wo
 const g = blendPose(one.f, one.f, 0.5, new Float32Array(POSE)); ok('half way between a pose and itself', g.every((v, i) => Object.is(v, one.f[i]) || Math.abs(v - one.f[i]) < 1e-6));
 run(2000); B.sample(B.peers.get(1), f); ok('away, when nothing comes', B.peers.get(1).age > 1.9);
 
+// ---- voice: who calls whom, and what is thrown out, with stand-ins for the browser's part
+{
+  const made = [], pc = () => { const p = { connectionState: 'new', addTransceiver() {}, addTrack: () => ({}), createOffer: async () => ({ sdp: 'offer' }), createAnswer: async () => ({ sdp: 'answer' }), setLocalDescription: async (d) => { p.localDescription = d; }, setRemoteDescription: async (d) => { p.far = d.sdp; }, addIceCandidate: async () => {}, close() { p.shut = true; } }; made.push(p); return p; };
+  const hushed = [], voices = [B, C].map((n) => new Voice(n, { start() {}, ctx: null, hush(x) { hushed.push(x); } }, { peer: pc, mic: async () => { throw new Error('none'); }, later: (f, ms) => post(time + ms, f) })), [vb, vc] = voices;
+  [B, C].forEach((n, i) => { n.askTurn = async () => []; n.on.text = (id, m) => voices[i].hear(id, m); }); const settle = async () => { for (let i = 0; i < 8; i++) { run(200); await new Promise((r) => (globalThis.setTimeout ? setTimeout(r, 0) : r())); } };
+  await vb.start(); await settle(); ok('voice: alone, nobody is called', vb.state === 'on' && made.length === 0 && vc.them.get(2)?.s === vb.s);
+  await vc.start(); await settle(); ok('voice: the lower number calls, once', made.length === 2 && made[0].far === 'answer' && made[1].far === 'offer' && vb.calls.size === 1 && vc.calls.size === 1);
+  vc.hear(2, { k: 'rtc', s: 'stale', to: vc.s, n: 9, offer: 'x' }); vc.hear(1, { k: 'rtc', s: vb.s, to: vc.s, n: 9, offer: 'x' }); vc.hear(2, { k: 'voice', s: '<b>', radio: true }); ok('voice: nonsense is not a call', made.length === 2 && vc.calls.size === 0 && !vc.them.has(2));
+  vb.stop(); await settle(); ok('voice: off, and all is hung up', made.every((p) => p.shut) && vb.calls.size === 0 && vb.state === 'off');
+  ok('voice: fainter with distance', loudness(5) === 1 && loudness(100) < 0.3 && loudness(100) > 0.2 && loudness(300) < loudness(100) && loudness(REACH) === 0 && loudness(5000) === 0);
+}
+
 // ---- the host goes: the next longest there takes over
 let gone = null; C.on.left = (i, p) => { gone = [i, p?.me?.name]; }; A.leave(); beat([B, C], 0.5);
 ok('the host leaves', B.isHost && C.guest && C.host === 2 && B.peers.size === 1 && gone?.[0] === 1 && gone[1] === 'Ann with a very long');
@@ -108,6 +122,11 @@ ok('charts by name', worldKey(null) === 'isles' && worldKey({ lat: 50.1234, lon:
   ok('worker: hello', /^hi 1 \d+ 1 $/.test(a1.got[0]) && /^hi 3 \d+ 1 1,2$/.test(a3.got[0]) && a1.got.slice(1).join() === 'in 2,in 3');
   room.webSocketMessage(a2, 'ping 42'); room.webSocketMessage(a2, '{"k":"me"}'); room.webSocketMessage(a3, new Uint8Array([9, 8]).buffer);
   ok('worker: passing on', /^pong 42 \d+$/.test(a2.got.at(-2)) && a1.got.at(-2) === '2 {"k":"me"}' && [...a1.got.at(-1)].join() === '3,9,8' && [...a2.got.at(-1)].join() === '3,9,8' && a3.got.at(-1) === '2 {"k":"me"}');
+  room.webSocketMessage(a1, 'to 3 {"k":"rtc"}'); ok('worker: a word to one', a3.got.at(-1) === '1 {"k":"rtc"}' && a2.got.at(-1) !== '1 {"k":"rtc"}');
+  if (globalThis.crypto?.subtle) {      // not in macOS's jsc
+    const none = await iceServers({ TURN_HOST: 't.example' }), some = await iceServers({ TURN_HOST: 't.example', TURN_SECRET: 'north' }, 1e12), T = some[1], { createHmac } = await import('node:crypto');
+    ok('worker: the way to the TURN server', none.length === 1 && T.urls.join() === 'turn:t.example:3478?transport=udp,turns:t.example:443?transport=tcp' && /^1000043200:[0-9a-f]{8}$/.test(T.username) && T.credential === createHmac('sha1', 'north').update(T.username).digest('base64'));
+  }
   room.webSocketClose(a1, 1001); ok('worker: the host leaves', a2.got.at(-1) === 'out 1 2' && a3.got.at(-1) === 'out 1 2' && !a1.open);
   const a4 = await come(); ok('worker: a number is used again', /^hi 1 \d+ 2 2,3$/.test(a4.got[0]));
   for (let i = 0; i < 200; i++) room.webSocketMessage(a4, 'x'); ok('worker: too much', a4.code === 4002 && a2.got.at(-1) === 'out 1 2');

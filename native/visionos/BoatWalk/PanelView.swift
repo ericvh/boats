@@ -7,6 +7,7 @@ struct PanelView: View {
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var model = model
@@ -26,7 +27,9 @@ struct PanelView: View {
                             Task { await toggleAboard() }
                         }
                         .buttonStyle(.borderedProminent)
-                        Button("Model on the table") { openWindow(id: "model") }
+                        Button(model.modelShown ? "Put the model away" : "Model on the table") {
+                            if model.modelShown { dismissWindow(id: "model") } else { openWindow.model() }
+                        }
                             .buttonStyle(.bordered)     // in a Form row, buttons without a style share one tap
                     }
                 }
@@ -53,7 +56,9 @@ struct PanelView: View {
                     } header: {
                         Text("Places")
                     } footer: {
-                        Text(model.aboard ? "Or pinch while looking at any deck or floor to stand there." : "Go aboard to stand in these places.")
+                        Text(!model.aboard ? "Go aboard to stand in these places."
+                             : model.sailing ? "While she sails, only these buttons move you: pinching the deck doesn't."
+                             : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go.")
                     }
                 }
                 if model.aboard { TimingSection() }
@@ -63,16 +68,18 @@ struct PanelView: View {
             }
             .navigationTitle("Boat Walk")
             .toolbar {
-                // out of the way while you're aboard; the Panel button low in front of you brings it back
+                // out of the way while you're aboard; a pinch on the bar low in front of you brings it back
                 if model.aboard {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Hide the panel", systemImage: "rectangle.on.rectangle.slash") { dismissWindow(id: "panel") }
-                            .help("Hide the panel; pinch Panel, low in front of you, to bring it back")
+                            .help("Hide the panel; pinch the bar low in front of you to bring it back")
                     }
                 }
             }
         }
         .onAppear { model.panelShown = true }
+        // the last window closed isn't taken away, only put in the background, with no onDisappear
+        .onChange(of: scenePhase) { _, phase in model.panelShown = phase != .background }
         .onDisappear { model.panelShown = false }
     }
 
@@ -94,9 +101,13 @@ struct PanelView: View {
                 ForEach(AppModel.seas, id: \.0) { Text($0.1).tag($0.0) }
             }
             .pickerStyle(.segmented)
+            Toggle("Heel with the boat: she keeps still round you and the horizon tilts. Off, the horizon stays level", isOn: $model.heelWithBoat)
+                .font(.callout)
+            Toggle("Steering bar: steer in front of you, where the headset can see your hand", isOn: $model.helmBar)
+                .font(.callout)
             Toggle("Sound: the wind in the rig, the water along her, flogging sails, winches", isOn: $model.soundOn)
                 .font(.callout)
-            Toggle("Readout: her numbers in front of you, away from her screens", isOn: $model.readoutOn)
+            Toggle("Readout: her numbers on the bar low in front of you, away from her screens", isOn: $model.readoutOn)
                 .font(.callout)
             if model.sailing {
                 let r = model.readout

@@ -1,5 +1,6 @@
 import Foundation
 import RealityKit
+import SwiftUI
 import simd
 
 /// What you can take hold of aboard to sail her by hand.
@@ -155,5 +156,100 @@ struct Grip {
         guard control == .wheel || control == .tiller, Date().timeIntervalSince(since) < 1 else { return false }
         let turn: Double = (abs(twa) < 90 ? 1 : -1) * (twa < 0 ? -1 : 1)   // + to starboard: a tack turns her bow to the wind, a gybe her stern
         return wheel * turn > 0.8 && (wheel - self.wheel) * turn > 0.5
+    }
+}
+
+/// Her helm in front of you: slide it the way she should turn, and let go for the pilot to hold her on the wind she's on.
+/// A pinch begins where you look, and a hand is followed only where the headset sees it, so a tiller behind you can't be held.
+struct HelmBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Text("Port").font(.caption)
+                Slider(value: $model.wheel, in: -1...1) { holding in model.takeHelm(holding) }
+                    .frame(width: 260)
+                Text("Starboard").font(.caption)
+            }
+            HStack(spacing: 10) {
+                Button("Come up") { sail { model.physics.nudge(-5) } }
+                Button("Tack or gybe") { sail { model.physics.tack() } }
+                Button("Bear away") { sail { model.physics.nudge(5) } }
+            }
+            .font(.caption)
+            .buttonStyle(.bordered)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .glassBackgroundEffect()
+    }
+
+    /// The buttons are orders to the pilot, who takes the helm for them.
+    private func sail(_ order: () -> Void) {
+        if model.handHelm { model.takeHelm(false) }
+        order()
+    }
+}
+
+/// Where a pinch on the deck would take you: a line from you to it, a ring on the floor, and a tag over it to go or stay.
+@MainActor
+final class Marker {
+    static let radius: Float = 0.25
+    let group = Entity()
+    private let ring = Entity(), line = Entity()
+    private var tag: Entity?
+    private let paint: UnlitMaterial = {
+        var m = UnlitMaterial(color: UIColor(red: 0.22, green: 0.84, blue: 0.77, alpha: 1))     // the web page's marker colour
+        m.blending = .transparent(opacity: 0.85)
+        return m
+    }()
+
+    init() {
+        group.name = "marker"
+        group.isEnabled = false
+        let n = 32, step: Float = 2 * .pi / Float(n)
+        let piece = MeshResource.generateBox(width: Self.radius * step * 1.1, height: 0.012, depth: 0.05)
+        for i in 0..<n {
+            let a = Float(i) * step
+            let e = ModelEntity(mesh: piece, materials: [paint])
+            e.position = SIMD3<Float>(Self.radius * sin(a), 0.02, Self.radius * cos(a))
+            e.orientation = simd_quatf(angle: a, axis: [0, 1, 0])
+            ring.addChild(e)
+        }
+        group.addChild(ring)
+        group.addChild(line)
+    }
+
+    func carry(_ entity: Entity) {
+        entity.components.set(BillboardComponent())
+        group.addChild(entity)
+        tag = entity
+    }
+
+    /// from: about where your hand is; both in the boat's space.
+    func show(from: SIMD3<Float>, to: SIMD3<Float>) {
+        ring.position = to
+        for e in Array(line.children) { e.removeFromParent() }
+        let far = simd_length(to - from), n = 16
+        let rise = min(0.12 * far, 0.4)                                     // a low arc
+        var last = from
+        for i in 1...n {
+            let u = Float(i) / Float(n)
+            var p: SIMD3<Float> = from + (to - from) * u
+            p.y += rise * 4 * u * (1 - u)
+            let d: SIMD3<Float> = p - last, length = simd_length(d)
+            if i > 2, length > 0.001 {                                      // clear of you
+                let e = ModelEntity(mesh: .generateBox(width: 0.014, height: 0.014, depth: length), materials: [paint])
+                e.position = (p + last) / 2
+                e.orientation = simd_quatf(from: [0, 0, 1], to: d / length)
+                line.addChild(e)
+            }
+            last = p
+        }
+        // about chest high over the ring, and as large to the eye far off as near
+        tag?.position = to + [0, 1.1, 0]
+        tag?.scale = SIMD3<Float>(repeating: max(1, far / 1.2))
+        group.isEnabled = true
     }
 }

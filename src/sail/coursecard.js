@@ -54,10 +54,12 @@ export function clubCourse(card) {
   const g = club.groups.find((G) => G.courses[m[2]]); if (!g) return null; const [nm, text] = g.courses[m[2]], marks = text.split('-');
   return { club: m[1], id: card, code: m[2], nm, legs: marks.map((s) => s.replace(/s$/, '')), sides: marks.map((s) => (/s$/.test(s) ? 's' : 'p')), a: g.a || 'AA', wind: g.wind, rc: g.rc };
 }
+/** The card of a course whose marks the race committee has put where it likes (office.js). */
+export const OWN = 'own';
 /** The course as the card writes it: B-6-7-6-f, with s after a mark left to starboard. */
 export const courseText = (c) => [...c.legs.map((m, i) => `${m}${c.sides[i] === 's' ? 's' : ''}`), 'f'].join('-');
 /** The name to show for a race card's code: the club's course code without the club. */
-export const cardName = (card) => clubCourse(card)?.code || card;
+export const cardName = (card) => clubCourse(card)?.code || (card === OWN ? 'of the committee’s own' : card);
 /** The groups of a club's card that are for a wind from `from`, or every group. */
 export function groupsFor(club, from) {
   const C = CLUBS[club], d = ((from % 360) + 360) % 360; if (from == null) return C.groups;

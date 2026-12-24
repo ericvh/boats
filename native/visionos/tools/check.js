@@ -14,6 +14,8 @@ for (const id of ids) {
   const bad = Array.from(v).findIndex((x) => !Number.isFinite(x));
   if (bad >= 0) fail(id, `step() value ${bad} is ${v[bad]}`);
   if (!(v[11] > 0.5)) fail(id, `not sailing: ${v[11]} kn`);
+  const W = Sim.wakesNear(v[0], v[2], 90), A0 = Sim.wakeArrays();
+  if (W[2] !== W[1] || W[1] < 2 || W[3] < 1 || !A0.table.some((x) => x !== 0) || !A0.table.every(Number.isFinite) || !A0.past.every(Number.isFinite)) fail(id, `no wake: ${W}`);
   const r = Sim.rig(), k = Sim.sheets();
   if (!r || !r.main) fail(id, 'rig() has no main');
   if (!Sim.winches()) fail(id, 'winches() gave nothing');

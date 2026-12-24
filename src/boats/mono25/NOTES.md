@@ -231,7 +231,8 @@ code names its photos):
 put two round digital instruments to starboard, copied from 97344; 92013 has a
 similar pair to port. Both pairs are LCD units of a much later type, fitted by
 owners, so they were removed: they do not belong on a boat of the early 1980s.
-The model therefore has no `screen` displays, as before.
+In the simulator a turning card lies over the painted one, and a small chart
+plotter to port (a retrofit too) is the only `screen`.
 
 **Estimated, not seen in any photo:** masthead wind vane, steaming light, stern
 light position, furling-line lead, sizes of most small fittings. The outboard

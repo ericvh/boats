@@ -10,9 +10,9 @@ import { V, cbox, beam, lathe, tube, round, rect, slab, paint, decal, winch, pad
 
 const BH = 5.38, HUB = [1.87, 2.58], WS = 4.83, R = 0.43;   // the arm turns about t 1.9, y 1.78: swung down, the hub comes to t 1.05, y 1.75
 
-export function buildHelms(K, M, X) {
+export function buildHelms(K, M, X, { door = [-0.62, 0.42] } = {}) {
   platform(K, M, X);
-  lowerHelm(K, M, X);
+  lowerHelm(K, M, X, (door[0] + door[1]) / 2);
   upperHelm(K, M, X);
   seatPod(K, M, X);
   wheel(K, M, X);
@@ -43,7 +43,7 @@ function platform(K, M, X) {
 
 // ----------------------------------------------------------------- lower helm
 
-function lowerHelm(K, M, X) {
+function lowerHelm(K, M, X, doorway) {
   const y = Y.sole;
   // seat: moulded box with a toe recess and a drawer, split cushion and low back
   K.box(0.7, 1.55, 3.74, 4.3, y, y + 0.09, M.black);
@@ -88,7 +88,7 @@ function lowerHelm(K, M, X) {
   K.rod([b0, 1.764, 5.062], [b1, 1.764, 5.062], 0.009, M.black, { seg: 8 });
 
   // mat with cut-out slots in the doorway
-  decal(K, X, 'helmmat', [-0.5, y + 0.013, 4.86], [0.4, y + 0.013, 4.86], [0.4, y + 0.013, 5.31], [-0.5, y + 0.013, 5.31]);
+  decal(K, X, 'helmmat', ...[[-0.4, 4.86], [0.5, 4.86], [0.5, 5.31], [-0.4, 5.31]].map(([t, s]) => [doorway + t, y + 0.013, s]));
 }
 
 // ----------------------------------------------------------------- upper helm

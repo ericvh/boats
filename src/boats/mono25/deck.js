@@ -186,10 +186,12 @@ function foredeckFittings(K, M, C) {
 
 /** Bent stainless bar across the tiller cut-out, with the mainsheet block riding on it (94826, 113942). */
 function traveller(K, M) {
-  sweep(K, [[-0.27, 1.02, 0.075], [-0.27, 1.085, 0.07], [0.27, 1.085, 0.07], [0.27, 1.02, 0.075]], 0.009, M.steel, { R: 0.05, seg: 8 });
-  for (const t of [-0.27, 0.27]) turned(K, [t, 1.002, 0.075], [[0.026, 0], [0.026, 0.005], [0.012, 0.01], [0.011, 0.03]], M.steel, { seg: 12 });
-  K.as('car_main', () => sweep(K, Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [0, 1.096 + 0.021 * Math.cos(a), 0.07 + 0.021 * Math.sin(a)]; }), 0.004, M.steel, { seg: 5 }));
-  K.as('car_main', () => { block(K, M, [0, 1.146, 0.07], 0.03); K.box(-0.02, 0.02, 0.085, 0.125, 1.13, 1.142, M.black); });
+  K.stock(() => {
+    sweep(K, [[-0.27, 1.02, 0.075], [-0.27, 1.085, 0.07], [0.27, 1.085, 0.07], [0.27, 1.02, 0.075]], 0.009, M.steel, { R: 0.05, seg: 8 });
+    for (const t of [-0.27, 0.27]) turned(K, [t, 1.002, 0.075], [[0.026, 0], [0.026, 0.005], [0.012, 0.01], [0.011, 0.03]], M.steel, { seg: 12 });
+  });
+  K.as('car_main', () => K.stock(() => sweep(K, Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [0, 1.096 + 0.021 * Math.cos(a), 0.07 + 0.021 * Math.sin(a)]; }), 0.004, M.steel, { seg: 5 })));
+  K.as('car_main', () => K.stock(() => { block(K, M, [0, 1.146, 0.07], 0.03); K.box(-0.02, 0.02, 0.085, 0.125, 1.13, 1.142, M.black); }));
 }
 
 /** Boarding ladder folded up on the port side of the transom (94826, 91064, 113942). */

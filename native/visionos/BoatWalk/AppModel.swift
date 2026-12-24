@@ -27,7 +27,7 @@ struct PartInfo: Codable, Hashable, Sendable {
     var point: SIMD3<Float>? { at.flatMap { $0.count >= 3 ? [$0[0], $0[1], -$0[2]] : nil } }
 }
 
-/// One of her instrument screens, from the boat's code (K.screen): what it shows (chart, wind or num, a number display),
+/// One of her instrument screens, from the boat's code (K.screen): what it shows (chart, wind, num, a number display, or compass),
 /// its corners [t, y, s], the way it faces (boat space), and for a number display, what it reads first.
 struct ScreenInfo: Codable, Hashable, Sendable {
     let kind: String
@@ -50,6 +50,20 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     let parts: [String: PartInfo]?
     let screens: [ScreenInfo]?
     let hull: HullInfo?
+
+    /// Where she is steered from, as the web simulator has it (src/sail/app.js): square behind the wheel nearest her helm,
+    /// 58 cm aft of it, facing forward; by the tiller of a boat with one. Its id is that of the place it stands in for.
+    var steer: Place? {
+        guard let at = places.first(where: { $0.id == "wheel" })                    // the ones with a "helm" that is their whole forward cockpit
+                ?? places.first(where: { $0.id == "helm" && abs($0.heading) < 90 })  // not a view aft
+                ?? places.first(where: { $0.id == "cockpit" }) else { return nil }
+        let wheel = (parts ?? [:]).filter { $0.key.hasPrefix("wheel") }.compactMap(\.value.point)
+            .min { abs($0.x - at.t) < abs($1.x - at.t) }
+        return Place(id: at.id, label: at.label, t: wheel?.x ?? at.t, s: wheel.map { -$0.z - 0.58 } ?? at.s, y: at.y, heading: 0)
+    }
+
+    /// Steered with a tiller: it is behind or beside you, where the headset can't see your hand on it.
+    var hasTiller: Bool { parts?["rudder"] != nil && !(parts ?? [:]).keys.contains { $0.hasPrefix("wheel") } }
 
     var modelURL: URL? { Bundle.main.url(forResource: id, withExtension: "usdz", subdirectory: "Boats") }
 
@@ -91,7 +105,16 @@ final class AppModel {
     var aboard = false
     var readoutOn = Saved.bool("readout") ?? true { didSet { Saved.set(readoutOn, "readout") } }   // the small heads-up readout while sailing
     var soundOn = Saved.bool("sound") ?? true { didSet { Saved.set(soundOn, "sound") } }            // her sounds while sailing (Sounds.swift)
+    /// A bar to steer by in front of you while sailing (HelmBar): on a boat with a tiller, until you say otherwise.
+    var helmBarChoice = Saved.bool("helmBar") { didSet { if let helmBarChoice { Saved.set(helmBarChoice, "helmBar") } } }
+    var helmBar: Bool {
+        get { helmBarChoice ?? boat?.hasTiller ?? false }
+        set { helmBarChoice = newValue }
+    }
+    /// Go with her as she heels and pitches, so that she keeps still round you and the horizon tilts; or keep the horizon level.
+    var heelWithBoat = Saved.bool("heelWithBoat") ?? true { didSet { Saved.set(heelWithBoat, "heelWithBoat") } }
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
+    var modelShown = false                 // the model on the table is there to be seen
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
@@ -205,8 +228,8 @@ final class AppModel {
         boards = [1, 1]
         sailing = true
         racing.putToSea(physics, ids: rivals)
-        // stand at the helm, if she has one, to sail her
-        if let helm = boat?.places.first(where: { $0.id == "helm" }) { stand(at: helm.id) } else { standRequest += 1 }
+        // stand behind the wheel, or by the tiller, to sail her
+        if let steer = boat?.steer { stand(at: steer.id) } else { standRequest += 1 }
     }
 
     func stopSailing() {
