@@ -5,11 +5,13 @@ import UIKit
 /// (K.screen), and each shows its own page. A number display shows one reading, large; pinch it for the next. A wind
 /// screen shows the wind dial, and the readings under it if there's room. A chart plotter shows the data page here
 /// (the native app has no chart yet); pinch a big screen to switch it between the wind and data pages.
+/// A compass is no screen but a card that stays pointing north while she turns round it.
 /// Colours and readings are sail/hud.js's and sail/screens.js's.
 @MainActor
 final class Instruments {
     let group = Entity()
     private var screens: [Screen] = []
+    private var cards: [Entity] = []
     private var next = 0, age: Float = 0
 
     init(_ list: [ScreenInfo]) {
@@ -23,6 +25,11 @@ final class Instruments {
             let right = simd_normalize(simd_cross([0, 1, 0], n)), up = simd_cross(n, right), mid = v.reduce(.zero, +) / 4
             let w = 2 * v.map { abs(simd_dot($0 - mid, right)) }.max()!, h = 2 * v.map { abs(simd_dot($0 - mid, up)) }.max()!
             guard w > 0.01, h > 0.01 else { continue }
+            if q.kind == "compass" {
+                let at = Transform(matrix: simd_float4x4(columns: (SIMD4(right, 0), SIMD4(up, 0), SIMD4(n, 0), SIMD4(mid + n * 0.004, 1))))
+                addCompass(at, radius: min(w, h) / 2)
+                continue
+            }
             let num = q.kind == "num"
             let px = Int(min(1024, max(num ? 220 : 480, w * 2400))), size = CGSize(width: px, height: max(40, Int(Float(px) * h / w)))
             let read = num ? (q.read.flatMap { Reading.order.firstIndex(of: $0) } ?? count % Reading.order.count) : 0
@@ -42,8 +49,30 @@ final class Instruments {
         }
     }
 
-    /// Redraw one screen at a time, each about twice a second (the wind screens four times).
+    /// A compass: its card, and the lubber line at the card's forward edge, where the heading is read.
+    private func addCompass(_ at: Transform, radius r: Float) {
+        guard let image = CompassCard.image(), let tex = try? TextureResource(image: image, options: .init(semantic: .color)) else { return }
+        var m = PhysicallyBasedMaterial()
+        m.baseColor = .init(tint: .white, texture: .init(tex))
+        m.roughness = 0.5
+        m.metallic = 0.0
+        let card = ModelEntity(mesh: .generatePlane(width: 2 * r, height: 2 * r, cornerRadius: r), materials: [m])
+        card.name = "compass-card"
+        let line = ModelEntity(mesh: .generatePlane(width: r * 0.07, height: r * 0.2), materials: [Paint.plain(1, 0.69, 0.231, rough: 0.5)])
+        line.position = [0, r * 0.89, 0.001]
+        let compass = Entity()
+        compass.name = "compass"
+        compass.transform = at
+        compass.addChild(card)
+        compass.addChild(line)
+        group.addChild(compass)
+        cards.append(card)
+    }
+
+    /// Turn the compasses, and redraw one screen at a time, each about twice a second (the wind screens four times).
     func update(_ state: SailState, dt: Float) {
+        let north = simd_quatf(angle: Float(state.heading) * .pi / 180, axis: [0, 0, 1])      // the heading comes round to the lubber line
+        for card in cards { card.orientation = north }
         guard !screens.isEmpty else { return }
         age += dt
         let each = 0.4 / Float(screens.count)
@@ -62,6 +91,41 @@ final class Instruments {
         age = 1
         next = screens.firstIndex { $0 === s } ?? next
         return true
+    }
+}
+
+/// The compass card seen from above, north up, as sail/screens.js draws it.
+@MainActor
+private enum CompassCard {
+    static func image() -> CGImage? {
+        let n: CGFloat = 512, R = n / 2, ink = UIColor(red: 0.663, green: 0.89, blue: 0.733, alpha: 1)      // #a9e3bb
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: n, height: n), format: format).image { ctx in
+            let g = ctx.cgContext
+            UIColor(red: 0.051, green: 0.082, blue: 0.071, alpha: 1).setFill()                              // #0d1512
+            g.fill(CGRect(x: 0, y: 0, width: n, height: n))
+            g.translateBy(x: R, y: R)
+            for a in stride(from: 0, to: 360, by: 5) {
+                let big = a % 30 == 0, inner: CGFloat = big ? 0.8 : a % 10 == 0 ? 0.85 : 0.89
+                g.saveGState()
+                g.rotate(by: CGFloat(a) * .pi / 180)
+                g.setStrokeColor(ink.cgColor)
+                g.setLineWidth(big ? 8 : 4)
+                g.move(to: CGPoint(x: 0, y: -R * 0.95))
+                g.addLine(to: CGPoint(x: 0, y: -R * inner))
+                g.strokePath()
+                if big {
+                    let point = a % 90 == 0, colour = a == 0 ? UIColor(red: 1, green: 0.416, blue: 0.353, alpha: 1) : ink
+                    let text = NSAttributedString(string: point ? ["N", "E", "S", "W"][a / 90] : "\(a / 10)", attributes: [
+                        .font: UIFont.systemFont(ofSize: R * (point ? 0.34 : 0.2), weight: .bold), .foregroundColor: colour])
+                    let size = text.size()
+                    text.draw(at: CGPoint(x: -size.width / 2, y: -R * (point ? 0.6 : 0.67) - size.height / 2))
+                }
+                g.restoreGState()
+            }
+        }.cgImage
     }
 }
 

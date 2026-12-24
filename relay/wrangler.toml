@@ -17,5 +17,9 @@ tag = "v1"
 new_sqlite_classes = ["Room"]
 
 # Other pages allowed to use it, besides ericvh.github.io and a working copy: their origins, separated by commas.
-# [vars]
-# ORIGINS = "https://someone.github.io"
+# under [vars] below: ORIGINS = "https://someone.github.io"
+
+# The TURN server for voice (relay/turn): its name. Until its secret is set too (`npx wrangler secret put TURN_SECRET`) it is not
+# used, and voice works only between networks that let browsers talk straight to each other.
+[vars]
+TURN_HOST = "turn.ageddon.com"

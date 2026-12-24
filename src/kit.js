@@ -86,6 +86,7 @@ export class Kit {
   constructor() {
     this.bins = new Map(); // material -> geometry[]
     this.nav = [];         // geometry the visitor may stand on
+    this.loose = new Map();      // of the pieces, and of each part: those marked by stock()
     this.parts = {};       // moving parts by name, when Kit.split is on
     this.screens = [];     // panels the sailing simulator puts live pages on
   }
@@ -100,6 +101,12 @@ export class Kit {
     const part = (this.parts[name] ||= { bins: new Map(), data, below: this.isBelow }), whole = this.bins;
     this.bins = part.bins;
     try { return fn(); } finally { this.bins = whole; }
+  }
+
+  /** Pieces that a part of one's own takes the place of (extras.js), such as the mainsheet she came with: meshes of their own, marked userData.stock, that can be hidden. */
+  stock(fn) {
+    const whole = this.bins; if (!this.loose.has(whole)) this.loose.set(whole, new Map());
+    this.bins = this.loose.get(whole); try { return fn(); } finally { this.bins = whole; }
   }
 
   /**
@@ -189,7 +196,8 @@ export class Kit {
 
   /**
    * Marks four corners [t, y, s] as a display that the sailing simulator lights up. It draws nothing itself.
-   * kind: 'chart', 'wind' or 'data' (the page it starts on), or 'num' for a small one-number display.
+   * kind: 'chart', 'wind' or 'data' (the page it starts on), 'num' for a small one-number display, or 'compass'
+   * for a round card, as wide as the square it is given, that turns with her heading.
    */
   screen(kind, pts, face) { this.screens.push({ kind, pts, face }); }
 
@@ -302,7 +310,7 @@ export class Kit {
     const group = new THREE.Group();
     let tris = 0;
     const small = new Furnishings();
-    const meshes = (bins, into) => { for (const [mat, list] of bins) {
+    const meshes = (bins, into, stock) => { if (this.loose.has(bins)) meshes(this.loose.get(bins), into, true); for (const [mat, list] of bins) {
       const kinds = [0, 1, 2, 3].map((k) => list.filter((g) => (g.userData.below || 0) === k)), geoms = kinds.flat();
       const merged = mergeGeometries(geoms, false);
       if (!merged) continue;
@@ -314,6 +322,7 @@ export class Kit {
       if (mat.transparent) mesh.renderOrder = 2;
       mesh.name = mat.name || 'part';
       if (Kit.split) mesh.userData.runs = geoms.map((g) => g.attributes.position.count);      // how long each piece is: see sail/wreck.js
+      if (stock) mesh.userData.stock = true;
       into.add(mesh);
       let n = 0; const ends = kinds.map((l, k) => { const c = l.reduce((a, g) => a + g.attributes.position.count, 0); small.tris[k] += c / 3; return (n += c); });
       if (ends[SHUT] < n) { small.meshes.push({ mesh, ends }); for (const g of geoms) if (g.userData.small) small.at.push(g.userData.small); }

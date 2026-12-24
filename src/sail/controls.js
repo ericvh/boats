@@ -16,6 +16,7 @@ import { BOTTOMS as GROUND } from './moor.js';
 import { CLARITY } from './sea.js';
 import { HAZARDS, SIZES, details } from './hazards.js';
 import { CARD, BEATS, STARTS, PREPS, PREP_MEANS, ALLOWS, allowText } from './race.js';
+import { Voice } from './voice.js';
 import { CLUBS, clubCourse, courseText, groupsFor, cardName } from './coursecard.js';
 
 let everyWind = false;      // the Race page lists the club's courses for every wind, not only for this one
@@ -70,10 +71,13 @@ export function rows(page, app) {
     const T = app.together, N = app.net, name = { label: `Your name to the others: ${settings.sailor || app.look?.s.name || 'none, so they see a number'}`, items: [{ text: 'Change it', act: go(() => T.rename()) }] };
     if (!T.can) return [{ label: 'Sailing together needs a relay to pass word between the boats, and this copy of the site has none yet. The README says how to set one up', items: [] }];
     if (!N.room) return [{ label: 'Sail with up to nine other boats: the same place, wind and sky, each of you in a boat of your own. Start, then send the others the link', items: [{ text: 'Sail together', big: true, act: go(() => T.start()) }] }, name];
-    const seen = app.others.seen(), shown = new Set(seen.map((o) => o.id)), rest = [...N.peers.values()].filter((p) => !shown.has(p.id)), n = N.peers.size, bearing = (o) => Math.round(((Math.atan2(o.x - b.p[0], b.p[2] - o.z) * 180) / Math.PI + 360) % 360);
+    const seen = app.others.seen(), shown = new Set(seen.map((o) => o.id)), rest = [...N.peers.values()].filter((p) => !shown.has(p.id)), n = N.peers.size, V = app.voice, by = { calling: ', voice on its way', direct: ', voice on', relayed: ', voice on through the TURN server', '': V.state === 'on' ? ', no voice' : '' }, bearing = (o) => Math.round(((Math.atan2(o.x - b.p[0], b.p[2] - o.z) * 180) / Math.PI + 360) % 360);
     return [
       { label: N.state !== 'on' ? 'Joining…' : !n ? 'Nobody else is here yet. Send them the invitation' : `Sailing with ${n} other boat${n > 1 ? 's' : ''}. ${N.isHost ? 'You set' : `${T.leader()} sets`} the wind, the sky and the place for everyone`, items: [{ text: 'Copy the invitation', act: go(() => T.invite()) }, { text: 'Leave', act: go(() => T.leave()) }] },
-      ...seen.map((o) => ({ label: `${o.name}, ${o.boat}${o.standIn ? ' (standing in for a boat this browser does not have)' : ''}: ${o.far < 300 ? `${Math.round(o.far)} m` : `${(o.far / 1852).toFixed(1)} nm`} away at ${String(bearing(o)).padStart(3, '0')}°${o.away ? ', away from the helm' : `, ${o.kn.toFixed(1)} kn`}`, items: [{ text: 'Go alongside', act: go(() => T.alongside(o.id)) }] })),
+      ...(N.state !== 'on' ? [] : !Voice.can ? [{ label: 'Voice needs a secure (https) page and a browser with WebRTC', items: [] }]
+        : V.state !== 'on' ? [{ label: V.state === 'asking' ? V.text : 'Voice: boats nearby hear you from where you lie, fainter the further off, and the radio reaches everyone. Browsers talk straight to each other, so the others here could learn your internet address. Going into VR? Turn it on first', items: V.state === 'asking' ? [] : [{ text: 'Turn voice on', big: true, act: go(() => V.start()) }] }]
+        : [{ label: `${V.text}. ${app.player.inXR ? 'Hold the Radio pill to talk to everyone, or tap here' : 'Hold the Radio button or the full stop key to talk to everyone, or tap here'} to start and again to stop`, items: [{ text: V.held ? 'Off the radio' : 'On the radio', on: V.held, act: go(() => V.talk(!V.held)) }, { text: 'Nearby boats hear me', on: V.open, act: go(() => V.setOpen(!V.open)) }, { text: 'Turn voice off', act: go(() => V.stop()) }] }]),
+      ...seen.map((o) => ({ label: `${o.name}, ${o.boat}${o.standIn ? ' (standing in for a boat this browser does not have)' : ''}: ${o.far < 300 ? `${Math.round(o.far)} m` : `${(o.far / 1852).toFixed(1)} nm`} away at ${String(bearing(o)).padStart(3, '0')}°${o.away ? ', away from the helm' : `, ${o.kn.toFixed(1)} kn`}${by[V.with(o.id)]}`, items: [{ text: 'Go alongside', act: go(() => T.alongside(o.id)) }] })),
       ...rest.map((p) => ({ label: `${p.me?.name || `Boat ${p.id}`}: ${p.me ? 'on the way here' : 'arriving'}`, items: [] })),
       name,
     ];
@@ -271,7 +275,7 @@ export function rows(page, app) {
       { label: `Sail cloth. ${CLOTHS[s.cloth].lift > 0.95 ? `A racing cloth: keeps its shape, ${Math.round((CLOTHS[s.cloth].lift / 0.95 - 1) * 100)}% more lift` : 'Cruising cloth'}`, items: Object.entries(CLOTHS).map(([k, C]) => ({ text: C.name, on: s.cloth === k, act: put({ cloth: k }) })) },
       { label: 'Weight of cloth: light cloth flutters more when it luffs', items: [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']].map(([text, v]) => ({ text, on: s.weight === v, act: put({ weight: v }) })) },
       { label: 'Window in the headsail', items: [['None', false], ['Window', true]].map(([text, v]) => ({ text, on: s.window === v, act: put({ window: v }) })) },
-      { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
+      { label: `Sail number: ${s.number || 'none'}`, items: [{ text: 'None', on: !s.number, act: put({ number: '' }) }, ...(s.number ? [{ text: 'Smaller', act: put({ numberK: Math.max(0.4, s.numberK / 1.15) }) }, { text: 'Larger', act: put({ numberK: Math.min(2.5, s.numberK * 1.15) }) }] : []), { text: 'New number', act: put({ number: String(100 + Math.floor(Math.random() * 9900)) }) }, { text: 'Start again', act: put({ ...DEFAULT }) }] },
       ...rowsOf([...mine.map((d) => ({ text: d.name.slice(0, 18), act: go(() => L.use(d)) })), { text: 'Save this look', act: go(() => L.saveDesign().then((d) => { L.said = `Saved as “${d.name}”.`; app.changed(); }, (e) => { L.said = `Not saved: ${e.message}`; app.changed(); })) }], 4)
         .map((r, i) => ({ label: i ? '' : L.said || `Designs for this boat${mine.length ? '' : ': none saved yet'}`, items: r })),
     ];
