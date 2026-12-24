@@ -324,5 +324,14 @@ export function roomStatus() { return room ? room.status() : null; }
 /** The network is Swift's: what to send, and what has come (together.js out and hear). */
 export function roomOut() { return room ? room.out() : null; }
 export function roomHear(n, kind, what) { room?.hear(n, kind, what); }
+/** Voice (voice.js): 'start', 'stop', 'open' (whether boats nearby hear you without the button) or 'talk' (the radio's button, down or up). */
+export function voiceDo(what, on) { const v = room?.voice; if (!v) return; if (what === 'start') v.start(); else if (what === 'stop') v.stop(); else if (what === 'open') v.setOpen(!!on); else v.talk(!!on); }
+/** The connections and the microphone are Swift's: what to do with them, and what has come of it (voice.js out and news). */
+export function voiceOut() { return room ? room.voice.out() : null; }
+export function voiceNews(n, kind, what) { room?.voice.news(n, kind, what); }
+/** Each frame: how each voice is to be heard, seven numbers for each (voice.js ears). */
+export function voiceEars() { return room ? room.voice.ears() : []; }
+/** For the panel and the radio's button (voice.js status), or null when you sail alone. */
+export function voiceStatus() { return room?.on ? room.voice.status() : null; }
 /** The islands a room is sailed among, to draw (together.js islands). */
 export function isles() { return islands(); }

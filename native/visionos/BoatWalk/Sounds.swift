@@ -38,6 +38,9 @@ final class Sounds {
     /// Sound on or off.
     var on = true { didSet { for v in voices { v.on = on } } }
 
+    /// Quieter, while somebody is on the radio.
+    var quiet = false { didSet { if quiet != oldValue { for v in voices { v.entity.components[SpatialAudioComponent.self]?.gain = quiet ? -10 : 0 } } } }
+
     func update(_ s: SailState, dt: Float) {
         guard dt > 0 else { return }
         t += dt

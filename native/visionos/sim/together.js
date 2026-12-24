@@ -17,6 +17,7 @@ import { Meet } from '../../../src/sail/meet.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { stream } from '../../../src/sail/live.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from '../../../src/sail/world.js';
+import { AppVoice } from './voice.js';
 import { ISLANDS, groundAt, shore, rough, rise } from '../../../src/sail/isles.js';
 
 const DEG = Math.PI / 180, TAG = worldTag(worldKey(null)), CLEAR = 3;      // metres of water to spare where a boat is put
@@ -40,7 +41,8 @@ export class Together {
     });
     const net = (this.net = new Net({ clock, later: (f, ms) => this.timers.push({ at: this.time + ms / 1000, f }), socket: (url) => this._socket(url) })); this.meet = new Meet(app, net);
     this.meet.mark = (id) => { const R = this.race, r = this.ran.get(id), m = R.course?.legs[R.next], n = this.shared?.n; return n && R.started && !R.over && m && r?.n === n && R.n === n && r.next === R.next ? ((R.course.rooms ||= {})[m] ||= { at: R.course.marks[m], beat: R.course.beats[R.next] }) : null; };
-    net.on.change = () => this._changed(); net.on.joined = () => { this.told = ''; this.sinceWorld = 9; this.sentRace = this.sentRan = ''; }; net.on.left = (id, p) => this.say(`${p?.me?.name || `Boat ${id}`} has left.`, 5);
+    this.voice = new AppVoice(this);
+    net.on.change = () => this._changed(); net.on.joined = () => { this.voice.joined(); this.told = ''; this.sinceWorld = 9; this.sentRace = this.sentRan = ''; }; net.on.left = (id, p) => { this.voice.left(id); this.say(`${p?.me?.name || `Boat ${id}`} has left.`, 5); };
     net.on.text = (id, m) => this._text(id, m);
   }
   get race() { return this.fleet.race; }
@@ -72,17 +74,18 @@ export class Together {
   }
   /** Sail alone again: the islands are gone, and the wind is as it was. */
   leave() {
-    if (!this.on) return; this.net.leave(); this.timers.length = 0; if (this.race.shared) this.race.stop(); const b = this.boat; delete this.wx.bed; Object.assign(this.wx, this.was, { live: null }); b.aground = false; b.depth = undefined;
+    if (!this.on) return; this.voice.stop(); this.net.leave(); this.timers.length = 0; if (this.race.shared) this.race.stop(); const b = this.boat; delete this.wx.bed; Object.assign(this.wx, this.was, { live: null }); b.aground = false; b.depth = undefined;
   }
 
   _changed() {
     const { net } = this; if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Join again to go on.'; this.leave(); this.say(why, 9); }
-    if (net.isHost) this.fresh = false; if (net.id && this.lead !== net.host) { if (this.lead && net.isHost) this.say('You now set the wind for everyone.', 7); this.lead = net.host; } if (!net.id) this.lead = 0;
+    this.voice.follow(); if (net.isHost) this.fresh = false; if (net.id && this.lead !== net.host) { if (this.lead && net.isHost) this.say('You now set the wind for everyone.', 7); this.lead = net.host; } if (!net.id) this.lead = 0;
     if (!net.room) { this.list.clear(); this.meet.clear(); this.ran.clear(); this.shared = null; this.declined = 0; this.where = ''; }
     for (const id of this.ran.keys()) if (!net.peers.has(id)) this.ran.delete(id);
   }
   _text(id, m) {
     const { net } = this, host = id === net.host && net.guest;
+    if (this.voice.hear(id, m)) return;
     if (m.k === 'world') { const w = host && cleanWorld(m); if (w) this._follow(w); }
     else if (m.k === 'race') { if (host) this._raceFrom(m); }
     else if (m.k === 'ran') this._ranFrom(id, m);

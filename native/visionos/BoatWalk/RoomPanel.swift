@@ -32,13 +32,24 @@ struct RoomSection: View {
         if room.problem.isEmpty { code = "" }
     }
 
+    /// How it is with the voice from another boat, if there is one.
+    private func how(_ id: Int) -> String {
+        switch room.voice.status?.boats[id] {
+        case "calling": ", voice on its way"
+        case "direct": ", voice on"
+        case "relayed": ", voice on through the TURN server"
+        default: ""
+        }
+    }
+
     @ViewBuilder private func inside(_ s: RoomStatus) -> some View {
         LabeledContent("Room") { Text(s.room).font(.body.monospaced()).textSelection(.enabled) }
         if s.joining {
             Label("Joining", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(.secondary)
         } else {
             Text(s.host ? "You set the wind and lay the races." : "\(s.leader) sets the wind and lays the races.").font(.callout).foregroundStyle(.secondary)
-            ForEach(s.boats) { b in LabeledContent(b.name) { Text(b.text).monospacedDigit() } }
+            ForEach(s.boats) { b in LabeledContent(b.name) { Text(b.text + how(b.id)).monospacedDigit() } }
+            VoiceRows(voice: room.voice)
             if s.host {
                 Toggle("In your races the crew may trim", isOn: $room.crewMay)
                 Toggle("In your races an autopilot may steer", isOn: $room.pilotMay)
