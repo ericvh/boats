@@ -10,6 +10,7 @@ import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
+import { GROUPS, groupOf } from '../../../src/sail/groups.js';
 import { stream } from '../../../src/sail/live.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
@@ -27,6 +28,8 @@ const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
 export function ids() { return Object.keys(SAILING); }
+/** The groups the lists of boats have them in, as on the web page: [[id, name, [boat ids]], ...]. */
+export function groups() { return GROUPS.map(([id, name]) => [id, name, ids().filter((b) => groupOf(SAILING[b]) === id)]); }
 
 /**
  * Put her on the water: wind of tws knots, on a heading that makes twa degrees with it, the crew holding that angle.

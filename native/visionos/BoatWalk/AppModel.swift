@@ -82,12 +82,21 @@ enum Saved {
     static func set(_ v: Any, _ key: String) { d.set(v, forKey: "boatwalk." + key) }
     static func string(_ key: String) -> String? { d.string(forKey: "boatwalk." + key) }
     static func bool(_ key: String) -> Bool? { d.object(forKey: "boatwalk." + key) as? Bool }
+    static func strings(_ key: String) -> [String]? { d.stringArray(forKey: "boatwalk." + key) }
     static func double(_ key: String) -> Double? { d.object(forKey: "boatwalk." + key) as? Double }
 }
 
 @MainActor @Observable
 final class AppModel {
-    let boats = Boat.bundled()
+    let boats: [Boat]                      // every boat the app was built with
+    let groups: [BoatGroup]                // and the same boats by their groups (Harbor.swift)
+    /// Boats left out of your harbor, by id, as the web page keeps them: a boat the app gains later is in it until you take her out.
+    var notInHarbor = Set(Saved.strings("notInHarbor") ?? []) {
+        didSet {
+            Saved.set(notInHarbor.sorted(), "notInHarbor")
+            racing.ids = rivals
+        }
+    }
     var boatID: String { didSet { Saved.set(boatID, "boat") } }
     /// Where to stand aboard; changed by the place buttons, or set to nil when a tap on the deck moves you.
     var placeID: String?
@@ -109,7 +118,7 @@ final class AppModel {
     var status = ""
 
     // Sailing: the web simulator's physics, run in JavaScriptCore.
-    let physics = Physics()
+    let physics: Physics
     let racing = RaceModel()               // the other boats, and racing them (Racing.swift)
     let together = TogetherModel()         // sailing with other people (Together.swift)
     var sailing = false
@@ -155,6 +164,10 @@ final class AppModel {
     }
 
     init() {
+        let boats = Boat.bundled(), physics = Physics()
+        self.boats = boats
+        self.physics = physics
+        groups = BoatGroup.sort(boats, by: physics.groups())
         let saved = Saved.string("boat"), first = boats.first { $0.id == saved } ?? boats.first { $0.id == "cruisingcat51" } ?? boats.first
         boatID = first?.id ?? ""
         placeID = first?.places.first?.id
@@ -214,7 +227,7 @@ final class AppModel {
         throttle = 0
         boards = [1, 1]
         sailing = true
-        racing.putToSea(physics, ids: boats.map(\.id).filter(physics.canSail))
+        racing.putToSea(physics, ids: rivals)
         // stand behind the wheel, or by the tiller, to sail her
         if let steer = boat?.steer { stand(at: steer.id) } else { standRequest += 1 }
     }

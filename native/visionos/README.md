@@ -95,6 +95,10 @@ apart (`tools/export.py`, below), in two ways:
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The panel shows boat speed, wind angle, heel and how long the physics took for the frame.
   Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+- **My harbor**, on the panel under the boat: tick the boats you want, one by one or a group at a time (blue water, keelboats,
+  multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the list of boats and out of a
+  mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
+  Sailing together you still see whatever the others sail. The headset keeps its own choice, apart from a browser's.
 - **Model on the table:** the boat small, in a volume in your room, lit by the room. Drag to spin and tilt her; pinch with
   both hands and pull apart to zoom in on the spot you're looking at, or turn your hands to roll her. The buttons under her
   zoom, roll and put her back. The panel's button for her

@@ -29,11 +29,12 @@ final class RaceModel {
     /// Sounds not yet made (Regatta.swift): the committee's horn, and knocks.
     @ObservationIgnored var sounds: [RaceSound] = []
     @ObservationIgnored private var physics: Physics?
-    @ObservationIgnored private var ids: [String] = []
+    /// The boats a mixture is picked from, the next time other boats are put in the water.
+    @ObservationIgnored var ids: [String] = []
     @ObservationIgnored private var quiet: Double = 0
     @ObservationIgnored private var since: Double = 0
 
-    /// Yours has put to sea. ids: the boats there are models of.
+    /// Yours has put to sea. ids: the boats to pick a mixture from.
     func putToSea(_ physics: Physics, ids: [String]) {
         self.physics = physics
         self.ids = ids
