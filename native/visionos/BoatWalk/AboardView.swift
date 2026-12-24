@@ -62,7 +62,7 @@ struct AboardView: View {
             world.addChild(regatta.group)
             let mat = await Scenery.seaMaterial()
             let water: Entity
-            if let s = Sea(material: mat) { waves = s; water = s.entity } else { water = await Scenery.sea() }
+            if let s = Sea(material: mat, physics: model.physics) { waves = s; water = s.entity } else { water = await Scenery.sea() }
             world.addChild(water)
             sea = water
             await Scenery.dress(world)
@@ -312,7 +312,7 @@ struct AboardView: View {
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
-            waves?.update(waves: w.waves, boat: boat)
+            waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)])
             if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
         } else {
             waves?.update(waves: [], boat: boat)
@@ -344,6 +344,7 @@ struct AboardView: View {
             if let list = boat.screens, !list.isEmpty {
                 let i = Instruments(list)
                 pose.addChild(i.group)
+                Scenery.receiveSky(i.group, from: world)
                 instruments = i
             }
             spars = Spars(entity, parts: boat.parts)

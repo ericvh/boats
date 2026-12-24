@@ -95,6 +95,9 @@ struct Sheeting {
 struct SailPlan {
     var neck: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>
     var jib: (tack: SIMD2<Float>, head: SIMD2<Float>, clew: SIMD2<Float>)?
+    var pivot: Float = 0                       // the mast the boom swings about, metres forward of the stern: aft of the tack on a lateen rig
+    var throat: SIMD2<Float>?                  // where a sprit sail's luff turns, from the mast to the peak
+    var mast: SIMD2<Float> = .zero             // the masthead, where that isn't the sail's own head
     var mainArea: Float = 0, jibArea: Float = 0          // flat areas, m2: the leech's round is made to give them
     var jibKind = "jib"                        // jib, genoa, code0, gennaker... as specs.js has them
     var jibPole = false                        // a spinnaker set from a pole
@@ -217,6 +220,9 @@ final class Physics {
               let main = r["main"] as? [String: Any] else { return nil }
         let v = { (a: Any?) -> SIMD2<Float> in let a = a as? [Double]; return SIMD2(Float(a?[0] ?? 0), Float(a?[1] ?? 0)) }
         var plan = SailPlan(neck: v(main["neck"]), head: v(main["head"]), clew: v(main["clew"]))
+        plan.pivot = Float(main["pivot"] as? Double ?? Double(plan.neck.y))
+        plan.throat = main["throat"] is [Double] ? v(main["throat"]) : nil
+        plan.mast = main["mast"] is [Double] ? v(main["mast"]) : plan.head
         plan.track = Float(main["track"] as? Double ?? 0)
         plan.carMax = Float(main["carMax"] as? Double ?? 1)
         plan.mainArea = Float(main["area"] as? Double ?? 0)

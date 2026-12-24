@@ -103,6 +103,8 @@ Build these inside `K.as(name, () => { ... }, data)`. The walkthrough ignores th
 | `jibStow`, or `jibStow_<sail id>` | Furled headsail(s); hidden when set | none |
 | `wheel`, `wheel2` | Wheels; turn with the helm | `{ at: [t, y, s], r, tilt }` |
 | `rudder` | Transom-hung rudder and tiller (instead of a wheel) | `{ at: [t, y, s] }` |
+| `rudder0`, `rudder1` | A beach cat's two rudders, each about its own stock | `{ at: [t, y, s] }` |
+| `tillerbar` | The bar between their tillers | `{ at: [t, y, s], length }`: length from the stocks forward to it |
 | `keel` | Swing keel | `{ root }` |
 | `board0`, `board1` | Port and starboard daggerboards | `{ at: [t, deck y, s], top, tip }` |
 
@@ -128,6 +130,8 @@ to see that there is no hole where the interior was.
 
 Displays: give a panel `screen: 'chart'` (or `'wind'`, `'data'`, `'num'`) in
 `K.quad`, or call `K.screen(kind, corners, face)`. `face` points at the viewer.
+A compass is `K.screen('compass', corners, face)`, the corners a square round its card:
+the simulator lays a card there that turns with her heading. A painted one never moves.
 
 ## The sailing specification (`sailing.js`)
 
@@ -141,6 +145,15 @@ compare with the boat there most like yours (`mono25` is the monohull;
 - **Hull, catamaran**: leave `mono` out. `hull.c` is each hull's centreline
   distance off the boat's; `wl` the waterline half-breadth and `yk` the
   canoe-body depth of one hull, as `[s, value]` knots; `deck` the deck height.
+- **Hull, trimaran**: `mono: true` with the middle hull as above, and
+  `hull.amas: { x, half, keelLine, deck }` for the floats: how far off the centreline,
+  their greatest half-breadth, the bottom's knots `[s, y]`, and their deck's height.
+  `rail` (m) is how far out the crew can sit, and `heel` the degrees at which they ease.
+- **Beach cat**: a catamaran with `unballasted: true` and `trapeze`, how far off the
+  centreline (m) her crew hang when the wind is up.
+- `lamps: false` (optional): a dinghy or beach cat, with no navigation lights.
+- `rig` (optional): `{ upwind, seal }`, near 1 for a clean racing rig. They
+  replace what a cruising catamaran's windage and gap under the boom cost.
 - `kg`: centre of gravity above the waterline (negative if below; a deep
   ballast keel puts it there).
 - `keel`: `kind` is `fixed`, `swing` (add `draftUp`) or `board` (daggerboards,
@@ -148,7 +161,10 @@ compare with the boat there most like yours (`mono25` is the monohull;
 - `main`: `area`, and `neck` (gooseneck), `clew`, `head` as `[y, s]`;
   `boomMax` in degrees: how far the boom swings before it meets the shrouds
   (`boomStop` in `tests/clearance.js` measures it).
-- `headsails`: each `{ id, name, kind, area, tack, head, clew }`. Kinds are
+  A lateen rig's sail starts ahead of the mast: `main.pivot` is where the mast is (its `s`).
+  A sprit sail turns a corner on its way up: `main.throat` is that corner, `[y, s]`. For both,
+  `main.mast` is the masthead, where that is not the sail's `head`.
+- `headsails` (an empty list for a boat with a mainsail alone): each `{ id, name, kind, area, tack, head, clew }`. Kinds are
   `jib`, `genoa`, `code0`, `gennaker`, `spinnaker` (asymmetric), `symmetric`; the
   first is the working sail. A `symmetric` one goes last and also needs `foot`
   (metres between its clews when flying) and `pole`: `{ len, s, max }` on a
@@ -215,6 +231,22 @@ Commit the folder to a public git repository with `boat.json` at the top, or
 in a subfolder (then share the link to that folder:
 `github.com/<owner>/<repo>/tree/<branch>/<folder>`). Anyone can then import it.
 The site keeps a copy in their browser until they press *Update*.
+
+### A fleet
+
+Several boats that share code go in one repository with a `fleet.json` at the top instead:
+
+```json
+{ "name": "Our club", "shared": ["lib/hull.js"],
+  "boats": [{ "id": "sloop", "name": "Sloop", "dir": "boats/sloop", "files": ["lines.js", "sailing.js", "polars.js"] }] }
+```
+
+`dir` holds the boat's `index.js` and the `files` (`dir` is the `id` if left out). `shared` are the
+files that any of them may import, by their paths from the top (`../../lib/hull.js` from a boat). The repository's link brings in all of
+them, and the link with `#sloop` after it that one alone. The Vision Pro app can be built with a fleet too
+(`native/visionos/README.md`). For that each boat's `sailing.js` and `polars.js` must not import three.js,
+and all their imports must be of the forms `import { a } from './x.js'` or `import d from './x.js'`.
+[ayc-boats](https://github.com/ericvh/ayc-boats) is one, with 39 boats made by one shared builder.
 
 Do not commit builder artwork, renders, photographs or 3D files you have no
 right to. Trace dimensions from published drawings and write the model in code.

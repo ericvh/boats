@@ -66,12 +66,12 @@ const NIGHT = /* glsl */ `
  * (specs.js): round the mast, up the forestay, down the shrouds and to the stern, and along her rails [[s, half breadth], ...]. A boat with no such spec gets none.
  */
 export function strings(S, rail = []) {
-  if (!S?.main || !S.headsails?.length) return [];
-  const [ny, ns] = S.main.neck, [hy, hs] = S.main.head, jib = S.headsails[0], F = S.fit || {}, top = hy + 0.25, out = [], sAt = (y) => mix(ns, hs, (y - ny) / (hy - ny)) + 0.1;
+  if (!S?.main) return [];
+  const [ny, ns] = S.main.neck, [hy, hs] = S.main.head, jib = S.headsails?.[0], F = S.fit || {}, top = hy + 0.25, out = [], sAt = (y) => mix(ns, hs, (y - ny) / (hy - ny)) + 0.1;
   /** Wound round a spar or a furled sail, from a to b ([y, s]), in turns `every` metres apart. */
   const wind = (a, b, r, every) => { const n = Math.max(2, Math.round((b[0] - a[0]) / every)) * 10; return Array.from({ length: n + 1 }, (_, i) => { const w = (i / 10) * 2 * Math.PI; return [r * Math.cos(w), mix(a[0], b[0], i / n), mix(a[1], b[1], i / n) + 1.25 * r * Math.sin(w)]; }); };
   out.push({ path: wind([ny, sAt(ny)], [top, sAt(top)], 0.07 + hy * 0.01, 0.9), warm: true });
-  out.push({ path: wind([jib.tack[0] + 0.3, jib.tack[1]], jib.head, 0.05 + hy * 0.006, 1.4) });
+  if (jib) out.push({ path: wind([jib.tack[0] + 0.3, jib.tack[1]], jib.head, 0.05 + hy * 0.006, 1.4) });
   // the shrouds leave the mast well up it and land on the chainplates
   const c = F.shroud || (S.mono ? [0.93, 1.5, 4.4] : [S.hull.c * 1.12, S.hull.deck + 0.6, ns - 1.7]), sy = mix(ny, hy, 0.86);
   for (const sd of [-1, 1]) out.push({ path: [[sd * 0.1, sy, sAt(sy) - 0.1], [sd * c[0], c[1], c[2]]] });

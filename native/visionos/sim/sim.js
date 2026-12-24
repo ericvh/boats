@@ -12,6 +12,7 @@ import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { stream } from '../../../src/sail/live.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
+import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
@@ -45,6 +46,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
   crew.prepare(tws);
   crew.holdWind(twa);
   fleet = new Fleet(boat, crew, wx);
+  wakes.clear();
   room = null; load = chosen(loaded);
   return true;
 }
@@ -52,7 +54,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = null; }
+export function stop() { boat = wx = crew = fleet = room = null; wakes.clear(); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -80,7 +82,7 @@ function rigOf(boat) {
     }
     return out;
   };
-  return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
+  return { mono: !!S.mono, shroud, side: [(S.mono ? 0 : H.c || 0) + wide[1], wide[0]], main: { neck: S.main.neck, head: S.main.head, clew: S.main.clew, area: S.main.area, pivot: S.main.pivot ?? S.main.neck[1], throat: S.main.throat || null, mast: S.main.mast || S.main.head, battens: { ...boat.battens, hold: boat.hold }, track, carMax: boat.carMax },
     jib: J ? { kind: J.kind, area: J.area, pole: !!J.pole, kite: J.pole ? kite(J) : null, tack: J.tack, head: J.head, clew: J.clew, stows: ['jibStow', `jibStow_${J.id}`], lead: T ? 0 : lead, self: T ? { s: T.s, half: T.half, bow: T.bow || 0 } : null } : null };   // stows: the model's pieces for this sail furled, as sail/rig.js hides them
 }
 
@@ -110,6 +112,8 @@ export function step(dt, wheel) {
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
   for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); crew.update(h); boat.step(h, wx); fleet.step(h); }
   room?.frame(t);
+  wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
+  wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);
 }
 function stateOf(boat) {
@@ -156,7 +160,7 @@ export function winches() {
   const S = sheeting(boat), J = boat.spec.headsails[boat.c.headsail], H = J && S[J.id];
   const mirror = (p) => [-p[0], p[1], p[2]], last = (l) => l?.[l.length - 1];
   let jib = null;
-  if (H && !H.track && H.stbd) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
+  if (H && !H.track && H.stbd?.length) { const stbd = last(H.stbd); jib = { stbd, port: last(H.port) || mirror(stbd) }; }
   return { main: S.main?.ends || [], jib };
 }
 
@@ -253,7 +257,7 @@ export function about(id, loaded = false, loa = 0, beam = 0) {
   const spec = fitted(id, chosen(loaded)), P = spec && POLARS[spec.polar || LIKE[id] || id];
   if (!spec) return null;
   return { loads: !!spec.variants?.load, sink: spec.sink || 0, figures: figures(spec, { loa, beam }).map(([name, value, note]) => [name, value, note || '']),
-    polars: P ? { tws: TWS, twa: TWA, speed: P.speed, sail: P.sail.map((r) => r.map((k) => spec.headsails[k]?.name || '')), ...rings(P) } : null };
+    polars: P ? { tws: TWS, twa: TWA, speed: P.speed, sail: P.sail.map((r) => r.map((k) => spec.headsails[k]?.name || (spec.headsails.length ? '' : 'Mainsail'))), ...rings(P) } : null };
 }
 
 const _waves = new Array(1 + WAVES * 4).fill(0);
@@ -269,6 +273,12 @@ export function waves(cx, cz) {
   wx.waves.forEach((c, i) => { const o = 1 + i * 4; _waves[o] = c.kx; _waves[o + 1] = c.kz; _waves[o + 2] = c.a; _waves[o + 3] = (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU; });
   return _waves;
 }
+
+const wakes = new Wakes();
+/** The boats' wakes, for Wake.swift: its own arrays (src/sail/wake.js), which stay the same ones, and how they are laid out. */
+export function wakeArrays() { const { past, table, sources, trails } = wakes; return { past, table, sources, trails, slots: SLOTS, places: PAST, stride: STRIDE, angles: ANGLES, widest: WIDEST, speeds: SPEEDS, speed: SPEED, cusp: CUSP }; }
+/** List the wakes within reach of (x, z), a place in the world, in `sources` and `trails`: [the time, how many sources, how many trails, a number that goes up when the table changes, that place on the drifting water]. */
+export function wakesNear(x, z, reach) { if (!wx) return [0, 0, 0, 0, 0, 0]; const u = x - wx.carried[0], w = z - wx.carried[1]; wakes.list(u, w, reach); return [wakes.now, wakes.nSources, wakes.nTrails, wakes.fresh, u, w]; }
 
 // ---------------------------------------------------------------- other boats, and racing them (fleet.js)
 

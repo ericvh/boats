@@ -36,6 +36,7 @@ export function helm(K, M) {
   const pad = (x0, x1, y0, y1, h, pic) => { plate(K, G, x0, x1, y0, y1, 0.004, h, M.black, { r: 0.008 }); if (pic) stick(K, pic, G, x0 + 0.006, x1 - 0.006, y0 + 0.006, y1 - 0.006, h + 0.0012); };
   pad(-0.4, -0.19, -0.07, 0.07, 0.014, M.pic.keypad); pad(-0.17, -0.07, -0.05, 0.06, 0.03, M.pic.pilot);
   turned(K, G(0.015, 0, 0.005), G.dir, [[0.068, 0], [0.068, 0.012], [0.055, 0.02], [0.054, 0.036], [0.05, 0.042]], M.black, 18); dial(K, M.pic.compass, G(0.015, 0, 0.04), G.dir, G.up, 0.05, 16);
+  K.screen('compass', rect(-0.029, 0.059, -0.044, 0.044).map(([x, y]) => G(x, y, 0.04)), G.n);      // the simulator's turning card, over the painted one
   turned(K, G(0.015, 0, 0.042), G.dir, [[0.049, 0], [0.04, 0.022], [0.022, 0.034], [0, 0.038]], M.glass, 14);
   pad(0.105, 0.215, -0.065, 0.065, 0.022); stick(K, M.pic.meter, G, 0.112, 0.208, 0.008, 0.058, 0.0232); turned(K, G(0.16, -0.03, 0.022), G.dir, [[0.022, 0], [0.022, 0.016], [0.018, 0.019], [0, 0.019]], M.black, 12);
   pad(0.235, 0.265, -0.05, 0.05, 0.016); for (const h of [-0.03, 0, 0.03]) turned(K, G(0.25, h, 0.016), G.dir, [[0.007, 0], [0.005, 0.004], [0, 0.004]], M.steel, 8);

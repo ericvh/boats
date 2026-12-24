@@ -5,7 +5,7 @@ const m = (v) => `${+v.toFixed(2)} m`, m2 = (v) => `${v < 100 ? v.toFixed(1) : M
 
 /** Her figures as rows of [name, value, a note under it]. S: her sailing specification; hull: { loa, beam } from her model. */
 export function figures(S, hull = {}) {
-  const sails = S.headsails.filter((h) => h.kind !== 'storm'), up = S.main.area + sails[0].area, K = S.keel, sink = S.sink || 0;
+  const sails = S.headsails.filter((h) => h.kind !== 'storm'), up = S.main.area + (sails[0]?.area || 0), K = S.keel, sink = S.sink || 0;
   return [
     hull.loa && ['Length overall', m(hull.loa)],
     hull.beam && ['Beam', m(hull.beam)],
@@ -15,7 +15,7 @@ export function figures(S, hull = {}) {
     S.tanks && ['Tanks', `${(S.tanks.fuel + S.tanks.water).toLocaleString('en')} l`, `${S.tanks.fuel} l of fuel, ${S.tanks.water} l of water`],
     ['Mainsail', m2(S.main.area)],
     ...sails.map((h) => [h.name, m2(h.area)]),
-    ['Sail area upwind', m2(up), `main and ${sails[0].name.toLowerCase()}`],
+    ['Sail area upwind', m2(up), sails[0] ? `main and ${sails[0].name.toLowerCase()}` : 'the mainsail alone'],
     ['Sail area / displacement', (up / (S.displacement / 1025) ** (2 / 3)).toFixed(1), 'upwind sail area over her volume to the power ⅔'],
     S.engine?.kw >= 1 && ['Engine', `${S.engine.n > 1 ? `${S.engine.n} × ` : ''}${S.engine.kw} kW`],
   ].filter(Boolean);

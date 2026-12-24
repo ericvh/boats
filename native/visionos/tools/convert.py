@@ -38,7 +38,9 @@ def names():
 def places(boat):
     """Her places to stand as export.html saved them; or, without those, the PLACES list in src/boats/<id>/index.js: t to starboard, s forward of the stern, y rough floor, heading clockwise from the bow."""
     saved = EXPORTED / f'{boat}.places.json'
-    if saved.exists(): return json.loads(saved.read_text())
+    if saved.exists():
+        saved = json.loads(saved.read_text())
+        return saved['places'] if isinstance(saved, dict) else saved      # a fleet's boat has her name there too
     src = REPO / 'src' / 'boats' / boat / 'index.js'
     if not src.exists(): return []
     m = re.search(r'PLACES\s*=\s*\[(.*?)\];', src.read_text(), re.S)
@@ -80,6 +82,10 @@ def convert(glb, name):
         if 'Success' not in check: sys.exit(f'{boat}: usdchecker says\n{check}')
         shutil.copy(work / 'boat.usdz', OUT / f'{boat}.usdz')
     info = {'id': boat, 'name': name, 'places': places(boat)}
+    stand = EXPORTED / f'{boat}.places.json'               # a fleet's boat (tools/fleet.py): her name and places, from export.html
+    if glb.parent == EXPORTED and stand.exists():
+        stand = json.loads(stand.read_text())
+        if isinstance(stand, dict): info['name'] = stand['name']
     parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
     if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
     screens = EXPORTED / f'{boat}.screens.json'            # her instrument screens, from export.html
@@ -88,7 +94,7 @@ def convert(glb, name):
     if glb.parent == EXPORTED and hull.exists(): info['hull'] = json.loads(hull.read_text())
     (OUT / f'{boat}.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
     size = (OUT / f'{boat}.usdz').stat().st_size / 1e6
-    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {name}  (from {glb.parent.relative_to(REPO)})')
+    print(f'{boat:16} {size:5.1f} MB  {len(info["places"]):2} places  {info["name"]}  (from {glb.parent.relative_to(REPO)})')
 
 
 def main():
@@ -99,7 +105,7 @@ def main():
     if wanted: glbs = [g for g in glbs if g.stem in wanted]
     if not glbs: sys.exit(f'No models found in {EXPORTED} or {MODELS}')
     titles = names()
-    for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))
+    for glb in glbs: convert(glb, titles.get(glb.stem, glb.stem))        # a fleet's boat brings her own name
     # and the sailing physics, from the web simulator's own modules
     subprocess.run([sys.executable, '-I', str(HERE / 'bundle.py')], check=True)
 
