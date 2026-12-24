@@ -32,6 +32,16 @@ struct RoomSection: View {
         if room.problem.isEmpty { code = "" }
     }
 
+    /// How it is with the voice from another boat, if there is one.
+    private func how(_ id: Int) -> String {
+        switch room.voice.status?.boats[id] {
+        case "calling": ", voice on its way"
+        case "direct": ", voice on"
+        case "relayed": ", voice on through the TURN server"
+        default: ""
+        }
+    }
+
     @ViewBuilder private func inside(_ s: RoomStatus) -> some View {
         LabeledContent("Room") { Text(s.room).font(.body.monospaced()).textSelection(.enabled) }
         if s.joining {
@@ -42,10 +52,11 @@ struct RoomSection: View {
                 HStack {
                     Text(b.name)
                     Spacer()
-                    Text(b.text).monospacedDigit().foregroundStyle(.secondary)
+                    Text(b.text + how(b.id)).monospacedDigit().foregroundStyle(.secondary)
                     Button("Go alongside") { model.physics.alongside(b.id) }.buttonStyle(.bordered)
                 }
             }
+            VoiceRows(voice: room.voice)
         }
         HStack {
             ShareLink("Invite", item: s.link)

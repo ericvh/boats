@@ -13,6 +13,7 @@ final class TogetherModel {
     private(set) var status: RoomStatus?
     /// Why you're not in one, if you asked to be.
     private(set) var problem = ""
+    let voice = VoiceModel()                   // the others' voices, and yours (Voice.swift)
     @ObservationIgnored private var physics: Physics?
     @ObservationIgnored private var line: Line?
     @ObservationIgnored private var since: Double = 0
@@ -23,6 +24,7 @@ final class TogetherModel {
         physics = model.physics
         problem = model.physics.together(code, name: name, ids: model.boats.map(\.id).filter(model.physics.canSail))
         refresh(model)
+        if let status { voice.join(status.room, model.physics) }
     }
 
     func leave(_ model: AppModel) {
@@ -33,6 +35,7 @@ final class TogetherModel {
 
     /// She has stopped sailing: her line goes with her.
     func comeIn() {
+        voice.comeIn(from: status?.room)
         line?.close()
         line = nil
         status = nil
@@ -44,6 +47,7 @@ final class TogetherModel {
     func tick(_ dt: Double, _ model: AppModel) {
         guard physics != nil else { return }
         send()
+        voice.tick(dt, joined: status?.joining == false)
         since += dt
         guard since > 0.25 else { return }
         since = 0
@@ -61,6 +65,7 @@ final class TogetherModel {
 
     /// Alone again, with your own wind, sea and company.
     private func alone(_ model: AppModel) {
+        voice.leave()
         line?.close()
         line = nil
         status = nil

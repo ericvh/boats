@@ -78,7 +78,7 @@ struct AboardView: View {
             if let bar = attachments.entity(for: "menu") {
                 bar.components.set(BillboardComponent())
                 near.addChild(bar)
-                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.14))
+                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.17))
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
@@ -112,7 +112,10 @@ struct AboardView: View {
             Attachment(id: "helm") { HelmBar().environment(model) }
             Attachment(id: "race") { RaceLine(racing: model.racing) }
             Attachment(id: "menu") {
-                MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
+                HStack(spacing: 10) {
+                    MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
+                    RadioButton(voice: model.together.voice)
+                }
             }
         }
         .gesture(
@@ -199,6 +202,7 @@ struct AboardView: View {
         sails?.show(model.menu.now.tales, size: model.menu.now.taleSize)
         tackle.update(model.physics.tackle(), boat: current)
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
+        sounds?.quiet = model.together.voice.status?.quiet ?? false
         sounds?.update(s, dt: Float(dt))
         instruments?.update(s, dt: Float(dt))
         shown += dt

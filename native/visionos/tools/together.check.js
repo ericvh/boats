@@ -25,11 +25,22 @@ const roomAt = (name) => { if (!rooms.has(name)) { const all = []; rooms.set(nam
 class Headset {
   constructor(id, tws, wrong, name) {
     this.wx = new Weather({ tws: tws * KN, from: 0, gust: 0.35, sea: 'bay' }); this.boat = new Boat(id, SAILING[id]); this.crew = new Crew(this.boat); this.boat.reset({ heading: 300, speed: 3 }); this.boat._instruments(this.wx.wind(0, 0, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); this.crew.prepare(tws); this.crew.holdWind(60);
-    this.fleet = new Fleet(this.boat, this.crew, this.wx); this.room = this.fleet.room = new Together(this.fleet, ['mono25', 'cruisingcat51'], () => time + wrong); this.room.name = name; this.said = []; this.socks = new Map(); this.inbox = [];
+    this.fleet = new Fleet(this.boat, this.crew, this.wx); this.room = this.fleet.room = new Together(this.fleet, ['mono25', 'cruisingcat51'], () => time + wrong); this.room.name = name; this.said = []; this.socks = new Map(); this.inbox = []; this.mic = { there: true, shut: true }; this.pcs = new Map(); this.did = [];
+  }
+  /** The part Voice.swift plays, with connections that only pass their names about. */
+  voices() {
+    const v = this.room.voice; for (const [n, what, arg, ask] of v.out() || []) {
+      this.did.push(what); const done = (x) => v.news(n, 'done', [ask, x]), pc = this.pcs.get(n), up = () => { if (pc.local && pc.remote) v.news(n, 'state', 'connected'); };
+      if (what === 'mic') { this.mic.shut = !this.mic.there; done(this.mic.there); } else if (what === 'mute') this.mic.mute = arg; else if (what === 'shut') this.mic.shut = true;
+      else if (what === 'open') this.pcs.set(n, { n }); else if (what === 'talk' || what === 'listen') pc.way = what; else if (what === 'close') this.pcs.delete(n);
+      else if (what === 'offer' || what === 'answer') done(`${what} of ${this.room.name}`); else if (what === 'local') { pc.local = arg.sdp; done(null); v.news(n, 'found', { candidate: `by ${this.room.name}`, sdpMid: '0', sdpMLineIndex: 0 }); up(); }
+      else if (what === 'remote') { pc.remote = arg.sdp; done(null); up(); } else if (what === 'ice') { pc.found = arg.candidate; done(null); }
+      else if (what === 'stats') done([{ id: 'T', type: 'transport', selectedCandidatePairId: 'P' }, { id: 'P', type: 'candidate-pair', localCandidateId: 'L', remoteCandidateId: 'R' }, { id: 'L', type: 'local-candidate', candidateType: 'relay' }, { id: 'R', type: 'remote-candidate', candidateType: 'host' }]);
+    }
   }
   async step(h) {
     for (const [n, kind, what] of this.inbox.splice(0)) this.room.hear(n, kind, what);
-    if (this.room.on) this.room.step(h); this.wx.step(h); this.crew.update(h); this.boat.step(h, this.wx); this.fleet.step(h); this.room.frame(h); this.said.push(...this.fleet.heard());
+    if (this.room.on) this.room.step(h); this.wx.step(h); this.crew.update(h); this.boat.step(h, this.wx); this.fleet.step(h); this.room.frame(h); this.said.push(...this.fleet.heard()); this.voices();
     for (const [n, kind, what] of this.room.out() || []) {
       if (kind === 'open') { const R = roomAt(what.split('/').pop()); made = null; const p = R.fetch(); const s = made; s.room = R; this.socks.set(n, s); const back = (k, x) => this.inbox.push([n, k, k === 'data' ? [...new Uint8Array(x)] : x]); s.to = back; await p; this.inbox.unshift([n, 'open', '']); if (s.first) back('text', s.first); }
       else { const s = this.socks.get(n); if (!s?.open) continue; if (kind === 'close') { s.room.webSocketClose(s, 1000); } else s.room.webSocketMessage(s, kind === 'text' ? what : new Uint8Array(what).buffer); }
@@ -70,11 +81,26 @@ A.said.length = B.said.length = 0; const [x, z] = [A.boat.p[0], A.boat.p[2]]; fo
 await sail([A, B], 25, () => A.said.some((e) => /touched/.test(e.text || '')) && B.said.some((e) => /touched/.test(e.text || '')));
 { const a = A.said.find((e) => /touched/.test(e.text || ''))?.text || '', b = B.said.find((e) => /touched/.test(e.text || ''))?.text || ''; ok('a touch is called once for both', /in the wrong/.test(a) && /in the wrong/.test(b) && /you were/.test(a) !== /you were/.test(b), `${a} | ${b}`); }
 
+// ---- voice: the page's own calls, with the connections made elsewhere
+{
+  const va = A.room.voice, vb = B.room.voice, a = A.room.net.id < B.room.net.id ? A : B, b = a === A ? B : A; A.said.length = B.said.length = 0;
+  va.start(); await sail([A, B], 2); ok('voice on, and the other told', va.state === 'on' && !A.mic.shut && !A.mic.mute && va.status().mic && B.said.some((e) => /^Ann has voice on/.test(e.text || '')) && A.pcs.size === 0, va.text);
+  vb.start(); await sail([A, B], 4); const [pa] = a.pcs.values(), [pb] = b.pcs.values();
+  ok('one call between them', A.pcs.size === 1 && B.pcs.size === 1 && pa.local === `offer of ${a.room.name}` && pb.remote === pa.local && pa.remote === `answer of ${b.room.name}` && pa.found === `by ${b.room.name}` && pb.found === `by ${a.room.name}` && pa.way === 'talk', JSON.stringify([pa, pb]));
+  ok('and how it goes', va.status().boats.length === 1 && va.status().boats[0].how === 'relayed', JSON.stringify(va.status()));
+  A.boat.reset({ x: B.boat.p[0] - 100, z: B.boat.p[2], heading: 0, speed: 3 }); await sail([A, B], 1); let e = va.ears(); const o = A.room.seen[0].boat.p;
+  ok('heard from where she is', e.length === 7 && e[0] === [...A.pcs.keys()][0] && e[1] === 0 && e[2] > 0.15 && e[2] < 0.4 && e[3] < 12000 && Math.abs(e[4] - o[0]) < 0.01 && Math.abs(e[6] - o[2]) < 0.01, e.map((x) => x.toFixed(2)).join(' '));
+  vb.setOpen(false); await sail([A, B], 0.5); ok('the microphone shut', B.mic.mute === true); vb.talk(true); await sail([A, B], 0.5); e = va.ears();
+  ok('but not to the radio', B.mic.mute === false && e[1] === 1 && va.status().quiet && va.status().air === 'Ben on the radio' && vb.status().air === 'You are on the radio'); vb.talk(false); await sail([A, B], 1); ok('which is let go', B.mic.mute === true && va.ears()[1] === 0 && !va.status().quiet);
+  vb.stop(); await sail([A, B], 1); ok('voice off, and hung up', B.mic.shut && A.pcs.size === 0 && B.pcs.size === 0 && va.ears().length === 0 && !vb.status().boats.length);
+  B.mic.there = false; vb.start(); await sail([A, B], 4); ok('no microphone: listens only', B.pcs.size === 1 && vb.state === 'on' && !vb.status().mic && B.said.some((x) => /^No microphone.*Settings/.test(x.text || '')) && [...B.pcs.values()][0].way !== 'talk'); vb.stop(); await sail([A, B], 1); vb.start(); await sail([A, B], 3); ok('and on again', A.pcs.size === 1 && B.pcs.size === 1);
+}
+
 // ---- the islands
 const L = islands(); ok('the islands to draw', L.length === 5 && L.every((o) => o.points.length === o.rings * (o.round + 1) * 3 && o.points.every(Number.isFinite)));
 B.boat.reset({ x: L[0].x + 520, z: L[0].z, heading: 270, speed: 3 }); await sail([A, B], 90, () => B.said.some((e) => /Aground/.test(e.text || ''))); ok('and to run aground on', B.boat.aground && B.said.some((e) => /Aground/.test(e.text || '')), `${(-groundAt(B.boat.p[0], B.boat.p[2])).toFixed(1)} m of water`);
 
 // ---- going
 A.room.leave(); await sail([A, B], 2); ok('the host leaves, and the other is host', B.room.net.isHost && B.room.seen.length === 0 && !A.room.on && A.room.status() === null && !A.wx.bed && A.wx.gust === 0.35);
-A.room.join(B.room.net.room, null); await sail([A, B], 5); ok('and may come back as a guest', A.room.net.guest && A.room.seen.length === 1);
+A.room.join(B.room.net.room, null); await sail([A, B], 5); ok('and may come back as a guest', A.room.net.guest && A.room.seen.length === 1); ok('leaving hung up, and voice is off until it is asked for', A.mic.shut && A.room.voice.state === 'off' && A.pcs.size === 0 && B.pcs.size === 0);
 log(bad ? `${bad} FAILED` : 'All well.'); if (bad) globalThis.process?.exit(1);

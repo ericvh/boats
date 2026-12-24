@@ -4,6 +4,11 @@ options:
   bundleIdPrefix: io.github.ericvh.boats
   deploymentTarget:
     visionOS: "2.0"
+# voice in sailing together (Voice.swift): Google's WebRTC as LiveKit builds it, the one build that has the headset
+packages:
+  LiveKitWebRTC:
+    url: https://github.com/livekit/webrtc-xcframework
+    exactVersion: 150.7871.10
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -43,10 +48,13 @@ targets:
       path: BoatWalk/Info.plist
       properties:
         CFBundleDisplayName: Boat Walk
+        NSMicrophoneUsageDescription: When you turn voice on, the people you sail with hear you.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
           UISceneConfigurations: {}
+    dependencies:
+      - package: LiveKitWebRTC
     # the physics from src/sail, bundled and checked before the resources are copied, so the app can't carry
     # stale physics (tools/bundle.py rewrites physics.js only when it changes, and fails the build if it won't sail)
     preBuildScripts:
@@ -57,4 +65,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.ericvh.boats.walk
+        "EXCLUDED_ARCHS[sdk=xrsimulator*]": x86_64   # the WebRTC build has nothing for Intel Macs, which have no headset simulator anyway
         ENABLE_USER_SCRIPT_SANDBOXING: NO       # the bundler reads src/sail, outside this folder

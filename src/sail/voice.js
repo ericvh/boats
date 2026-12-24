@@ -20,15 +20,18 @@ export const loudness = (far) => (1 / (1 + Math.max(0, far - 12) / 30)) * clamp(
 /** What is left of its top, Hz. */
 export const dullness = (far) => 1200 + 10800 * Math.exp(-Math.max(0, far - 12) / 120);
 
-const word = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => (b % 36).toString(36)).join('');
 const isWord = (s) => typeof s === 'string' && /^[a-z0-9]{1,12}$/.test(s);
 
 export class Voice {
-  /** sound: sound.js, for its AudioContext and to hush the wind under the radio. peer, mic, later: given so the checks can run without a browser. */
-  constructor(net, sound, { peer = (c) => new RTCPeerConnection(c), mic = () => navigator.mediaDevices.getUserMedia({ audio: MIC }), later = (f, ms) => setTimeout(f, ms) } = {}) {
-    Object.assign(this, { net, sound, peer, mic, later, state: 'off', s: '', open: true, talking: false, held: false, stream: null, servers: null, askedAt: 0, starts: 0, tries: 0, them: new Map(), calls: new Map() });      // them: who has voice on, { s, radio }; calls: the connections
+  /**
+   * sound: sound.js, for its AudioContext and to hush the wind under the radio. The rest is what a browser gives, for the native app
+   * (native/visionos/sim/voice.js) and the checks, which have none: connections, a microphone, a timer, n random bytes, and how to allow a microphone.
+   */
+  constructor(net, sound, { peer = (c) => new RTCPeerConnection(c), mic = () => navigator.mediaDevices.getUserMedia({ audio: MIC }), later = (f, ms) => setTimeout(f, ms), random = (n) => crypto.getRandomValues(new Uint8Array(n)), allow = 'Allow it for this page in the browser' } = {}) {
+    Object.assign(this, { net, sound, peer, mic, later, random, allow, state: 'off', s: '', open: true, talking: false, held: false, stream: null, servers: null, askedAt: 0, starts: 0, tries: 0, them: new Map(), calls: new Map() });      // them: who has voice on, { s, radio }; calls: the connections
     this.on = { change() {}, say() {} };       // something to show has changed; something to tell the sailor
   }
+  _word() { return [...this.random(6)].map((b) => (b % 36).toString(36)).join(''); }
   get track() { return this.stream?.getAudioTracks()[0] || null; }
   /** Whether this browser can do it at all: a page that is not secure has no microphone to offer. */
   static get can() { return !!globalThis.RTCPeerConnection && !!globalThis.navigator?.mediaDevices; }
@@ -43,8 +46,8 @@ export class Voice {
     if (!servers) { stream?.getTracks().forEach((t) => t.stop()); this.state = 'off'; this.held = false; this.on.say('The relay does not carry voice yet: it needs publishing again (relay/worker.js).'); return this.on.change(); }
     this.servers = servers; this.askedAt = Date.now(); this.stream = stream; this.state = 'on'; this.talking = this.held && !!stream;
     if (this.track) this.track.onended = () => { this.stream = null; this.held = this.talking = false; this.tell(); this.on.say('The microphone has gone. You can still hear the others.'); this.on.change(); };
-    else this.on.say('No microphone, so you can hear the others but not talk. Allow it for this page in the browser, then turn voice off and on.');
-    this._mute(); this.s = word(); this.tell(); this._callAll(); this.on.change();
+    else this.on.say(`No microphone, so you can hear the others but not talk. ${this.allow}, then turn voice off and on.`);
+    this._mute(); this.s = this._word(); this.tell(); this._callAll(); this.on.change();
   }
   stop() {
     if (this.state === 'off') return; this.starts++; const was = this.s; this.state = 'off'; this.s = ''; this.held = this.talking = false; if (was) this.tell();
@@ -70,7 +73,7 @@ export class Voice {
   joined() { if (this.s) this.tell(); }
   left(id) { this.them.delete(id); this._hangUp(id); this._hush(); }
   /** The line to the relay has gone, or is back: everyone may have a new number, so all the calls are made afresh. */
-  line(up) { this._hangUpAll(); this.them.clear(); this._hush(); if (this.state !== 'on') { if (!up && this.state === 'asking') { this.starts++; this.state = 'off'; this.held = false; } return; } this.s = up ? word() : ''; if (up) this.tell(); }
+  line(up) { this._hangUpAll(); this.them.clear(); this._hush(); if (this.state !== 'on') { if (!up && this.state === 'asking') { this.starts++; this.state = 'off'; this.held = false; } return; } this.s = up ? this._word() : ''; if (up) this.tell(); }
 
   /** A message from boat `id`. True if it was about voice. */
   hear(id, m) {
