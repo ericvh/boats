@@ -26,6 +26,10 @@ tracing the builder's plan and side view. No drawing, photograph or 3D asset of 
   spreaders, boom and jib. The mast is shortened to YACHT's 24.3 m.
 - From photographs: colours, the folds of the roof and where the panels lie on it, the roof cockpit, the helm well (to
   starboard, though one review says port), traveller, winches, wheel, ladders, beam and braces, joinery and upholstery.
+- By eye from photographs, about +/-10 cm (`web.js`, `outfit.js`, `living.js`): the web of struts in the windows (its cells are
+  drawn after the real ones, not copied), plates and sheaves of the bow beam, anchor under the starboard bow, lids in the
+  foredeck, bow cushions, buoys, platform, camera and radar on the mast, the corner of the furled mainsail, ropes and clutches,
+  galley, instruments, chair, shelves, wooden map of the world, engine room.
 
 ## Estimated
 
@@ -45,11 +49,15 @@ close-hauled and 6.3 on a beam reach with the jib, half a knot to a knot less th
 - The plan shows a second set of wooden steps from the front bench down to starboard; under the slope of the deckhouse there is no
   headroom for them, so lockers stand there and the main starboard stairs serve both rooms.
 - The forward cabins end 40 cm short of the plan, where the hull becomes too narrow for the estimated section.
-- The slatted doors do not open. Left out: tender and its hoist, engines and tanks, electric drives, name and logo, running
-  rigging inside the mast, contents of cupboards.
+- The slatted doors do not open. Left out: tender and its hoist, the second engine, tanks, electric drives, name and logo, running
+  rigging inside the mast, contents of cupboards. The flags are plain, not the builder's.
+- The table, cushions and glasses on the foredeck and the bathing ladder under the gangway are there in the walkthrough only;
+  the simulator leaves them out, as she would at sea. In the simulator her chain still runs from the middle of the beam.
+- Only the port engine is shown, simplified; the photograph does not say which side it is on.
 
 ## Sources
 
 - https://www.cataruga.com/ (specification, photographs, brochure 2025 with plan and side view)
+- https://www.yachtingworld.com/extraordinary-boats/la-tortue-147-the-aluminium-catamaran-disrupting-traditional-yacht-design-161365 (photographs)
 - https://www.yacht.de/ (test of the Tortue 147: weight, mast height, sail area)
-- https://www.practical-sailor.com/ (review: layout, helm, weight)
+- https://www.practical-sailor.com/ (review: layout, helm, weight; photographs, engine room among them)
