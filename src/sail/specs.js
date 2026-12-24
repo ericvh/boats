@@ -149,6 +149,30 @@ export const SAILING = {
     windage: { front: 22, side: 39, y: 2.1 },
     engine: { n: 2, kw: 33, sep: 2.9 },                          // pub: 2 x 45 hp
   },
+  // Cruising cat 46, A (model: ../boats/cruisingcat46a/). Sail areas and weight as the builder gives them; YACHT and boat-specs.com give larger
+  // sails (87 to 90 m2 and 50.5 m2).
+  cruisingcat46a: {
+    displacement: 16300,                                         // pub: builder; YACHT 16.6 t, SAIL 34,773 lb
+    weighed: 'light ship: no crew, fuel, water or stores',
+    lwl: 13.72,                                                  // pub: SAIL (45 ft)
+    hull: {
+      c: 2.87,
+      wl: [[0.05, 0.52], [1, 0.64], [3, 0.74], [5.5, 0.78], [8, 0.75], [10, 0.62], [11.7, 0.42], [12.9, 0.19], [13.5, 0.06], [13.72, 0]],
+      yk: [[0.05, -0.11], [1, -0.33], [3, -0.57], [5.5, -0.68], [8, -0.67], [10.5, -0.56], [12.5, -0.4], [13.4, -0.29], [13.72, -0.24]],
+      deck: 1.88,
+    },
+    kg: 1.6,                                                     // est: the flybridge and bimini sit high
+    keel: { kind: 'fixed', draft: 1.37, chord: 3.0, s: 6.9 },    // draft pub; chord est
+    rudder: { draft: 1.08, chord: 0.55, s: 1.25 },               // est
+    main: { area: 80.5, neck: [5.78, 6.67], clew: [5.92, 0.75], head: [22.7, 6.54], boomMax: 60 },    // area pub: square-topped; rig model
+    tackle: { roller: [1.57, 14.2] },                        // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 46.5, [2.15, 13.15], [18.8, 6.78], [3.95, 7.45], 'pub'),
+      sail('code0', 'Code 0', 'code0', 105, [2.1, 14.42], [19.4, 6.75], [4.1, 3.4], 'pub'),
+    ],
+    windage: { front: 25, side: 39, y: 2.5 },                    // est from the model
+    engine: { n: 2, kw: 42, sep: 2.87 },                         // pub: builder, 2 x 57 hp
+  },
   perfcat54: {
     displacement: 12800, lwl: 16.0,                              // pub: builder; lwl model
     weighed: 'light ship: no crew, fuel, water or stores',
@@ -526,6 +550,7 @@ export const CRUISING = {
   cruisingcat51fly: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
   cruisingcat51b: { light: 19914, fuel: 1040, water: 830, sink: 0.076 },
   cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
+  cruisingcat46a: { light: 16300, fuel: 1040, water: 600, sink: 0.074 },
   perfcat54: { light: 12800, fuel: 500, water: 400, sink: 0.045 },
   perfcat50: { light: 12800, fuel: 800, water: 780, sink: 0.071 },
   perfcat48: { light: 11500, fuel: 800, water: 780, max: 15000, sink: 0.072 },
@@ -587,6 +612,9 @@ export const TRIALS = [
   { boat: 'cruisingcat51b', tws: 11, angle: 112, set: 'code0', low: 6.7, high: 7.3, says: 'about 7 kn at 110 to 115 deg, code 0, 10 to 12 kn', src: 'Yachting World' },
   { boat: 'cruisingcat51b', tws: 11, angle: 120, set: 'code0', low: 7.1, high: 7.7, says: '7.4 kn at 120 deg true, code 0, 10 to 12 kn', src: 'YACHT' },
   { boat: 'cruisingcat48', tws: 12, angle: 55, set: 'genoa', low: 6.2, high: 6.8, says: 'about 6.5 kn close-hauled in 12 kn', src: 'YACHT' },
+  { boat: 'cruisingcat46a', tws: 15, angle: 90, set: 'jib', low: 9, high: 10, says: '9 to 10 kn on the beam in 15 kn', src: 'SAIL' },
+  { boat: 'cruisingcat46a', tws: 18, angle: 90, set: 'code0', low: 11, high: 12, says: '11 to 12 kn with the Code 0 in 18 kn (angle not stated; the beam assumed)', src: 'SAIL' },
+  { boat: 'cruisingcat46a', tws: 16, angle: 90, awa: true, set: 'code0', low: 8.4, high: 9.2, says: '8.8 kn at 90 deg apparent in a 16 kn breeze, screecher', src: 'Yacht Style' },
   { boat: 'perfcat54', tws: 11, angle: 100, set: 'gennaker', low: 7.7, high: 8.7, says: '8 kn and better reaching in 11 kn, gennaker', src: 'Cruising World' },
   { boat: 'perfcat50', tws: 9.1, angle: 80, awa: true, set: 'spinnaker', low: 6.6, high: 7.2, says: '6.9 kn at 80 deg apparent, 9.1 kn true (sail not stated; largest assumed)', src: 'SAIL' },
   { boat: 'perfcat50', tws: 14, angle: 120, awa: true, set: 'spinnaker', low: 8.7, high: 9.7, says: '9.2 kn at 120 deg apparent, about 14 kn (sail, and true or apparent wind, not stated)', src: 'SAIL' },
