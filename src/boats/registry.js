@@ -23,6 +23,7 @@ export const BOATS = [
   { id: 'perfcat52aft', name: 'Performance cat 52, aft helm', load: () => import('./perfcat52aft/index.js') },
   { id: 'cruisingcat50', name: 'Cruising cat 50', load: () => import('./cruisingcat50/index.js') },
   { id: 'cruisingcat54', name: 'Cruising cat 54', load: () => import('./cruisingcat54/index.js') },
+  { id: 'explorercat48', name: 'Explorer cat 48', load: () => import('./explorercat48/index.js') },
   { id: 'mono25', name: 'Monohull 25', load: () => import('./mono25/index.js') },
   { id: 'mono26', name: 'Monohull 26, sport', load: () => import('./mono26/index.js') },
   { id: 'dinghy15', name: 'Dinghy 15', load: () => import('./dinghy15/index.js') },

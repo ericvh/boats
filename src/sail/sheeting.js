@@ -57,6 +57,13 @@ export const SHEETING = {
     genoa: { car: [1.738, 3.608, 6.4], stbd: [[1.8, 3.66, 5.47], [1.84, 3.68, 5.12]], port: [[0.72, 3.6, 6.12], [1.12, 3.66, 5.47], [1.27, 3.68, 5.01]], fitted: true },
     code0: cat46b, gennaker: cat46b, symmetric: cat46b, guy: 12.2,
   },
+  explorercat48: {
+    main: { block: 0.787, drop: 0.2, ends: [[0, 3.36, 4.72]], track: 1.15 },
+    jib: { track: { y: 3.15, s: 9.62, half: 0.8 } },
+    spinnaker: quarter([3.3, 2.86, 2], [1.2, 3.32, 3.3], [0.71, 3.12, 3.68]),
+    storm: quarter([2.7, 1.93, 10.2], [3.8, 1.55, 8.3]),
+    guy: 13.6,
+  },
   perfcat54: perfcat54Sheets,
   perfcat50: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.88], [0.62, 1.98, 1.88]], track: 0, over: { s: 2, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.64, half: 1.95, bow: 0.07 } }, screecher: b502, screecher2: b502, spinnaker: b502 },
   perfcat48: { main: { block: 0.962, drop: 0.19, ends: [[-0.62, 1.98, 1.34], [0.62, 1.98, 1.34]], track: 0, over: { s: 1.46, y: 3.24 } }, jib: { track: { y: 2.1, s: 9.1, half: 1.95, bow: 0.07 } }, screecher: cat48, spinnaker: cat48 },

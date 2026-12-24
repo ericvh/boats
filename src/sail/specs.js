@@ -128,6 +128,29 @@ export const SAILING = {
     windage: { front: 27, side: 46, y: 2.4 },                    // est from the model
     engine: { n: 2, kw: 60, sep: 2.75 },                         // pub: 2 x 80 hp
   },
+  // Explorer cat 48: an aluminium long-distance catamaran. Lengths, draft, weight, tanks, engines and mast height published; positions traced
+  // from the builder's side view and plan (src/boats/explorercat48/NOTES.md).
+  explorercat48: {
+    displacement: 17000, lwl: 14.4,                              // pub: builder, empty (magazines say 20 t); lwl read off the side view
+    weighed: 'light ship: no crew, fuel, water or stores',
+    hull: {                                                      // model: src/boats/explorercat48/lines.js
+      c: 3.02,
+      wl: [[0.12, 0.3], [1, 0.46], [2.4, 0.61], [4.3, 0.735], [6.5, 0.79], [8.5, 0.775], [10, 0.69], [11.3, 0.56], [12.5, 0.38], [13.6, 0.18], [14.3, 0.055], [14.55, 0]],
+      yk: [[0.12, -0.06], [1.5, -0.27], [2.9, -0.48], [4.3, -0.64], [7.1, -0.83], [9.5, -0.81], [11.3, -0.75], [12.8, -0.55], [13.9, -0.36], [14.55, -0.22]],
+      deck: 1.5,
+    },
+    kg: 1.45,                                                    // est
+    keel: { kind: 'fixed', draft: 1.5, chord: 4.0, s: 9.1 },     // draft pub; long keels to stand on, outline traced
+    rudder: { draft: 1.46, chord: 0.6, s: 3.2 },                 // traced: each on a skeg of its own, 3 m forward of the stern
+    main: { area: 52, neck: [3.9, 8.86], clew: [4.15, 3.6], head: [23.6, 8.05], boomMax: 61, battens: { n: 0 } },   // 92 m2 with the jib pub (YACHT); how it divides est from the side view. It rolls into the mast, so no battens
+    tackle: { roller: [1.55, 14.5] },                            // model: bow roller
+    headsails: [
+      sail('jib', 'Self-tacking jib', 'jib', 40, [2.1, 14.42], [18.3, 8.72], [3.5, 9.75], 'est'),
+      sail('spinnaker', 'Asymmetric spinnaker', 'spinnaker', 148, [1.95, 14.45], [22.9, 8.3], [3.2, 2.6], 'est'),       // the builder's 240 m2 in all, less the 92
+    ],
+    windage: { front: 22, side: 39, y: 1.9 },                    // est from the model
+    engine: { n: 2, kw: 42, sep: 3.02 },                         // pub: 2 x 57 hp
+  },
   cruisingcat48: {
     displacement: 16700, lwl: 14.4,                              // pub: builder; YACHT
     weighed: 'light ship: no crew, fuel, water or stores',
@@ -572,6 +595,7 @@ export const CRUISING = {
   cruisingcat51: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
   cruisingcat51fly: { light: 18100, fuel: 900, water: 900, sink: 0.076 },
   cruisingcat51b: { light: 19914, fuel: 1040, water: 830, sink: 0.076 },
+  explorercat48: { light: 17000, fuel: 1300, water: 1200, sink: 0.098 },
   cruisingcat48: { light: 16700, fuel: 900, water: 700, sink: 0.06 },
   cruisingcat46a: { light: 16300, fuel: 1040, water: 600, sink: 0.074 },
   cruisingcat46b: { light: 17670, fuel: 690, water: 700, sink: 0.064 },

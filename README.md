@@ -63,6 +63,7 @@ Boats (pick one in the panel, in the headset menu under *Boats*, or with
 | `perfcat52aft` | Performance cat 52, aft helm | Another 52: wheel outside on the side deck, daggerboards, self-tacking jib; 3 cabins, owner's suite to starboard (positions estimated, no plan) | `src/boats/perfcat52aft/NOTES.md` |
 | `cruisingcat50` | Cruising cat 50 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat50/NOTES.md` |
 | `cruisingcat54` | Cruising cat 54 | Owner's version, suite to starboard, 3 cabins | `src/boats/cruisingcat54/NOTES.md` |
+| `explorercat48` | Explorer cat 48 | Aluminium long-distance cat: roof cockpit and helm among the solar panels, balcony cockpit at the stern, owner's cabin to starboard, 3 cabins and a bunk | `src/boats/explorercat48/NOTES.md` |
 | `mono25` | Monohull 25 | Standard rig, pop-top, two-settee interior (`&layout=dinette` for the dinette); swing, fin or wing keel, chosen under Options | `src/boats/mono25/NOTES.md` |
 | `mono26` | Monohull 26, sport | Fixed fin keel, fractional sloop, retracting bowsprit and asymmetric spinnaker, tiller, cuddy cabin | `src/boats/mono26/NOTES.md` |
 | `dinghy15` | Dinghy 15 | Two-person planing dinghy: daggerboard, kick-up rudder, asymmetric spinnaker on a retracting sprit; no cabin | `src/boats/dinghy15/NOTES.md` |
