@@ -425,6 +425,13 @@ two people on the rail take her from about 16° of heel to 12° close-hauled in
 hardly shows. The published displacement of the Monohull 25 already counts two
 people; the other boats' figures count none, so the crew adds to them.
 
+A slider on the same page puts their weight anywhere between the stern and the bow
+(a headset's menu on the web has buttons for it). Left on *Crew decides*, a cruiser's
+crew sit in the cockpit, a small boat's where her published trim has them, and they
+move aft when the sails press her bow down. The line above the slider says how she
+trims. Too far forward, a dinghy ploughs along on her nose and loses speed. On a
+heavy boat it hardly matters.
+
 ### Daggerboards
 
 The Performance cat 46, Performance cat 50 and both Performance cat 54s have a board in each hull, and
@@ -734,6 +741,12 @@ lifting windward hull and a capsize all come out of the sums.
   it, so she follows a short steep sea and is not thrown clear of it. A sea also
   pushes her by its slope, each wave by its own direction; what the ones she meets
   head on cost her is counted as drag.
+- **Trim fore and aft**: the pull of the sails, high up, presses the bow down, and the crew's
+  weight and the hull's buoyancy resist it. Near hull speed the stern settles into the hollow
+  of the boat's own wave and the bow rises (squat). The angle is taken from the wave drag, as six
+  tenths of that drag over her weight, which is this project's own estimate. Pressed
+  bow-down of that, or sat down on the stern, she is slowed. The engines need no weight of
+  their own here: each boat floats level on her published waterline with them in her.
 - **Keels, daggerboards, rudders**: lifting foils that stall. The catamarans have a rudder under
   each hull. The Monohull 54 B and the Monohull 60 have twin rudders, splayed out on the quarters:
   heeled, the leeward one stands upright and stays under while the windward one lifts clear, so they

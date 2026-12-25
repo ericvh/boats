@@ -108,7 +108,7 @@ export class Hud {
   setOpen(open) { this.open = open; this.snap = true; this.menu.mesh.visible = open; this.pill.mesh.visible = !open; if (open) this._menu(); }
 
   _menu() {
-    const { g, tex } = this.menu, list = rows(this.page, this.app); this.buttons = [];
+    const { g, tex } = this.menu, list = rows(this.page, this.app).map((r) => (r.slide ? { ...r, items: r.items.filter((it, i) => i % 2 === 0).map((it, i, a) => ({ ...it, text: i === 0 ? r.slide[0] : i === a.length - 1 ? r.slide[1] : it.text, on: it.on || r.items[i * 2 + 1]?.on })) } : r)); this.buttons = [];
     g.clearRect(0, 0, W, H); rr(g, 6, 6, W - 12, H - 12, 48); g.fillStyle = C.bg; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.22)'; g.stroke();
     const btn = (x, y, w, h, text, act, on, size = 30) => {
       rr(g, x, y, w, h, 20); g.fillStyle = on ? C.accent : 'rgba(255,255,255,.12)'; g.fill(); g.fillStyle = on ? '#06241f' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -133,13 +133,23 @@ export class Hud {
     for (const b of this.dom.tabs.children) { b.classList.toggle('on', b.dataset.page === this.page); b.hidden = !shown.has(b.dataset.page); }
     const rep = document.getElementById('report'); if (rep) { (this.feedbackBox ||= mountFeedback(rep, this.app.feedback))(); rep.hidden = this.page !== 'report' || !this.app.feedback.on; }
     const look = document.getElementById('look'); if (look) { look.hidden = this.page !== 'look'; if (!look.hidden) (this.lookFields ||= mountLook(look, this.app))(); }
-    const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key) return;
+    const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key || this.sliding) return;
     const focus = document.activeElement?.dataset?.at; this.key = key;
     this.dom.rows.replaceChildren(...list.map((r, y) => {
       const d = document.createElement('div'); d.className = 'row'; if (r.label) { const l = document.createElement('label'); l.textContent = r.label; d.append(l); }
+      if (r.slide) { d.append(this._slider(r, y)); return d; }
       const q = document.createElement('div'); q.className = 'items'; r.items.forEach((it, x) => { const b = document.createElement('button'); b.textContent = it.text; b.dataset.at = `${y}.${x}`; b.classList.toggle('on', !!it.on); b.setAttribute('aria-pressed', String(!!it.on)); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => rows(this.page, this.app)[y]?.items[x]?.act(); q.append(b); }); d.append(q); return d;
     }));
     if (focus) this.dom.rows.querySelector(`[data-at="${focus}"]`)?.focus();
+  }
+
+  /** A row with `slide` (controls.js) as a slider. What it is moved to is done at once, and the panel is not drawn again under the hand that moves it. */
+  _slider(r, y) {
+    const d = document.createElement('div'), s = document.createElement('input'), end = (t) => { const e = document.createElement('span'); e.textContent = t; return e; }; d.className = 'slide'; const say = () => s.setAttribute('aria-valuetext', r.items[+s.value].text);
+    Object.assign(s, { type: 'range', min: 0, max: r.items.length - 1, step: 1, value: Math.max(0, r.items.findIndex((i) => i.on)) }); s.dataset.at = `${y}.0`; s.setAttribute('aria-label', `${r.slide[0]} to ${r.slide[1].toLowerCase()}`); say();
+    s.onpointerdown = () => { this.sliding = true; }; s.onpointerup = s.onpointercancel = s.onblur = () => { this.sliding = false; };
+    s.oninput = () => { say(); rows(this.page, this.app)[y]?.items[+s.value]?.act(); }; s.onkeydown = (e) => e.stopPropagation();      // the arrow keys move it, and do not steer
+    d.append(end(r.slide[0]), s, end(r.slide[1])); return d;
   }
 
   refresh() { if (this.open && this.app.player.inXR) this._menu(); if (!this.app.player.inXR) this._panel(); }

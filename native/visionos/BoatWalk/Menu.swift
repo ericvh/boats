@@ -2,7 +2,7 @@ import Foundation
 import JavaScriptCore
 import Observation
 
-/// A page of the menu, as the web page lists it: rows, each a line of text over some buttons.
+/// A page of the menu, as the web page lists it: rows, each a line of text over some buttons, or a slider that stands at one of them.
 struct MenuRow: Equatable {
     struct Item: Equatable {
         var text: String
@@ -12,6 +12,7 @@ struct MenuRow: Equatable {
     }
     var label = ""
     var items: [Item] = []
+    var slide: [String] = []                   // the names of a slider's two ends, if that is what it is
 }
 
 /// sim/menu.js now(): the weather and the helm as they stand, and the settings the app draws by.
@@ -113,7 +114,7 @@ extension Physics {
         (sim?.invokeMethod("menuPage", withArguments: [page, know])?.toArray() as? [[Any]] ?? []).map { r in
             let items = (r.count > 1 ? r[1] as? [[Any]] : nil) ?? []
             let yes = { (b: [Any], i: Int) in b.count > i && (b[i] as? NSNumber)?.boolValue == true }
-            return MenuRow(label: r.first as? String ?? "", items: items.map { .init(text: $0.first as? String ?? "", on: yes($0, 1), big: yes($0, 2), off: yes($0, 3)) })
+            return MenuRow(label: r.first as? String ?? "", items: items.map { .init(text: $0.first as? String ?? "", on: yes($0, 1), big: yes($0, 2), off: yes($0, 3)) }, slide: (r.count > 2 ? r[2] as? [String] : nil) ?? [])
         }
     }
 
