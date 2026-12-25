@@ -375,19 +375,15 @@ net.on.text = (id, m) => {
   else app.meet.hear(id, m);
 };
 
-/** The radio's button on the page (hold it, or the full stop key), and what voice has to say. In a headset it is a pill beside Menu (hud.js). */
-const mic = $('mic'), called = (id) => net.peers.get(id)?.me?.name || `Boat ${id}`; let invitedTo = 0;
+/** What voice has to say. The radio's button is on the Together page (controls.js), and the full stop key does the same. */
+const called = (id) => net.peers.get(id)?.me?.name || `Boat ${id}`; let invitedTo = 0;
 /** Who is on the radio, in words; '' for nobody. */
 app.onAir = () => (voice.talking ? 'You are on the radio' : voice.state === 'on' && voice.radio().length ? `${voice.radio().map(called).join(', ')} on the radio` : '');
 voice.on.say = (text) => tell(text, 8);
 voice.on.change = () => {
-  mic.hidden = !net.id || !Voice.can; mic.classList.toggle('on', voice.talking); mic.classList.toggle('heard', !voice.talking && !!app.onAir());
-  mic.textContent = voice.state === 'asking' ? 'Asking for the microphone…' : app.onAir() || (voice.state === 'on' ? 'Hold to talk on the radio' : 'Radio: turn voice on'); app.changed();
-  if (voice.state === 'off' && Voice.can && voice.them.size && invitedTo !== net.room) { invitedTo = net.room; tell(`${called([...voice.them.keys()][0])} has voice on. To hear and be heard, turn yours on with the Radio button or on the Together page.`, 9); }
+  app.changed(); app.officeView.fill();
+  if (voice.state === 'off' && Voice.can && voice.them.size && invitedTo !== net.room) { invitedTo = net.room; tell(`${called([...voice.them.keys()][0])} has voice on. To hear and be heard, turn yours on on the Together page.`, 9); }
 };
-mic.onpointerdown = (e) => { e.preventDefault(); if (voice.state === 'on') { mic.setPointerCapture(e.pointerId); voice.talk(true); } };
-mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = () => voice.talk(false);
-mic.onclick = () => { if (voice.state === 'off') voice.start(); }; mic.oncontextmenu = (e) => e.preventDefault();      // a long press is not a menu
 const _ear = new THREE.Vector3(), _turn = new THREE.Quaternion(), _from = new THREE.Vector3();
 /** Each frame: where the other boats' voices come from. The direction is from the eye; how loud goes by how far she is from this boat, not from a camera out over the water. */
 function voices() {

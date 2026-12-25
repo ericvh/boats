@@ -100,8 +100,9 @@ apart (`tools/export.py`, below), in two ways:
   options or paint, and you see theirs so. The published relay has to have been published since
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
   *Voice* in a room is the web page's (`src/sail/voice.js`, through `sim/voice.js`), so the app talks with browsers
-  and other headsets. Pinch *Radio* beside *Menu*, or *Turn voice on* on the *Together* page, and boats nearby hear you from
-  where you lie, fainter with distance; hold *Radio* and everyone hears you loud and clear. The connections and the
+  and other headsets. *Turn voice on*, on the *Together* page, and boats nearby hear you from where you lie, fainter with
+  distance; hold *Radio* there and everyone hears you loud and clear, or tap it to start and again to stop. The *Menu* bar
+  says who is on. The connections and the
   sound are `Voice.swift`, with Google's WebRTC as [LiveKit builds it](https://github.com/livekit/webrtc-xcframework),
   which Xcode fetches the first time it opens the project (about 700 MB, nearly all of it debugging symbols that don't go
   into the app). That build doesn't know the authority that signs our TURN server's certificate, so the app doesn't check

@@ -60,6 +60,13 @@ function committeeRow(app, go) {
   return [{ label: 'Race committee: one of you can lay the course, start the races and follow them on a chart, without a boat in the water. With nobody at it, the host runs the races', items: [{ text: O.asking ? 'Asking the host…' : 'Be the race committee', act: go(() => O.take()) }] }];
 }
 
+/** Voice, and the radio, for the Together page and the race committee's screen (office-view.js). radio: the button is held to talk (voice.js press, tap). */
+export function voiceRows(app, go) {
+  const V = app.voice; if (!Voice.can) return [{ label: 'Voice needs a secure (https) page and a browser with WebRTC', items: [] }];
+  if (V.state !== 'on') return [{ label: V.state === 'asking' ? V.text : 'Voice: boats nearby hear you from where you lie, fainter the further off, and the radio reaches everyone. Browsers talk straight to each other, so the others here could learn your internet address. Going into VR? Turn it on first', items: V.state === 'asking' ? [] : [{ text: 'Turn voice on', big: true, act: go(() => V.start()) }] }];
+  return [{ label: `${V.talking ? V.text : app.onAir() || V.text}. Hold Radio${app.player.inXR ? '' : ', or the full stop key,'} to talk to everyone, or tap it to start and again to stop`, items: [{ text: 'Radio', on: V.held, big: true, radio: true, act: go(() => V.talk(!V.held)) }, { text: 'Nearby boats hear me', on: V.open, act: go(() => V.setOpen(!V.open)) }, { text: 'Turn voice off', act: go(() => V.stop()) }] }];
+}
+
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
   if (page === 'sail') {
@@ -87,9 +94,7 @@ export function rows(page, app) {
     const seen = app.others.seen(), shown = new Set(seen.map((o) => o.id)), rest = [...N.peers.values()].filter((p) => !shown.has(p.id)), n = N.peers.size, V = app.voice, by = { calling: ', voice on its way', direct: ', voice on', relayed: ', voice on through the TURN server', '': V.state === 'on' ? ', no voice' : '' }, bearing = (o) => Math.round(((Math.atan2(o.x - b.p[0], b.p[2] - o.z) * 180) / Math.PI + 360) % 360);
     return [
       { label: N.state !== 'on' ? 'Joining…' : !n ? 'Nobody else is here yet. Send them the invitation' : `Sailing with ${n} other boat${n > 1 ? 's' : ''}. ${N.isHost ? 'You set' : `${T.leader()} sets`} the wind, the sky and the place for everyone`, items: [{ text: 'Copy the invitation', act: go(() => T.invite()) }, { text: 'Leave', act: go(() => T.leave()) }] }, ...committeeRow(app, go),
-      ...(N.state !== 'on' ? [] : !Voice.can ? [{ label: 'Voice needs a secure (https) page and a browser with WebRTC', items: [] }]
-        : V.state !== 'on' ? [{ label: V.state === 'asking' ? V.text : 'Voice: boats nearby hear you from where you lie, fainter the further off, and the radio reaches everyone. Browsers talk straight to each other, so the others here could learn your internet address. Going into VR? Turn it on first', items: V.state === 'asking' ? [] : [{ text: 'Turn voice on', big: true, act: go(() => V.start()) }] }]
-        : [{ label: `${V.text}. ${app.player.inXR ? 'Hold the Radio pill to talk to everyone, or tap here' : 'Hold the Radio button or the full stop key to talk to everyone, or tap here'} to start and again to stop`, items: [{ text: V.held ? 'Off the radio' : 'On the radio', on: V.held, act: go(() => V.talk(!V.held)) }, { text: 'Nearby boats hear me', on: V.open, act: go(() => V.setOpen(!V.open)) }, { text: 'Turn voice off', act: go(() => V.stop()) }] }]),
+      ...(N.state === 'on' ? voiceRows(app, go) : []),
       ...seen.map((o) => ({ label: `${o.name}, ${o.boat}${o.standIn ? ' (standing in for a boat this browser does not have)' : ''}: ${o.far < 300 ? `${Math.round(o.far)} m` : `${(o.far / 1852).toFixed(1)} nm`} away at ${String(bearing(o)).padStart(3, '0')}°${o.away ? ', away from the helm' : `, ${o.kn.toFixed(1)} kn`}${by[V.with(o.id)]}`, items: [{ text: 'Go alongside', act: go(() => T.alongside(o.id)) }] })),
       ...rest.map((p) => ({ label: `${p.me?.name || `Boat ${p.id}`}: ${p.me ? 'on the way here' : 'arriving'}`, items: [] })),
       name,

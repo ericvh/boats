@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { PAGES, rows, pagesNow } from './controls.js';
+import { radioButton } from './voice.js';
 import { mountFeedback } from '../feedback.js';
 import { mountLook } from './look.js';
 import { polarSpeed } from './crew.js';
@@ -28,23 +29,18 @@ export class Hud {
     this.page = 'sail'; this.open = false; this.buttons = [];
     this.pod = null; this.spare = false;   // pod: show the extra panel? null = only where the boat's own screens are not enough
     this.group = new THREE.Group(); this.group.visible = false;
-    this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17); this.radio = sheet(512, 160, 0.17); this.radio.mesh.position.x = 0.19;      // the radio's button, beside Menu while voice is on
-    for (const s of [this.menu, this.pill, this.radio]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
-    this.group.add(this.menu.mesh, this.pill.mesh, this.radio.mesh); app.rig.add(this.group);
-    this._pill(false); this._radio(false);
+    this.menu = sheet(W, H, WIDE); this.pill = sheet(512, 160, 0.17);
+    for (const s of [this.menu, this.pill]) { s.mesh.material.depthTest = false; s.mesh.renderOrder = 20; }
+    this.group.add(this.menu.mesh, this.pill.mesh); app.rig.add(this.group);
+    this._pill(false);
     this.dom = { dials: document.getElementById('dials'), tabs: document.getElementById('tabs'), rows: document.getElementById('rows') };
     this.dom.dials.replaceChildren(this.dials.canvas);
     this.dom.tabs.replaceChildren(...PAGES.map(([id, name]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.page = id; b.onclick = () => { this.page = id; this.refresh(); }; return b; }));
     this.setOpen(false);
   }
 
-  /** The Menu pill, lit up while a pointer is on it. */
-  _pill(lit) { this._label(this.pill, '☰  Menu', lit); }
-  /** The Radio pill: hold it to talk. It says who else is on. */
-  _radio(lit) {
-    const V = this.app.voice, on = V?.state === 'on', text = !on ? 'Radio' : V.talking ? 'On the radio' : this.app.onAir() || 'Hold: radio', key = `${text} ${lit}`; this.radio.mesh.visible = on && !this.open;
-    if (key !== this.radioKey) { this.radioKey = key; this._label(this.radio, text, lit || !!V?.talking); }
-  }
+  /** The Menu pill, lit up while a pointer is on it. It says who is on the radio, above all you: the button for that may be out of sight. */
+  _pill(lit) { const text = `☰  ${this.app.onAir?.() || 'Menu'}`, key = `${text} ${lit}`; if (key !== this.pillKey) { this.pillKey = key; this._label(this.pill, text, lit); } }
   _label({ g, canvas, tex }, text, lit) {
     g.clearRect(0, 0, canvas.width, canvas.height); rr(g, 6, 6, canvas.width - 12, canvas.height - 12, 74); g.fillStyle = lit ? 'rgba(56,214,196,.55)' : C.bg; g.fill(); g.lineWidth = lit ? 10 : 4; g.strokeStyle = lit ? '#ffd166' : 'rgba(255,255,255,.35)'; g.stroke();
     g.fillStyle = '#fff'; g.font = `600 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, canvas.width / 2, canvas.height / 2 + 4, canvas.width - 50); tex.needsUpdate = true;
@@ -110,18 +106,18 @@ export class Hud {
   _menu() {
     const { g, tex } = this.menu, list = rows(this.page, this.app).map((r) => (r.slide ? { ...r, items: r.items.filter((it, i) => i % 2 === 0).map((it, i, a) => ({ ...it, text: i === 0 ? r.slide[0] : i === a.length - 1 ? r.slide[1] : it.text, on: it.on || r.items[i * 2 + 1]?.on })) } : r)); this.buttons = [];
     g.clearRect(0, 0, W, H); rr(g, 6, 6, W - 12, H - 12, 48); g.fillStyle = C.bg; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.22)'; g.stroke();
-    const btn = (x, y, w, h, text, act, on, size = 30) => {
+    const V = this.app.voice, btn = (x, y, w, h, text, act, on, size = 30, hold) => {
       rr(g, x, y, w, h, 20); g.fillStyle = on ? C.accent : 'rgba(255,255,255,.12)'; g.fill(); g.fillStyle = on ? '#06241f' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
       let s = size; do { g.font = `600 ${s}px ${FONT}`; } while (g.measureText(text).width > w - 16 && --s > 15); g.fillText(text, x + w / 2, y + h / 2 + 2);
       if (this.buttons.length === this.hoverAt) { rr(g, x - 3, y - 3, w + 6, h + 6, 22); g.lineWidth = 7; g.strokeStyle = '#ffd166'; g.stroke(); }   // what the pointer is on
-      this.buttons.push({ x, y, w, h, act });
+      this.buttons.push({ x, y, w, h, act, hold });
     };
     const P = pagesNow(), two = P.length > 8, per = two ? Math.ceil((P.length + 1) / 2) : P.length + 1, tw = (W - 70) / per - 10, th = two ? 62 : 78, tab = (i, ...r) => btn(40 + (i % per) * (tw + 10), 30 + Math.floor(i / per) * (th + 10), tw, th, ...r);      // a second row when they would get too small
     P.forEach(([id, name], i) => tab(i, name, () => { this.page = id; this._menu(); }, id === this.page)); tab(P.length, 'Close', () => this.setOpen(false)); if (!P.some(([id]) => id === this.page)) this.page = 'sail';
     const top = two ? 182 : 146, room = H - top - 40, lines = list.map((r) => { g.font = `500 25px ${FONT}`; const out = []; for (const w of (r.label || '').split(' ')) { const t = out.length ? `${out.at(-1)} ${w}` : w; if (out.length && g.measureText(t).width <= W - 88) out[out.length - 1] = t; else out.push(w); } return r.label ? out : []; }), labelled = lines.map((l) => (l.length ? 4 + 30 * l.length : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / Math.max(1, list.filter((r) => r.items.length).length)); let y = top;
     list.forEach((r, i) => {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; lines[i].forEach((l, k) => g.fillText(l, 44, y + 22 + 30 * k)); } y += labelled[i];
-      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on)); y += (n ? bh : 0) + gap;
+      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on, 30, it.radio ? (down) => { V.press(down); if (!down) V.tap(); } : undefined)); y += (n ? bh : 0) + gap;
     });
     if (newerText()) btn(W / 2 - 230, H - 50, 460, 36, `${newerText()}: load it`, () => loadNewer(this.app.boat.id, true), true, 24);
     else { g.fillStyle = C.dim; g.font = `500 21px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(buildText(), W / 2, H - 30); }
@@ -130,15 +126,15 @@ export class Hud {
 
   _panel() {
     const shown = new Set(pagesNow().map(([id]) => id)); if (!shown.has(this.page)) this.page = 'sail';
-    for (const b of this.dom.tabs.children) { b.classList.toggle('on', b.dataset.page === this.page); b.hidden = !shown.has(b.dataset.page); }
+    for (const b of this.dom.tabs.children) { b.classList.toggle('on', b.dataset.page === this.page); b.hidden = !shown.has(b.dataset.page); b.classList.toggle('air', b.dataset.page === 'together' && !!this.app.onAir?.()); }
     const rep = document.getElementById('report'); if (rep) { (this.feedbackBox ||= mountFeedback(rep, this.app.feedback))(); rep.hidden = this.page !== 'report' || !this.app.feedback.on; }
     const look = document.getElementById('look'); if (look) { look.hidden = this.page !== 'look'; if (!look.hidden) (this.lookFields ||= mountLook(look, this.app))(); }
-    const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key || this.sliding) return;
+    if (this.app.voice?.pressing) return; const list = rows(this.page, this.app), key = JSON.stringify(list.map((r) => [r.label, r.items.map((i) => [i.text, !!i.on])])); if (key === this.key || this.sliding) return;
     const focus = document.activeElement?.dataset?.at; this.key = key;
     this.dom.rows.replaceChildren(...list.map((r, y) => {
       const d = document.createElement('div'); d.className = 'row'; if (r.label) { const l = document.createElement('label'); l.textContent = r.label; d.append(l); }
       if (r.slide) { d.append(this._slider(r, y)); return d; }
-      const q = document.createElement('div'); q.className = 'items'; r.items.forEach((it, x) => { const b = document.createElement('button'); b.textContent = it.text; b.dataset.at = `${y}.${x}`; b.classList.toggle('on', !!it.on); b.setAttribute('aria-pressed', String(!!it.on)); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => rows(this.page, this.app)[y]?.items[x]?.act(); q.append(b); }); d.append(q); return d;
+      const q = document.createElement('div'); q.className = 'items'; r.items.forEach((it, x) => { const b = document.createElement('button'); b.textContent = it.text; b.dataset.at = `${y}.${x}`; b.classList.toggle('on', !!it.on); b.setAttribute('aria-pressed', String(!!it.on)); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => rows(this.page, this.app)[y]?.items[x]?.act(); if (it.radio) radioButton(b, this.app.voice); q.append(b); }); d.append(q); return d;
     }));
     if (focus) this.dom.rows.querySelector(`[data-at="${focus}"]`)?.focus();
   }
@@ -156,21 +152,20 @@ export class Hud {
 
   update(dt) {
     this.dials.mesh.visible = this.app.player.inXR && this.podOn; this._read(dt); this.beat += dt; this.slow += dt;
-    if (this.beat > 0.2) { this.beat = 0; this._dials(); } this._radio(!!this.radioLit);
+    if (this.beat > 0.2) { this.beat = 0; this._dials(); } this._pill(!!this.pillLit);
     if (this.slow > 0.5) { this.slow = 0; this.refresh(); }
   }
 
   raycast(ray) {
     if (!this.group.visible) return null;
-    if (this.radio.mesh.visible) { const r = ray.intersectObject(this.radio.mesh, false)[0]; if (r) return { point: r.point, act: () => {}, hold: (down) => this.app.voice.talk(down), at: -2 }; }
     const h = ray.intersectObject(this.open ? this.menu.mesh : this.pill.mesh, false)[0]; if (!h) return null;
     if (!this.open) return { point: h.point, act: () => this.setOpen(true), at: -1 };
-    const x = h.uv.x * W, y = (1 - h.uv.y) * H, i = this.buttons.findIndex((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); return { point: h.point, act: i >= 0 ? this.buttons[i].act : null, at: i };
+    const x = h.uv.x * W, y = (1 - h.uv.y) * H, i = this.buttons.findIndex((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); return { point: h.point, act: i >= 0 ? this.buttons[i].act : null, hold: this.buttons[i]?.hold, at: i };
   }
 
   /** Light up what a pointer is on: hit from raycast, or null. Redraws only when that changes. */
   hover(hit) {
-    this.radioLit = hit?.at === -2; const pill = !!hit && !this.open && !this.radioLit, at = hit && this.open ? hit.at : -1;
+    const pill = !!hit && !this.open, at = hit && this.open ? hit.at : -1;
     if (pill !== !!this.pillLit) { this.pillLit = pill; this._pill(pill); }
     if (at !== (this.hoverAt ?? -1)) { this.hoverAt = at; if (this.open) this._menu(); }
   }

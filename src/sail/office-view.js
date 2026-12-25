@@ -11,6 +11,8 @@ import { CLUBS, OWN, clubCourse, courseText, groupsFor, markColour } from './cou
 import { HAZARDS, SIZES } from './hazards.js';
 import { SAILING } from './specs.js';
 import { settings, changeSettings } from '../settings.js';
+import { voiceRows } from './controls.js';
+import { radioButton } from './voice.js';
 import { courseOf, toOwn, squareTo, lineLength, beatLength, move, addMark, addLeg, dropLeg, flipSide, ownFinish } from './office.js';
 
 const NM = 1852, KN = 0.514444, DEG = Math.PI / 180, FONT = '-apple-system, "Segoe UI", Roboto, sans-serif', deg = (d) => `${String(Math.round(((d % 360) + 360) % 360) % 360).padStart(3, '0')}°`;
@@ -38,7 +40,6 @@ const CSS = `
   #office table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } #office th { text-align: left; font-weight: 500; color: var(--dim); font-size: 12px; padding: 0 6px 4px 0; } #office td { padding: 6px 6px 6px 0; border-top: 1px solid var(--line); vertical-align: top; } #office td:last-child, #office th:last-child { padding-right: 0; text-align: right; }
   #office td button { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; } #office td small { display: block; color: var(--dim); font-weight: 400; } #office tr.on td { background: #dce7f2; } #office i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid rgba(18,32,43,.35); } #office .warn { color: #b3261e; }
   #office ol { margin: 0; padding: 0; list-style: none; font-size: 12.5px; max-height: 190px; overflow: auto; } #office li { display: grid; grid-template-columns: 52px 1fr; padding: 2px 0; } #office li span { color: var(--dim); font-variant-numeric: tabular-nums; }
-  body.office-on #mic { left: 16px; right: auto; bottom: 14px; transform: none; color: #14202b; background: #fff; border-color: #14202b; } body.office-on #mic.on { color: #fff; background: #c62f26; border-color: #c62f26; }
   body.office-on #hud, body.no-boat #dials, body.no-boat #views { display: none; } body.office-on #note { z-index: 2; top: auto; bottom: 26px; }
   @media (max-width: 1240px), (max-height: 760px) { #office .tools .wide, #office .ring, #office .foot { display: none !important; } } @media (min-width: 1241px) and (min-height: 761px) { #office.card .pickcard { display: none; } } body.office-on #credit { z-index: 2; color: #12202b; text-shadow: none; }
   @media (max-width: 760px) { #office { grid-template-columns: 1fr; grid-template-rows: 48vh 1fr; } #office .tools .wide { display: none; } #office .map { grid-row: 1; } #office .side { border: 0; border-top: 1px solid var(--line); } body.office-on #note { top: auto; bottom: 68px; } }`;
@@ -88,9 +89,9 @@ export class OfficeView {
   }
   /** Fill the panel in, if anything on it has changed and nobody is choosing from a list on it. */
   fill(now) {
-    if (!this.on) return; this._follow(); this._card(); const list = this.sections(), key = JSON.stringify(list, (k, v) => (typeof v === 'function' ? undefined : v)); if (key === this.key || (!now && document.activeElement?.tagName === 'SELECT' && this.body.contains(document.activeElement))) return; this.key = key;
+    if (!this.on || this.app.voice?.pressing) return; this._follow(); this._card(); const list = this.sections(), key = JSON.stringify(list, (k, v) => (typeof v === 'function' ? undefined : v)); if (key === this.key || (!now && document.activeElement?.tagName === 'SELECT' && this.body.contains(document.activeElement))) return; this.key = key;
     const focus = document.activeElement?.dataset?.at, side = this.root.firstChild, top = side.scrollTop; this.acts = {};
-    const button = (it, at) => { this.acts[at] = it.act; const b = el('button', { textContent: it.text, title: it.title || '', disabled: !!it.off, className: `${it.on ? 'on ' : ''}${it.big ? 'big ' : ''}${it.stop ? 'stop' : ''}`, onclick: () => this.acts[at]?.() }); b.dataset.at = at; if (it.on != null) b.setAttribute('aria-pressed', String(!!it.on)); return b; };
+    const button = (it, at) => { this.acts[at] = it.act; const b = el('button', { textContent: it.text, title: it.title || '', disabled: !!it.off, className: `${it.on ? 'on ' : ''}${it.big ? 'big ' : ''}${it.stop ? 'stop' : ''}`, onclick: () => this.acts[at]?.() }); b.dataset.at = at; if (it.on != null) b.setAttribute('aria-pressed', String(!!it.on)); if (it.radio) radioButton(b, this.app.voice); return b; };
     this.body.replaceChildren(...list.flatMap((S, i) => [S.head && el('h2', { textContent: S.head }), ...S.rows.map((r, j) => {
       const at = `${S.head}.${r.id ?? j}`; if (r.table) return this._table(r, button, at); if (r.log) return el('ol', {}, ...r.log.map(([t, x]) => el('li', {}, el('span', { textContent: t }), x)));
       const d = el('div', { className: `row${r.small ? ' pickcard' : ''}` }); if (r.label) d.append(el(r.items || r.pick ? 'label' : 'p', { textContent: r.label, className: r.is || '' }));
@@ -132,7 +133,7 @@ export class OfficeView {
 
   sections() {
     const { app, office: O } = this, R = app.race, D = O.draft, live = R.on && !R.over, open = O.open, out = []; const P = O.problems, C = D && courseOf(D, app.boat);
-    out.push({ head: '', rows: this._start(R, live, P) });
+    out.push({ head: '', rows: this._start(R, live, P) }); if (app.net.id && app.voice) out.push({ head: 'Voice', rows: voiceRows(app, (f) => () => { f(); this.fill(true); }) });
     const course = C ? { head: 'Course', rows: this._course(D, C, P, live, open) } : { head: 'Course', rows: [{ label: this.why || 'No course yet', is: 'bad' }, { items: [{ text: 'Try again', act: () => this.plan() }, { text: 'Windward and back', act: () => { changeSettings({ raceCard: 'W1' }); this.plan(); } }] }] }, fleet = { head: 'Fleet', rows: this._fleet(R) };
     out.push(...(open || R.over ? [course, fleet] : [fleet, course]));
     out.push({ head: 'What the boats may have', rows: this._rules(live) });

@@ -54,13 +54,13 @@
   #dials { position: fixed; right: 16px; bottom: 16px; width: min(480px, calc(100vw - 32px)); pointer-events: none; }
   #dials canvas { display: block; width: 100%; height: auto; }
   #note { top: 18px; right: 16px; padding: 9px 16px; max-width: min(420px, calc(100vw - 32px)); }
-  #mic { position: fixed; right: 16px; bottom: calc(44px + min(480px, 100vw - 32px) * .508); z-index: 2; width: max-content; padding: 11px 18px; border-radius: 24px; background: var(--glass); font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  #mic.heard { border-color: var(--accent); } #mic.on { background: #e5483d; border-color: #e5483d; } body.in-vr #mic { display: none; }
+  .items button.radio { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .items button.radio.on, #office .items button.radio.on { background: #c62f26; border-color: #c62f26; color: #fff; }
+  #tabs button.air:not(.on) { border-color: var(--accent); color: var(--accent); }
   #build { margin: 2px 2px 0; color: rgba(244,246,247,.5); font-size: 11px; } #build button { margin-left: 6px; padding: 2px 8px; font-size: 11px; border-radius: 8px; background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; } #build button[hidden] { display: none; }
   body.compact #hud > :not(header) { display: none; }
   body.compact #hud { width: auto; } body.compact header { margin: 0; }
   body.in-vr #hud > :not(header):not(#vr):not(#vr-note), body.in-vr #dials { display: none; }
-  @media (max-width: 760px) { #hud { top: auto; bottom: 10px; left: 10px; width: calc(100vw - 20px); max-height: 46vh; } #dials { top: 10px; bottom: auto; right: 10px; width: min(330px, calc(100vw - 20px)); } #note { top: 45vh; } #mic { bottom: calc(46vh + 20px); right: 50%; transform: translateX(50%); } }
+  @media (max-width: 760px) { #hud { top: auto; bottom: 10px; left: 10px; width: calc(100vw - 20px); max-height: 46vh; } #dials { top: 10px; bottom: auto; right: 10px; width: min(330px, calc(100vw - 20px)); } #note { top: 45vh; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/", "boats/": "./src/" } }
@@ -104,7 +104,6 @@
     <dt>W S, Q E</dt><dd>Walk, turn. Click a deck to go there; drag to look</dd>
   </dl>
 </div>
-<button id="mic" title="Hold to talk to every boat on the radio (or hold the full stop key)" hidden></button>
 <div id="note" class="glass" role="status">Loading&hellip;</div>
 <div id="dials" aria-hidden="true"></div>
 <p id="credit" hidden></p>

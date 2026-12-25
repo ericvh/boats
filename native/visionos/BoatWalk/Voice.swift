@@ -22,10 +22,14 @@ final class VoiceModel {
 
     func start() { physics?.voiceDo("open", open); physics?.voiceDo("start") }
     func stop() { physics?.voiceDo("stop") }
-    /// The radio's button, down or up. With voice off it turns it on.
-    func talk(_ down: Bool) {
-        if status?.state == "off" { physics?.voiceDo("open", open) }
-        physics?.voiceDo("talk", down)
+    /// On the radio, or off it.
+    func talk(_ on: Bool) { tell("talk", on) }
+    /// The radio's button, down or up: held, it is on for as long; tapped, until it is tapped again (src/sail/voice.js press).
+    func press(_ down: Bool) { tell("press", down) }
+    /// It was let go where it was pressed. A pinch that turned into a scroll wasn't.
+    func tap() { tell("tap") }
+    private func tell(_ what: String, _ on: Bool = true) {
+        physics?.voiceDo(what, on)
         since = 1                                       // show it at once
     }
 

@@ -50,8 +50,9 @@ The physics runs without a JIT on the headset, so its time there is the figure t
 - [ ] Crank a winch, slide the traveller, slide a headsail car.
 - [ ] Pinch an instrument screen: its page turns. (The simulator never hit one, #46.)
 - [ ] Sound: wind from the mast, water from each side, flogging from the sail, winch clicks. (Never heard yet, #45.)
-- [ ] Voice, with somebody in a browser or another headset: in a room, pinch *Radio* and allow the microphone. They hear you and
-      you hear them, from where their boat is; hold *Radio* and it is loud and clear. Listen for echo, and whether the wind and
+- [ ] Voice, with somebody in a browser or another headset: in a room, *Turn voice on* on the *Together* page and allow the microphone. They hear you and
+      you hear them, from where their boat is; hold *Radio* there and it is loud and clear, tap it and it
+      stays on until you tap again, with the menu put away too, and *Menu* says you are on. Listen for echo, and whether the wind and
       water sound any different with voice on. (Never tried in a headset.)
 - [ ] No water shows inside the cabin, below or at the companionway.
 - [ ] Ten minutes under way without feeling unwell.

@@ -11,6 +11,7 @@
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const REACH = 500;                      // metres a voice carries
 const TAIL = 0.25;                             // seconds the radio stays open after its button is let go: the last word is still on its way
+const TAP = 400;                               // ms: pressed for less than this it was a tap, not held
 const STALE = 6 * 3600e3, WORDS = 32000;       // ms before the way to the TURN server is asked for again (relay/worker.js gives 12 hours); bits a second of voice
 const MIC = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 const ASK = { off: 'Voice is off', asking: 'Asking for the microphone…' };
@@ -22,13 +23,23 @@ export const dullness = (far) => 1200 + 10800 * Math.exp(-Math.max(0, far - 12) 
 
 const isWord = (s) => typeof s === 'string' && /^[a-z0-9]{1,12}$/.test(s);
 
+/** Make a button of a page work the radio. While it is pressed, voice.pressing says not to draw the buttons afresh. */
+export function radioButton(b, voice) {
+  const show = () => { b.classList.toggle('on', voice.held); b.setAttribute('aria-pressed', String(voice.held)); }; b.classList.add('radio');
+  b.onpointerdown = (e) => {
+    e.preventDefault(); if (e.button || voice.pressing) return; try { b.setPointerCapture(e.pointerId); } catch { /* it has gone already */ } voice.pressing = true; voice.press(true); show();
+    const ends = ['pointerup', 'pointercancel', 'blur'], end = (u) => { if (u.type !== 'blur' && u.pointerId !== e.pointerId) return; for (const t of ends) removeEventListener(t, end); voice.pressing = false; voice.press(false); show(); }; for (const t of ends) addEventListener(t, end);
+  };
+  b.onclick = (e) => { if (e.detail) voice.tap(); else voice.talk(!voice.held); show(); }; b.oncontextmenu = (e) => e.preventDefault();      // no detail: from the keyboard. A long press is not a menu
+}
+
 export class Voice {
   /**
    * sound: sound.js, for its AudioContext and to hush the wind under the radio. The rest is what a browser gives, for the native app
    * (native/visionos/sim/voice.js) and the checks, which have none: connections, a microphone, a timer, n random bytes, and how to allow a microphone.
    */
   constructor(net, sound, { peer = (c) => new RTCPeerConnection(c), mic = () => navigator.mediaDevices.getUserMedia({ audio: MIC }), later = (f, ms) => setTimeout(f, ms), random = (n) => crypto.getRandomValues(new Uint8Array(n)), allow = 'Allow it for this page in the browser' } = {}) {
-    Object.assign(this, { net, sound, peer, mic, later, random, allow, state: 'off', s: '', open: true, talking: false, held: false, stream: null, servers: null, askedAt: 0, starts: 0, tries: 0, them: new Map(), calls: new Map() });      // them: who has voice on, { s, radio }; calls: the connections
+    Object.assign(this, { net, sound, peer, mic, later, random, allow, state: 'off', s: '', open: true, talking: false, held: false, stream: null, servers: null, askedAt: 0, at: 0, was: false, kept: false, pressing: false, starts: 0, tries: 0, them: new Map(), calls: new Map() });      // them: who has voice on, { s, radio }; calls: the connections
     this.on = { change() {}, say() {} };       // something to show has changed; something to tell the sailor
   }
   _word() { return [...this.random(6)].map((b) => (b % 36).toString(36)).join(''); }
@@ -63,6 +74,12 @@ export class Voice {
     const set = () => { if (this.talking === this.held || this.state !== 'on') return; this.talking = this.held; this._mute(); this.tell(); this.on.change(); };
     if (down) set(); else this.later(set, TAIL * 1000);
   }
+  /**
+   * The radio's button in a menu, down or up: hold it to talk, or tap it to start and tap again to stop. tap() comes besides, when it was let go where it was pressed;
+   * a press that turned out to be something else, such as a scroll, has no tap and leaves nothing on.
+   */
+  press(down) { if (down) { this.was = this.held; this.at = Date.now(); this.kept = false; this.talk(true); } else if (!this.kept) this.talk(false); }
+  tap() { if (Date.now() - this.at < TAP) this.talk((this.kept = !this.was)); }
   _mute() { if (this.track) this.track.enabled = this.open || this.talking; }
 
   // ------------------------------------------------------ word from the room

@@ -78,7 +78,7 @@ struct AboardView: View {
             if let bar = attachments.entity(for: "menu") {
                 bar.components.set(BillboardComponent())
                 near.addChild(bar)
-                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.17))
+                bars.append(Bar(entity: bar, home: [0, 1.25, -0.5], scale: 0.67, half: 0.14))
             }
             if let line = attachments.entity(for: "race") {
                 line.position = [-0.05, 1.38, -0.85]
@@ -112,10 +112,7 @@ struct AboardView: View {
             Attachment(id: "helm") { HelmBar().environment(model) }
             Attachment(id: "race") { RaceLine(racing: model.racing) }
             Attachment(id: "menu") {
-                HStack(spacing: 10) {
-                    MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
-                    RadioButton(voice: model.together.voice)
-                }
+                MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
             }
         }
         .gesture(
@@ -553,6 +550,10 @@ private struct MenuBar: View {
                     Text(String(format: "AW %.0f kn %.0f°%@", r.aws, abs(r.awa), r.awa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.aw))
                     Text(String(format: "TW %.0f kn %.0f°%@", r.tws, abs(r.twa), r.twa < 0 ? "P" : "S")).foregroundStyle(Color(Reading.tw))
                     Text(String(format: "%03.0f°  heel %.0f°", Compass.wrap(r.heading), abs(r.heel)))
+                }
+                // who is on the radio, above all you: the button for that may be out of sight
+                if let v = model.together.voice.status, !v.air.isEmpty {
+                    Label(v.air, systemImage: v.talking ? "mic.fill" : "speaker.wave.2.fill").foregroundStyle(v.talking ? Color.red : Color.green)
                 }
                 Label(model.panelShown ? "Hide menu" : "Menu", systemImage: "list.bullet")
             }

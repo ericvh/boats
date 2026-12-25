@@ -39,9 +39,10 @@ try {
   u.searchParams.set('with', await ann.evaluate(() => sim.net.room)); const bea = await open('Bea', u.href);
   for (const p of [ann, bea]) await p.waitForFunction(() => sim.others.seen().length === 1, null, { timeout: 90e3 });
   ok('nobody is asked for a microphone until they turn voice on', await ann.evaluate(() => sim.voice.state === 'off' && !sim.voice.stream));
-  await ann.click('#mic'); await ann.waitForFunction(() => sim.voice.state === 'on', null, { timeout: 15e3 }); await bea.waitForFunction(() => sim.voice.them.size === 1); await wait(300);
+  for (const p of [ann, bea]) await p.click('#tabs [data-page=together]'); const row = (p, text) => p.locator('#rows button', { hasText: new RegExp(`^${text}$`) }); ok('there is no button but on the menu', await ann.locator('#mic').count() === 0);
+  await row(ann, 'Turn voice on').click(); await ann.waitForFunction(() => sim.voice.state === 'on', null, { timeout: 15e3 }); await bea.waitForFunction(() => sim.voice.them.size === 1); await wait(300);
   ok('Bea is told that Ann has voice on', /Ann has voice on/.test(await bea.textContent('#note')) && await bea.evaluate(() => sim.voice.calls.size === 0));
-  await bea.click('#mic'); ok('they are connected', await up(ann) && await up(bea)); await wait(1500);
+  await row(bea, 'Turn voice on').click(); ok('they are connected', await up(ann) && await up(bea)); await wait(1500);
   const how = await ann.evaluate(() => sim.voice.with(2)); ok(turn ? 'through the TURN server' : 'and it is known how', turn ? how === 'relayed' : ['direct', 'relayed'].includes(how), how);
   await bea.evaluate(() => { const o = sim.others.seen()[0]; sim.boat.p[0] = o.x + 25; sim.boat.p[2] = o.z; }); await wait(1500);
   const close = await hear(ann); ok('beside her, Ann hears Bea nearby and not by radio', close.near > 0.01 && close.radio < 0.001, show(close));
@@ -51,14 +52,21 @@ try {
   ok('her voice is on the side she is', Math.sign(side.right) === Math.sign(side.x) && Math.abs(side.x) > 0.02, `x ${side.x.toFixed(2)}`);
   await bea.evaluate(() => sim.voice.setOpen(false)); await wait(600); const shut = await hear(ann); ok('her microphone shut, nothing', shut.near < 0.0005 && shut.radio < 0.001, show(shut));
   await bea.focus('body'); await bea.keyboard.down('.'); await ann.waitForFunction(() => sim.voice.radio().length === 1); await wait(500);
-  const radio = await hear(ann); ok('by radio she is loud and clear', radio.radio > close.near && radio.near < 0.001, show(radio)); ok('and Ann can see who it is', await ann.textContent('#mic') === 'Bea on the radio');
+  const radio = await hear(ann); ok('by radio she is loud and clear', radio.radio > close.near && radio.near < 0.001, show(radio)); ok('and Ann can see who it is', /Bea on the radio/.test(await ann.textContent('#rows')) && await ann.locator('#tabs .air').count() === 1);
   if (shot) await ann.screenshot({ path: shot });
   await bea.keyboard.up('.'); await wait(1200); const over = await hear(ann); ok('the key let go, she is off the air', over.radio < 0.001 && await ann.evaluate(() => sim.voice.radio().length === 0 && !sim.sound.low), show(over));
-  const box = await bea.locator('#mic').boundingBox(); await bea.mouse.move(box.x + 20, box.y + 15); await bea.mouse.down(); await wait(600); const held = await ann.evaluate(() => sim.voice.radio().length); await bea.mouse.up(); await wait(800); ok('the button on the page does the same', held === 1 && await ann.evaluate(() => sim.voice.radio().length === 0));
+  const air = () => ann.evaluate(() => sim.voice.radio().length), key = row(bea, 'Radio'), lit = () => key.evaluate((b) => b.classList.contains('on')), box = await key.boundingBox(), over_ = () => bea.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await over_(); await bea.mouse.down(); await wait(1500); const held = await air() === 1 && await lit(); await bea.mouse.up(); await wait(1200); ok('Radio on the menu, held: on the air until it is let go', held && await air() === 0 && !await lit());
+  await over_(); await bea.mouse.down(); await wait(60); await bea.mouse.up(); await wait(1500); const tapped = await air() === 1 && await lit(); await bea.click('#tabs [data-page=sail]'); await wait(600); const away = await air() === 1; await bea.click('#tabs [data-page=together]'); await key.click(); await wait(1200); ok('tapped: on until it is tapped again, whatever page is open', tapped && away && await air() === 0 && !await lit(), `${tapped} ${away}`);
+  await key.focus(); await bea.keyboard.press('Enter'); await wait(900); const typed = await air() === 1; await key.focus(); await bea.keyboard.press('Enter'); await wait(1200); ok('and from the keyboard', typed && await air() === 0);
+  { // in a headset: a beam on the button, down and up
+    const vr = (p, held, ms) => p.evaluate(async ([held, ms]) => { const H = sim.hud, on = () => [H.menu.mesh.visible, H.pill.mesh.visible]; H.page = 'together'; H.setOpen(true); const b = H.buttons.find((q) => q.hold); if (!b) return 'no button'; b.hold(true); await new Promise((r) => setTimeout(r, ms)); b.hold(false); await new Promise((r) => setTimeout(r, 500)); const now = sim.voice.talking; H.setOpen(false); H._pill(false); const says = H.pillKey; if (now) sim.voice.talk(false); await new Promise((r) => setTimeout(r, 500)); return `${now} ${says} ${on().join()}`; }, [held, ms]);
+    const long = await vr(bea, true, 700), short = await vr(bea, true, 60); ok('and on the menu in a headset', /^false .*Menu/.test(long) && /^true .*You are on the radio/.test(short), `${long} | ${short}`);
+  }
   await bea.evaluate(() => { sim.voice.setOpen(true); sim.net.ws.close(); }); await wait(2500); await bea.waitForFunction(() => sim.net.state === 'on', null, { timeout: 30e3 }); ok('a broken line to the relay mends, and the voices with it', await up(ann) && await up(bea));
   await ann.evaluate(() => sim.voice.stop()); await wait(600); ok('voice off lets the microphone go, and tells her', await ann.evaluate(() => !sim.voice.stream && sim.voice.calls.size === 0) && await bea.evaluate(() => sim.voice.calls.size === 0 && sim.voice.them.size === 0));
   await ann.evaluate(() => sim.voice.start()); ok('and on again', await up(ann) && await up(bea));
-  await bea.evaluate(() => sim.together.leave()); await wait(600); ok('leaving the room ends it', await bea.evaluate(() => sim.voice.state === 'off' && !sim.voice.stream) && await bea.isHidden('#mic') && await ann.evaluate(() => sim.voice.calls.size === 0 && sim.voice.state === 'on'));
+  await bea.evaluate(() => sim.together.leave()); await wait(600); ok('leaving the room ends it', await bea.evaluate(() => sim.voice.state === 'off' && !sim.voice.stream) && await row(bea, 'Radio').count() === 0 && await ann.evaluate(() => sim.voice.calls.size === 0 && sim.voice.state === 'on'));
   ok('no errors on either page', !errors.length, errors.join('; '));
 } catch (e) { ok('voice', false, `${e.stack} ${errors.join('; ')}`); }
 await Promise.all(browsers.map((b) => b.close().catch(() => {})));
