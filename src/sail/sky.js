@@ -2,6 +2,7 @@
 // One set of uniforms feeds the dome, the sea's reflections and the light on the boat, so they always agree.
 
 import * as THREE from 'three';
+import { BOX } from './skybox.js';
 import { sunAt, moonAt, lit, height, turnSky, apply, stars, MILKY, CORE } from './heavens.js';
 
 const DEG = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, mix = (a, b, f) => a + (b - a) * f;
@@ -63,6 +64,20 @@ const DOME_FRAG = /* glsl */ `
     gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) / 200.0;
   }`;
 
+// The same dome with a picture on it (skybox.js), and the sun's disc
+const BOX_FRAG = /* glsl */ `
+  ${AIR} ${BOX}
+  uniform vec3 uSunDisc; uniform float uDisc, uFlash, uGain; varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir), c = boxAt(d, 0.0); float sd = max(dot(d, uSunDir), 0.0);
+    c += uSunDisc * (pow(sd, 900.0) * 0.5 + pow(sd, 40.0) * 0.05) * uDisc; if (uDisc > 0.5) c += uSunDisc * smoothstep(0.99996, 0.999975, sd) * 12.0;
+    c = mix(c + vec3(0.62, 0.68, 1.0) * uFlash * 0.12, uFogCol * (1.0 + uFlash), murk(max(d.y, 0.0)));
+    if (d.y < 0.0 && uGain > 1.0) c = mix(c, (uHorizon + uGlow * 0.3) * 0.42, smoothstep(0.0, -0.05, d.y));
+    gl_FragColor = vec4(c * uGain, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
 const STAR_VERT = /* glsl */ `
   ${AIR} ${CLOUD}
   attribute vec2 star; attribute vec3 tint; uniform mat3 uTurn; uniform float uStars, uTime, uPx; varying vec3 vCol;
@@ -104,14 +119,21 @@ export class Sky {
     Object.assign(this, { renderer, scene, env, small: light }); scene.remove(env.sky); this.hemi = scene.children.find((o) => o.isHemisphereLight);
     const V = () => ({ value: new THREE.Vector3() }), N = (v = 0) => ({ value: v });
     this.u = { uSunDir: V(), uSky: V(), uHorizon: V(), uGlow: V(), uFogCol: V(), uFogK: N(), uClouds: { value: cloudTexture() }, uDrift: { value: new THREE.Vector4() }, uCover: N(), uHigh: N(), uMoonDir: V(), uSunDisc: V(), uMoonCol: V(), uCloudLit: V(), uCloudShade: V(), uMilky: V(), uCore: V(), uBolt: V(), uStars: N(), uFlash: N(), uTime: N(), uPx: N(1),
-      uLight: { value: env.sun }, uLightCol: V(), uLit: V(), uSkySea: V(), uFog: { value: new THREE.Vector2(500, 4600) } };
-    const dome = (disc, gain) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, uniforms: { ...this.u, uDisc: N(disc), uGain: N(gain) }, side: THREE.BackSide, depthWrite: false, depthTest: disc > 0 })); m.frustumCulled = false; return m; };
+      uLight: { value: env.sun }, uLightCol: V(), uLit: V(), uSkySea: V(), uFog: { value: new THREE.Vector2(500, 4600) }, uBox: { value: null }, uBoxOn: N() };
+    const dome = (disc, gain, frag = DOME_FRAG) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: frag, uniforms: { ...this.u, uDisc: N(disc), uGain: N(gain) }, side: THREE.BackSide, depthWrite: false, depthTest: disc > 0 })); m.frustumCulled = false; return m; };
     this.dome = dome(1, 1); this.dome.name = 'sky'; this.dome.renderOrder = 1; scene.add(this.dome);               // after the solid things, so that hidden sky costs nothing
     const list = stars(light ? 900 : 1500), g = new THREE.BufferGeometry(), col = (w) => (w > 0 ? [1, 1 - 0.25 * w, 1 - 0.5 * w] : [1 + 0.35 * w, 1 + 0.15 * w, 1]);
     g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((s) => s.v), 3)); g.setAttribute('star', new THREE.Float32BufferAttribute(list.flatMap((s, i) => [clamp(1.15 * Math.pow(10, -0.22 * (s.mag - 0.3)), 0.07, 1.9), (i * 0.618) % 1]), 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(list.flatMap((s) => col(s.warm)), 3));
     this.turn = new THREE.Matrix3(); this.stars = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: STAR_VERT, fragmentShader: STAR_FRAG, uniforms: { ...this.u, uTurn: { value: this.turn } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.stars.frustumCulled = false; this.stars.renderOrder = 1.5; this.stars.name = 'stars'; scene.add(this.stars);
-    this.inner = new THREE.Scene(); this.inner.add(dome(0, 2.1)); this.pmrem = new THREE.PMREMGenerator(renderer); this.age = 99; this.seen = null;
+    this.inner = new THREE.Scene(); this.inner.add(dome(0, 2.1)); this.box = null; this.pmrem = new THREE.PMREMGenerator(renderer); this.age = 99; this.seen = null;
     this.want = { ...CALM }; this.is = { ...CALM }; this.moonIs = null; this.adrift = [0.31, 0.12]; this.aloft = [0, 0]; this.reach = [500, 4600]; this.strike = { next: 6, t: 9, size: 0 }; this.bright = 1; this.shade = 0; this.clock = 0; this.sun = [0, 1, 0]; this.moon = [0, -1, 0];
+  }
+
+  /** Show a picture in place of the drawn sky (skybox.js), its sun standing still, or null for the drawn one again. */
+  setBox(box) {
+    if (box && !this.boxDome) { const make = (disc, gain) => { const m = this.dome.clone(); m.material = new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: BOX_FRAG, uniforms: { ...this.u, uDisc: { value: disc }, uGain: { value: gain } }, side: THREE.BackSide, depthWrite: false, depthTest: disc > 0 }); m.name = 'skybox'; return m; }; this.scene.add((this.boxDome = make(1, 1))); this.inner.add((this.boxInner = make(0, 2.1))); }
+    this.box = box; this.u.uBox.value = box?.tex || null; this.u.uBoxOn.value = box ? 1 : 0; this.dome.visible = this.inner.children[0].visible = !box; if (this.boxDome) this.boxDome.visible = this.boxInner.visible = !!box;
+    this.seen = null; this.age = 99; this.shade = 0;
   }
 
   /** Change the weather overhead; it comes over a few seconds, or at once. */
@@ -130,13 +152,13 @@ export class Sky {
 
   /** t: unix seconds; from, tws: the wind; moved: how far the boat has gone since the last call (x, z). */
   update(dt, t, lat, lon, from, tws, moved) {
-    const u = this.u, W = this.want, I = this.is, k = 1 - Math.exp(-dt / 3); for (const q of ['cover', 'high', 'dark', 'rain', 'snow']) I[q] += (W[q] - I[q]) * k; I.vis = Math.exp(mix(Math.log(I.vis), Math.log(W.vis), k)); I.storm = W.storm; this.clock += dt;
-    this.lat = lat; const sun = (this.sun = sunAt(t, lat, lon)), real = moonAt(t, lat, lon), moon = (this.moon = this.moonIs === 'full' ? sun.map((x) => -x) : this.moonIs === 'none' ? [0, -1, 0] : real), h = height(sun), mh = height(moon), C = clear(h), face = this.face = this.moonIs === 'full' ? 1 : this.moonIs === 'none' ? 0 : lit(sun, moon);
+    const u = this.u, W = this.want, B = this.box, k = 1 - Math.exp(-dt / 3); for (const q of ['cover', 'high', 'dark', 'rain', 'snow']) this.is[q] += (W[q] - this.is[q]) * k; this.is.vis = Math.exp(mix(Math.log(this.is.vis), Math.log(W.vis), k)); this.is.storm = W.storm; const I = B ? { ...this.is, cover: 0, high: 0, dark: 0 } : this.is;      // a picture has its own clouds this.clock += dt;
+    this.lat = lat; const sun = (this.sun = B ? B.sun : sunAt(t, lat, lon)), real = moonAt(t, lat, lon), moon = (this.moon = B ? [0, -1, 0] : this.moonIs === 'full' ? sun.map((x) => -x) : this.moonIs === 'none' ? [0, -1, 0] : real), h = height(sun), mh = height(moon), C = clear(h), face = this.face = B ? 0 : this.moonIs === 'full' ? 1 : this.moonIs === 'none' ? 0 : lit(sun, moon);
     const down = [Math.sin((from + 180) * DEG), -Math.cos((from + 180) * DEG)], v = tws * 1.5 + 2; for (const i of [0, 1]) { this.adrift[i] = (this.adrift[i] - (down[i] * v * dt - moved[i]) / TILE) % 1; this.aloft[i] = (this.aloft[i] - (down[i] * v * dt) / TILE / 2.5) % 1; }
     const cover = smooth(0, 1, I.cover), thick = cover * (0.45 + 0.55 * I.dark), moonlight = Math.pow(face, 1.6) * smooth(-2, 25, mh) * (1 - smooth(-9, 0, h)), night = 1 - smooth(-14, -2, h);
 
     // direct light: the sun, or the moon when the sun is down, dimmed as clouds cross it
-    const bySun = C.sun > 0.004, dir = bySun ? sun : moon, hid = clamp(this._cloud(dir) * (0.72 + 0.28 * Math.max(I.dark, smooth(0.8, 1, I.cover))) + I.high * 0.12, 0, 1) , fogged = 1 - Math.exp(-(this.fogK || 0) * 2.2 / Math.max(0.12, dir[1])); this.shade += (Math.max(hid, fogged) - this.shade) * (dt > 5 ? 1 : 1 - Math.exp(-dt / 1.2));
+    const bySun = C.sun > 0.004, dir = bySun ? sun : moon, hid = B ? 0 : clamp(this._cloud(dir) * (0.72 + 0.28 * Math.max(I.dark, smooth(0.8, 1, I.cover))) + I.high * 0.12, 0, 1) , fogged = 1 - Math.exp(-(this.fogK || 0) * 2.2 / Math.max(0.12, dir[1])); this.shade += (Math.max(hid, fogged) - this.shade) * (dt > 5 ? 1 : 1 - Math.exp(-dt / 1.2));
     const through = 1 - this.shade * 0.985, power = (bySun ? C.sun : moonlight * 0.2) * through, col = bySun ? C.col : [0.62, 0.76, 1];
     const low = Math.max(dir[1], 0.05), flat = Math.hypot(dir[0], dir[2]) || 1, s = Math.sqrt(1 - low * low); this.env.sun.set((dir[0] / flat) * s, low, (dir[2] / flat) * s);
     const L = this.env.light; L.intensity = power; L.color.setRGB(...col);
@@ -151,7 +173,7 @@ export class Sky {
     const bolt = this._lightning(dt, I.storm), day = (amb + glim * 2) / 1; u.uLit.value.set(...H.map((x, i) => mix(1, x / (lum || 1), 0.35) * (amb * 0.62 + (0.38 * power) / 3.4 * (bySun ? 1 : 6) + glim * 1.2 + bolt * 0.4)));
     this.hemi.intensity = 1.2 * amb + glim * 1.6 + bolt * 0.8; this.hemi.color.setRGB(...(night > 0.5 ? [0.7, 0.82, 1] : [1, 0.955, 0.88].map((x, i) => mix([0.85, 0.9, 1.06][i], x, smooth(2, 20, h)))));
     u.uSunDir.value.set(...sun); u.uMoonDir.value.set(...moon); u.uSunDisc.value.set(...C.col).multiplyScalar(smooth(-1.2, 1, h) * (0.5 + C.sun / 5)); u.uMoonCol.value.set(1, 0.97, 0.9).multiplyScalar(mix(0.5, 1.5, night) * smooth(-1, 2, mh)); u.uStars.value = (1 - smooth(-15, -5, h)) * (1 - 0.62 * moonlight); u.uCover.value = I.cover; u.uHigh.value = I.high; u.uTime.value = this.clock; u.uDrift.value.set(...this.adrift, ...this.aloft);
-    const M = turnSky(t, lat, lon); this.turn.set(...M.flat()); u.uMilky.value.set(...apply(M, MILKY)); u.uCore.value.set(...apply(M, CORE)); this.stars.visible = u.uStars.value > 0.01;
+    const M = turnSky(t, lat, lon); this.turn.set(...M.flat()); u.uMilky.value.set(...apply(M, MILKY)); u.uCore.value.set(...apply(M, CORE)); this.stars.visible = !B && u.uStars.value > 0.01;
 
     // fog, mist and rain: how far one can see, and how far up it reaches
     this.fogK = Math.max(0, 115 / I.vis - 0.0052); u.uFogK.value = this.fogK; const air = 1 - Math.exp(-this.fogK / 0.015), fc = [lum * 0.93, lum * 0.97, lum].map((x, i) => x * (1 - 0.4 * I.dark * cover) + glow[i] * 0.12); u.uFogCol.value.set(...fc);

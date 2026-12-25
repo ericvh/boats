@@ -241,14 +241,17 @@ export function rows(page, app) {
   if (page === 'sky') {
     const K = app.sky, I = K.is, T = app.tide, h = K.sunHeight, when = h > 6 ? 'day' : h > -0.8 ? (T.time % 86400 + T.zone) % 86400 < 43200 ? 'sunrise' : 'sunset' : h > -12 ? 'twilight' : 'night', up = K.moonHeight > 0;
     const pick = (label, list, is, set) => ({ label, items: list.map(([text, v]) => ({ text, on: is(v), act: go(() => set(v)) })) });
+    const around = app.surroundings ? [pick(K.box ? 'Surroundings: a picture, with its own sun and clouds. No land to run into; the chart still shows it' : 'Surroundings', [['Drawn', 'drawn'], ...Object.entries(app.surroundings).map(([id, B]) => [B.name, id])], (v) => app.around === v, (v) => app.setSurroundings(v))] : [], own = K.box ? /^(Moon|Clouds|Clock)|local time/ : /^$/;
     return [
-      { label: `${T.clock()} local time, ${when}. The moon is ${Math.round((K.face ?? 0) * 100)}% lit and ${up ? 'up' : 'down'}`, items: [['Dawn', 'dawn'], ['Day', 'day'], ['Dusk', 'dusk'], ['Night', 'night'], ['Now', 'now']].map(([text, v]) => ({ text, on: v === 'now' && T.curve && T.rate === 1 && Math.abs(T.time - Date.now() / 1000) < 90, act: go(() => app.setTime(v)) })) },
+      ...around,
+      ...[{ label: `${T.clock()} local time, ${when}. The moon is ${Math.round((K.face ?? 0) * 100)}% lit and ${up ? 'up' : 'down'}`, items: [['Dawn', 'dawn'], ['Day', 'day'], ['Dusk', 'dusk'], ['Night', 'night'], ['Now', 'now']].map(([text, v]) => ({ text, on: v === 'now' && T.curve && T.rate === 1 && Math.abs(T.time - Date.now() / 1000) < 90, act: go(() => app.setTime(v)) })) },
       { label: 'Clock', items: [{ text: '− 1 hour', act: go(() => app.setTime(-1)) }, { text: '+ 1 hour', act: go(() => app.setTime(1)) }, { text: 'Real pace', on: T.rate === 1, act: go(() => { T.rate = 1; }) }, { text: '60 × faster', on: T.rate > 1, act: go(() => { T.rate = 60; }) }] },
       pick('Moon', [['Where it is', null], ['Always full', 'full'], ['None', 'none']], (v) => (K.moonIs ?? null) === v, (v) => app.setMoon(v)),
       pick(`Clouds${app.liveSky ? ', as reported' : ''}`, [['Clear', 'clear'], ['Fair', 'fair'], ['Cloudy', 'cloudy'], ['Overcast', 'overcast']], (v) => near(I.cover, { clear: 0.08, fair: 0.38, cloudy: 0.72, overcast: 1 }[v], 0.12) && !app.liveSky, (v) => app.setSky(app.skies[v])),
       pick(`Rain${I.rain > 0.05 ? ` ${I.rain.toFixed(1)} mm an hour` : I.snow > 0.05 ? ', snowing' : ''}`, [['None', 0], ['Drizzle', 0.8], ['Rain', 4], ['Downpour', 16], ['Snow', -1]], (v) => !app.liveSky && (v < 0 ? I.snow > 0.3 : near(I.rain, v, v * 0.3 + 0.1) && I.snow < 0.3), (v) => app.setSky(v < 0 ? { snow: 1.5, rain: 0, cover: Math.max(0.9, I.cover), dark: 0.4 } : { rain: v, snow: 0, ...(v > 0 ? { cover: Math.max(v > 3 ? 1 : 0.8, I.cover), dark: Math.min(0.9, 0.3 + v / 20) } : {}) })),
       pick(`Seeing ${I.vis > 9500 ? 'far' : I.vis >= 1000 ? `${(I.vis / 1852).toFixed(1)} miles` : `${Math.round(I.vis / 10) * 10} m`}`, [['Clear', 40000], ['Haze', 8000], ['Mist', 2500], ['Fog', 600], ['Thick fog', 150]], (v) => !app.liveSky && near(Math.log(I.vis), Math.log(v), 0.3), (v) => app.setSky({ vis: v })),
       pick('Thunderstorm', [['No', false], ['Yes', true]], (v) => I.storm === v, (v) => app.setSky(v ? { storm: true, cover: 1, dark: 0.85, rain: Math.max(I.rain, 10) } : { storm: false })),
+      ].filter((r) => !own.test(r.label)),
     ];
   }
   if (page === 'lights') {

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
 import { AIR } from './sky.js';
+import { BOX } from './skybox.js';
 import { FIELD, RINGS } from './hazards.js';
 import { SURF, AHEAD } from './surf.js';
 import { WAKE, SLICK, WakeView } from './wake-view.js';
@@ -65,6 +66,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   precision highp float;
   ${AIR}
+  ${BOX}
   uniform vec3 uLight, uLightCol, uLit, uSkySea, uDeep, uLampC[${LAMPS}], uLampD[${LAMPS}];
   uniform vec4 uLampP[${LAMPS}];            // where, and how strong (0: out)
   uniform vec2 uFog;
@@ -134,7 +136,7 @@ const FRAG = /* glsl */ `
     float fres = 0.02 + 0.98 * pow(1.0 - c, 5.0 * exp(-2.69 * s)) / (1.0 + 22.7 * pow(s, 1.5));
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    vec3 sky = air(r, uSkySea) * mix(1.0, shade, 0.85);
+    vec3 sky = (uBoxOn > 0.5 ? boxAir(normalize(vec3(r.x, sqrt(r.y * r.y + 0.014) + s * 0.35, r.z)), clamp(log2(s * 1600.0), 4.0, 8.0)) : air(r, uSkySea)) * mix(1.0, shade, 0.85);
     float sd = max(dot(r, uLight), 0.0);
     float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
     vec3 body = uLit * uDeep * uMurk * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
@@ -158,7 +160,8 @@ const FRAG = /* glsl */ `
     }
     col = mix(col, (uLit * vec3(0.86, 0.9, 0.92) + lamps) * mix(0.6, 1.0, shade) * (0.82 + 0.18 * n.y), foam * 0.92);
     col += lamps * 0.02;
-    col = mix(col, air(normalize(vec3(-v.x, 0.0, -v.z)), uSkySea), max(smoothstep(700.0, 2700.0, dist), smoothstep(uFog.x, uFog.y, dist)));
+    vec3 far = uBoxOn > 0.5 ? mix(mix(body, boxAt(normalize(vec3(-v.x, 0.16, -v.z)), 6.0), 0.5), uFogCol, murk(0.0)) : air(normalize(vec3(-v.x, 0.0, -v.z)), uSkySea);      // a picture's shore stands on open water; a drawn sky meets it in the haze
+    col = mix(col, far, max(smoothstep(700.0, 2700.0, dist), smoothstep(uFog.x, uFog.y, dist)));
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

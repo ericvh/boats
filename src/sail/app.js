@@ -42,7 +42,7 @@ import { Moorings, findField } from './moor.js';
 import { Sky, SKIES, CALM } from './sky.js';
 import { when } from './heavens.js';
 import { Rig } from './rig.js';
-import { Chart, depthAt, setPlace, setLevel } from './chart.js';
+import { Chart, depthAt, charted, setPlace, setLevel, setUnseen } from './chart.js';
 import { Tide } from './tide.js';
 import { loadPlace, position, PLACES, CREDIT } from './place.js';
 import { liveWeather, findPlaces, stream } from './live.js';
@@ -51,6 +51,7 @@ import { Sound } from './sound.js';
 import { Hud } from './hud.js';
 import { Player } from './player.js';
 import { Screens, Track, ChartOverlay } from './screens.js';
+import { SKYBOXES, LEAST, skybox } from './skybox.js';
 import { surf, onshore, AHEAD } from './surf.js';
 import { reef, coralAt } from './coral.js';
 import { ISLANDS, share, shareLink } from './share.js';
@@ -88,7 +89,7 @@ const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 
 
 const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, harbor: [], boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
-  skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : depthAt(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+  skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : charted(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
   boat: { id: baseId(app.boat.id), name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
@@ -173,7 +174,7 @@ function restart(spot) {
 }
 /** Mooring balls: one field near where you start, a made-up one, where the water is deep enough at every tide and shallow enough to lie in. */
 function layMoorings(near) {
-  const rise = app.tide.high - app.tide.level, low = ebb(), p = app.place, dep = (x, z) => (p && !p.inside(x, z, 300) ? 0 : depthAt(x, z) - low);
+  const rise = app.tide.high - app.tide.level, low = ebb(), p = app.place, dep = (x, z) => (p && !p.inside(x, z, 300) ? 0 : charted(x, z) - low);
   app.mooring = new Moorings(findField(dep, near, { least: 5, deepest: 11, far: p ? 9000 : 3500, step: p ? 120 : 90 }), depthAt, rise); app.tackle.lay(app.mooring);
   reef.clear = [[...near, 60], ...app.mooring.list.map((q) => [q.x, q.z, 30])]; if (sea.bed) sea.bed.x = 1e9;                  // where you start, and where a boat swings to a ball
 }
@@ -195,7 +196,7 @@ function ebb() { const T = app.tide; return T.range ? T.level + T.range / 2 : T.
 /** Lay a club course's start or finish line on a spot tapped on the chart (app.lineDrop: 'start' or 'finish'), where there is water for it. */
 app.lineDrop = null;
 app.dropLine = ([x, z]) => {
-  const which = app.lineDrop; if (!which) return; if (depthAt(x, z) - ebb() < app.boat.spec.keel.draft + 1) return tell('There is not the water for a line there. Tap somewhere deeper.', 5, 1);
+  const which = app.lineDrop; if (!which) return; if (charted(x, z) - ebb() < app.boat.spec.keel.draft + 1) return tell('There is not the water for a line there. Tap somewhere deeper.', 5, 1);
   app.lineDrop = null; changeSettings({ [which === 'start' ? 'raceStartAt' : 'raceFinishAt']: `@${Math.round(x)},${Math.round(z)}` }); tell(`The ${which} line goes there. Race to lay it.`, 5); app.changed();
 };
 /** Lay a course by the race card and begin the starting sequence. */
@@ -296,6 +297,16 @@ function setTime(to) { const T = app.tide, [lat, lon] = here(); T.time = to === 
 /** Set the clock to a time (unix seconds): the host's, when sailing together. */
 app.setClock = (time) => { app.tide.time = time; setCurrent(app.current.tidal ? null : app.current.kn); light(99); };
 function setMoon(is) { sky.moonIs = is; light(99); }
+/** What is all round: 'drawn', or a picture of SKYBOXES. Kept in the settings, unless it came with the address (?surroundings=fjord). */
+async function surround(id) {
+  const box = SKYBOXES[id] ? await skybox(id).catch((e) => { console.error(e); say('The picture of the surroundings could not be loaded.', 6); return null; }) : null; if (id !== app.around) return;
+  sky.setBox(box); setUnseen(box ? LEAST : 0); if (sea.bed) sea.bed.x = 1e9;
+  if (!box && app.boat && !office.me && depthAt(app.boat.p[0], app.boat.p[2]) < app.boat.draftNow + 0.5) { if (!stays()) restart(); }      // she was over land that was not to be seen
+  light(99); app.changed();
+}
+app.around = SKYBOXES[params.get('surroundings')] ? params.get('surroundings') : settings.surroundings; let chosen = settings.surroundings;
+app.surroundings = SKYBOXES; app.setSurroundings = (id) => { app.around = chosen = id; changeSettings({ surroundings: id }); return surround(id); };
+onSettings(() => { if (settings.surroundings !== chosen) app.setSurroundings(settings.surroundings); });
 /** Change the weather overhead by hand: { cover, high, dark, rain, snow, vis, storm }. */
 function setSky(want) { if (app.live) setLive(false); sky.set(want); }
 const here = () => (app.place ? [app.place.lat, app.place.lon] : HOME), last = [0, 0];
@@ -530,6 +541,7 @@ const aim = new THREE.Vector3(); let shadowAge = 99;
 function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1] - (b.spec.sink || 0), o[2] - oz); g.quaternion.set(...b.q); g.visible = !office.me; app.gear.update(dt, b); g.updateMatrixWorld(true);      // sink: loaded, she is drawn that much lower than her marks (specs.js)
+  chart.islands.visible = !app.place && !sky.box; if (app.place) app.place.group.visible = !sky.box;
   light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
 
@@ -642,6 +654,7 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 if (params.has('emulate')) { // developer aid, as in the walkthrough: Meta's WebXR emulator from a CDN
   const IWER = await import('https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.min.js'), device = new IWER.XRDevice(IWER.metaQuest3); device.installRuntime({ forceInstall: true }); window.xrDevice = device;
 }
+if (app.around !== 'drawn') surround(app.around);
 const wanted = params.get('boat'), first = (app.harbor[0] || sailed[0]).id; if (!(await load(BOATS.some((b) => b.id === wanted) && SAILING[wanted] ? wanted : first))) await load(first);
 const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not ${IMPORTS ? 'in this browser' : 'one of the boats here'}, so this is the ${app.model.spec.name}.${IMPORTS ? ' If it was imported from git, import it under Settings.' : ''}`, 12) : null;
 

@@ -5,17 +5,19 @@ import * as THREE from 'three';
 import { ISLANDS, shore, rough, rise, groundAt } from './isles.js';
 export { ISLANDS, contour, groundAt } from './isles.js';
 
-let real = null, level = 0;
+let real = null, level = 0, unseen = 0;
 /** Tell the chart how high the tide stands, metres above mean sea level. */
 export const setLevel = (m) => { level = m; };
 /** Use the sea bed of a real place (place.js), or null for the islands here. */
 export const setPlace = (p) => { real = p; };
 
-/** Water depth at a place with the tide as it is (no bottom to speak of away from the islands). */
-export function depthAt(x, z) {
-  if (real) return level - real.ground(x, z);
-  return level - groundAt(x, z);
-}
+/** Land that is not drawn cannot be run into: with least > 0 there is that much water everywhere, for the boat and what swims round her (skybox.js). */
+export const setUnseen = (least) => { unseen = least; };
+
+/** Water depth on the chart with the tide as it is (no bottom to speak of away from the islands). Courses and moorings are laid by this one, so that they suit every boat. */
+export const charted = (x, z) => level - (real ? real.ground(x, z) : groundAt(x, z));
+/** Water depth for the boat: the chart's, unless its land is out of sight. */
+export const depthAt = (x, z) => (unseen ? Math.max(unseen, charted(x, z)) : charted(x, z));
 
 export class Chart {
   constructor() {
