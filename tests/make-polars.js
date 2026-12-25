@@ -21,14 +21,15 @@ for (const [name, [id, spec]] of Object.entries(SAILING)) {
     const a = [], b = [], k = [];
     for (const angle of TWA) {
       let best = 0, which = 0;
-      (spec.headsails.length ? spec.headsails : [{ id: 'main', kind: 'jib' }]).forEach((h, i) => {      // a boat with a mainsail alone is tried with that
+      const trial = (reefed) => (spec.headsails.length ? spec.headsails : [{ id: 'main', kind: 'jib' }]).forEach((h, i) => {      // a boat with a mainsail alone is tried with that
         if (h.kind === 'storm') return;                            // the crew sets that by the wind alone
         if (h.kind === 'symmetric') return;                       // set only when asked for
         if (angle < 52 && !['jib', 'genoa'].includes(h.kind)) return;
-        const r = settle(id, spec, { tws, angle, set: h.id, seconds: 70 });
+        const r = settle(id, spec, { tws, angle, set: h.id, seconds: 70, reefed });
         if (i && r.aws > KINDS[h.kind].strong) return;
         if (Math.abs(Math.abs(r.twa) - angle) < 6 && r.bsp > best + 0.03) { best = r.bsp; which = i; }
       });
+      trial(false); if (!best) trial(true);                        // she set out with everything up and never got going at that angle: she would, with the reefs in
       a.push(+best.toFixed(2)); b.push(which);
       if (K) { const r = angle < 75 ? null : settle(id, spec, { tws, angle, set: K.id, seconds: 70 }); k.push(r && !r.capsized && r.aws <= KINDS.symmetric.strong && Math.abs(Math.abs(r.twa) - angle) < 6 ? +r.bsp.toFixed(2) : 0); }
     }

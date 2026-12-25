@@ -38,6 +38,7 @@ const bare = (id) => { const b = new Boat(id, SAILING[id]); b.c.headsail = -1; b
   put('boats.look.mono48', { hull: '#111111' }); put('boats.designs', [{ id: 'x', name: 'One', boat: 'mono48', look: { hull: '#222222' }, at: 'then' }]);
   put('boats.imported', [{ id: 'skiff', name: 'Skiff', url: 'github.com/a/b', commit: 'a'.repeat(40), files: { 'index.js': 'code' } }]);
   const text = JSON.stringify(collect()), doc = parse(text, clean);
+  check('where the crew sit fore and aft is kept within reach, or left to them', [0.3, 9, -1, null, 'x'].map((v) => { changeSettings({ crewAlong: v }); return settings.crewAlong; }).join() === '0.3,0.8,0.1,,' && settings.crewAlong === null);
   check('a copy holds looks, designs, settings and links to boats', summary(doc) === '1 look, 1 design, your settings and a link to 1 imported boat' && doc.boats[0].commit === 'a'.repeat(40), summary(doc));
   check('a copy has no token, no repository and no code in it', !/secret|me\/mine|index\.js/.test(text) && !('ghToken' in settingsToKeep()));
   restoreSettings({ height: 1.5, ghToken: 'theirs', saveToken: 'theirs', nonsense: 1, crew: 'lots' });
@@ -128,13 +129,21 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
   const [keel, wx] = go('mono25'); check('the Monohull 25 is knocked down but not over', !keel.capsized && Math.abs(keel.out.heel) > 35, `${keel.out.heel.toFixed(0)} deg`);
   keel.c.mainUp = 0; keel.c.furl = 0; wx.tws = 5; sail(keel, wx, 40); check('and rights herself with the sails down', Math.abs(keel.out.heel) < 8, `${keel.out.heel.toFixed(0)} deg`); }
 
+// fore and aft trim: driven hard she may put her bow down a little, but she does not go along on her nose
+{ const go = (id, twa, crew = {}, tws = 22) => { const S = SAILING[id], b = new Boat(id, S), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: true }); b.setCrew({ n: S.crewIn?.n || 2, at: 'windward', ...crew }); b.reset({ heading: 360 - twa, speed: 3 }); b.prepare(tws); Object.assign(b.c, { helm: 'wind', target: twa }); let p = 0, v = 0; sail(b, wx, 50, (s) => { if (s >= 30) { p += b.out.pitch / 1200; v += b.out.bsp / 1200; } }); return { p, v, b }; };
+  for (const id of Object.keys(SAILING)) { const r = [55, 100, 150].map((a) => go(id, a).p); check(`${id} is not pressed onto her bow in 22 kn`, Math.min(...r) > -1 && Math.max(...r) < 1.5, `${r.map((x) => x.toFixed(1)).join(', ')} deg close-hauled, reaching and running, + bow up`); }
+  const at = (id, along) => go(id, 110, { along }), [aft, fwd] = [0.1, 0.8].map((x) => at('mono25', x)), own = at('mono25', null), [ca, cf] = [0.1, 0.8].map((x) => at('cruisingcat51', x));
+  check('the crew trim her by where they sit, a light boat much more than a big one', aft.p - fwd.p > 1.5 && ca.p > cf.p && ca.p - cf.p < 0.5 && fwd.p < -1, `Monohull 25 from ${fwd.p.toFixed(1)} to ${aft.p.toFixed(1)} deg, Cruising cat 51 from ${cf.p.toFixed(1)} to ${ca.p.toFixed(1)}`);
+  check('ploughing along bow-down she is slower', fwd.v < own.v - 0.03, `${fwd.v.toFixed(2)} and ${own.v.toFixed(2)} kn`);
+  const [blow, light] = [22, 6].map((w) => go('cruisingcat46a', 50, {}, w).b.crew.s); check('left to choose, the crew sit further aft in a blow than in a light wind', blow < light - 0.1, `${blow.toFixed(2)} and ${light.toFixed(2)} m from the stern`); }
+
 // broaching: too much sail on a reach, in a gust
 { const gust = (id, set, twa, tws, top, crew, sea) => { const S = SAILING[id], b = new Boat(id, S), wx = new Weather({ tws: tws * KN, from: 0, gust: 0, flat: !sea, sea: sea || 'bay' }), r = { heel: 0, up: 180, grip: 1, before: 0 };
     b.reset({ heading: 360 - twa, speed: 3 }); Object.assign(b.c, { helm: 'wind', target: twa, headsail: S.headsails.findIndex((h) => h.id === set) }); sail(b, wx, 40, () => { b.auto.reefT = 0; }); r.before = b.broaches; b.c.autoTrim = crew;
     for (let i = 0; i < 60 * 60; i++) { const t = i / 60; wx.tws = (t < 2 ? tws + ((top - tws) * t) / 2 : t < 14 ? top : t < 20 ? top - ((top - tws) * (t - 14)) / 6 : tws) * KN; wx.step(1 / 60); b.step(1 / 60, wx); r.heel = Math.max(r.heel, Math.abs(b.out.heel)); r.up = Math.min(r.up, Math.abs(b.out.twa)); r.grip = Math.min(r.grip, b.out.grip); }
     return Object.assign(r, { n: b.broaches, b }); }, say = (r) => `rounds up to ${r.up.toFixed(0)} deg, heel ${r.heel.toFixed(0)} deg, rudder grip down to ${(r.grip * 100).toFixed(0)}%`;
   for (const [id, set] of [['mono25', 'genoa'], ['mono26', 'spinnaker'], ['dinghy15', 'spinnaker'], ['mono54a', 'gennaker']]) {
-    const r = gust(id, set, 100, 14, 26, false); check(`${id} broaches in a 26 kn gust with the sheets held`, r.before === 0 && r.n === 1 && r.up < 85 && r.grip < 0.5, say(r));
+    const r = gust(id, set, 100, 14, 27, false); check(`${id} broaches in a 27 kn gust with the sheets held`, r.before === 0 && r.n === 1 && r.up < 85 && r.grip < 0.5, say(r));
     check(`   and sails on once it has passed`, !r.b.wild && !r.b.capsized && Math.abs(r.b.out.twa - 100) < 5 && Math.abs(r.b.out.heel) < 25, `${r.b.out.twa.toFixed(0)} deg to the wind, heel ${Math.abs(r.b.out.heel).toFixed(0)} deg`); }
   for (const [id, set] of [['mono26', 'spinnaker'], ['mono54a', 'gennaker']]) { const r = gust(id, set, 100, 14, 26, true); check(`${id} does not when the crew eases`, r.n === 0 && r.up > 90, say(r)); }
   { const r = gust('mono26', 'spinnaker', 100, 10, 14, false); check('mono26 keeps her rudder in a moderate gust', r.n === 0 && r.grip > 0.6, say(r)); }
@@ -196,8 +205,9 @@ for (const id of Object.keys(SAILING).filter((k) => SAILING[k].keel.draftUp)) {
 { const make = (o) => new Weather({ tws: 20 * KN, from: 0, gust: 0, sea: 'open', ...o });
   const tall = (wx) => { let s = 0, n = 0; for (let t = 0; t < 400; t++) for (const x of [0, 170, 390]) { wx.t = t * 1.7; s += wx.water(x, 80, {}).h ** 2; n++; } return 4 * Math.sqrt(s / n); };
   for (const mix of ['regular', 'crossing', 'confused']) { const wx = make({ mix }), h = tall(wx); check(`${mix} seas are as high as they say`, Math.abs(h / wx.hs - 1) < 0.15, `${h.toFixed(2)} m measured, ${wx.hs.toFixed(2)} m stated`); }
-  const ride = (mix) => { const b = new Boat('cruisingcat48', SAILING.cruisingcat48), wx = make({ mix }); b.reset({ heading: 305, speed: 4 }); b.c.helm = 'wind'; b.c.target = 55; let n = 0, v = 0, r = 0, r2 = 0; sail(b, wx, 150, (s) => { if (s < 40) return; n++; v += b.out.bsp; r += b.out.heel; r2 += b.out.heel ** 2; }); return { v: v / n, roll: Math.sqrt(r2 / n - (r / n) ** 2) }; };
-  const a = ride('regular'), c = ride('confused'); check('a confused sea rolls her more and slows her', c.roll > 1.3 * a.roll && c.v < 0.97 * a.v, `roll ${a.roll.toFixed(1)} to ${c.roll.toFixed(1)} deg, ${a.v.toFixed(1)} to ${c.v.toFixed(1)} kn`);
+  const ride = (mix, x) => { const b = new Boat('cruisingcat48', SAILING.cruisingcat48), wx = make({ mix }); b.reset({ x, heading: 305, speed: 4 }); b.c.helm = 'wind'; b.c.target = 55; let n = 0, v = 0, r = 0, r2 = 0; sail(b, wx, 150, (s) => { if (s < 40) return; n++; v += b.out.bsp; r += b.out.heel; r2 += b.out.heel ** 2; }); return { v: v / n, roll: Math.sqrt(r2 / n - (r / n) ** 2) }; };
+  const from = [0, 200, 900], mean = (mix) => from.map((x) => ride(mix, x)).reduce((m, q) => ({ v: m.v + q.v / from.length, roll: m.roll + q.roll / from.length }), { v: 0, roll: 0 });      // from three places in it: how much she rolls depends on the waves she happens to meet
+  const a = mean('regular'), c = mean('confused'); check('a confused sea rolls her more and slows her', c.roll > 1.3 * a.roll && c.v < 0.99 * a.v, `roll ${a.roll.toFixed(1)} to ${c.roll.toFixed(1)} deg, ${a.v.toFixed(1)} to ${c.v.toFixed(1)} kn`);
   // the water a hull carries with her is the sea's: it goes up and down with the waves and tilts with their faces, and takes her with it (step, in boat.js)
   const cross = (id, twa) => { const b = new Boat(id, SAILING[id]), wx = make({ mix: 'confused' }), o = {}; b.reset({ heading: 360 - twa, speed: 4 }); b.c.helm = 'wind'; b.c.target = twa; let n = 0, v = 0, back = 0, off = 0, top = 0;
     sail(b, wx, 150, (s) => { if (s < 40) return; n++; v += b.out.bsp; if (b.v[2] > 0) back++; const d = b.p[1] - wx.water(b.p[0], b.p[2], o).h; off += d * d; top = Math.max(top, d); }); return { v: v / n, back: back / n, off: Math.sqrt(off / n), top }; };

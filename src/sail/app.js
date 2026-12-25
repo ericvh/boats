@@ -131,7 +131,7 @@ async function load(id) {
 app.load = load;   // a design made for another boat changes boat (look.js)
 
 /** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */
-function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n || 2; b.setCrew({ n, kg: settings.crewKg, at: settings.crewAt }); }
+function seatCrew() { const b = app.boat, n = settings.crew || b.spec.crewIn?.n || 2; b.setCrew({ n, kg: settings.crewKg, at: settings.crewAt, along: settings.crewAlong }); }
 app.seatCrew = seatCrew;
 /** Can sails tear and the mast come down? By the settings, or as the race committee has it for everyone. */
 function breakable() { const D = app.boat?.damage, R = app.race, on = R.on && R.shared && !R.over && typeof R.how.damage === 'boolean' ? R.how.damage : settings.damage; if (!D || D.on === on) return; D.on = on; if (!D.on) D.mend(); }

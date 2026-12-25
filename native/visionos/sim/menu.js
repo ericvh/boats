@@ -30,7 +30,7 @@ export const NOT_HERE = {
 const HOSTS = ['weather', 'place'];
 
 /** Who is aboard, from the settings, as the web page seats them (app.js seatCrew). */
-export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn?.n || 2, kg: settings.crewKg, at: settings.crewAt }); }
+export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn?.n || 2, kg: settings.crewKg, at: settings.crewAt, along: settings.crewAlong }); }
 /** The settings, for what Swift draws by them. */
 export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids });
 
@@ -177,10 +177,10 @@ export class Menu {
     return page === 'race' ? [...kept, ...mine] : page === 'view' ? [...kept.slice(0, 1), ...mine, ...kept.slice(1)] : [...mine, ...kept];
   }
 
-  /** The same as Swift takes it, [[label, [[text, on, big, off], ...]], ...]. The buttons shown are kept: a press is of one of them. */
+  /** The same as Swift takes it, [[label, [[text, on, big, off], ...], the names of a slider's two ends or nothing], ...]. The buttons shown are kept: a press is of one of them. */
   show(page) {
     const list = this.list(PAGES.some(([id]) => id === page) ? page : 'sail'); this.shown = list;
-    return list.map((r) => [r.label || '', r.items.map((i) => [i.text, !!i.on, !!i.big, !!i.off])]);
+    return list.map((r) => [r.label || '', r.items.map((i) => [i.text, !!i.on, !!i.big, !!i.off]), r.slide || []]);
   }
   /** Button i of row r, as last shown, saying `text`, has been pressed. Returns what is asked of Swift: [[what, value], ...]. */
   press(r, i, text) { const b = this.shown?.[r]?.items[i]; this.asks = []; if (b && b.text === text) b.act(); return this.asks.splice(0); }
