@@ -53,7 +53,7 @@ export class AppVoice extends Voice {
   /** The room has changed: a new number, none, or no room at all (app.js does the same for the page). */
   follow() { const { net } = this; if (net.id !== this.number) { this.number = net.id; this.line(!!net.id); } if (!net.room) this.stop(); }
   /** Voice is on over there and not here: said once in each room. */
-  _invite() { const { net, them } = this; if (this.state === 'off' && them.size && this.invited !== net.room) { this.invited = net.room; this.room.say(`${this.room.called([...them.keys()][0])} has voice on. To hear and be heard, turn yours on with Radio beside Menu.`, 9); } }
+  _invite() { const { net, them } = this; if (this.state === 'off' && them.size && this.invited !== net.room) { this.invited = net.room; this.room.say(`${this.room.called([...them.keys()][0])} has voice on. To hear and be heard, turn yours on on the menu's Together page.`, 9); } }
 
   /**
    * How each voice is to be heard now, seven numbers for each: its connection, 1 if it is on the radio (loud and clear) or 0, how loud it is by its distance (0 to 1), what is

@@ -365,8 +365,8 @@ export function roomStatus() { return room ? room.status() : null; }
 /** The network is Swift's: what to send, and what has come (together.js out and hear). */
 export function roomOut() { return room ? room.out() : null; }
 export function roomHear(n, kind, what) { room?.hear(n, kind, what); }
-/** Voice (voice.js): 'start', 'stop', 'open' (whether boats nearby hear you without the button) or 'talk' (the radio's button, down or up). */
-export function voiceDo(what, on) { const v = room?.voice; if (!v) return; if (what === 'start') v.start(); else if (what === 'stop') v.stop(); else if (what === 'open') v.setOpen(!!on); else v.talk(!!on); }
+/** Voice (voice.js): 'start', 'stop', 'open' (whether boats nearby hear you without the button), 'talk' (on the radio or off it), 'press' (the radio's button, down or up) or 'tap' (it was let go where it was pressed). */
+export function voiceDo(what, on) { const v = room?.voice; if (!v) return; if (what === 'start') v.start(); else if (what === 'stop') v.stop(); else if (what === 'open') v.setOpen(!!on); else if (what === 'press') v.press(!!on); else if (what === 'tap') v.tap(); else if (what === 'talk') v.talk(!!on); }
 /** The connections and the microphone are Swift's: what to do with them, and what has come of it (voice.js out and news). */
 export function voiceOut() { return room ? room.voice.out() : null; }
 export function voiceNews(n, kind, what) { room?.voice.news(n, kind, what); }

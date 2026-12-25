@@ -503,14 +503,15 @@ the link is put in the water beside you, in the boat the link names until they c
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
   sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
-**Voice.** The Radio button on the page, or *Turn voice on* on the Together page, asks for your
-microphone. Then there are two ways to be heard:
+**Voice.** *Turn voice on*, on the Together page, asks for your microphone. Then there are two ways to be heard:
 
 - **Nearby.** While your microphone is open, boats around you hear you from where you lie, fainter and
   duller with distance and not at all beyond 500 m. *Nearby boats hear me* shuts and opens it.
-- **Radio.** Hold the Radio button, or the full stop key, and everyone in the room hears you loud and
-  clear however far off they are, with the wind hushed under you. The button and the name over your boat
-  show who is on. In a headset, turn voice on before you go in; then hold the *Radio* pill beside *Menu*.
+- **Radio.** Hold *Radio* on the Together page, or the full stop key, and everyone in the room hears you loud and
+  clear however far off they are, with the wind hushed under you. Or tap *Radio* to start, and again to stop,
+  so that you can put the menu away while you talk. The Together page and the name over your boat show who is on,
+  and in a headset so does the *Menu* pill. In a headset, turn voice on before you go in. The race committee has
+  the same on its own screen.
 
 Voice is off until you turn it on, and works only between those who have. Voices are encrypted and
 go straight from browser to browser, so the others in the room could learn your internet address.
