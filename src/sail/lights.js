@@ -127,6 +127,6 @@ export class Lighting {
 
     // and what shows on the water: the boat's own lamps, then the next mark and the nearest lighthouse
     const u = app.sea.u, P = u.uLampP.value, K = u.uLampC.value, D = u.uLampD.value; let n = 0; const add = (l, M, s) => { if (n >= LAMPS || !(l.on > 0)) return; P[n].set(...[..._v.set(...l.at).applyMatrix4(M)], l.on * s * (1 - 0.95 * day)); K[n].set(...l.col); const a = l.arc || ALL; if (a[2] > -0.9) { _w.set(a[0], 0, a[1]).transformDirection(M); const h = Math.hypot(_w.x, _w.z) || 1; D[n].set(_w.x / h, _w.z / h, a[2]); } else D[n].set(0, 0, -1); n++; };
-    for (const l of N.lamps.list) add(l, g.matrixWorld, l.at[1] > 6 ? 0.25 : 0.6); if (lit) { const M = app.chart.group.matrixWorld; for (const l of this.marks.list) add(l, M, 1); if (!app.place) for (const l of this.isles.list) if (l.flash) add(l, M, 2.5); } for (; n < LAMPS; n++) P[n].w = 0;
+    for (const l of N.lamps.list) add(l, g.matrixWorld, l.at[1] > 6 ? 0.25 : 0.6); if (lit) { const M = app.chart.group.matrixWorld; for (const l of this.marks.list) add(l, M, 1); if (!app.place && !sky.box) for (const l of this.isles.list) if (l.flash) add(l, M, 2.5); } for (; n < LAMPS; n++) P[n].w = 0;
   }
 }
