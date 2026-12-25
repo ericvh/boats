@@ -10,6 +10,7 @@ const DEFAULTS = {
   crew: 0,             // people aboard in the simulator; 0 = what each boat's published figures count
   crewKg: 80,          // their average weight, kg
   crewAt: 'windward',  // where they sit: windward, hike, middle, leeward, below
+  crewAlong: null,     // where they sit fore and aft: a share of the waterline from the stern (CREW in sail/boat.js), null = as the crew think best
   tales: ['headLuff', 'mainLeech', 'shrouds'],   // which telltales the simulator shows (TALES)
   taleSize: 'normal',  // normal, large (easier to see in a headset), huge
   beamWidth: 'normal', // headset pointer beams: thin, normal, thick
@@ -77,6 +78,7 @@ const clean = {
   saveToken: (v) => (typeof v === 'string' ? v.slice(0, 200) : ''),
   taleSize: (v) => (['normal', 'large', 'huge'].includes(v) ? v : DEFAULTS.taleSize),
   crewAt: (v) => (['windward', 'hike', 'middle', 'leeward', 'below'].includes(v) ? v : DEFAULTS.crewAt),
+  crewAlong: (v) => (Number.isFinite(v) ? Math.round(Math.min(0.8, Math.max(0.1, v)) * 100) / 100 : null),
   christmas: (v) => (v === true || v === 'off' ? v : null),      // false was once kept for everyone who had not turned them on
   fireworks: (v) => (typeof v === 'boolean' ? v : null),
   layout: (v) => (['line', 'circle', 'marina'].includes(v) ? v : DEFAULTS.layout),

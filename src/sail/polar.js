@@ -7,7 +7,7 @@ import { Weather, KN } from './weather.js';
 const cache = new Map();
 
 /** Settled state at a true (or apparent) wind angle. set = headsail id; "power" keeps reefing to the crew's normal limits. */
-export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, waves = false, aboard = 0, trace = null }) {
+export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, waves = false, aboard = 0, reefed = false, trace = null }) {
   const b = new Boat(id, spec, { hull: cache.get(spec.polar || id) });      // a version with another keel and weight (specs.js, `variants`) floats on her own lines
   cache.set(b.polar, b.hull);
   if (aboard) b.setCrew({ n: aboard, kg: 80, at: 'middle' });
@@ -16,6 +16,7 @@ export function settle(id, spec, { tws, angle, set, awa = false, seconds = 100, 
   const i = spec.headsails.findIndex((h) => h.id === set);
   b.c.headsail = i < 0 && spec.headsails.length ? 0 : i;
   b.c.helm = awa ? 'apparent' : 'wind'; b.c.target = angle;
+  if (reefed) b.prepare(tws);                                      // set out with the reefs already in
   const dt = 1 / 60, n = seconds * 60, tail = 10 * 60, sum = { bsp: 0, vmg: 0, leeway: 0, heel: 0, rudder: 0, awa: 0, aws: 0, twa: 0, load: 0 };
   for (let k = 0; k < n; k++) {
     b.step(dt, wx); if (waves) wx.step(dt);

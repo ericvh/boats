@@ -1,7 +1,8 @@
 // Every control of the simulator, described once. The desktop panel and the in-headset menu both draw from this list.
-// A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force.
+// A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force. A row with slide: [one end, the other]
+// is a slider, its items the places it can stand at; a menu that has no sliders shows them (or every other one) as buttons.
 
-import { REEFS, wrap } from './boat.js';
+import { REEFS, CREW, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { bestPole } from './aero.js';
 import { GALE } from './crew.js';
@@ -20,6 +21,11 @@ import { Voice } from './voice.js';
 import { CLUBS, clubCourse, courseText, groupsFor, cardName } from './coursecard.js';
 
 let everyWind = false;      // the Race page lists the club's courses for every wind, not only for this one
+
+/** Where the slider for the crew's weight can stand: shares of the waterline from the stern. */
+const SPOTS = Array.from({ length: Math.round((CREW.fwd - CREW.aft) / 0.05) + 1 }, (_, i) => +(CREW.aft + i * 0.05).toFixed(2));
+/** How she trims, from how far her bow is down on average, degrees. */
+const trimText = (down) => (Math.abs(down) < 0.25 ? 'She trims level' : `Her bow is ${Math.abs(down).toFixed(1)}° ${down > 0 ? 'down' : 'up'}`);
 
 const near = (a, b, tol) => Math.abs(a - b) < tol, cap = (t) => t[0].toUpperCase() + t.slice(1);
 /** Buttons in rows of n. */
@@ -301,6 +307,8 @@ export function rows(page, app) {
       { label: `Crew: ${C.n} aboard, ${C.kg} kg each, ${where}. ${kgs} kg, ${share}% of her weight`, items: [1, 2, 3, 4, 6, 8].map((n) => ({ text: `${n}`, on: C.n === n, act: put({ crew: n }) })) },
       { label: 'Average weight', items: [60, 70, 80, 90, 100].map((kg) => ({ text: `${kg} kg`, on: C.kg === kg, act: put({ crewKg: kg }) })) },
       { label: 'Crew sits', items: [['Windward rail', 'windward'], ['Hiking', 'hike'], ['Middle', 'middle'], ['Leeward', 'leeward'], ['Below', 'below']].map(([text, at]) => ({ text, on: C.at === at, act: put({ crewAt: at }) })) },
+      { label: `Crew's weight fore and aft: ${C.s.toFixed(1)} m from the stern, ${C.along == null ? 'where the crew think best' : 'where you put it'}. ${trimText(b.dive)}`, items: [{ text: 'Crew decides', on: C.along == null, act: put({ crewAlong: null }) }] },
+      { label: '', slide: ['Stern', 'Bow'], items: SPOTS.map((x) => ({ text: `${Math.round(x * 100)}%`, on: x === SPOTS.reduce((a, q) => (Math.abs(q - C.s / S.lwl) < Math.abs(a - C.s / S.lwl) ? q : a)), act: put({ crewAlong: x }) })) },
       { label: `Water aboard: ${lit(L.deck)} on deck, ${lit(L.well)} in the cockpit${W.cabin ? `, ${lit(L.below)} below` : ''}`, items: W.cabin ? [{ text: W.pump ? 'Bilge pump on' : 'Bilge pump off', on: W.pump, act: go(() => { W.pump = !W.pump; }) }] : [{ text: 'She drains over the stern', act: () => {} }] },
       ...(W.cabin ? [{ label: `${S.mono ? 'Companionway' : 'Saloon door'} ${W.shut ? 'shut' : 'open'}`, items: [['Crew decides', 'crew'], ['Open', 'open'], ['Shut', 'shut']].map(([text, v]) => ({ text, on: W.hatch === v, act: go(() => { W.hatch = v; }) })) }] : []),
       ...(onOff.length ? [{ label: 'Options', items: onOff.map((k) => ({ text: k.label, on: optionOn(b.id, k), act: go(() => setOption(app.model, k.id, !optionOn(b.id, k))) })) }] : []),

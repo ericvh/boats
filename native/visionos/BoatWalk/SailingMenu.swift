@@ -100,7 +100,9 @@ private struct MenuRowView: View {
             if !row.label.isEmpty {
                 Text(row.label).font(.callout.monospacedDigit()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if !row.items.isEmpty {
+            if row.slide.count == 2, row.items.count > 1 {
+                RowSlider(row: row, press: press)
+            } else if !row.items.isEmpty {
                 Flow(spacing: 10) {
                     ForEach(Array(row.items.enumerated()), id: \.offset) { i, item in
                         Button { press(i) } label: { Text(item.text).monospacedDigit().padding(.horizontal, item.big ? 14 : 2) }
@@ -110,6 +112,31 @@ private struct MenuRowView: View {
                 }
             }
         }
+    }
+}
+
+/// A row that is a slider: it stands at the item in force, and each place it is moved to is pressed as that item's button would be.
+private struct RowSlider: View {
+    let row: MenuRow
+    let press: (Int) -> Void
+    @State private var held: Double?                // while a hand has it, it stays with the hand
+
+    private var place: Double { Double(row.items.firstIndex { $0.on } ?? 0) }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(row.slide[0]).font(.footnote)
+            Slider(value: Binding(get: { held ?? place }, set: { v in
+                let was = Int((held ?? place).rounded()), i = Int(v.rounded())
+                held = v
+                if i != was, row.items.indices.contains(i) { press(i) }
+            }), in: 0...Double(row.items.count - 1), step: 1) { holding in
+                held = holding ? held ?? place : nil
+            }
+            .accessibilityLabel("\(row.slide[0]) to \(row.slide[1])")
+            Text(row.slide[1]).font(.footnote)
+        }
+        .disabled(row.items.contains { $0.off })
     }
 }
 

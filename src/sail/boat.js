@@ -32,6 +32,7 @@ export const TUNE = {
   wave: 1.0,           // multiplies the computed wave drag
   chop: 0.07,          // added resistance in waves, beyond what pitching and heaving already cost
   lopsided: 14,         // how fast the turning moment of a heeled keelboat's hull grows once her rail nears the water (the Delft and ORC work stops short of that)
+  squat: 0.6,           // share of her wave drag that is her own weight on a slope: how far she trims by the stern in the hollow of her own wave (est)
   slope: 1,             // share of the push along the face of a wave
   air: 0.7,             // share of its lift a rudder loses when air is drawn down it
   props: 0.011,        // drag area per folding propeller and leg, m2
@@ -43,6 +44,13 @@ export const TUNE = {
  * spacing of about 0.4 L: fuller hulls disturb the flow more and the gap between them speeds it up.
  */
 export const catForm = (slender) => lerp([[6.3, 1.5], [7.4, 1.38], [8.5, 1.3], [9.5, 1.26]], slender);
+
+/**
+ * Where the crew's weight can be, as shares of the waterline's length from the stern. aft, fwd: as far as they can go either way (Boat.setCrew
+ * `along`); back: as far aft as they go by themselves when her bow is pressed down (est; Viola and others 2014 found a skiff's crew
+ * best placed 0.1 from the stern once the pull of her sails is counted); cockpit: where the crew of a cruiser sit whose published weight counts nobody.
+ */
+export const CREW = { aft: 0.1, fwd: 0.8, back: 0.12, rail: 0.42, cockpit: 0.22 };
 
 const FLAT = [0, 0, 0];
 export class Boat {
@@ -66,8 +74,10 @@ export class Boat {
     // the crew: the published displacement may already count some (spec.crewIn); the rest of it is the empty boat
     const cin = spec.crewIn || { n: 0, kg: 80 };
     this.empty = m - cin.n * cin.kg;
-    this.crew = { n: cin.n, kg: cin.kg, at: opts.crewAt || 'middle', side: 1, x: 0, y: spec.kg, z: 0 };
+    this.crew = { n: cin.n, kg: cin.kg, at: opts.crewAt || 'middle', side: 1, x: 0, y: spec.kg, z: 0, s: this.lcg, along: null };
     this._mass();
+    let kl = 0; for (const q of H.stations) if (!q.ama) kl += RHO * G * 2 * q.b * q.ds * (this.lcg - q.s) ** 2;
+    this.trimBy = (kl * TUNE.squat) / (m * G);                   // moment that trims her by the stern, N m for each newton of wave drag
     const k = RHO * G * H.awp, mh = m + a33;
     this.heaveDamp = (2 * 0.32 * Math.sqrt(k * mh)) / H.awp;     // per m2 of waterplane
     this.maxRM = spec.mono ? null : (m * spec.hull.c + (spec.trapeze || 0) * cin.n * cin.kg) * G;         // all the weight on one hull, and the crew of a beach cat out on the trapeze
@@ -91,13 +101,14 @@ export class Boat {
   /**
    * Who is aboard and where they sit. n people of kg each; at: 'windward' (on the windward rail, moving across when she tacks),
    * 'hike' (hiked out over the windward rail), 'middle' (in the cockpit on the centreline), 'leeward' (light air, to heel her), 'below'.
+   * along: how far forward of the stern, as a share of the waterline's length (CREW), or null for the crew to choose, who go aft as her bow goes down.
    */
-  setCrew({ n = this.crew.n, kg = this.crew.kg, at = this.crew.at } = {}) {
-    Object.assign(this.crew, { n: clamp(Math.round(n), 0, 12), kg: clamp(kg, 30, 150), at });
+  setCrew({ n = this.crew.n, kg = this.crew.kg, at = this.crew.at, along = this.crew.along } = {}) {
+    Object.assign(this.crew, { n: clamp(Math.round(n), 0, 12), kg: clamp(kg, 30, 150), at, along: along == null ? null : clamp(along, CREW.aft, CREW.fwd) });
     this._mass();
   }
 
-  /** Where the crew's weight acts now, across (x, + starboard) and up (y) from the waterline, in body axes. */
+  /** Where the crew's weight acts now, across (x, + starboard), up (y) from the waterline and aft (z) of her centre of gravity, in body axes. */
   _crewSpot(dt) {
     const S = this.spec, C = this.crew, o = this.out;
     // the windward side: across from the heel, or the side the wind comes from if she is upright
@@ -106,14 +117,18 @@ export class Boat {
     const rail = (S.mono ? S.rail ?? lerp(S.hull.deckHalf, S.lwl * 0.42) : S.hull.c + 0.6) - 0.15, deck = S.hull.deck;
     const want = { windward: [rail * C.side, deck + 0.35], hike: [(rail + (S.lwl < 7 ? 0.55 : 0.3)) * C.side, deck + 0.2], leeward: [rail * C.side * 0.8, deck + 0.35], middle: S.trapeze ? [S.trapeze * wind * clamp(this.press * 1.5 - 0.2, 0, 1), deck + 0.4] : [0, S.kg], below: [0, Math.max(-0.2, deck - 1.6)] }[C.at] || [0, S.kg];
     const k = Math.min(1, dt * (S.trapeze ? 5 : 1.5)); C.x += (want[0] - C.x) * k; C.y += (want[1] - C.y) * k;
-    C.z += ((C.at === 'middle' ? 0 : this.lcg - S.lwl * 0.42) - (C.z ?? 0)) * k;   // 'middle' is where the published figures put them: at her centre of gravity
+    // Fore and aft. A crew counted in her published weight sit, in the middle, where it puts them: at her centre of gravity. When the sails press her
+    // bow down for more than a wave or two they move aft; those below stay where they are.
+    this.dive += (clamp(-(o.pitch || 0), -8, 8) - this.dive) * Math.min(1, dt / 4);
+    const L = S.lwl, seat = C.at === 'below' ? CREW.rail * L : !S.crewIn ? CREW.cockpit * L : C.at === 'middle' ? this.lcg : CREW.rail * L, go = C.at === 'below' ? 0 : clamp((this.dive - 0.2) / 1.5, 0, 1);
+    const s = C.along != null ? C.along * L : seat + (Math.min(seat, CREW.back * L) - seat) * go; C.z += (this.lcg - s - C.z) * k; C.s = this.lcg - C.z;
   }
 
   reset({ x = 0, z = 0, heading = 60, speed = 1.5 } = {}) {
     this.p = [x, this.spec.kg, z];
     const a = (-heading * DEG) / 2;
     this.q = [0, Math.sin(a), 0, Math.cos(a)];
-    this.v = [0, 0, -speed]; this.w = [0, 0, 0];
+    this.v = [0, 0, -speed]; this.w = [0, 0, 0]; this.run = Math.max(0, speed); this.dive = this.lies = this.squat = 0;
     this.wheel = 0; this.rudder = 0; this.rudders = [1, 1];      // rudders: how much of each blade is left, port and starboard (a lone one is the first); see the orcas in hazards.js
     this.carMax = this.spec.mono ? 12 : 28;                           // boom angle the traveller can reach with the sheet hard in
     this.boom = 0; this.jib = 0;                                 // degrees off the centreline, + to starboard
@@ -207,6 +222,9 @@ export class Boat {
     // Each wave is judged by its own direction (weather.js): in crossing seas one may be dead ahead while the main sea is abeam.
     // Anything else that tilts the water (hazards.js) goes by the main sea, as does a sea that cannot tell its waves apart.
     const slope = wx.waveFrom == null ? 0 : TUNE.slope * clamp((0.35 - Math.cos((this.heading - wx.waveFrom) * DEG)) / 0.7, 0, 1), bow = Math.hypot(R[2], R[8]) || 1, bx = -R[2] / bow, bz = -R[8] / bow;
+    // Running at a steady trim she neither rises nor falls, so that is no heaving. But her drag is given at her own running trim (squat, below):
+    // pressed bow-down of that, or sat down on her stern by her crew, she ploughs and is slowed.
+    const sunk = v[2] * (Math.sin(this.lies) + Math.sin(Math.abs(this.lies - this.squat)));
     for (const q of H.stations) {
       const z = this.lcg - q.s, o = this.toWorld(q.x, -kg, z);
       const wt = wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w, bx, bz), g = side[q.side];
@@ -233,7 +251,7 @@ export class Boat {
       const push = tx || tz ? this.toBody(-tx, 0, -tz) : FLAT;
       this._apply(F, T, B * (ux + push[0]), B * (uy + push[1]), B * (uz + push[2]), cx, cy - kg, z);
       // waves made by heaving, pitching and rolling
-      const vy = v[1] + w[2] * q.x - w[0] * z, rel = vy - wt.hd, wet = Math.min(1, -lo / q.T);
+      const vy = v[1] + w[2] * q.x - w[0] * z, rel = vy - wt.hd - sunk, wet = Math.min(1, -lo / q.T);
       const D = -(this.heaveDamp * rel + 0.5 * RHO * 0.8 * Math.abs(rel) * rel) * 2 * q.b * q.ds * wet;
       this._apply(F, T, 0, D, D * uz, q.x, -q.T * 0.5 - kg, z);      // upright fore and aft: square to the deck, a pitching boat would row herself to windward
       // cross flow
@@ -260,6 +278,12 @@ export class Boat {
     }
     // the skin of a trimaran's floats: about 2.6 sqrt(V L) of it is wet on a slender hull; out there it also turns her away from the wind
     if (S.hull.amas) for (const i of [0, 1]) this._apply(F, T, 0, 0, 0.5 * RHO * Cf * 2.6 * Math.sqrt(float[i] * S.lwl) * U * Math.abs(U), (i ? 1 : -1) * S.hull.amas.x, -kg, 0);
+    // Her own wave: as she nears hull speed her stern settles into its hollow and her bow rises (squat), as if she were climbing it. Wave drag is
+    // mostly the weight of her on that slope, so it gives the angle. Without this the sails' pull, high up, trims every boat bow-down.
+    this.lies += (Math.asin(clamp(-R[5], -1, 1)) - this.lies) * Math.min(1, dt / 3);
+    this.run += (Math.max(0, U) - this.run) * Math.min(1, dt); const climb = lookup(this.wave, this.run); this.squat = (TUNE.squat * climb) / (this.mass * G);
+    const up = this.trimBy * climb * clamp(uy, 0, 1) * clamp(H.sides.reduce((a, sd) => a + side[sd].vol, 0) / H.volume, 0, 1), athwart = this.toBody(R[8] / bow, 0, -R[2] / bow);
+    for (let i = 0; i < 3; i++) T[i] += up * athwart[i];          // about a level line across her: about her tilted deck's, it would turn her off the wind when she heels
     T[1] += 0.4 * this.a22 * U * lat;                             // Munk moment: a hull moving at an angle tries to turn further
     if (S.mono && !S.hull.amas) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + TUNE.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
 
@@ -271,8 +295,8 @@ export class Boat {
     // monohull are, so that the leeward one stands upright and stays under when she heels while the windward one lifts clear.
     const fin = (sd, draft, chord, s, extra, wash, rud = -1, x0 = sd * S.hull.c, cant = 0) => {
       const g = side[sd], sn = Math.sin(cant) * Math.sign(x0), cs = Math.cos(cant); let deep = g.wy / g.n;
-      if (rud >= 0) { // how deep the water stands over the rudder itself: less when her stern lifts, or heel rolls it out
-        const o = this.toWorld(x0, -kg, this.lcg - s); deep = (wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w).h - this.p[1] - o[1]) / Math.max(0.2, Math.abs(cs * uy - sn * ux));
+      if (rud >= 0) { // how deep the water stands over the rudder itself: less when her stern lifts, or heel rolls it out, or in the hollow of her own wave
+        const o = this.toWorld(x0, -kg, this.lcg - s); deep = (wx.water(this.p[0] + o[0], this.p[2] + o[2], this._w).h - Math.sin(this.squat) * (this.lcg - s) - this.p[1] - o[1]) / Math.max(0.2, Math.abs(cs * uy - sn * ux));
       }
       const wet = clamp(draft + deep, 0, draft + 0.4); if (rud >= 0) this.dipped[rud] = wet / draft; if (wet < 0.03) { if (rud >= 0) this.vent[rud] = 1; return 0; }
       const mid = draft - wet * 0.5, x = x0 + sn * mid, y = -cs * mid - kg, z = this.lcg - s, A = wet * chord * (rud >= 0 ? this.rudders[rud] : 1);
