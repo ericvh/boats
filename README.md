@@ -717,15 +717,16 @@ the clouds, rain or snow, how far you can see, and thunderstorms. At a real plac
 all of these follow the live weather, and the clock follows the real time there.
 The made-up islands start on a mid-afternoon in the Virgin Islands.
 
-*Surroundings* on the same page swaps the drawn sky, islands and coasts for a picture all
-round: *Lake hills* or *Fjord, low sun*. It is off (*Drawn*) unless you choose it, and
-`?surroundings=hills` or `fjord` in the address shows it for one visit. The water stays the
+*Surroundings*, on the same page and on *Place*, swaps the drawn sky, islands and coasts for a picture all
+round: *Lake hills*, *Fjord, low sun* or *Amalfi coast*. It is off (*Drawn*) unless you choose it, and
+`?surroundings=hills`, `fjord` or `amalfi` in the address shows it for one visit. The water stays the
 real one: it mirrors the picture, and the sun and the light on the boat stand where the picture has them.
 The picture is as far off as the sky, so its shore never comes nearer. Land that is
 not to be seen cannot be run into: there are at least 5 m of water everywhere, though
 the chart still shows the land, and courses and moorings are still laid clear of it.
 Clouds and the hour belong to the picture; rain and fog still come. Each boat sailing
-together chooses its own. `tools/skybox.py` painted both pictures.
+together chooses its own. `tools/skybox.py` painted the pictures; the Amalfi coast is a likeness, not a
+survey: its villages, headlands and heights are made up.
 
 After dark the boats show navigation lights with the arcs the collision regulations
 give them: red to port, green to starboard, white astern. A steaming light comes on

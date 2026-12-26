@@ -63,7 +63,7 @@ const clean = {
   life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),
   damage: (v) => v !== false,
   clarity: (v) => (['auto', 'gin', 'clear', 'coast', 'murky'].includes(v) ? v : DEFAULTS.clarity),
-  surroundings: (v) => (['drawn', 'hills', 'fjord'].includes(v) ? v : DEFAULTS.surroundings),
+  surroundings: (v) => (['drawn', 'hills', 'fjord', 'amalfi'].includes(v) ? v : DEFAULTS.surroundings),
   raceCard: (v) => (['W1', 'W2', 'W3', 'T1', 'O1'].includes(v) || clubCourse(v) ? v : DEFAULTS.raceCard),      // or a club's course, 'ayc:B-1' (sail/coursecard.js)
   raceBeat: (v) => (['short', 'medium', 'long'].includes(v) ? v : DEFAULTS.raceBeat),
   raceStart: (v) => (['five', 'three', 'one'].includes(v) ? v : DEFAULTS.raceStart),
