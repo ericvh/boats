@@ -14,6 +14,13 @@ export const SKINS = [['Fair', 'fair', 'european'], ['Light', 'light', 'european
 export const COLORS = [['White', '#e9e6dd'], ['Navy', '#22304a'], ['Blue', '#2f6fae'], ['Teal', '#2b7f83'], ['Red', '#b3261c'], ['Coral', '#d9654a'], ['Yellow', '#d9a621'], ['Green', '#4a6b46'], ['Khaki', '#a08d69'], ['Grey', '#6c7278'], ['Black', '#1b1d20']];
 
 const own = (o, k, d) => (Object.hasOwn(o, k) ? k : d), hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
+/** Places on deck to send the crew to: a boat has those that her model names (its `places`). */
+export const SPOTS = { cockpit: 'Cockpit', lounge: 'Lounge deck', fly: 'Flybridge', sundeck: 'Sun deck', pit: 'Mast pit', cabintop: 'Cabin top', foredeck: 'Foredeck', trampoline: 'Trampoline', sidedeck: 'Side deck', swim: 'Stern', transom: 'Stern', platform: 'Stern' };
+/** Where the visitor has put people: { boat id: { which of them, 1 to 7: a place } }. The one who steers, 0, is not moved. */
+export function cleanSpots(v) {
+  const out = {}; if (v && typeof v === 'object') for (const [b, w] of Object.entries(v).slice(0, 500)) { if (!/^[\w-]{1,40}$/.test(b) || b === '__proto__' || !w || typeof w !== 'object') continue; const o = {}; for (let i = 1; i < MOST; i++) if (typeof w[i] === 'string' && Object.hasOwn(SPOTS, w[i])) o[i] = w[i]; if (Object.keys(o).length) out[b] = o; }
+  return out;
+}
 /** What somebody wears, made safe: anything unknown is left at its usual. */
 export function cleanKit(w) { w = w && typeof w === 'object' ? w : {}; return { top: own(TOPS, w.top, 'tee'), legs: own(LEGS, w.legs, 'shorts'), shoes: own(SHOES, w.shoes, 'shoes05'), hat: own(HATS, w.hat, 'none'), hatColor: hex(w.hatColor, '#e9e6dd'), glasses: w.glasses === true, vest: w.vest !== false, vestColor: hex(w.vestColor, '#b3261c') }; }
 /** A look, as short plain data: numbers, short words and colours (people/lib/avatar.js checks each against what it can be). */

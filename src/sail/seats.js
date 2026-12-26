@@ -95,6 +95,20 @@ export class Deck {
     return out;
   }
 
+  /** Room for somebody in a part of the deck round a place { t, s, y }: a seat if there is one, or else to sit on the deck itself. ok(q): is that spot still free? */
+  within(p, ok) {
+    const y = p.y ?? 1; let best = null, least = 1e9; for (const q of this.seats) { const d = Math.hypot(q.x - p.t, q.s - p.s); if (d < 3 && Math.abs(q.floor - y) < 0.4 && ok(q, 0.62)) { const cost = d * 0.5 - q.worth; if (cost < least) { least = cost; best = { ...q, kind: 'seat' }; } } } if (best) return best;
+    const F = this.floor, flat = (x, s, h) => { const f = F.near(x, s, h, 0.07); return f !== null && this.outdoors(x, s, f); };
+    for (let r = 0; r < 3.6; r += 0.45) for (let i = 0, n = r ? Math.ceil(r * 9) : 1; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI, x = p.t + r * Math.sin(a), s = p.s + r * Math.cos(a), h = F.near(x, s, y, 0.35); if (h === null || !ok({ x, s, y: h }, 0.85)) continue;
+      for (const face of [0, 0.6, -0.6, 1.57, -1.57, 2.4, -2.4, 3.14]) {
+        const dx = Math.sin(face), ds = Math.cos(face); if (![[-0.2, 0], [0, 0.25], [0, -0.25], [0.35, 0.15], [0.35, -0.15], [0.7, 0]].every(([u, w]) => { const px = x + dx * u + ds * w, ps = s + ds * u - dx * w; return flat(px, ps, h) && ![0.25, 0.5, 0.75].some((k) => this.solid(px, h + k, ps)); })) continue;
+        return { kind: 'deck', x, s, y: h, floor: h, face };
+      }
+    }
+    return null;
+  }
+
   /** A spot on the edge of the deck to sit on, legs over the side: side 1 starboard, -1 port. */
   rail(side, s) {
     const F = this.floor; for (let x = this.half; x > 0.3; x -= 0.05) { const a = F.at[F.key(x * side, s)]; if (!a) continue; const y = a.filter((h) => this.outdoors(x * side, s, h)).sort((p, q) => q - p)[0]; if (y !== undefined) return { x: (x - 0.1) * side, y, s, face: side * Math.PI / 2, rail: true, floor: y }; } return null;
@@ -104,7 +118,7 @@ export class Deck {
   path(a, b) {
     const F = this.floor, near = (p) => { for (const r of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.65]) for (let i = 0; i < (r ? 12 : 1); i++) { const x = p.x + r * Math.cos(i * 0.5236), s = p.s + r * Math.sin(i * 0.5236), y = F.near(x, s, p.floor ?? p.y, 0.3); if (y !== null) return [F.key(x, s), y]; } return null; };
     const from = near(b), to = near(a); if (!from || !to) return null; const seen = new Map([[this._id(...from), null]]), todo = [from], end = this._id(...to); let hit = null;
-    for (let n = 0; n < todo.length && n < 9000 && !hit; n++) { const q = todo[n]; if (this._id(...q) === end) { hit = q; break; } this._next(q[0], q[1], (k, h) => { const id = this._id(k, h); if (!seen.has(id)) { seen.set(id, q); todo.push([k, h]); } }); }
+    for (let n = 0; n < todo.length && n < 40000 && !hit; n++) { const q = todo[n]; if (this._id(...q) === end) { hit = q; break; } this._next(q[0], q[1], (k, h) => { const id = this._id(k, h); if (!seen.has(id)) { seen.set(id, q); todo.push([k, h]); } }); }
     if (!hit) return null; const out = []; for (let q = hit; q; q = seen.get(this._id(...q))) out.push([F.x0 + ((q[0] % F.nx) + 0.5) * F.size, q[1], F.s0 + (((q[0] / F.nx) | 0) + 0.5) * F.size]);
     for (let k = 0; k < 5; k++) for (let i = 1; i < out.length - 1; i++) for (const c of [0, 2]) out[i][c] = (out[i - 1][c] + out[i][c] * 2 + out[i + 1][c]) / 4;      // round the corners off
     return out;

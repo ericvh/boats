@@ -1,5 +1,5 @@
 // The people aboard (sail/crew-list.js): what is read back from settings is made safe, and the usual people fill the rest.
-import { cleanPeople, cleanKit, everyone, surprise, USUAL, MOST, HAIR, SKINS } from '../src/sail/crew-list.js';
+import { cleanSpots, cleanPeople, cleanKit, everyone, surprise, USUAL, MOST, HAIR, SKINS } from '../src/sail/crew-list.js';
 
 const say = typeof print === 'function' ? print : console.log; let bad = 0, n = 0;
 const ok = (what, good) => { n++; if (!good) { bad++; say(`FAIL ${what}`); } };
@@ -10,5 +10,6 @@ ok('drops what is not', !('hair' in p.look) && !('bad' in p.look) && !('x y' in 
 ok('no more than there is room for', cleanPeople(Array(50).fill({})).length === MOST);
 ok('the usual people are sound', JSON.stringify(cleanPeople(USUAL)) === JSON.stringify(USUAL) && USUAL.length === MOST);
 ok('chosen first', everyone([p])[0] === p && everyone([p])[1] === USUAL[1] && everyone(undefined)[0] === USUAL[0]);
+ok('spots are made safe', JSON.stringify(cleanSpots({ mono48: { 0: 'cockpit', 1: 'foredeck', 2: 'moon', 9: 'cockpit' }, 'a b': { 1: 'cockpit' }, x: 4 })) === '{"mono48":{"1":"foredeck"}}' && JSON.stringify(cleanSpots(null)) === '{}');
 for (let i = 0; i < 200; i++) { const s = surprise(), L = s.look; ok('a surprise is sound', JSON.stringify(cleanPeople([s])[0]) === JSON.stringify(s) && Object.hasOwn(HAIR[L.sex], L.hair) && SKINS.some((k) => k[1] === L.tone) && L.age >= 18 && L.height > 145 && L.height < 200); }
 say(bad ? `${bad} of ${n} failed` : `all ${n} checks passed`); if (bad) throw new Error('failed');

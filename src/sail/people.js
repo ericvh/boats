@@ -65,10 +65,12 @@ export class People {
       const s = clamp(-T.at.z + (T.bar ? 0.5 : T.length * 0.72), 0.45, 9), bench = benches.reduce((a, q) => (!a || Math.abs(q.s - s) < Math.abs(a.s - s) ? q : a), null); out.push(bench && Math.abs(bench.s - s) < 0.6 ? { ...bench, kind: 'tiller', side: sail } : this._perch(D, sail, s, P.steerY, 'tiller'));
     }
     else out.push({ kind: 'stand', x: H.t, s: H.s, y: P.steerY, floor: P.steerY, face: 0 });
-    if (C.at === 'below') { for (let i = 1; i < n; i++) out.push(null); return out; }
+    // those the visitor has put somewhere, before the others choose
+    const put = settings.crewSpots[b.id] || {}, clear = (q, d) => out.every((o) => !o || Math.hypot(o.x - q.x, o.s - q.s) > d || Math.abs(o.y - q.y) > 1); for (let i = 1; i < n; i++) { const p = put[i] && model.places.find((k) => k.id === put[i]), q = p && D.within(p, clear); if (q) out[i] = q; }
+    if (C.at === 'below') { for (let i = 1; i < n; i++) out[i] ??= null; return out; }
     const mid = C.along != null ? C.along * S.lwl : pit.s, level = pit.y ?? P.steerY, helm = out[0], room = (q, d) => out.every((o) => !o || Math.hypot(o.x - q.x, o.s - q.s) > d || Math.abs(o.y - q.y) > 1);
     for (let i = 1; i < n; i++) {
-      const want = C.at === 'middle' ? (i % 2 ? 1 : -1) : sail; let best = null, least = 1e9;
+      if (out[i]) { out[i].fixed = true; continue; } const want = C.at === 'middle' ? (i % 2 ? 1 : -1) : sail; let best = null, least = 1e9;
       if (small || C.at === 'hike') {      // on the edge of the deck: facing in with the feet in the cockpit, or legs over the side
         for (let k = 0; k < 14 && !best; k++) { const s = (small ? helm.s + 0.65 : mid + 0.4) + k * (small ? 0.12 : 0.3), q = small && s < S.lwl * 0.78 ? this._perch(D, want, s, P.steerY, 'perch') : D.rail(want, s); if (q && room(q, 0.52)) best = q.rail ? { ...q, kind: 'rail' } : q; }
       }
@@ -76,7 +78,7 @@ export class People {
         if (!room(q, 0.62) || (helm.kind === 'wheel' && W.some((w) => Math.hypot(w.at.x - q.x, -w.at.z - 0.5 - q.s) < 0.7 && Math.abs(q.floor - helm.floor) < 1))) continue;
         const cost = 0.55 * Math.abs(q.s - mid) + 0.9 * Math.abs(q.floor - level) - 0.8 * q.worth + (q.x * want > 0.25 ? 0 : C.at === 'middle' ? 0.6 : 2.2) + (C.at === 'middle' ? 0.25 * Math.abs(q.x) : 0); if (cost < least && cost < 6) { least = cost; best = { ...q, kind: 'seat' }; }
       }
-      out.push(best);
+      out[i] = best;
     }
     return out;
   }
@@ -92,13 +94,14 @@ export class People {
   /** Send everyone to their places: on foot if there is a way and they are already aboard her. */
   _assign(side, now) {
     const P = this._seat(side); this.places = P; this.side = side;
-    const free = new Set(this.folk.keys()); free.delete(0); const go = [[0, P[0]]]; for (const q of P.slice(1)) { if (!q) continue; let who = -1, d = 1e9; for (const i of free) { const f = this.folk[i], k = f.model === this.app.model && !now ? Math.hypot(f.at.x - q.x, -f.at.z - q.s) : i; if (k < d) { d = k; who = i; } } if (who >= 0) { free.delete(who); go.push([who, q]); } }
+    const free = new Set(this.folk.keys()); free.delete(0); const go = [[0, P[0]]]; P.forEach((q, i) => { if (i && q?.fixed) { free.delete(i); go.push([i, q]); } }); for (const q of P.slice(1)) { if (!q || q.fixed) continue; let who = -1, d = 1e9; for (const i of free) { const f = this.folk[i], k = f.model === this.app.model && !now ? Math.hypot(f.at.x - q.x, -f.at.z - q.s) : i; if (k < d) { d = k; who = i; } } if (who >= 0) { free.delete(who); go.push([who, q]); } }
     for (const i of free) go.push([i, null]);
     for (const [i, q] of go) {
       const f = this.folk[i]; if (!f) continue; const stay = f.seat && q && f.model === this.app.model && Math.hypot(f.seat.x - q.x, f.seat.s - q.s) < 0.12 && f.seat.kind === q.kind; f.p.root.visible = !!q; if (stay) { f.seat = q; continue; }
       const from = f.model === this.app.model && !now && f.seat && q ? { x: f.at.x, s: -f.at.z, y: f.at.y, floor: f.at.y } : null, way = from && this.deck.path(from, q); f.model = this.app.model; f.seat = q; f.hands = {}; f.way = null; f.go = null; if (!q) continue;
       if (way && way.length > 2) { let L = 0; const at = way.map((p, j) => (L += j ? Math.hypot(p[0] - way[j - 1][0], p[2] - way[j - 1][2]) : 0)); f.way = { way, at, L, d: 0, j: 1, wait: 0.25 * i, pace: clamp(L / 3.5, PACE * 0.8, PACE * 1.7) }; }
-      else if (now || !from) { f.at.set(q.x, q.floor, -q.s); f.yaw = q.face; f.p.key = undefined; f.p.last = null; f.p.fade = 0; }
+      // (with no way there on foot, there at once)
+      else if (now || !from || Math.hypot(from.x - q.x, from.s - q.s) > 1.5) { f.at.set(q.x, q.floor, -q.s); f.yaw = q.face; f.p.key = undefined; f.p.last = null; f.p.fade = 0; }
       else f.go = { x: f.at.x, y: f.at.y, z: f.at.z, yaw: f.yaw, k: 0 };
     }
   }
@@ -114,7 +117,7 @@ export class People {
     const { app } = this, b = app.boat, M = app.model, G = this.group; if (!b || !app.player) return; this.t += dt; this._fill();
     const show = settings.showCrew !== 'none' && M.group.visible && this.folk.length > 0; G.visible = show; const n = this._wanted().length; while (this.folk.length > n && !this.busy) this.folk.pop().p.dispose(); if (!show || !this.folk.length) return;
     G.position.copy(M.group.position); G.quaternion.copy(M.group.quaternion); G.updateMatrixWorld(true);
-    const C = b.crew, key = [M.id, C.at, C.along, this.folk.length, app.player.steer?.s].join(), fresh = this.model !== M; if (fresh) { this.model = M; this.deck = this._deck(); }
+    const C = b.crew, key = [M.id, C.at, C.along, this.folk.length, JSON.stringify(settings.crewSpots[b.id] || 0), app.player.steer?.s].join(), fresh = this.model !== M; if (fresh) { this.model = M; this.deck = this._deck(); }
     const wind = Math.abs(b.out.heel || 0) > 2 ? -Math.sign(b.out.heel) : Math.sign(b.out.awa || 1) || 1; this.swing = wind === this.side ? 0 : (this.swing || 0) + dt;      // not for a lurch in a wave
     if (fresh || key !== this.key || !this.places || this.swing > 1.2) { this.key = key; this.swing = 0; this._assign(wind, fresh); }
     _up.set(0, 1, 0).applyQuaternion(_q.copy(G.quaternion).invert());      // straight up, in the boat's axes
@@ -157,6 +160,9 @@ export class People {
         if (q.kind === 'rail') {      // legs over the side, hands in the lap, leaning in or out
           const out = b.crew.at === 'hike' ? 0.22 : -0.02; S.lean = out + ahead * 0.35; S.tip = -0.12; S.roll = left * 0.7; S.look = [look, 0];
           for (const [n, d] of SIDES) { const a = P.at(`${n}UpLeg`), l1 = P.len(`${n}UpLeg`, `${n}Leg`), l2 = P.len(`${n}Leg`, `${n}Foot`); S.feet[n] = { at: V(a.x + d * 0.05, hy - l2 * 0.95, l1 * 0.94 + 0.07), pole: V(d * 0.12, 0.5, 1), pitch: 0.35, out: 0.1 }; S.hands[n] = this._thigh(P, n, d, hy, 0.24); }
+        } else if (q.kind === 'deck') {      // on the deck itself, knees up, hands round them
+          S.lean = 0.2 + ahead * 0.55; S.tip = -0.12 + ahead * 0.3; S.roll = left * 0.65; S.look = [look, -0.05];
+          for (const [n, d] of SIDES) { const a = P.at(`${n}UpLeg`), l1 = P.len(`${n}UpLeg`, `${n}Leg`), l2 = P.len(`${n}Leg`, `${n}Foot`), z = (l1 + l2) * (d > 0 ? 0.7 : 0.64), m = z * 0.52, up = Math.sqrt(Math.max(0.01, l1 * l1 - m * m)); S.feet[n] = { at: V(a.x + d * 0.04, P.heel, z), pole: V(d * 0.12, 1, 0.2), out: 0.15 }; S.hands[n] = { at: V(a.x - d * 0.02, sink + up, m + 0.09), pole: V(d * 0.8, -0.4, -0.3), grip: 0.5, roll: -0.3 }; }
         } else {
           const hike = q.kind !== 'seat' && (b.crew.at === 'hike' || (b.crew.at === 'windward' && Math.abs(b.out.heel || 0) > 12)) ? 0.34 : 0, back = q.back ? -0.16 : 0.1; S.lean = clamp(back - hike + ahead * 0.55, -0.6, 0.45); S.tip = q.back ? -0.14 : -0.04 - hike * 0.5 + ahead * 0.2; S.roll = left * 0.65; S.look = [look + (q.kind === 'seat' ? 0 : 0.6 * q.side), 0.02];
           const drop = q.y - q.floor;

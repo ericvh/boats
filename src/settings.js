@@ -2,7 +2,7 @@
 // and the same for every boat. The page's settings box and the headset menu both change them here.
 
 import { clubCourse } from './sail/coursecard.js';
-import { cleanPeople } from './sail/crew-list.js';
+import { cleanPeople, cleanSpots } from './sail/crew-list.js';
 
 const KEY = 'boats.settings';
 const DEFAULTS = {
@@ -14,6 +14,7 @@ const DEFAULTS = {
   crewAlong: null,     // where they sit fore and aft: a share of the waterline from the stern (CREW in sail/boat.js), null = as the crew think best
   showCrew: 'helm',    // who is drawn aboard in the simulator: none, helm (whoever steers), all
   people: [],          // who they are, the one who steers first (sail/crew-list.js); those not named are the usual people
+  crewSpots: {},       // where on deck they have been put, per boat (cleanSpots there); the others go where crewAt says
   tales: ['headLuff', 'mainLeech', 'shrouds'],   // which telltales the simulator shows (TALES)
   taleSize: 'normal',  // normal, large (easier to see in a headset), huge
   beamWidth: 'normal', // headset pointer beams: thin, normal, thick
@@ -63,6 +64,7 @@ const clean = {
   crewKg: (v) => (Number.isFinite(v) ? Math.round(Math.min(150, Math.max(30, v))) : DEFAULTS.crewKg),
   showCrew: (v) => (['none', 'helm', 'all'].includes(v) ? v : DEFAULTS.showCrew),
   people: cleanPeople,
+  crewSpots: cleanSpots,
   tales: (v) => (Array.isArray(v) ? TALES.map(([k]) => k).filter((k) => v.includes(k)) : DEFAULTS.tales),
   beamWidth: (v) => (['thin', 'normal', 'thick'].includes(v) ? v : DEFAULTS.beamWidth),
   life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),

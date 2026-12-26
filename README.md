@@ -435,7 +435,10 @@ heavy boat it hardly matters.
 **Seeing them.** The *Crew* page chooses who is drawn: nobody, whoever steers (the default), or everyone, up to eight
 (four in a headset). It changes nothing in how she sails. They stand at the wheel, on the windward one where there are two, or
 sit to windward with the tiller; the rest sit where the *Boat* page puts them and walk across when she tacks. Take the helm
-yourself, on board or in a headset, and the one who was steering makes way for you. The same page changes each of them:
+yourself, on board or in a headset, and the one who was steering makes way for you. *Where the crew are* sends
+them all but the helm to one part of the deck, such as the lounge deck or the foredeck, and *Where*, under one of them, sends that one
+alone; they take the seats there, or sit on the deck, and stay put when she tacks. It is kept for each boat, and is for the eye
+only: their weight still acts where the *Boat* page says. The page also changes each of them:
 woman or man, height, build, age, skin, hair, beard, clothes, life jacket, hat and sunglasses. *Look closely* brings the camera to them
 (drag to go round, scroll to come nearer), and a code from the Avatar workshop can be pasted in. They are kept in this browser.
 Sailing together, the others do not see your people yet, nor you theirs.
