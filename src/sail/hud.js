@@ -117,7 +117,7 @@ export class Hud {
     const top = two ? 182 : 146, room = H - top - 40, lines = list.map((r) => { g.font = `500 25px ${FONT}`; const out = []; for (const w of (r.label || '').split(' ')) { const t = out.length ? `${out.at(-1)} ${w}` : w; if (out.length && g.measureText(t).width <= W - 88) out[out.length - 1] = t; else out.push(w); } return r.label ? out : []; }), labelled = lines.map((l) => (l.length ? 4 + 30 * l.length : 0)), gap = 14, bh = Math.min(82, (room - labelled.reduce((a, b) => a + b, 0) - gap * list.length) / Math.max(1, list.filter((r) => r.items.length).length)); let y = top;
     list.forEach((r, i) => {
       if (r.label) { g.fillStyle = C.dim; g.font = `500 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; lines[i].forEach((l, k) => g.fillText(l, 44, y + 22 + 30 * k)); } y += labelled[i];
-      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.text, it.act, it.on, 30, it.radio ? (down) => { V.press(down); if (!down) V.tap(); } : undefined)); y += (n ? bh : 0) + gap;
+      const n = r.items.length, bw = (W - 80 - (n - 1) * 10) / n; r.items.forEach((it, k) => btn(40 + k * (bw + 10), y, bw, bh, it.dot ? '' : it.text, it.act, it.on, 30, it.radio ? (down) => { V.press(down); if (!down) V.tap(); } : undefined)); if (r.dots) r.items.forEach((it, k) => { rr(g, 40 + k * (bw + 10) + 9, y + 9, bw - 18, bh - 18, 12); g.fillStyle = it.dot; g.fill(); }); y += (n ? bh : 0) + gap;
     });
     if (newerText()) btn(W / 2 - 230, H - 50, 460, 36, `${newerText()}: load it`, () => loadNewer(this.app.boat.id, true), true, 24);
     else { g.fillStyle = C.dim; g.font = `500 21px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(buildText(), W / 2, H - 30); }
@@ -134,7 +134,7 @@ export class Hud {
     this.dom.rows.replaceChildren(...list.map((r, y) => {
       const d = document.createElement('div'); d.className = 'row'; if (r.label) { const l = document.createElement('label'); l.textContent = r.label; d.append(l); }
       if (r.slide) { d.append(this._slider(r, y)); return d; }
-      const q = document.createElement('div'); q.className = 'items'; r.items.forEach((it, x) => { const b = document.createElement('button'); b.textContent = it.text; b.dataset.at = `${y}.${x}`; b.classList.toggle('on', !!it.on); b.setAttribute('aria-pressed', String(!!it.on)); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => rows(this.page, this.app)[y]?.items[x]?.act(); if (it.radio) radioButton(b, this.app.voice); q.append(b); }); d.append(q); return d;
+      const q = document.createElement('div'); q.className = 'items'; r.items.forEach((it, x) => { const b = document.createElement('button'); b.textContent = it.text; if (it.dot) { b.classList.add('dot'); b.title = it.text; b.style.setProperty('--dot', it.dot); } b.dataset.at = `${y}.${x}`; b.classList.toggle('on', !!it.on); b.setAttribute('aria-pressed', String(!!it.on)); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => rows(this.page, this.app)[y]?.items[x]?.act(); if (it.radio) radioButton(b, this.app.voice); q.append(b); }); d.append(q); return d;
     }));
     if (focus) this.dom.rows.querySelector(`[data-at="${focus}"]`)?.focus();
   }

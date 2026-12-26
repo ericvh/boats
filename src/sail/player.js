@@ -24,7 +24,7 @@ export class Player {
   constructor(app) {
     this.app = app; this.mode = 'chase'; this.level = true;
     this.pos = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.place = null;
-    this.orbit = { az: 2.5, el: 0.2, dist: 30 };
+    this.orbit = { az: 2.5, el: 0.2, dist: 30 }; this.closer = { az: Math.PI - 0.45, el: 0.08, dist: 2.3 };      // round the boat, and round somebody aboard
     this.keys = new Set(); this.ray = new THREE.Raycaster(); this.floor = null; this.grab = null; this.aims = new Map(); this.session = null; this.latch = {}; this.idle = 0;
     this.height = new HeadHeight(app.renderer, app.camera, (rise) => { app.hud.group.position.y += rise; });
 
@@ -73,7 +73,10 @@ export class Player {
   /** Set the camera for this frame, from where the boat now is. */
   pose(wx, ox, oz) {
     const { rig, camera, boat } = this.app, heading = -boat.heading * DEG;
-    if (this.mode === 'chase' && !this.inXR) {
+    const near = this.mode === 'chase' && !this.inXR && this.app.people?.portrait(); this.close = !!near;
+    if (near) { // looking closely at one of the people aboard
+      const o = this.closer, a = heading + near.yaw + o.az; rig.position.set(0, 0, 0); rig.quaternion.identity(); camera.position.set(near.at.x + o.dist * Math.sin(a) * Math.cos(o.el), near.at.y + o.dist * Math.sin(o.el), near.at.z + o.dist * Math.cos(a) * Math.cos(o.el)); camera.lookAt(near.at);
+    } else if (this.mode === 'chase' && !this.inXR) {
       const o = this.orbit, L = this.app.model.spec.loa, a = heading + o.az; _v.set(0, L * 0.3, -L * 0.45).applyAxisAngle(UP, heading);
       rig.position.set(0, 0, 0); rig.quaternion.identity();
       camera.position.set(_v.x + o.dist * Math.sin(a) * Math.cos(o.el), _v.y + o.dist * Math.sin(o.el), _v.z + o.dist * Math.cos(a) * Math.cos(o.el)); _v.add(this._stern);
@@ -100,7 +103,7 @@ export class Player {
     el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
       if (!drag || this.inXR) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-      if (this.mode === 'chase') { this.orbit.az -= dx * 0.006; this.orbit.el = clamp(this.orbit.el + dy * 0.005, -0.08, 1.45); } else { this.yaw += dx * 0.0035; this.pitch = clamp(this.pitch + dy * 0.0035, -1.4, 1.4); }
+      if (this.close) { this.closer.az -= dx * 0.006; this.closer.el = clamp(this.closer.el + dy * 0.005, -0.5, 1.2); } else if (this.mode === 'chase') { this.orbit.az -= dx * 0.006; this.orbit.el = clamp(this.orbit.el + dy * 0.005, -0.08, 1.45); } else { this.yaw += dx * 0.0035; this.pitch = clamp(this.pitch + dy * 0.0035, -1.4, 1.4); }
     });
     el.addEventListener('pointerup', (e) => {
       const click = drag && drag.moved < 5; drag = null; if (!click || this.inXR || this.app.office?.me) return;
@@ -111,7 +114,7 @@ export class Player {
       const hit = this._floorHit(this.ray, 200); if (!hit) return;
       const look = this.mode === 'chase' ? 0 : null; this.mode = 'deck'; this._stand(hit.x, hit.y, hit.z, look); this.app.changed();
     });
-    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.mode === 'chase') this.orbit.dist = clamp(this.orbit.dist * Math.exp(e.deltaY * 0.001), 8, 220); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.close) this.closer.dist = clamp(this.closer.dist * Math.exp(e.deltaY * 0.001), 0.7, 6); else if (this.mode === 'chase') this.orbit.dist = clamp(this.orbit.dist * Math.exp(e.deltaY * 0.001), 8, 220); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '')) return;
       if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return; if (this.app.office?.me) return;      // the race committee has no boat to work

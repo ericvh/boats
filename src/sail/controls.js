@@ -10,6 +10,7 @@ import { goVR } from '../xrui.js';
 import { grouped } from '../harbor.js';
 import { HULLS, STRIPES, BOTTOMS, DEFAULT } from './look.js';
 import { CLOTHS } from './rig.js';
+import { crewRows } from './crew-page.js';
 import { KINDS } from '../feedback.js';
 import { optionOn, setOption } from '../options.js';
 import { SAILING } from './specs.js';
@@ -41,7 +42,7 @@ function boatRows(app, b, go) {
   ];
 }
 
-export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['together', 'Together'], ['boat', 'Boat'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
+export const PAGES = [['sail', 'Sail'], ['trim', 'Trim'], ['shape', 'Shape'], ['anchor', 'Anchor'], ['storm', 'Storm'], ['race', 'Race'], ['weather', 'Weather'], ['life', 'Sea life'], ['hazards', 'Hazards'], ['sky', 'Sky'], ['lights', 'Lights'], ['place', 'Place'], ['together', 'Together'], ['boat', 'Boat'], ['crew', 'Crew'], ['look', 'Look'], ['view', 'View'], ['report', 'Report']];
 /** Pages shown now: Report only with the developer setting on. */
 export const pagesNow = () => PAGES.filter(([id]) => id !== 'report' || settings.developer);
 
@@ -305,6 +306,7 @@ export function rows(page, app) {
         .map((r, i) => ({ label: i ? '' : L.said || `Designs for this boat${mine.length ? '' : ': none saved yet'}`, items: r })),
     ];
   }
+  if (page === 'crew') return crewRows(app, go);
   if (page === 'boat') {
     const C = b.crew, put = (k) => go(() => { changeSettings(k); app.seatCrew(); }), onOff = (app.model.options || []).filter((k) => !k.choices), kgs = C.n * C.kg, share = Math.round((kgs / b.mass) * 100);
     const W = b.wet, L = W.litres, lit = (x) => `${x < 20 ? Math.round(x) : Math.round(x / 10) * 10} L`;

@@ -126,9 +126,12 @@ async function load(id) {
   mountDials(steer);
   $('title').textContent = k.model.spec.name; $('boat').value = id; document.title = `Sailing the ${k.model.spec.name}`;
   const url = new URL(location.href); url.searchParams.set('boat', id); history.replaceState(null, '', url); $('walk').href = `./index.html?boat=${id}`;
-  showHarbor(); app.ready = true; say(''); boatOpened(entry, 'simulator'); await app.look.load(); app.changed(); return true;
+  showHarbor(); app.ready = true; say(''); boatOpened(entry, 'simulator'); board(); await app.look.load(); app.changed(); return true;
 }
 
+/** The people aboard come after the boat: their bodies are a few megabytes, and she can be sailed without them. */
+let boarding = false; function board() { if (boarding || settings.showCrew === 'none' || !app.ready) return; boarding = true; import('./people.js').then(({ People }) => { app.people = new People(app, quest); }).catch((e) => { boarding = false; console.warn(`people: ${e.message}`); }); }
+onSettings(board);
 app.load = load;   // a design made for another boat changes boat (look.js)
 
 /** The crew aboard, from the visitor's settings: how many (0 = the boat's own published count, or two), their weight and where they sit. */
@@ -543,7 +546,7 @@ function place(dt) {
   g.position.set(o[0] - ox, o[1] - (b.spec.sink || 0), o[2] - oz); g.quaternion.set(...b.q); g.visible = !office.me; app.gear.update(dt, b); g.updateMatrixWorld(true);      // sink: loaded, she is drawn that much lower than her marks (specs.js)
   chart.islands.visible = !app.place && !sky.box; if (app.place) app.place.group.visible = !sky.box;
   light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
-  app.player._stern.copy(g.position); app.player._stern.y *= 0.4;
+  app.player._stern.copy(g.position); app.player._stern.y *= 0.4; app.people?.update(dt);
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between
   // which the old shadow map is carried round with the boat.
