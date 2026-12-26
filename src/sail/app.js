@@ -305,7 +305,11 @@ async function surround(id) {
   light(99); app.changed();
 }
 app.around = SKYBOXES[params.get('surroundings')] ? params.get('surroundings') : settings.surroundings; let chosen = settings.surroundings;
-app.surroundings = SKYBOXES; app.setSurroundings = (id) => { app.around = chosen = id; changeSettings({ surroundings: id }); return surround(id); };
+app.surroundings = SKYBOXES; app.setSurroundings = (id) => {
+  app.around = chosen = id; changeSettings({ surroundings: id }); const url = new URL(location.href); if (pictured()) url.searchParams.set('surroundings', id); else url.searchParams.delete('surroundings'); history.replaceState(null, '', url); return surround(id);
+};
+/** The picture all round, for a link: its id, or null when all is drawn. */
+function pictured() { return SKYBOXES[app.around] ? app.around : null; }
 onSettings(() => { if (settings.surroundings !== chosen) app.setSurroundings(settings.surroundings); });
 /** Change the weather overhead by hand: { cover, high, dark, rain, snow, vis, storm }. */
 function setSky(want) { if (app.live) setLive(false); sky.set(want); }
@@ -500,7 +504,7 @@ app.together = {
   /** committee: to run the races there, not to sail. */
   start(committee) { if (!relay || net.room) return; office.wish = !!committee; enter(roomCode()); this.invite(); },
   leave() { net.leave(); say('You are sailing alone again.', 5); },
-  async invite() { if (!net.room) return; const how = await share(shareLink(location.href, baseId(app.boat.id), app.place, net.room), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
+  async invite() { if (!net.room) return; const how = await share(shareLink(location.href, baseId(app.boat.id), app.place, net.room, pictured()), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
   /** Start again just to leeward of another boat. */
   alongside(id) {
     const o = app.others.seen().find((q) => q.id === id), f = wx.from * DEG; if (!o || stays()) return;
@@ -638,9 +642,9 @@ $('boat').onchange = () => load($('boat').value);
 for (const b of $('views').children) b.onclick = () => app.player?.setMode(b.dataset.mode);
 $('share').onclick = async () => {
   if (!app.boat) return;
-  const id = baseId(app.boat.id), name = app.model.spec.name, p = app.place, how = await share(shareLink(location.href, id, p, net.room), `Sailing the ${name}${p ? ` at ${p.name}` : ''}`);
+  const id = baseId(app.boat.id), name = app.model.spec.name, p = app.place, pic = pictured(), scene = pic ? SKYBOXES[pic].name : '', how = await share(shareLink(location.href, id, p, net.room, pic), `Sailing the ${name}${p ? ` at ${p.name}` : ''}${pic ? ` (${scene})` : ''}`);
   const own = BOATS.find((b) => b.id === id)?.imported ? ` You imported this boat, so it opens only for someone who has imported it too.` : '';
-  if (how === 'copied') say(`Link copied: the ${name}${p ? ` at ${p.name}` : ', among the made-up islands'}.${own}`, own ? 9 : 5); else if (own && how !== 'cancelled') say(own.trim(), 9);
+  if (how === 'copied') say(`Link copied: the ${name}${p ? ` at ${p.name}` : pic ? '' : ', among the made-up islands'}${pic ? `, with the picture “${scene}” all round` : ''}.${own}`, own ? 9 : 5); else if (own && how !== 'cancelled') say(own.trim(), 9);
 };
 $('hide').onclick = () => document.body.classList.toggle('compact');
 $('keys-toggle').onclick = () => { $('keys').hidden = !$('keys').hidden; $('keys-toggle').setAttribute('aria-expanded', String(!$('keys').hidden)); };

@@ -479,8 +479,9 @@ drawn only for islands in view, and with simpler shapes from afar.
 ### Share a link
 
 **Share**, at the top of the panel, copies a link to the boat you are sailing and
-the place you are sailing her (on a phone or tablet it opens the share sheet). It
-does not carry the weather, sky or sails: at a real place, whoever opens it gets
+the place you are sailing her (on a phone or tablet it opens the share sheet). If
+you have chosen a picture under *Surroundings*, the link opens with it too, as does an invitation
+to sail together. It does not carry the weather, the drawn sky or sails: at a real place, whoever opens it gets
 the live weather there. A boat you imported from git opens only for someone who
 has imported it too; anyone else is told so and gets the Cruising cat 51.
 
