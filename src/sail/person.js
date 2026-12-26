@@ -67,8 +67,8 @@ export class Person {
         v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat);
       }
     }
-    const capped = w.hat !== 'none', y = m.eye.y + (w.hat === 'sun' ? 0.07 : 0.052), brim = (up) => ({ value: capped ? V(y + up, m.brow.z1, 0.3) : V(9, 0, 0) });
-    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : w.top === 'jacket' ? 0 : 2), brim: brim(0.012) });      // nor the crown of the head, which could come through the hat
+    const capped = w.hat !== 'none', y = m.eye.y + (w.hat === 'sun' ? 0.057 : 0.052), brim = (up) => ({ value: capped ? V(y + up, m.brow.z1, 0.3) : V(9, 0, 0) });
+    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : w.top === 'jacket' ? 0 : 2), brim: brim(w.hat === 'sun' ? 0.016 : 0.012) });      // nor the crown of the head, which could come through the hat
     if (capped) { const hair = h.proxies.get('hair'); if (hair) for (const q of [hair.mesh, hair.soft]) if (q) tailor(q.material, 'capped', '\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;', { brim: brim(0) }); }
   }
   _anchor(bone) { const h = this.av.human, k = h.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === bone), g = new THREE.Group(); h.restWorld[k].clone().invert().decompose(g.position, g.quaternion, g.scale); h.bones[k].add(g); return g; }
