@@ -5,11 +5,12 @@ import { START } from '../boats/registry.js';
 /** What `at` says for the made-up islands, on a site that starts somewhere else. */
 export const ISLANDS = 'islands';
 
-/** The link for what is being sailed now. Built afresh, so nothing else in this page's address (vr, emulate, ...) goes with it. `room`: sailing together (net.js), the room to join. */
-export function shareLink(page, boat, place, room) {
+/** The link for what is being sailed now. Built afresh, so nothing else in this page's address (vr, emulate, ...) goes with it. `room`: sailing together (net.js), the room to join. `picture`: the surroundings, if one of SKYBOXES (skybox.js). */
+export function shareLink(page, boat, place, room, picture) {
   const u = new URL(page); u.hash = ''; u.search = '';
   u.searchParams.set('boat', boat);
   if (place) { u.searchParams.set('at', `${place.lat.toFixed(4)},${place.lon.toFixed(4)}`); u.searchParams.set('name', place.name); } else if (START) u.searchParams.set('at', ISLANDS);
+  if (picture) u.searchParams.set('surroundings', picture);
   if (room) u.searchParams.set('with', room);
   return u.href;
 }
