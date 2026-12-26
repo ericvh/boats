@@ -10,7 +10,8 @@ import { Bone, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Ma
 import { DETAIL_SLIDERS } from './sliders.js';
 import { readGlb, toFloat } from './glb.js';
 import { clothingInfo } from './catalog.js';
-import { clothMaterial, hairMaterial, skinMaterial } from './look.js';
+import { clothMaterial, fineLook, hairMaterial, skinMaterial } from './look.js';
+import { Fine, clothScale } from './fine.js';
 import { moodBlendshapes } from './mood.js';
 export const DEFAULT_HUMAN = {
     gender: 0.5, age: 0.15, muscle: 0.5, weight: 0.5, height: 0.5, proportions: 0.5, cupSize: 0.5, firmness: 0.5,
@@ -118,7 +119,7 @@ export async function loadHumanPackage(baseUrl, opts = {}) {
     const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(skinMasks.image, 0, 0, 512, 512);
     return {
         skinMasks, maskPixels: g2.getImageData(0, 0, 512, 512), baseUrl: root, manifest, base, morphs, body: readGlb(bodyBuf), loadTexture,
-        fetchBinary, proxyCache: new Map(), textureCache, textureFormat, resolveTexture, getTexture,
+        fetchBinary, fetchRaw: rawFetch, proxyCache: new Map(), textureCache, textureFormat, resolveTexture, getTexture,
     };
 }
 /** Texture key of a proxy texture path ('textures/hair-bob02.webp' -> 'textures/hair-bob02'). */
@@ -313,6 +314,20 @@ function hairShading(m) {
     };
     m.customProgramCacheKey = () => 'humanforge-hair';
 }
+/** The lighter lists of triangles for one mesh, [none, near, middle, far]; tools/lod.mjs makes them. */
+async function loadLevels(pkg, name) {
+    const o = JSON.parse(new TextDecoder().decode(await pkg.fetchRaw(`${pkg.baseUrl}/lod/${name}.json`)));
+    return [null, ...o.levels.map((t) => new Uint16Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer))];
+}
+/** What a garment is made of: top, trousers, and how deep the threads show. */
+const threadsOf = (id) => {
+    const cloth = (top, bottom, depth) => ({ top, bottom, depth });
+    if (/shoes07/.test(id)) return cloth('canvas', 'canvas', 0.9);
+    if (/^shoes/.test(id)) return cloth('twill', 'twill', 0);
+    if (/female_casual|female_sport|male_casualsuit0[2346]|^(tee|tank|long|jeans|shorts)/.test(id)) return cloth('knit', 'twill', 0.8);
+    if (/casualsuit05|worksuit|jacket$/.test(id) && !/dinner/.test(id)) return cloth('canvas', 'twill', 0.8);
+    return cloth('twill', 'twill', 0.45);
+};
 const LIGHT_FACE = /^(eyeBlink|eyeSquint|mouthSmile|mouthPress)/;
 export class HumanAvatar {
     group = new Group();
@@ -328,6 +343,7 @@ export class HumanAvatar {
     exprDeltas;
     skinMat;
     version = 0;
+    detail = 0;
     /** Texture tier; set before the first setConfig (changing it later reloads textures). */
     textureSize = '2k';
     /** Anisotropic filtering for textures (1 = off). Lower is cheaper on phones. */
@@ -345,6 +361,7 @@ export class HumanAvatar {
             bones[b.parent].add(bones[i]); });
         this.skeleton = new Skeleton(bones);
         this.skinMat = skinMaterial(pkg.skinMasks);
+        this.bodyCoarse = geo;
         this.body = new SkinnedMesh(geo, this.skinMat);
         this.body.name = 'body';
         this.body.frustumCulled = false;
@@ -402,6 +419,8 @@ export class HumanAvatar {
         const eyes = this.texture(`eyes/${c.eyes}`, sizes.eyes);
         const loaded = await Promise.all(loads);
         const [skinTex, eyeTex] = await Promise.all([skin, eyes]);
+        if (this.detail > 0)
+            await this.loadDetail([...wanted.values()]);
         if (v !== this.version)
             return; // a newer setConfig superseded this one
         for (const slot of [...this.proxies.keys()])
@@ -470,6 +489,7 @@ export class HumanAvatar {
                 else if (map)
                     m.map = map;
                 m.normalMap = normal;
+                p.normalMap = normal;
                 if (shaderChange)
                     m.needsUpdate = true;
             }
@@ -522,7 +542,7 @@ export class HumanAvatar {
         const geo = geometryFrom(prim, '_JOINTS', '_WEIGHTS');
         const refs = asU16(prim.attributes._REFS), refw = toFloat(prim.attributes._REFW), offs = toFloat(prim.attributes._OFFS);
         const mat = meta.kind === 'hair' ? hairMaterial(map, normalMap, false) : clothMaterial({
-            map, normalMap, metalness: 0,
+            map, normalMap, metalness: 0, eyes: meta.kind === 'eyes',
             roughness: meta.roughness ?? (meta.kind === 'eyes' ? 0.12 : meta.id.startsWith('shoes') ? 0.55 : 0.88),
             side: meta.kind === 'clothes' || meta.doubleSided ? DoubleSide : FrontSide,
             vertexColors: !!geo.getAttribute('color'),
@@ -562,14 +582,15 @@ export class HumanAvatar {
             mesh.morphTargetInfluences = [...(this.body.morphTargetInfluences ?? [])];
         }
         const seams = meta.kind === 'clothes' ? seamPairs(refs, refw, offs) : undefined;
-        return { meta, mesh, soft, refs, refw, offs, seams: seams?.length ? seams : undefined };
+        return { meta, mesh, soft, coarse: geo, full: geo.index, normalMap, refs, refw, offs, seams: seams?.length ? seams : undefined };
     }
     removeProxy(slot) {
         const p = this.proxies.get(slot);
         if (!p)
             return;
         this.group.remove(p.mesh);
-        p.mesh.geometry.dispose();
+        p.coarse.dispose();
+        p.fine?.dispose();
         p.mesh.material.dispose();
         if (p.soft) {
             this.group.remove(p.soft);
@@ -612,6 +633,180 @@ export class HumanAvatar {
         for (const i of b.head) { v.x += P[i * 3]; v.y += P[i * 3 + 1]; v.z += P[i * 3 + 2]; }
         return v.divideScalar(b.head.length);
     }
+    /**
+     * Level of detail: -1 for a headset (rounder and with a very-near look), 0 as the meshes come, 1 near, 2 middle, 3 far. The points stay the same and only the lists of
+     * triangles change, so shape, pose, clothes and expressions carry on as they were. Needs data/lod.
+     */
+    async setDetail(level) {
+        this.detail = level;
+        if (level > 0)
+            await this.loadDetail([...this.proxies.values()].map((p) => `${p.meta.kind}-${p.meta.id}`));
+        this.applyDetail();
+    }
+    async loadDetail(names) {
+        const all = (this.pkg.lod ??= new Map());
+        await Promise.all(['body', ...names].map((name) => all.get(name) ?? all.set(name, loadLevels(this.pkg, name).then((l) => all.set(name, l))).get(name)));
+    }
+    /** The body's points around the eyes, which have to go on fitting the eyeballs. */
+    lids() {
+        const eyes = this.proxies.get('eyes')?.coarse.getAttribute('position').array, P = this.bodyCoarse.getAttribute('position').array, out = new Uint8Array(P.length / 3);
+        if (!eyes)
+            return out;
+        const mid = [0, 0, 0];
+        for (let i = 0; i < eyes.length; i += 3)
+            for (let k = 0; k < 3; k++)
+                mid[k] += (k ? eyes[i + k] : Math.abs(eyes[i])) / (eyes.length / 3);
+        for (let i = 0; i < out.length; i++)
+            out[i] = Math.hypot(Math.abs(P[i * 3]) - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]) < 0.026 ? 1 : 0;
+        return out;
+    }
+    /** The finer mesh is for the body, cloth, hair and brows; the largest outfits are fine enough as they are. */
+    canRound(p) { return p === this || (p.full.count < 33000 && ['clothes', 'hair', 'eyebrows'].includes(p.meta.kind)); }
+    /** The finer mesh of the body (this) or of something worn, made once and kept, and brought up to date after a reshape. */
+    rounded(p) {
+        const coarse = p === this ? this.bodyCoarse : p.coarse, index = p === this ? this.keptIndex : p.full;
+        if (p.fine?.index !== index) {
+            p.fine?.dispose();
+            p.fine = new Fine(coarse, index, { still: p === this ? this.lids() : null, hair: p.meta?.kind === 'hair' });
+        }
+        else if (p.fineOf !== this.shaped)
+            p.fine.follow(coarse);
+        p.fineOf = this.shaped;
+        return p.fine;
+    }
+    /**
+     * Make the headset level ready without holding up the picture: one mesh at a time, with `rest` (a function giving a promise)
+     * between them. setDetail(-1) is quick afterwards. A light avatar also gets the eyelashes it was made without; they only show at that level.
+     */
+    async readyFine(rest) {
+        if (this.light && this.config.eyelashes && !this.proxies.has('eyelashes')) {
+            const p = await this.loadProxy(`eyelashes-${this.config.eyelashes}`);
+            if (p) {
+                p.nearOnly = true;
+                p.mesh.visible = false;
+                this.fit(p);
+                p.mesh.bind(this.skeleton, this.body.bindMatrix);
+                this.group.add(p.mesh);
+                this.proxies.set('eyelashes', p);
+            }
+        }
+        for (const p of [this, ...this.proxies.values()])
+            if (this.canRound(p)) {
+                await rest();
+                this.rounded(p);
+            }
+    }
+    applyDetail() {
+        const l = Math.max(0, this.detail), fine = this.detail < 0, body = this.pkg.lod?.get('body')?.[l];
+        if (!this.keptIndex)
+            return;
+        if (l && body && !this.bodyLevels[l]) {
+            // the same for everyone in the same clothes
+            const key = `${l} ${[...this.proxies.values()].filter((p) => p.meta.deleteVerts).map((p) => p.meta.id).sort()}`, made = (this.pkg.lodBody ??= new Map());
+            if (!made.has(key))
+                made.set(key, new BufferAttribute(this.underCloth(body), 1));
+            this.bodyLevels[l] = made.get(key);
+        }
+        this.bodyCoarse.setIndex((l && this.bodyLevels[l]) || this.keptIndex);
+        const swap = (mesh, p) => {
+            for (const m of p.soft ? [mesh, p.soft] : [mesh])
+                Fine.show(m, fine && this.canRound(p) ? this.rounded(p) : null, p === this ? this.bodyCoarse : p.coarse);
+        };
+        swap(this.body, this);
+        fineLook(this.skinMat, fine);
+        for (const p of this.proxies.values()) {
+            const list = l ? this.pkg.lod?.get(`${p.meta.kind}-${p.meta.id}`)?.[l] : null;
+            p.levels ??= [];
+            if (list && !p.levels[l])
+                p.levels[l] = new BufferAttribute(list, 1);
+            p.coarse.setIndex((list && p.levels[l]) || p.full);
+            swap(p.mesh, p);
+            if (fine && p.meta.kind === 'clothes')
+                p.mesh.material.userData.threads ??= { ...threadsOf(p.meta.id), scale: clothScale(p.coarse, p.full) };
+            for (const mat of [p.mesh.material, p.soft?.material])
+                if (mat)
+                    fineLook(mat, fine);
+            p.mesh.visible = (!list || list.length > 0) && !(p.nearOnly && !fine);
+            if (p.soft)
+                p.soft.visible = l < 2;
+            const m = p.mesh.material;
+            if (m.userData.lift)
+                m.userData.lift.value = /^eye/.test(p.meta.kind) ? 0 : fine ? (p.meta.kind === 'clothes' && this.light ? 0.008 : 0) : [0, 0.002, 0.012, 0.03][l]; // (a light body keeps more skin under its clothes)
+            if (p.soft)
+                m.alphaTest = l < 2 ? 0.5 : 0.25; // without the soft pass the strands themselves are cut a little fuller
+            if (l < 2 ? m.userData.normalMap : m.normalMap) {
+                m.userData.normalMap = l < 2 ? null : m.normalMap;
+                m.normalMap = l < 2 ? p.normalMap : null;
+                m.needsUpdate = true;
+            }
+        }
+    }
+    /**
+     * A lighter list of the body's triangles without what clothes hide. A large triangle can reach from bare skin to deep under
+     * the cloth and come through it, so its covered corners are moved to points just inside the hem.
+     */
+    underCloth(list) {
+        const h = this.hidden, mh = this.mh, P = this.positions, full = this.fullIndex, region = Int32Array.from(h, (_, i) => i), hem = new Map(), out = [];
+        const find = (a) => { while (region[a] !== a) a = region[a] = region[region[a]]; return a; };
+        for (let i = 0; i < full.length; i += 3) {
+            const t = [mh[full[i]], mh[full[i + 1]], mh[full[i + 2]]].filter((v) => !h[v]);
+            for (let k = 1; k < t.length; k++) region[find(t[k])] = find(t[0]);
+        }
+        for (let i = 0; i < full.length; i += 3) {      // the covered points that touch each stretch of bare skin
+            const t = [full[i], full[i + 1], full[i + 2]], bare = t.find((v) => !h[mh[v]]);
+            if (bare !== undefined) for (const v of t) if (h[mh[v]]) { const r = find(mh[bare]); hem.has(r) || hem.set(r, new Set()); hem.get(r).add(v); }
+        }
+        const around = new Map(), spans = [];
+        for (let i = 0; i < list.length; i += 3) {
+            const t = [list[i], list[i + 1], list[i + 2]], bare = t.filter((v) => !h[mh[v]]);
+            if (bare.length === 3) out.push(...t);
+            if (!bare.length || bare.length === 3) continue;
+            const r = find(mh[bare[0]]); if (bare[1] !== undefined && find(mh[bare[1]]) !== r) continue;
+            spans.push([t, r]);
+            for (const v of t) if (h[mh[v]]) { const k = `${mh[v]} ${r}`, m = around.get(k) || [0, 0, 0, 0]; for (const b of bare) { for (let c = 0; c < 3; c++) m[c] += P[mh[b] * 3 + c]; m[3]++; } around.set(k, m); }
+        }
+        const to = new Map();
+        for (const [k, m] of around) {
+            const [v, r] = k.split(' ').map(Number), at = [0, 1, 2].map((c) => (m[c] / m[3] + P[v * 3 + c]) / 2); let best = 9, u;
+            for (const q of hem.get(r) || []) { const d = (P[mh[q] * 3] - at[0]) ** 2 + (P[mh[q] * 3 + 1] - at[1]) ** 2 + (P[mh[q] * 3 + 2] - at[2]) ** 2; if (d < best) { best = d; u = q; } }
+            to.set(k, u);
+        }
+        for (const [t, r] of spans) { const q = t.map((v) => (h[mh[v]] ? to.get(`${mh[v]} ${r}`) ?? v : v)); if (q[0] !== q[1] && q[1] !== q[2] && q[0] !== q[2]) out.push(...q); }
+        return Uint16Array.from(out);
+    }
+    /** Put something worn, or hair, where the body's shape says, and work out how it faces. */
+    fit(p) {
+        const P = this.positions;
+        const s = p.meta.scale.map(([a, b, d], k) => Math.abs(P[a * 3 + k] - P[b * 3 + k]) / d);
+        const g = p.mesh.geometry;
+        g.setIndex(p.full); // normals are always worked out from every triangle
+        const pp = g.getAttribute('position');
+        const r = p.refs, w = p.refw, o = p.offs;
+        for (let i = 0; i < pp.count; i++) {
+            const a = r[i * 3] * 3, b = r[i * 3 + 1] * 3, c = r[i * 3 + 2] * 3;
+            const wa = w[i * 3], wb = w[i * 3 + 1], wc = w[i * 3 + 2];
+            pp.setXYZ(i, wa * P[a] + wb * P[b] + wc * P[c] + o[i * 3] * s[0], wa * P[a + 1] + wb * P[b + 1] + wc * P[c + 1] + o[i * 3 + 1] * s[1], wa * P[a + 2] + wb * P[b + 2] + wc * P[c + 2] + o[i * 3 + 2] * s[2]);
+        }
+        pp.needsUpdate = true;
+        if (p.meta.kind === 'hair') this.hang?.(p, pp.array);
+        if (p.meta.id.startsWith('shoes')) this.tuck?.(p, pp.array); else if (p.meta.kind === 'clothes') this.cuffs?.(p, pp.array);
+        g.computeVertexNormals();
+        if (p.meta.kind === 'hair') { this.combStrands(p, g); this.roundNormals(pp.array, g.getAttribute('normal').array); }
+        if (p.seams) {
+            const nn = g.getAttribute('normal'), q = p.seams;
+            for (let i = 0; i < q.length; i += 2) {
+                tmpA.fromBufferAttribute(nn, q[i]);
+                tmpB.fromBufferAttribute(nn, q[i + 1]).add(tmpA);
+                nn.setXYZ(q[i + 1], tmpB.x, tmpB.y, tmpB.z);
+            }
+            for (let i = q.length - 2; i >= 0; i -= 2) {
+                tmpA.fromBufferAttribute(nn, q[i + 1]).normalize();
+                nn.setXYZ(q[i + 1], tmpA.x, tmpA.y, tmpA.z);
+                nn.setXYZ(q[i], tmpA.x, tmpA.y, tmpA.z);
+            }
+        }
+        g.computeBoundingSphere();
+    }
     /** CPU reshape: body, proxies, skeleton, faces hidden under clothes. */
     reshape() {
         const P = evaluateShape(this.pkg, this.config, this.positions);
@@ -623,13 +818,17 @@ export class HumanAvatar {
         for (let i = 1; i < P.length; i += 3)
             P[i] -= gy;
         // body positions + seam-aware normals (accumulated per MakeHuman vertex)
-        const geo = this.body.geometry;
+        const geo = this.bodyCoarse;
+        Fine.show(this.body, null, geo);
+        this.shaped = (this.shaped || 0) + 1;
+        for (const p of this.proxies.values())
+            Fine.show(p.mesh, null, p.coarse);
         const pos = geo.getAttribute('position');
         const mh = this.mh;
         for (let i = 0; i < mh.length; i++)
             pos.setXYZ(i, P[mh[i] * 3], P[mh[i] * 3 + 1], P[mh[i] * 3 + 2]);
         pos.needsUpdate = true;
-        const hidden = new Uint8Array(man.vertexCount);
+        const hidden = this.hidden = new Uint8Array(man.vertexCount);
         for (const p of this.proxies.values())
             p.meta.deleteVerts?.forEach(([a, b]) => hidden.fill(1, a, b + 1));
         const full = this.fullIndex;
@@ -649,7 +848,9 @@ export class HumanAvatar {
                 nAcc[v * 3 + 2] += tmpB.z;
             }
         }
-        geo.setIndex(kept);
+        this.keptIndex = new BufferAttribute(Uint16Array.from(kept), 1);
+        this.bodyLevels = [];
+        geo.setIndex(this.keptIndex);
         const nor = geo.getAttribute('normal');
         for (let i = 0; i < mh.length; i++) {
             tmpA.fromArray(nAcc, mh[i] * 3).normalize();
@@ -659,34 +860,7 @@ export class HumanAvatar {
         geo.computeBoundingSphere();
         // proxies: barycentric refs + offsets scaled by the body's local proportions (shoes first: high tops shape the trousers over them)
         for (const p of [...this.proxies.values()].sort((a, b) => b.meta.id.startsWith('shoes') - a.meta.id.startsWith('shoes'))) {
-            const s = p.meta.scale.map(([a, b, d], k) => Math.abs(P[a * 3 + k] - P[b * 3 + k]) / d);
-            const g = p.mesh.geometry;
-            const pp = g.getAttribute('position');
-            const r = p.refs, w = p.refw, o = p.offs;
-            for (let i = 0; i < pp.count; i++) {
-                const a = r[i * 3] * 3, b = r[i * 3 + 1] * 3, c = r[i * 3 + 2] * 3;
-                const wa = w[i * 3], wb = w[i * 3 + 1], wc = w[i * 3 + 2];
-                pp.setXYZ(i, wa * P[a] + wb * P[b] + wc * P[c] + o[i * 3] * s[0], wa * P[a + 1] + wb * P[b + 1] + wc * P[c + 1] + o[i * 3 + 1] * s[1], wa * P[a + 2] + wb * P[b + 2] + wc * P[c + 2] + o[i * 3 + 2] * s[2]);
-            }
-            pp.needsUpdate = true;
-            if (p.meta.kind === 'hair') this.hang?.(p, pp.array);
-            if (p.meta.id.startsWith('shoes')) this.tuck?.(p, pp.array); else if (p.meta.kind === 'clothes') this.cuffs?.(p, pp.array);
-            g.computeVertexNormals();
-            if (p.meta.kind === 'hair') { this.combStrands(p, g); this.roundNormals(pp.array, g.getAttribute('normal').array); }
-            if (p.seams) {
-                const nn = g.getAttribute('normal'), q = p.seams;
-                for (let i = 0; i < q.length; i += 2) {
-                    tmpA.fromBufferAttribute(nn, q[i]);
-                    tmpB.fromBufferAttribute(nn, q[i + 1]).add(tmpA);
-                    nn.setXYZ(q[i + 1], tmpB.x, tmpB.y, tmpB.z);
-                }
-                for (let i = q.length - 2; i >= 0; i -= 2) {
-                    tmpA.fromBufferAttribute(nn, q[i + 1]).normalize();
-                    nn.setXYZ(q[i + 1], tmpA.x, tmpA.y, tmpA.z);
-                    nn.setXYZ(q[i], tmpA.x, tmpA.y, tmpA.z);
-                }
-            }
-            g.computeBoundingSphere();
+            this.fit(p);
         }
         // skeleton: heads/tails follow the reshaped joint helpers; +Y points down the bone
         const mean = (idx, out) => {
@@ -715,6 +889,8 @@ export class HumanAvatar {
             p.mesh.bind(this.skeleton, this.body.bindMatrix);
             p.soft?.bind(this.skeleton, this.body.bindMatrix);
         }
+        if (this.detail)
+            this.applyDetail();
         this.onReshape?.();
     }
     /** Head height and total height (world space at rest), for camera framing. */
@@ -728,7 +904,8 @@ export class HumanAvatar {
     dispose() {
         for (const k of [...this.proxies.keys()])
             this.removeProxy(k);
-        this.body.geometry.dispose();
+        this.bodyCoarse.dispose();
+        this.fine?.dispose();
         this.skinMat.dispose();
     }
 }

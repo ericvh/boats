@@ -57,7 +57,7 @@ function add(p, m, target, err, more = {}, size = 512, lock) {
 }
 for (const p of man.proxies) {
   const m = p.kind === 'clothes' ? null : glb(p.file);
-  if (p.kind === 'eyes') add(p, m, 760, 0.02); else if (p.kind === 'eyebrows') add(p, m, 192, 0, {}, 256);
+  if (p.kind === 'eyes') add(p, m, 760, 0.02); else if (p.kind === 'eyebrows') add(p, m, 192, 0, {}, 256); else if (p.kind === 'eyelashes') add(p, m, m.I.length / 3, 0, {}, 256);
   else if (p.kind === 'hair' && p.id !== 'bob01' && p.id !== 'sonntag78_junglebook_hair') add(p, m, m.I.length / 3 * 0.62, 0.01);
 }
 // clothes: a mask says which cloth each point belongs to
@@ -88,6 +88,7 @@ console.log('knee', knee, 'arm', arm);
 for (const [f, size] of pics) { const to = path.join(OUT, f); fs.mkdirSync(path.dirname(to), { recursive: true }); await sharp(path.join(SRC, f)).resize(size, size, { withoutEnlargement: true }).webp({ quality: 82, alphaQuality: 90 }).toFile(to); }
 fs.mkdirSync(path.join(OUT, 'skins'), { recursive: true });
 const skins = man.skins.filter((s) => !/^middleage|2$/.test(s.id)); for (const s of skins) await sharp(path.join(SRC, `skins/${s.id}_2k.webp`)).resize(1024, 1024).webp({ quality: 84 }).toFile(path.join(OUT, `skins/${s.id}_1k.webp`));
+for (const s of skins) fs.copyFileSync(path.join(SRC, `skins/${s.id}_2k.webp`), path.join(OUT, `skins/${s.id}_2k.webp`));      // for whoever is within a few steps in a headset
 for (const d of ['masks/skin.webp', man.shapes.file]) { fs.mkdirSync(path.dirname(path.join(OUT, d)), { recursive: true }); fs.copyFileSync(path.join(SRC, d), path.join(OUT, d)); }
 fs.mkdirSync(path.join(OUT, 'eyes'), { recursive: true }); for (const e of fs.readdirSync(path.join(SRC, 'eyes'))) await sharp(path.join(SRC, 'eyes', e)).resize(256, 256).webp({ quality: 85 }).toFile(path.join(OUT, 'eyes', e));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ ...man, body: { ...man.body, file: 'body.json' }, proxies: out, skins, mobileTextures: undefined }));

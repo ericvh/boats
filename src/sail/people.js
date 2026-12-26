@@ -17,12 +17,15 @@ import { everyone, MOST } from './crew-list.js';
 /** How a hand holds: fingers, the forearm turned at the wheel and at the tiller, and the palm above and short of the spot. */
 const GRIP = { g: 1.45, r: 0.2, t: 0.2, y: 0.02, d: 0.06 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);
+/** In VR, how many people at once are drawn at the headset level (person.js), and within how many metres of the eyes; they keep it until a little farther. */
+const FINEST = 2, STEPS = 3, AWAY = 3.8;
 const PACE = 1.0, OVER = 0.5, _v = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = V();
 
 export class People {
   /** app: the simulator; quest: a headset's own browser, which gets fewer people and no shadows from them. */
   constructor(app, quest) {
     this.app = app; this.quest = quest; this.most = quest ? 4 : MOST; this.group = new THREE.Group(); this.group.name = 'people'; app.scene.add(this.group); onSettings(() => { this.failed = 0; });
+    this.finestAnywhere = false;      // the headset level without a headset, for the checks
     this.folk = []; this.decks = new Map(); this.t = 0; this.age = 0; this.busy = false; this.failed = 0; this.side = 0;
   }
 
@@ -122,13 +125,21 @@ export class People {
     if (fresh || key !== this.key || !this.places || this.swing > 1.2) { this.key = key; this.swing = 0; this._assign(wind, fresh); }
     _up.set(0, 1, 0).applyQuaternion(_q.copy(G.quaternion).invert());      // straight up, in the boat's axes
     const eye = app.camera.getWorldPosition(_v).clone(), deckView = app.player.mode === 'deck' || app.player.inXR, far = eye.distanceTo(G.position), at = deckView && app.player.atHelm, F = M.furnishings;
-    this.age++; const each = far > 60 ? 4 : far > 25 ? 2 : 1;
+    this.age++; const near = [], each = far > 60 ? 4 : far > 25 ? 2 : 1;
     this.folk.forEach((f, i) => {
       const r = f.p.root; if (!f.seat) { r.visible = false; return; }
       const helm = i === 0, head = G.localToWorld(V(f.at.x, f.at.y + (f.seat.kind === 'wheel' || f.way ? 1.5 : 1), f.at.z)), close = head.distanceTo(eye); this._move(f, dt);
       r.visible = !(helm && at) && !(helm && this.deck.inside && F && F.stage === SHUT) && !(deckView && close < 0.62) && !(!deckView && close < 0.4); if (!r.visible) return;
+      near.push([close, f.p]);
       f.t += dt; f.held = (f.held || 0) + dt; if ((this.age + i) % each) return; this._pose(f, f.held, b); f.held = 0; f.p.fine(close < 9);
     });
+    this._finest(near);
+  }
+  /** Whoever is nearest in VR gets the headset level; it is made for them one person at a time. */
+  _finest(near) {
+    const n = !this.app.player.inXR && !this.finestAnywhere ? 0 : FINEST, list = near.sort((a, b) => a[0] - b[0]).slice(0, n), pick = new Set(list.filter(([d, p]) => d < (p.best ? AWAY : STEPS)).map((q) => q[1]));
+    for (const f of this.folk) f.p.finest(pick.has(f.p)); const next = list.find(([, p]) => !p.made && !p.spoiled)?.[1]; if (!next || this.honing) return;
+    this.honing = true; next.ready().catch((e) => { next.spoiled = true; console.warn(`people: ${e?.message}`); }).finally(() => { this.honing = false; });
   }
 
   /** Along the way they are walking, or into their place. */

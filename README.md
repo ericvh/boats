@@ -432,6 +432,12 @@ move aft when the sails press her bow down. The line above the slider says how s
 trims. Too far forward, a dinghy ploughs along on her nose and loses speed. On a
 heavy boat it hardly matters.
 
+In a headset, the two people nearest you (within about 3 m) are drawn more finely:
+rounder faces and hands, eyelashes, sharper skin with pores, single hairs and the weave
+of the cloth. Each costs about 90,000 triangles instead of 24,000 to 52,000, so only two
+get it, and their shadows still use the plain shape. The finer shapes are made in
+the browser the first time someone comes near. On a screen nothing changes and none of it is loaded.
+
 **Seeing them.** The *Crew* page chooses who is drawn: nobody, whoever steers (the default), or everyone, up to eight
 (four in a headset). It changes nothing in how she sails. They stand at the wheel, on the windward one where there are two, or
 sit to windward with the tiller; the rest sit where the *Boat* page puts them and walk across when she tacks. Take the helm
