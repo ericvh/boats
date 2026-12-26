@@ -20,7 +20,8 @@ const CLOTH = ['\nuniform vec4 arm; uniform vec2 hem;', `\n\tif ( vRest.y < hem.
 const VEST = ['\nuniform vec4 arm; uniform vec3 web;', `\n\t{ ${OPEN} } if ( vRest.y < web.x || vRest.y > arm.y + 0.075 ) discard;
 	{ float strap = min( abs( vRest.y - web.y ), abs( vRest.y - web.z ) ); if ( strap < 0.014 ) diffuseColor.rgb = vec3( 0.02 ); if ( vRestN.z > 0.0 && abs( vRest.x ) < 0.006 ) diffuseColor.rgb = vec3( 0.015 );
 	if ( strap < 0.018 && vRestN.z > 0.0 && abs( vRest.x ) < 0.026 ) diffuseColor.rgb = vec3( 0.05 ); float seam = min( abs( vRest.y - web.x - 0.012 ), abs( abs( vRest.x ) - 0.092 ) ); diffuseColor.rgb *= 0.72 + 0.28 * smoothstep( 0.0, 0.005, seam ); }`];
-const SKIN = ['\nuniform vec4 arm;', `
+const SKIN = ['\nuniform vec4 arm; uniform vec3 brim;', `
+	if ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;
 	if ( arm.w > 1.5 && vRest.y > arm.y - 0.42 && vRest.y < arm.y + ( abs( vRest.x ) > 0.1 ? 0.16 : 0.06 ) && abs( vRest.x ) < arm.x + 0.02 && ( abs( vRest.x ) > 0.078 || vRest.y < arm.y - 0.012 ) ) discard;
 	if ( arm.w == 1.0 && vRest.y > arm.y - 0.42 && abs( vRest.x ) < arm.x - 0.014 && length( vec2( abs( vRest.x ) - arm.x - 0.045, vRest.y - arm.y + 0.02 ) ) > 0.096 && ( vRestN.z < 0.0 ? vRest.y < arm.y + 0.02 : length( vec2( vRest.x, vRest.y - arm.y - 0.075 ) ) > 0.103 && vRest.y < arm.y + 0.05 ) ) discard;`];
 
@@ -66,8 +67,9 @@ export class Person {
         v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat);
       }
     }
-    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : w.top === 'jacket' ? 0 : 2) });
-    if (w.hat !== 'none') { const hair = h.proxies.get('hair'), y = m.eye.y + (w.hat === 'sun' ? 0.07 : 0.052); if (hair) for (const q of [hair.mesh, hair.soft]) if (q) tailor(q.material, 'capped', '\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;', { brim: { value: V(y, m.brow.z1, 0.3) } }); }
+    const capped = w.hat !== 'none', y = m.eye.y + (w.hat === 'sun' ? 0.07 : 0.052), brim = (up) => ({ value: capped ? V(y + up, m.brow.z1, 0.3) : V(9, 0, 0) });
+    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : w.top === 'jacket' ? 0 : 2), brim: brim(0.012) });      // nor the crown of the head, which could come through the hat
+    if (capped) { const hair = h.proxies.get('hair'); if (hair) for (const q of [hair.mesh, hair.soft]) if (q) tailor(q.material, 'capped', '\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;', { brim: brim(0) }); }
   }
   _anchor(bone) { const h = this.av.human, k = h.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === bone), g = new THREE.Group(); h.restWorld[k].clone().invert().decompose(g.position, g.quaternion, g.scale); h.bones[k].add(g); return g; }
   _fabric(color, o) { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide, ...o }); this.own.push(m); return m; }
