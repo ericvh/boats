@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Avatar, cleanLook } from '../people/lib/avatar.js';
 import { Fine } from '../people/lib/fine.js';
 import { HAIR, cleanKit } from './crew-list.js';
+import { swimwear } from './swim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M = THREE.MathUtils, TAU = Math.PI * 2;
 /** Adds to a material the place each bit of it has on the body at rest, and what is drawn or left out by that place. */
@@ -16,12 +17,17 @@ function tailor(m, kind, head, body, uniforms) {
   m.customProgramCacheKey = () => `${key}-${kind}`; m.needsUpdate = true;
 }
 const OPEN = 'float ax = abs( vRest.x ); if ( ax > arm.x + max( 0.0, arm.y - 0.1 - vRest.y ) * 0.6 || ( vRest.y > arm.y && ax > arm.x - 0.028 ) || length( vec2( ax - arm.x - 0.045, vRest.y - arm.y + 0.02 ) ) < 0.09 || ( vRestN.z > 0.0 && length( vec2( vRest.x, vRest.y - arm.y - 0.075 ) ) < 0.098 ) ) discard;';
+/** Swim shorts: a stripe down each side, and a drawstring. */
+const TRUNKS = `
+	if ( abs( vRestN.z ) < 0.22 && abs( vRestN.x ) > 0.5 && abs( vRest.x ) > seat.x ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75 ), 0.85 );
+	if ( vRestN.z > 0.0 && vRest.y < hem.y && vRest.y > hem.y - 0.085 && abs( abs( vRest.x ) - 0.004 - ( hem.y - vRest.y ) * 0.12 ) < 0.0022 ) diffuseColor.rgb = vec3( 0.75 );`;
 const CLOTH = ['\nuniform vec4 arm; uniform vec2 hem;', `\n\tif ( vRest.y < hem.x || vRest.y > hem.y ) discard;\n\tif ( arm.w > 0.0 ) { ${OPEN} }`];
 /** A buoyancy aid: the shirt's own shape, a little larger, cut at the armholes and waist, with webbing round it and a zip. */
 const VEST = ['\nuniform vec4 arm; uniform vec3 web;', `\n\t{ ${OPEN} } if ( vRest.y < web.x || vRest.y > arm.y + 0.075 ) discard;
 	{ float strap = min( abs( vRest.y - web.y ), abs( vRest.y - web.z ) ); if ( strap < 0.014 ) diffuseColor.rgb = vec3( 0.02 ); if ( vRestN.z > 0.0 && abs( vRest.x ) < 0.006 ) diffuseColor.rgb = vec3( 0.015 );
 	if ( strap < 0.018 && vRestN.z > 0.0 && abs( vRest.x ) < 0.026 ) diffuseColor.rgb = vec3( 0.05 ); float seam = min( abs( vRest.y - web.x - 0.012 ), abs( abs( vRest.x ) - 0.092 ) ); diffuseColor.rgb *= 0.72 + 0.28 * smoothstep( 0.0, 0.005, seam ); }`];
-const SKIN = ['\nuniform vec4 arm; uniform vec3 brim;', `
+const SKIN = ['\nuniform vec4 arm; uniform vec3 brim; uniform vec2 thigh;', `
+	if ( vRest.y > thigh.x && vRest.y < thigh.y ) discard;
 	if ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;
 	if ( arm.w > 1.5 && vRest.y > arm.y - 0.42 && vRest.y < arm.y + ( abs( vRest.x ) > 0.1 ? 0.16 : 0.06 ) && abs( vRest.x ) < arm.x + 0.02 && ( abs( vRest.x ) > 0.078 || vRest.y < arm.y - 0.012 ) ) discard;
 	if ( arm.w == 1.0 && vRest.y > arm.y - 0.42 && abs( vRest.x ) < arm.x - 0.014 && length( vec2( abs( vRest.x ) - arm.x - 0.045, vRest.y - arm.y + 0.02 ) ) > 0.096 && ( vRestN.z < 0.0 ? vRest.y < arm.y + 0.02 : length( vec2( vRest.x, vRest.y - arm.y - 0.075 ) ) > 0.103 && vRest.y < arm.y + 0.05 ) ) discard;`];
@@ -39,12 +45,13 @@ const arc = (from, to, n, f) => Array.from({ length: n }, (_, i) => f(from + ((t
 export class Person {
   /** who: { look, wear } (crew-list.js); heavier: their weight against what the look comes to; shadow: whether they throw one. */
   constructor(pkg, who, { heavier = 1, shadow = true } = {}) {
-    Object.assign(this, { who, heavier, shadow, own: [], root: new THREE.Group(), av: new Avatar(pkg, { light: true }) }); this.av.human.textureSize = '1k'; this.av.human.anisotropy = 4; this.root.add(this.av.group); this.root.name = 'person';
+    Object.assign(this, { who, heavier, shadow, own: [], over: [], root: new THREE.Group(), av: new Avatar(pkg, { light: true }) }); this.av.human.textureSize = '1k'; this.av.human.anisotropy = 4; this.root.add(this.av.group); this.root.name = 'person';
   }
   async build() {
-    const av = this.av, w = (this.wear = cleanKit(this.who.wear)), L = cleanLook({ ...this.who.look, shoes: w.shoes, outfit: w.legs === 'shorts' ? 'female_casualsuit02' : '' }), f = L.sex === 'f' ? 'f' : 'm';      // the outfit's name only says whether the shins are bare
+    const av = this.av, w = (this.wear = cleanKit(this.who.wear, this.who.look?.sex)), L = cleanLook({ ...this.who.look, shoes: w.shoes, outfit: w.legs !== 'jeans' ? 'female_casualsuit02' : '' }), f = L.sex === 'f' ? 'f' : 'm';      // the outfit's name only says whether the shins are bare
     if (!Object.hasOwn(HAIR[f], L.hair) && !av.pkg.manifest.proxies.some((p) => p.kind === 'hair' && p.id === L.hair)) L.hair = Object.keys(HAIR[f])[0]; if (w.hat !== 'none' && /^(afro01|buzz)$/.test(L.hair)) L.volume = 80;
-    av.garments = [{ tee: `tee_${f}`, tank: `tank_${f}`, long: 'long', jacket: 'jacket' }[w.top], `${w.legs}_${f}`, w.shoes]; if (this.heavier !== 1) av.mass = av.buildFor(L, av.kgFor(L) * this.heavier);
+    const swim = /^(bikini|swimsuit|bare)$/.test(w.top), legs = { shorts: swim ? 'shorts_m' : `shorts_${f}`, trunks: 'shorts_m', jeans: `jeans_${f}` }[w.legs];      // a life jacket over swimwear is cut from a shirt that is not shown
+    av.garments = [swim ? w.vest && `tank_${f}` : { tee: `tee_${f}`, tank: `tank_${f}`, long: 'long', jacket: 'jacket' }[w.top], legs, w.shoes !== 'bare' && w.shoes].filter(Boolean); av.human.over = new Set([swim && `tank_${f}`, swim && legs !== `jeans_${f}` && legs, w.legs === 'trunks' && legs]); if (this.heavier !== 1) av.mass = av.buildFor(L, av.kgFor(L) * this.heavier);
     this.look = L; await av.wear(L); if (!av.garments.every((id) => av.human.proxies.has(`clothes:${id}`)) || !av.human.skinMat.map) throw new Error('part of a person did not load');
     av.mood('smiling', 0.25); av.human.proxies.get('eyes').mesh.material.color.set('#b5b1ad'); this._measure(); this._dress(); this._hat(); if (w.glasses) this._glasses();
     this.tips = []; av.group.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = this.shadow && !/tips$|^eye/.test(o.name) && o.renderOrder !== 1; o.receiveShadow = this.shadow; if (/tips$|eyebrows/.test(o.name) || o.renderOrder === 1) this.tips.push(o); });
@@ -59,17 +66,19 @@ export class Person {
   }
   _dress() {
     const { m, wear: w } = this, h = this.av.human, armAt = (k) => ({ value: new THREE.Vector4(m.arm.x, m.arm.y, 0, k) });
-    let waist = 9; for (const p of h.proxies.values()) if (p.meta.cloth === 'top') { const Y = p.mesh.geometry.getAttribute('position'); for (let i = 0; i < Y.count; i++) waist = Math.min(waist, Y.getY(i) + 0.045); }       // the trousers end just above the shirt's hem
+    const swim = /^(bikini|swimsuit|bare)$/.test(w.top), man = this.look.sex === 'm', short = M.lerp(m.knee.y, h.joint('LeftUpLeg').y, 0.42), hip = h.joint('LeftUpLeg'), loose = w.legs === 'trunks' || (swim && !man && w.legs === 'shorts'); let waist = 9; if (!swim) for (const p of h.proxies.values()) if (p.meta.cloth === 'top') { const Y = p.mesh.geometry.getAttribute('position'); for (let i = 0; i < Y.count; i++) waist = Math.min(waist, Y.getY(i) + 0.045); }       // the trousers end just above the shirt's hem
     for (const p of [...h.proxies.values()]) {
-      const c = p.meta.cloth; if (!c) continue; tailor(p.mesh.material, 'cut', ...CLOTH, { arm: armAt(c === 'top' && w.top === 'tank' ? 1 : 0), hem: { value: new THREE.Vector2(p.meta.id === 'shorts_m' ? m.knee.y + 0.045 : -9, c === 'top' ? 9 : waist) } });
+      const c = p.meta.cloth; if (!c) continue; const swimming = w.legs === 'trunks' && c !== 'top', cut = loose && c !== 'top'; tailor(p.mesh.material, swimming ? 'trunks' : 'cut', swimming ? CLOTH[0] + '\nuniform vec2 seat;' : CLOTH[0], swimming ? CLOTH[1] + TRUNKS : CLOTH[1], { seat: { value: new THREE.Vector2(hip.x + 0.04, 0) }, arm: armAt(c === 'top' && w.top === 'tank' ? 1 : 0), hem: { value: new THREE.Vector2(cut ? short : p.meta.id === 'shorts_m' ? m.knee.y + 0.045 : -9, c === 'top' ? 9 : waist) } });
       if (c === 'top' && w.vest) {
         const g = p.mesh.geometry.clone(), P = g.getAttribute('position'), N = g.getAttribute('normal'), out = w.top === 'jacket' ? 0.014 : 0.022; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * out, P.getY(i) + N.getY(i) * out, P.getZ(i) + N.getZ(i) * out);
         const mat = new THREE.MeshStandardMaterial({ color: w.vestColor, roughness: 0.85, side: THREE.DoubleSide }), v = new THREE.SkinnedMesh(g, mat); tailor(mat, 'vest', ...VEST, { arm: armAt(1), web: { value: V(m.arm.y - 0.36, m.arm.y - 0.14, m.arm.y - 0.27) } });
-        v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat); this.vest = { mesh: v, coarse: g };
+        v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat); this.over.push({ mesh: v, coarse: g });
       }
+      if (c === 'top' && swim) p.mesh.visible = false;
     }
+    const under = loose ? [short + 0.002, hip.y + 0.03] : [9, 9], top = /^(bikini|swimsuit)$/.test(w.top) ? w.top : null, low = w.legs === 'swim' || top === 'swimsuit'; if (top || low) { const s = swimwear(h, { top, low, man, topColor: this.look.top || '#22304a', lowColor: this.look.bottom || '#22304a', arm: m.arm, under }); h.body.parent.add(s); this.own.push(s.geometry, s.material); this.over.push({ mesh: s, coarse: s.geometry }); }
     const capped = w.hat !== 'none', y = m.eye.y + (w.hat === 'sun' ? 0.057 : 0.052), brim = (up) => ({ value: capped ? V(y + up, m.brow.z1, 0.3) : V(9, 0, 0) });
-    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : w.top === 'jacket' ? 0 : 2), brim: brim(w.hat === 'sun' ? 0.016 : 0.012) });      // nor the crown of the head, which could come through the hat
+    tailor(h.skinMat, 'under', ...SKIN, { arm: armAt(w.top === 'tank' ? 1 : swim || w.top === 'jacket' ? 0 : 2), thigh: { value: new THREE.Vector2(...under) }, brim: brim(w.hat === 'sun' ? 0.016 : 0.012) });      // nor the crown of the head, which could come through the hat
     if (capped) { const hair = h.proxies.get('hair'); if (hair) for (const q of [hair.mesh, hair.soft]) if (q) tailor(q.material, 'capped', '\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;', { brim: brim(0) }); }
   }
   _anchor(bone) { const h = this.av.human, k = h.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === bone), g = new THREE.Group(); h.restWorld[k].clone().invert().decompose(g.position, g.quaternion, g.scale); h.bones[k].add(g); return g; }
@@ -107,11 +116,11 @@ export class Person {
   async ready() {
     const h = this.av.human, rest = () => new Promise((r) => { setTimeout(r, 20); }); h.textureSize = '2k'; const skin = await h.texture(`skins/${h.config.skin}`, h.pkg.manifest.textureSizes.skin2k).catch(() => null); if (this.gone) return;
     if (skin) h.skinMat.map = skin; await h.readyFine(rest); if (this.gone) return; const lash = h.proxies.get('eyelashes')?.mesh; if (lash) lash.receiveShadow = this.shadow;
-    if (this.vest) { await rest(); if (this.gone) return; this.own.push(this.vest.fine = new Fine(this.vest.coarse, this.vest.coarse.index)); } this.made = true;
+    for (const o of this.over) { await rest(); if (this.gone) return; this.own.push(o.fine = new Fine(o.coarse, o.coarse.index)); } this.made = true;
   }
   /** Swap the headset level in or out; it has to have been made. */
   finest(on) {
-    if (!this.made || on === !!this.best) return; this.best = on; this.av.setDetail(on ? -1 : 0).catch((e) => console.warn(`people: ${e?.message}`)); if (this.vest) Fine.show(this.vest.mesh, on ? this.vest.fine : null, this.vest.coarse);
+    if (!this.made || on === !!this.best) return; this.best = on; this.av.setDetail(on ? -1 : 0).catch((e) => console.warn(`people: ${e?.message}`)); for (const o of this.over) Fine.show(o.mesh, on ? o.fine : null, o.coarse);
     for (const o of this.tips) o.visible = this.detail !== false;
   }
   dispose() { this.gone = true; this.root.removeFromParent(); for (const o of this.own) o.dispose(); this.av.dispose(); }

@@ -830,7 +830,7 @@ export class HumanAvatar {
         pos.needsUpdate = true;
         const hidden = this.hidden = new Uint8Array(man.vertexCount);
         for (const p of this.proxies.values())
-            p.meta.deleteVerts?.forEach(([a, b]) => hidden.fill(1, a, b + 1));
+            if (!this.over?.has(p.meta.id)) p.meta.deleteVerts?.forEach(([a, b]) => hidden.fill(1, a, b + 1));
         const full = this.fullIndex;
         const kept = [];
         const nAcc = new Float32Array(P.length);

@@ -15,7 +15,7 @@ export class Fine {
     out.set(I, I.length * 4); this.count = I.length * 4;
     this.index = index; this.A = Uint32Array.from(A); this.B = Uint32Array.from(B); const g = this.geo = new BufferGeometry(), m = A.length;
     const grown = (at) => { const k = at.itemSize, o = new Float32Array((n + m) * k), s = at.array; o.set(s); for (let i = 0; i < m; i++) for (let c = 0; c < k; c++) o[(n + i) * k + c] = (s[A[i] * k + c] + s[B[i] * k + c]) / 2; return new BufferAttribute(o, k); };
-    for (const name of ['position', 'normal', 'uv', 'color', 'strand']) if (src.getAttribute(name)) g.setAttribute(name, grown(src.getAttribute(name)));
+    for (const name of ['position', 'normal', 'uv', 'color', 'strand', 'rest']) if (src.getAttribute(name)) g.setAttribute(name, grown(src.getAttribute(name)));
     // a new point hangs on the bones of both its neighbours, the four that pull hardest
     const J = src.getAttribute('skinIndex').array, W = src.getAttribute('skinWeight').array, j = new Uint16Array((n + m) * 4), w = new Float32Array((n + m) * 4); j.set(J); w.set(W);
     for (let i = 0; i < m; i++) {
