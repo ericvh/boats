@@ -2,7 +2,7 @@
 // everything on it stay as they are. Off unless chosen (settings.surroundings).
 //
 // A picture is the upper half of an equirectangular panorama, north at its middle, its bottom row at the waterline
-// (tools/skybox.py paints the two here). It has no depth: it is as far away as the sky, and never comes nearer. The light
+// (tools/skybox.py paints those here). It has no depth: it is as far away as the sky, and never comes nearer. The light
 // on the boat and the sun's path on the water come from sky.js, for a sun held where the picture has it.
 
 import * as THREE from 'three';
@@ -12,6 +12,7 @@ const DEG = Math.PI / 180;
 export const SKYBOXES = {
   hills: { name: 'Lake hills', sun: [222, 38] },
   fjord: { name: 'Fjord, low sun', sun: [262, 7] },
+  amalfi: { name: 'Amalfi coast', sun: [228, 33] },
 };
 export const LEAST = 5;                    // metres of water there is at least, wherever land is not to be seen
 

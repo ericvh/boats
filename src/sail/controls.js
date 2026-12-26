@@ -67,6 +67,9 @@ export function voiceRows(app, go) {
   return [{ label: `${V.talking ? V.text : app.onAir() || V.text}. Hold Radio${app.player.inXR ? '' : ', or the full stop key,'} to talk to everyone, or tap it to start and again to stop`, items: [{ text: 'Radio', on: V.held, big: true, radio: true, act: go(() => V.talk(!V.held)) }, { text: 'Nearby boats hear me', on: V.open, act: go(() => V.setOpen(!V.open)) }, { text: 'Turn voice off', act: go(() => V.stop()) }] }];
 }
 
+/** What is all round: drawn, or a picture (skybox.js). On the Sky page and the Place page; the native app has no pictures. */
+const around = (app, go) => (app.surroundings ? [{ label: app.sky.box ? 'Surroundings: a picture, with its own sun and clouds. No land to run into; the chart still shows it' : 'Surroundings: drawn, or a picture all round', items: [['Drawn', 'drawn'], ...Object.entries(app.surroundings).map(([id, B]) => [B.name, id])].map(([text, id]) => ({ text, on: app.around === id, act: go(() => app.setSurroundings(id)) })) }] : []);
+
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
   if (page === 'sail') {
@@ -221,7 +224,7 @@ export function rows(page, app) {
     const P = app.place, out = [{ label: P ? `Sailing at ${P.name}${app.live ? `. Wind now ${Math.round(app.live.wind.kn)} kn from ${Math.round(app.live.wind.from)}°, waves ${wx.hs.toFixed(1)} m` : ''}` : 'Sail somewhere real, with its weather now', items: [{ text: 'Made-up islands', on: !P, act: go(() => P && app.goToIslands()) }, ...(P ? [{ text: 'Chart round the boat', act: go(() => { const [la, lo] = P.toLatLon(b.p[0], b.p[2]); app.goTo(la, lo, P.name); }) }] : [])] }];
     if (P) out.push(live || { label: 'Weather', items: [{ text: 'Live weather', on: false, act: go(() => app.setLive(true)) }, { text: 'I set it', on: true, act: go(() => {}) }] });
     for (let i = 0; i < app.places.length; i += 3) out.push({ items: app.places.slice(i, i + 3).map(([name, la, lo]) => ({ text: name, on: P?.name === name, act: go(() => app.goTo(la, lo, name)) })) });
-    return out;
+    out.push(...around(app, go)); return out;
   }
   if (page === 'weather') return [
     ...(live ? [live] : []),
@@ -246,9 +249,9 @@ export function rows(page, app) {
   if (page === 'sky') {
     const K = app.sky, I = K.is, T = app.tide, h = K.sunHeight, when = h > 6 ? 'day' : h > -0.8 ? (T.time % 86400 + T.zone) % 86400 < 43200 ? 'sunrise' : 'sunset' : h > -12 ? 'twilight' : 'night', up = K.moonHeight > 0;
     const pick = (label, list, is, set) => ({ label, items: list.map(([text, v]) => ({ text, on: is(v), act: go(() => set(v)) })) });
-    const around = app.surroundings ? [pick(K.box ? 'Surroundings: a picture, with its own sun and clouds. No land to run into; the chart still shows it' : 'Surroundings', [['Drawn', 'drawn'], ...Object.entries(app.surroundings).map(([id, B]) => [B.name, id])], (v) => app.around === v, (v) => app.setSurroundings(v))] : [], own = K.box ? /^(Moon|Clouds|Clock)|local time/ : /^$/;
+    const own = K.box ? /^(Moon|Clouds|Clock)|local time/ : /^$/;
     return [
-      ...around,
+      ...around(app, go),
       ...[{ label: `${T.clock()} local time, ${when}. The moon is ${Math.round((K.face ?? 0) * 100)}% lit and ${up ? 'up' : 'down'}`, items: [['Dawn', 'dawn'], ['Day', 'day'], ['Dusk', 'dusk'], ['Night', 'night'], ['Now', 'now']].map(([text, v]) => ({ text, on: v === 'now' && T.curve && T.rate === 1 && Math.abs(T.time - Date.now() / 1000) < 90, act: go(() => app.setTime(v)) })) },
       { label: 'Clock', items: [{ text: '− 1 hour', act: go(() => app.setTime(-1)) }, { text: '+ 1 hour', act: go(() => app.setTime(1)) }, { text: 'Real pace', on: T.rate === 1, act: go(() => { T.rate = 1; }) }, { text: '60 × faster', on: T.rate > 1, act: go(() => { T.rate = 60; }) }] },
       pick('Moon', [['Where it is', null], ['Always full', 'full'], ['None', 'none']], (v) => (K.moonIs ?? null) === v, (v) => app.setMoon(v)),
