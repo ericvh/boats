@@ -432,6 +432,17 @@ move aft when the sails press her bow down. The line above the slider says how s
 trims. Too far forward, a dinghy ploughs along on her nose and loses speed. On a
 heavy boat it hardly matters.
 
+**Seeing them.** The *Crew* page chooses who is drawn: nobody, whoever steers (the default), or everyone, up to eight
+(four in a headset). It changes nothing in how she sails. They stand at the wheel, on the windward one where there are two, or
+sit to windward with the tiller; the rest sit where the *Boat* page puts them and walk across when she tacks. Take the helm
+yourself, on board or in a headset, and the one who was steering makes way for you. *Where the crew are* sends
+them all but the helm to one part of the deck, such as the lounge deck or the foredeck, and *Where*, under one of them, sends that one
+alone; they take the seats there, or sit on the deck, and stay put when she tacks. It is kept for each boat, and is for the eye
+only: their weight still acts where the *Boat* page says. The page also changes each of them:
+woman or man, height, build, age, skin, hair, beard, clothes, life jacket, hat and sunglasses. *Look closely* brings the camera to them
+(drag to go round, scroll to come nearer), and a code from the Avatar workshop can be pasted in. They are kept in this browser.
+Sailing together, the others do not see your people yet, nor you theirs.
+
 ### Daggerboards
 
 The Performance cat 46, Performance cat 50 and both Performance cat 54s have a board in each hull, and
@@ -1424,6 +1435,9 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   isles.js                                 the shape of the made-up islands (chart.js draws them)
+  people.js, stance.js    the people aboard, drawn: where each belongs, how they walk there, stand, sit and hold the wheel
+  seats.js                the floors and seats of a boat, found in her own model
+  person.js, crew-list.js, crew-page.js    a body and what it wears; who is aboard; the Crew page
   look.js                 her paint, name, logo and sail cloth (the Look page)
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
@@ -1432,9 +1446,12 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   skybox.js, skybox/      pictures of sky and shore in place of the drawn ones (painted by tools/skybox.py)
   lights.js, rain.js      navigation, cabin, shore lights; rain and snow
+src/people/             the bodies: shapes, hair, clothes, skins and poses (see its LICENSE.txt and ASSETS.txt)
+tools/people/           makes src/people/data from the full-size meshes
 tools/stamp.py          marks the published copy with its version
 tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/people.check.js   the people aboard, as they are read back from settings
 tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
