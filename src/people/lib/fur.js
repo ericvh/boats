@@ -68,6 +68,11 @@ export class Fur {
       b.needsUpdate = true;
     }
   }
+  /** Draw only some of the layers, evenly spread, each a little fuller. */
+  thin(k) {
+    k = Math.min(k, this.layers); if (k === (this.shown ?? this.layers)) return; this.shown = k; this.all ??= this.geo.index; const L = this.layers, m = this.p.index.length; if (k === L) { this.geo.setIndex(this.all); return; }
+    const idx = new Uint32Array(m * k); for (let i = 0; i < k; i++) { const l = Math.floor(i * L / k); idx.set(this.all.array.subarray(l * m, (l + 1) * m), i * m); } this.geo.setIndex(new BufferAttribute(idx, 1));
+  }
   /** metres long, colour, how thick (0 to 1). */
   style(long, color, dense = 1) { this.u.furLong.value = long; this.u.dense.value = dense; this.mat.color = new Color(color); }
   dispose() { this.geo.dispose(); this.mat.dispose(); }

@@ -41,10 +41,13 @@ export function cleanLook(l) {
   return out;
 }
 
+/** The levels, finest first: the fewest pixels a person is tall on screen for each, and how many layers a beard or cropped hair is drawn with. */
+export const DETAIL = [{ level: -1, name: 'Headset', from: 1400, fur: 14 }, { level: 0, name: 'Close up', from: 700, fur: 14 }, { level: 1, name: 'Near', from: 300, fur: 8 }, { level: 2, name: 'Middle', from: 110, fur: 4 }, { level: 3, name: 'Far', from: 0, fur: 2 }];
+
 export class Avatar {
   /** opts.light: a cheaper figure, for a crowd. */
   constructor(pkg, opts) {
-    this.pkg = pkg; this.group = new Group(); const h = this.human = new HumanAvatar(pkg, opts); this.group.add(h.group); this.fur = {}; this.look = null;
+    this.pkg = pkg; this.group = new Group(); const h = this.human = new HumanAvatar(pkg, opts); this.group.add(h.group); this.fur = {}; this.look = null; this.detail = 0;
     h.group.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     h.hang = (p, P) => this.#hang(P);
     h.tuck = (p, P) => this.#tuck(P); h.cuffs = (p, P) => this.#cuffs(P);
@@ -108,7 +111,7 @@ export class Avatar {
     this.#patch('beard', 1, L.sex === 'm' && L.beard > 18, 0.002 + 0.020 * Math.max(0, (L.beard - 18) / 82) ** 1.15, L.beardColor || L.hairColor, 1);
     this.#patch('buzz', 2, L.hair === 'buzz', 0.0045 * (L.length / 100) ** 2, L.hairColor, 0.95);
     for (const [slot, p] of h.proxies) { p.mesh.castShadow = p.mesh.receiveShadow = !/^eye|teeth|tongue/.test(slot); if (slot === `clothes:${L.outfit}` || (this.garments && p.meta.cloth)) dye(p.mesh.material, L.top, L.bottom); if (slot === `clothes:${L.shoes}`) dye(p.mesh.material, L.shoeColor, null); if (slot === 'eyes') p.mesh.material.color.set('#dcd8d4'); }
-    return true;
+    this.#thin(); return true;
   }
   get #shape() { return scratch; }
   /** What a look weighs, kg. */
@@ -136,7 +139,23 @@ export class Avatar {
   get headY() { return (this.human.joint('Head').y + 0.075) * this.group.scale.y; }
   /** Top of the hair, near enough, for framing. */
   get topY() { return (this.human.joint('Head').y + 0.24) * this.group.scale.y; }
-  get triangles() { let n = 0; this.human.group.traverse((o) => { if (o.isMesh && o.visible) n += o.geometry.index.count / 3; }); return Math.round(n); }
+  /** Level of detail: -1 for a headset, 0 close up, 1 near, 2 middle, 3 far. See DETAIL. */
+  async setDetail(level) { this.detail = level; await this.human.setDetail(level); this.#thin(); }
+  #thin() { for (const f of Object.values(this.fur)) f.thin(DETAIL[this.detail + 1].fur); }
+  /**
+   * The level that fits how tall a person looks, in pixels. It leans towards the level in use, so that people do not flicker at a border.
+   * In a headset the same pixels are nearer the eye and seen from two sides, so each level is kept for twice the distance.
+   */
+  static detailFor(px, now = 9, headset = false) { const p = headset ? px * 2 : px; return (DETAIL.find((d) => p >= d.from * (d.level < now ? 1.12 : 0.94)) || DETAIL.at(-1)).level; }
+  /** How tall this person looks, in pixels, to a camera whose picture is `high` pixels tall. */
+  pixels(camera, high) { const d = camera.getWorldPosition(new Vector3()).distanceTo(this.group.getWorldPosition(new Vector3()).add(new Vector3(0, this.topY / 2, 0))); return this.topY * high * camera.projectionMatrix.elements[5] / 2 / Math.max(0.1, d); }
+  /** What each level costs with this look, in the order of DETAIL: [{ triangles, draws }]. */
+  async costs() {
+    const h = this.human, now = this.detail, out = []; await h.loadDetail([...h.proxies.values()].map((p) => `${p.meta.kind}-${p.meta.id}`));
+    const set = (l) => { h.detail = this.detail = l; h.applyDetail(); this.#thin(); }; for (const { level } of DETAIL) { set(level); out.push({ triangles: this.triangles, draws: this.draws }); } set(now); return out;
+  }
+  get draws() { let n = 0; this.human.group.traverse((o) => { if (o.isMesh && o.visible) n++; }); return n; }
+  get triangles() { let n = 0; this.human.group.traverse((o) => { if (o.isMesh && o.visible) n += Math.min(o.geometry.index.count, o.geometry.drawRange.count) / 3; }); return Math.round(n); }
   dispose() { for (const f of Object.values(this.fur)) f.dispose(); this.human.dispose(); }
 }
 

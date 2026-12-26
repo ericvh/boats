@@ -1,6 +1,7 @@
 // One of the people aboard: a body from people/lib (the Avatar workshop's library), and what sailors wear over it.
 import * as THREE from 'three';
 import { Avatar, cleanLook } from '../people/lib/avatar.js';
+import { Fine } from '../people/lib/fine.js';
 import { HAIR, cleanKit } from './crew-list.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M = THREE.MathUtils, TAU = Math.PI * 2;
@@ -64,7 +65,7 @@ export class Person {
       if (c === 'top' && w.vest) {
         const g = p.mesh.geometry.clone(), P = g.getAttribute('position'), N = g.getAttribute('normal'), out = w.top === 'jacket' ? 0.014 : 0.022; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * out, P.getY(i) + N.getY(i) * out, P.getZ(i) + N.getZ(i) * out);
         const mat = new THREE.MeshStandardMaterial({ color: w.vestColor, roughness: 0.85, side: THREE.DoubleSide }), v = new THREE.SkinnedMesh(g, mat); tailor(mat, 'vest', ...VEST, { arm: armAt(1), web: { value: V(m.arm.y - 0.36, m.arm.y - 0.14, m.arm.y - 0.27) } });
-        v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat);
+        v.name = 'vest'; v.bind(h.skeleton, p.mesh.bindMatrix); p.mesh.parent.add(v); this.own.push(g, mat); this.vest = { mesh: v, coarse: g };
       }
     }
     const capped = w.hat !== 'none', y = m.eye.y + (w.hat === 'sun' ? 0.057 : 0.052), brim = (up) => ({ value: capped ? V(y + up, m.brow.z1, 0.3) : V(9, 0, 0) });
@@ -99,5 +100,19 @@ export class Person {
   blink(b) { if (b === this.lid) return; this.lid = b; const h = this.av.human; h.setExpression('eyeBlinkLeft', b); h.setExpression('eyeBlinkRight', b); }
   /** Lashes, brows and the soft ends of hair are too small to see from far off. */
   fine(on) { if (on !== this.detail) { this.detail = on; for (const o of this.tips) o.visible = on; } }
-  dispose() { this.root.removeFromParent(); for (const o of this.own) o.dispose(); this.av.dispose(); }
+  /**
+   * The headset level, for whoever is within a few steps in VR: a rounder body, clothes and hair, pores, threads, lashes and a sharper skin.
+   * It takes a moment to make the first time, a piece at a time between frames, and is kept; after that it is only swapped in and out.
+   */
+  async ready() {
+    const h = this.av.human, rest = () => new Promise((r) => { setTimeout(r, 20); }); h.textureSize = '2k'; const skin = await h.texture(`skins/${h.config.skin}`, h.pkg.manifest.textureSizes.skin2k).catch(() => null); if (this.gone) return;
+    if (skin) h.skinMat.map = skin; await h.readyFine(rest); if (this.gone) return; const lash = h.proxies.get('eyelashes')?.mesh; if (lash) lash.receiveShadow = this.shadow;
+    if (this.vest) { await rest(); if (this.gone) return; this.own.push(this.vest.fine = new Fine(this.vest.coarse, this.vest.coarse.index)); } this.made = true;
+  }
+  /** Swap the headset level in or out; it has to have been made. */
+  finest(on) {
+    if (!this.made || on === !!this.best) return; this.best = on; this.av.setDetail(on ? -1 : 0).catch((e) => console.warn(`people: ${e?.message}`)); if (this.vest) Fine.show(this.vest.mesh, on ? this.vest.fine : null, this.vest.coarse);
+    for (const o of this.tips) o.visible = this.detail !== false;
+  }
+  dispose() { this.gone = true; this.root.removeFromParent(); for (const o of this.own) o.dispose(); this.av.dispose(); }
 }
