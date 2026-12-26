@@ -432,6 +432,10 @@ move aft when the sails press her bow down. The line above the slider says how s
 trims. Too far forward, a dinghy ploughs along on her nose and loses speed. On a
 heavy boat it hardly matters.
 
+The *Crew* page dresses each person (*Clothes*): shirts, a jacket, shorts or trousers, and
+for warm days a swimsuit, a bikini, swim briefs, swim shorts and bare feet. Their hair
+(*Hair*) comes in natural colors and in pink, red, purple, blue, teal and green.
+
 In a headset, the two people nearest you (within about 3 m) are drawn more finely:
 rounder faces and hands, eyelashes, sharper skin with pores, single hairs and the weave
 of the cloth. Each costs about 90,000 triangles instead of 24,000 to 52,000, so only two
@@ -1444,6 +1448,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   people.js, stance.js    the people aboard, drawn: where each belongs, how they walk there, stand, sit and hold the wheel
   seats.js                the floors and seats of a boat, found in her own model
   person.js, crew-list.js, crew-page.js    a body and what it wears; who is aboard; the Crew page
+  swim.js                 swimwear, cut from the shape of the body itself
   look.js                 her paint, name, logo and sail cloth (the Look page)
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats

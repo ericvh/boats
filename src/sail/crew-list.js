@@ -3,12 +3,12 @@
 // Nothing here draws, so that settings.js can check what it reads back.
 
 export const MOST = 8;
-export const TOPS = { tee: 'T-shirt', long: 'Long sleeves', jacket: 'Jacket', tank: 'Tank top' }, LEGS = { shorts: 'Shorts', jeans: 'Trousers' }, SHOES = { shoes05: 'Deck shoes', shoes07: 'High tops' }, HATS = { none: 'No hat', cap: 'Cap', sun: 'Sun hat', beanie: 'Beanie' };
+export const TOPS = { tee: 'T-shirt', long: 'Long sleeves', jacket: 'Jacket', tank: 'Tank top', swimsuit: 'Swimsuit', bikini: 'Bikini', bare: 'No shirt' }, LEGS = { shorts: 'Shorts', jeans: 'Trousers', trunks: 'Swim shorts', swim: 'Swim briefs' }, SHOES = { shoes05: 'Deck shoes', shoes07: 'High tops', bare: 'Bare feet' }, HATS = { none: 'No hat', cap: 'Cap', sun: 'Sun hat', beanie: 'Beanie' };
 export const HAIR = {
   f: { long01: 'Long', culturalibre_hair_01: 'Wavy', ponytail01: 'Ponytail', braid01: 'Braid', rehmanpolanski_hair_bun_brown: 'Bun', bob02: 'Bob', short03: 'Short', afro01: 'Afro', buzz: 'Buzz cut' },
   m: { short02: 'Short', short04: 'Side parting', short01: 'Fuller', culturalibre_hair_02: 'Tousled', culturalibre_hair_01: 'Long', rehmanpolanski_hair_bun_brown: 'Bun', afro01: 'Afro', buzz: 'Buzz cut', none: 'Bald' },
 };
-export const HAIR_COLORS = [['Black', '#1a1412'], ['Dark brown', '#3d2618'], ['Brown', '#6b4428'], ['Auburn', '#8e3b1f'], ['Copper', '#c0602c'], ['Dark blonde', '#b88c55'], ['Blonde', '#e6c88a'], ['Grey', '#a8a39c'], ['White', '#f4f2ee']];
+export const HAIR_COLORS = [['Black', '#1a1412'], ['Dark brown', '#3d2618'], ['Brown', '#6b4428'], ['Auburn', '#8e3b1f'], ['Copper', '#c0602c'], ['Dark blonde', '#b88c55'], ['Blonde', '#e6c88a'], ['Grey', '#a8a39c'], ['White', '#f4f2ee'], ['Pink', '#e58ab8'], ['Red', '#a3262b'], ['Purple', '#7d4fae'], ['Blue', '#3a74c8'], ['Teal', '#2fa39a'], ['Green', '#4f9e55']];
 /** Skins: the tone of people/lib/catalog.js, and the features that go with it. */
 export const SKINS = [['Fair', 'fair', 'european'], ['Light', 'light', 'european'], ['Beige', 'beige', 'asian'], ['Olive', 'olive', 'asian'], ['Tan', 'tan', 'european'], ['Caramel', 'caramel', 'asian'], ['Brown', 'brown', 'african'], ['Deep', 'deep', 'african'], ['Ebony', 'ebony', 'african']];
 export const COLORS = [['White', '#e9e6dd'], ['Navy', '#22304a'], ['Blue', '#2f6fae'], ['Teal', '#2b7f83'], ['Red', '#b3261c'], ['Coral', '#d9654a'], ['Yellow', '#d9a621'], ['Green', '#4a6b46'], ['Khaki', '#a08d69'], ['Grey', '#6c7278'], ['Black', '#1b1d20']];
@@ -21,14 +21,16 @@ export function cleanSpots(v) {
   const out = {}; if (v && typeof v === 'object') for (const [b, w] of Object.entries(v).slice(0, 500)) { if (!/^[\w-]{1,40}$/.test(b) || b === '__proto__' || !w || typeof w !== 'object') continue; const o = {}; for (let i = 1; i < MOST; i++) if (typeof w[i] === 'string' && Object.hasOwn(SPOTS, w[i])) o[i] = w[i]; if (Object.keys(o).length) out[b] = o; }
   return out;
 }
+/** The tops there are for a woman ('f'), a man ('m'), or both. */
+export const topsFor = (sex) => Object.fromEntries(Object.entries(TOPS).filter(([k]) => (sex === 'm' ? !/^(swimsuit|bikini)$/.test(k) : sex !== 'f' || k !== 'bare')));
 /** What somebody wears, made safe: anything unknown is left at its usual. */
-export function cleanKit(w) { w = w && typeof w === 'object' ? w : {}; return { top: own(TOPS, w.top, 'tee'), legs: own(LEGS, w.legs, 'shorts'), shoes: own(SHOES, w.shoes, 'shoes05'), hat: own(HATS, w.hat, 'none'), hatColor: hex(w.hatColor, '#e9e6dd'), glasses: w.glasses === true, vest: w.vest !== false, vestColor: hex(w.vestColor, '#b3261c') }; }
+export function cleanKit(w, sex) { w = w && typeof w === 'object' ? w : {}; const top = own(TOPS, w.top, 'tee'); return { top: Object.hasOwn(topsFor(sex), top) ? top : sex === 'm' ? 'bare' : 'bikini', legs: own(LEGS, w.legs, 'shorts'), shoes: own(SHOES, w.shoes, 'shoes05'), hat: own(HATS, w.hat, 'none'), hatColor: hex(w.hatColor, '#e9e6dd'), glasses: w.glasses === true, vest: w.vest !== false, vestColor: hex(w.vestColor, '#b3261c') }; }
 /** A look, as short plain data: numbers, short words and colours (people/lib/avatar.js checks each against what it can be). */
 function cleanWho(p) {
   const look = {}, l = p && typeof p.look === 'object' && p.look ? p.look : {};
   for (const [k, v] of Object.entries(l).slice(0, 60)) if (/^\w{1,24}$/.test(k) && k !== '__proto__' && (Number.isFinite(v) || v === null || (typeof v === 'string' && /^[#\w-]{0,60}$/.test(v)))) look[k] = v;
   if (l.face && typeof l.face === 'object') look.face = Object.fromEntries(Object.entries(l.face).filter(([k, v]) => /^\w{1,24}$/.test(k) && k !== '__proto__' && Number.isFinite(v)).slice(0, 80));
-  look.sex = look.sex === 'm' ? 'm' : 'f'; return { look, wear: cleanKit(p?.wear) };
+  look.sex = look.sex === 'm' ? 'm' : 'f'; return { look, wear: cleanKit(p?.wear, look.sex) };
 }
 export const cleanPeople = (v) => (Array.isArray(v) ? v.slice(0, MOST).map(cleanWho) : []);
 
@@ -51,5 +53,5 @@ export const everyone = (chosen) => USUAL.map((p, i) => chosen?.[i] || p);
 export function surprise(random = Math.random) {
   const pick = (a) => a[Math.floor(random() * a.length)], sex = random() < 0.5 ? 'f' : 'm', near = (m, d) => Math.round(m + (random() + random() - 1) * d), age = Math.round(18 + 52 * random() ** 1.4), color = () => pick(COLORS)[1], tone = pick(SKINS)[1];
   return one(sex, tone, { height: near(sex === 'f' ? 167 : 180, 13), build: near(50, 34), muscle: near(52, 32), age, hair: pick(Object.keys(HAIR[sex])), hairColor: age > 56 ? pick(['#a8a39c', '#f4f2ee', '#6b4428']) : pick(HAIR_COLORS.slice(0, ['european'].includes(SKINS.find((s) => s[1] === tone)[2]) ? 7 : 3))[1], beard: sex === 'm' && random() < 0.5 ? near(45, 45) : 0, top: color(), bottom: pick(COLORS.filter((c) => /Navy|Khaki|Grey|Black|White/.test(c[0])))[1] },
-    { top: pick(Object.keys(TOPS)), legs: random() < 0.6 ? 'shorts' : 'jeans', shoes: pick(Object.keys(SHOES)), hat: pick(['none', 'none', 'cap', 'sun', 'beanie']), hatColor: color(), glasses: random() < 0.35, vest: random() < 0.75, vestColor: color() });
+    { top: pick(['tee', 'long', 'jacket', 'tank']), legs: random() < 0.6 ? 'shorts' : 'jeans', shoes: pick(['shoes05', 'shoes07']), hat: pick(['none', 'none', 'cap', 'sun', 'beanie']), hatColor: color(), glasses: random() < 0.35, vest: random() < 0.75, vestColor: color() });
 }

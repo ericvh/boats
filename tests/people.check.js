@@ -11,5 +11,8 @@ ok('no more than there is room for', cleanPeople(Array(50).fill({})).length === 
 ok('the usual people are sound', JSON.stringify(cleanPeople(USUAL)) === JSON.stringify(USUAL) && USUAL.length === MOST);
 ok('chosen first', everyone([p])[0] === p && everyone([p])[1] === USUAL[1] && everyone(undefined)[0] === USUAL[0]);
 ok('spots are made safe', JSON.stringify(cleanSpots({ mono48: { 0: 'cockpit', 1: 'foredeck', 2: 'moon', 9: 'cockpit' }, 'a b': { 1: 'cockpit' }, x: 4 })) === '{"mono48":{"1":"foredeck"}}' && JSON.stringify(cleanSpots(null)) === '{}');
+const kit = (sex, top) => cleanPeople([{ look: { sex }, wear: { top, legs: 'swim', shoes: 'bare' } }])[0].wear;
+ok('swimwear is kept', kit('f', 'bikini').top === 'bikini' && kit('f', 'swimsuit').top === 'swimsuit' && kit('m', 'bare').top === 'bare' && kit('f', 'bikini').legs === 'swim' && kit('f', 'bikini').shoes === 'bare');
+ok('and changes with the person', kit('m', 'bikini').top === 'bare' && kit('m', 'swimsuit').top === 'bare' && kit('f', 'bare').top === 'bikini' && kit('m', 'tee').top === 'tee');
 for (let i = 0; i < 200; i++) { const s = surprise(), L = s.look; ok('a surprise is sound', JSON.stringify(cleanPeople([s])[0]) === JSON.stringify(s) && Object.hasOwn(HAIR[L.sex], L.hair) && SKINS.some((k) => k[1] === L.tone) && L.age >= 18 && L.height > 145 && L.height < 200); }
 say(bad ? `${bad} of ${n} failed` : `all ${n} checks passed`); if (bad) throw new Error('failed');
