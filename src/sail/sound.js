@@ -31,6 +31,11 @@ export class Sound {
     if (!this.ctx || !this.on || far > 500) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp((0.25 + size) * (12 / (12 + far)), 0, 0.9), blow = is === 'blow', T = blow ? 0.4 + size * 1.1 : 0.5 + size, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.buf; F.type = blow ? 'bandpass' : 'lowpass'; F.Q.value = 0.8; F.frequency.setValueAtTime(blow ? 1500 - size * 700 : 1500, at); F.frequency.linearRampToValueAtTime(blow ? 500 : 300, at + T);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.06); g.gain.exponentialRampToValueAtTime(0.001, at + T); s.connect(F).connect(g).connect(this.out); s.start(at, Math.random() * 2); s.stop(at + T + 0.05);
   }
+  /** A gull: a few falling cries. */
+  cry(far) {
+    if (!this.ctx || !this.on || far > 200) return; const A = this.ctx, t0 = A.currentTime + far / 340, loud = clamp(14 / (14 + far), 0, 0.6) * 0.16, n = 1 + Math.floor(Math.random() * 4), f = 1050 + 250 * Math.random();
+    for (let i = 0; i < n; i++) { const at = t0 + i * 0.34, o = A.createOscillator(), F = A.createBiquadFilter(), g = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, at); o.frequency.linearRampToValueAtTime(f * 1.25, at + 0.06); o.frequency.exponentialRampToValueAtTime(f * 0.75, at + 0.28); F.type = 'bandpass'; F.frequency.value = 2300; F.Q.value = 1.5; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.3); o.connect(F).connect(g).connect(this.out); o.start(at); o.stop(at + 0.32); }
+  }
   /** Something huge putting its foot down, or running into the hull. */
   thump(far) {
     if (!this.ctx || !this.on || far > 900) return; const A = this.ctx, at = A.currentTime + far / 340, loud = clamp(90 / (90 + far), 0.06, 0.9), o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(85, at); o.frequency.exponentialRampToValueAtTime(32, at + 0.35); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.015); g.gain.exponentialRampToValueAtTime(0.001, at + 0.8); o.connect(g).connect(this.out); o.start(at); o.stop(at + 0.85);

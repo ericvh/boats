@@ -27,6 +27,10 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 |---|---|
 | Leaping beside the Cruising cat 51 | Riding the bow |
 
+| ![Two manta rays just under the surface](docs/screenshots/manta-rays.jpg) | ![A spotted whale shark near the surface beside a catamaran](docs/screenshots/whale-shark.jpg) |
+|---|---|
+| Manta rays alongside | A whale shark |
+
 **Pick your weather** ([night, sky and weather](#night-sky-and-weather))
 
 ![Yacht burying her bow in a big sea, spray bursting over the foredeck](docs/screenshots/weather-spray.jpg)
@@ -932,10 +936,16 @@ The **Sea life** page sets how often animals turn up (*Now and then* to start wi
 never) and brings some at once. The crew call out what they see.
 
 - **Fish** mill about in schools over the shallows and scatter from the boat.
+- **Sea birds**, gulls, wheel over the wake by day, gliding and flapping by turns, and drop to the water for a morsel. You hear them.
+- **Jellyfish** drift with the current in a bloom of a few dozen, just down.
+- **An octopus** creeps over the bottom in 10 m or less, about the color of the sand. Come close and it goes red and jets off.
 - **Dolphins** ride the bow when you make a few knots, breathing and leaping.
+- **Manta rays**, 4.7 m across, fly along beside you just under the surface. Now and then one leaps right out.
+- **A whale shark** cruises by, so near the surface that its fin comes out.
 - **Orcas** pass in a pod, coming up one after another.
-- **Whales**, humpbacks, keep their distance. They blow a few times, lift their tail and go
+- **Humpbacks** keep their distance. They blow a few times, lift their tail and go
   down; now and then one breaches.
+- **Sperm whales** do much the same in 30 m or more, with a blow that goes forward and to the left, as theirs does.
 - **A giant squid**, very rarely, over deep water. Live ones stay hundreds of metres down, so
   this one is for fun.
 
@@ -944,6 +954,9 @@ coral heads grow here and there, in loose groups, in 2 to 19 m of sea (never in 
 set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in the tropics and
 coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
 shallows* goes to the mooring balls, which is the place to look for fish and coral.
+
+Manta rays and whale sharks turn up by themselves only within 35° of the equator, but come anywhere when called. The birds, the jellyfish
+and the octopus do not wait for the others to leave, so gulls may wheel over a whale.
 
 Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
@@ -1439,7 +1452,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   office.js, office-view.js   the race committee: courses, fleet, log and hazards; its screen
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
-  life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
+  life.js, creatures.js   the sea life, from jellyfish and gulls to whales: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
   crew.js                 autopilot commands, tacks, sail changes, advice
