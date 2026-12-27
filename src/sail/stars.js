@@ -18,10 +18,13 @@ const REACH = 5;                  // metres from her hull at which she has it
 const WAIT = 5;                   // seconds for the other boat to answer
 const ACROSS = 0.17;              // how far to each side of the straight way the outer two of a row lie, as a share of the leg
 const APART = 35;                 // metres between stars, at least
-/** What a star can hold: how likely it is for the boat in front and for the one at the back, and for how many seconds it goes on at most. The volcano and the rapids are left out: they take the longest to matter. All chosen to make a good race. */
-export const GIFTS = {
-  skiffs: [3, 1, 60], whirlpool: [3, 1, 45], orcas: [2, 1, 45], spout: [2, 2, 60], pirates: [2, 2, 75], megalodon: [1, 2, 45], lizard: [1, 2, 60], wave: [1, 3, 60], kraken: [1, 3, 40],
-};
+/** What a star can hold: how often ('light' ones mostly; 'some' now and then; 'rare', the big ones that could wreck her, hardly ever), and for how many seconds it goes on at most. The volcano and the rapids are left out: they take the longest to matter. Those this version does not have are passed over. All chosen to make a good race. */
+export const GIFTS = Object.fromEntries(Object.entries({
+  wakeboats: ['light', 60], boards: ['light', 60], seaweed: ['light', 60], ice: ['light', 60], skiffs: ['light', 60], whirlpool: ['light', 45],
+  orcas: ['some', 45], spout: ['some', 60],
+  pirates: ['rare', 75], megalodon: ['rare', 45], lizard: ['rare', 60], wave: ['rare', 60], kraken: ['rare', 40],
+}).filter(([k]) => Object.hasOwn(HAZARDS, k)));
+export const ODDS = { rare: 0.04, some: 0.12 };      // the share of all stars that hold one of these; the rest are light. The same wherever a boat lies in the race
 
 /** Stars for a course: a row of three across each leg, a little before the middle of it, so that the rows of two legs over the same water lie apart. need: metres of water. */
 export function scatter(course, depthAt, need = 4) {
@@ -38,10 +41,11 @@ export function scatter(course, depthAt, need = 4) {
 export const cleanStars = (v) => (Array.isArray(v) ? v.filter((q) => Array.isArray(q) && q.length === 2 && q.every((x) => Number.isFinite(x) && Math.abs(x) < 40000)).slice(0, MOST).map((q) => [q[0], q[1]]) : []);
 /** What a boat tells of herself with how she is doing (race.js cleanRan): { has, under, safe }: the hazard she holds and the one she is in, '' for none; or null from a version without stars, or in a race without them. */
 export const cleanStar = (v) => { const kind = (k) => (typeof k === 'string' && Object.hasOwn(GIFTS, k) ? k : ''); return v && typeof v === 'object' ? { has: kind(v.has), under: kind(v.under), safe: !!v.safe } : null; };
-/** What is in a star, for a boat `back` of the way down the fleet (0 the first, 1 the last) in so many metres of water: the boats behind get the worse ones. */
-export function draw(back, depth, rnd = Math.random) {
-  const list = Object.entries(GIFTS).filter(([k]) => HAZARDS[k].least <= depth), from = list.length ? list : [['skiffs', GIFTS.skiffs]], weigh = ([, [a, b]]) => a + (b - a) * back; let at = rnd() * from.reduce((s, e) => s + weigh(e), 0);
-  return { kind: (from.find((e) => (at -= weigh(e)) < 0) || from.at(-1))[0], size: back < 0.5 ? 'small' : 'big' };
+/** What is in a star, for a boat `back` of the way down the fleet (0 the first, 1 the last) in so many metres of water and knots of wind: first how big a one, by ODDS, then any of those with the same chance. The boats behind get theirs stronger, not more of the big ones. */
+export function draw(back, depth, wind = 99, rnd = Math.random) {
+  const can = (often) => Object.keys(GIFTS).filter((k) => GIFTS[k][0] === often && HAZARDS[k].least <= depth && (HAZARDS[k].wind || -2) + 2 <= wind), r = rnd();      // 2 knots to spare, for a lull where it is sent
+  let from = can(r < ODDS.rare ? 'rare' : r < ODDS.rare + ODDS.some ? 'some' : 'light'); if (!from.length) from = can('light'); if (!from.length) from = ['skiffs'];
+  return { kind: from[Math.min(from.length - 1, Math.floor(rnd() * from.length))], size: back < 0.5 ? 'small' : 'big' };
 }
 
 export class Stars {
@@ -66,13 +70,13 @@ export class Stars {
   step(dt) {
     if (!this.on) return; const { app } = this, b = app.boat, H = app.hazards; this.safe = Math.max(0, this.safe - dt);
     if (this.pending && (this.pending.left -= dt) <= 0) { const p = this.pending; this.pending = null; this.has = p.gift; app.tell(`${this.acts.called(p.to)} did not answer. You still have ${HAZARDS[p.gift.kind].a}.`, 6); }
-    if (this.hit) { const h = this.hit; if (H.now === h.now) { if (h.now.t > GIFTS[h.kind][2]) h.now.over = true; } else this._through(); }
+    if (this.hit) { const h = this.hit; if (H.now === h.now) { if (h.now.t > GIFTS[h.kind][1]) h.now.over = true; } else this._through(); }
     if (!this.sailing) { this.over = 0; return; }
     if (b.capsized) { if ((this.over += dt) >= RIGHT) { this.over = 0; this.safe = SAFE; this._letGo(); this.acts.righted(); app.tell('The crew have righted her. Sail on!', 7); } } else this.over = 0;
     if (this.has || this.pending || b.capsized) return; const half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax, L = b.spec.lwl;
     for (const [i, x, z] of this.out) {
       const on = b.toBody(x - b.p[0], 0, z - b.p[2]), s = b.lcg - on[2]; if (Math.hypot(Math.max(0, Math.abs(on[0]) - half), Math.max(0, -s, s - L)) > REACH) continue;
-      this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), this.rnd); const T = this.next;
+      this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), b.out.tws, this.rnd); const T = this.next;
       app.tell(`A star! You have ${HAZARDS[this.has.kind].a} to send${T && !app.player?.inXR ? `. The Enter key sends it to ${T.name}, or choose on the Race page` : ' to another boat, on the Race page of the menu'}.`, 9); this.got?.(); break;
     }
   }
@@ -92,7 +96,7 @@ export class Stars {
   /** Why this boat cannot have what is sent her, or null when it has begun. */
   _meet(by, kind, size) {
     const { app } = this, H = app.hazards; if (!this.sailing) return 'she is not racing'; if (app.boat.capsized) return 'she has capsized already'; if (H.now?.sent) return 'she has one already'; if (this.safe > 0) return 'she is safe for now';
-    const no = H.start(kind, app.boat, size); if (no) return 'there is not the water for it where she is';
+    const no = H.start(kind, app.boat, size); if (no) return `there is not the ${/wind/.test(no) ? 'wind' : 'water'} for it where she is`;
     H.now.sent = true; const warn = H.events.find((e) => e.is === 'say'); if (warn) warn.from = this.acts.called(by); this.hit = { by, kind, now: H.now, was: H.past[0] }; return null;
   }
   /** What she was sent is over: she is safe for a while, and the others hear how it came out. */

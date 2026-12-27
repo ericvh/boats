@@ -646,9 +646,10 @@ For a race that is less than serious, whoever runs it can put *Bonus stars* on t
 under *What the boats may have* on the race committee's screen. Gold stars then float in rows of three across each leg, on the water
 and on the chart plotters. Sail through one (within five metres of the hull counts) and you hold a hazard to send to another boat.
 
-- **What you get** is drawn by lot, and the boats behind do better. The front half of the fleet gets *Mild* ones and mostly skiffs and
-  whirlpools; the back half gets *Bad* ones, and more krakens and tidal waves. Never one that needs more water than there is where you are. The volcano and
-  the rapids are not among them, nor *Worst*.
+- **What you get** is drawn by lot. Most are light ones, such as skiffs and whirlpools, and about one in eight is a waterspout or the
+  orcas. The big ones that could wreck a boat (kraken, tidal wave, megalodon, giant lizard, pirate ship) are really rare: one star in 25, for the
+  last boat as for the first. The front half of the fleet gets its hazards *Mild* and the back half *Bad*. Never one that needs more water than
+  there is where you are. The volcano and the rapids are not among them, nor *Worst*.
 - **Sending it.** The Race page has a button for each boat, in a headset too. The Enter key sends it to the next boat ahead
   that can have it, or, with none, to the nearest behind. You hold one at a time. A star that is taken is back after 45 seconds.
 - **How long.** From 40 seconds for the kraken to 75 for the pirate ship, and less if she beats it. Several can be out at once, each on a boat of its own.
