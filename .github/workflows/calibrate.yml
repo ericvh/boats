@@ -1,13 +1,14 @@
-# Checks the physics against the published sailing tests and the stored polars (tests/calibrate.js).
+# Checks the physics against the published sailing tests and the stored polars (tests/calibrate.js),
+# and works out every boat's whole polar again (tests/polar-tables.sh), kept with the run as a table each.
 # Kept apart from Publish, so a calibration failure flags the change without holding back the site.
 name: Calibrate
 
 on:
   push:
     branches: [main]
-    paths: ['src/sail/**', 'tests/calibrate.js', '.github/workflows/calibrate.yml']
+    paths: ['src/sail/**', 'tests/calibrate.js', 'tests/polar*', '.github/workflows/calibrate.yml']
   pull_request:
-    paths: ['src/sail/**', 'tests/calibrate.js']
+    paths: ['src/sail/**', 'tests/calibrate.js', 'tests/polar*', '.github/workflows/calibrate.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,3 +24,20 @@ jobs:
           node-version: 22
       - name: Published tests and stored polars against the physics
         run: tests/run.sh calibrate.js 7 --fail
+
+  tables:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The polar tools themselves
+        run: tests/run.sh polar.check.js
+      - name: A polar table for every boat, against her stored polar
+        run: tests/polar-tables.sh polar-tables --fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: polar-tables
+          path: polar-tables

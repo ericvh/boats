@@ -171,6 +171,7 @@ export function checkSailing(S) {
   for (const h of S.headsails) if (h.kind === 'symmetric' && !(num(h.foot, 0.5, 60) && num(h.pole?.max, 10, 90) && (num(h.pole.beam, 0.5, 10) || (num(h.pole.len, 0.5, 30) && Number.isFinite(h.pole.s))))) return `headsail "${h.id}" needs foot and pole: { len, s, max } or { beam, max }`;
   for (const [k, lo, hi] of [['rail', 0.2, 12], ['trapeze', 0.5, 6], ['heel', 4, 40], ['mastArea', 0.02, 20]]) if (S[k] != null && !num(S[k], lo, hi)) return `${k} is out of range`;
   for (const k of ['upwind', 'seal']) if (S.rig?.[k] != null && !num(S.rig[k], 0.4, 1.2)) return `rig.${k} must be between 0.4 and 1.2`;
+  for (const k in S.tune || {}) if (!['sails', 'rough', 'wave'].includes(k) || !num(S.tune[k], 0.4, 2.5)) return 'tune may hold sails, rough and wave, each between 0.4 and 2.5';
   for (const k of ['poleMax', 'whiskerMax']) if (S[k] != null && !num(S[k], 10, 90)) return `${k} must be between 10 and 90 degrees`;
   if (S.phrf != null && !num(S.phrf.rating, -250, 600)) return 'phrf needs rating, seconds a mile (-250 to 600)';
   const W = S.windage || {};

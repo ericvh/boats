@@ -1087,6 +1087,19 @@ workflow runs it on every change to `src/sail` and fails past 20% on a published
 0.15 kn on a polar; `tests/make-polars.js` then remakes the polars. Most misses are fast, by
 5% on average, so the next step is tuning the shared constants to bring them in.
 
+`tests/polar-tables.sh <folder>` works out every boat's whole polar again and writes a table (CSV) for each: speed, VMG,
+heel and leeway at every wind speed and angle, and how far that is from the stored polar. The Calibrate workflow
+does the same, fails past 0.15 kn, and keeps the tables with the run. `tests/run.sh polar-table.js <boat>` prints one,
+also for a boat in a folder of her own, with or without polars.
+
+`tests/run.sh polar-fit.js <boat> [table.json]` fits a boat's sail lift, skin friction and wave drag (and, on a
+catamaran, what the rig keeps close-hauled) to a published polar, or to her published sailing tests, and reports the
+error before and after. It changes nothing: it prints a `tune` to put in the boat's specification, after which her
+polars have to be made again. No boat has one yet.
+
+All of these sail the boat through `settle` in `src/sail/polar.js`, which knows the physics only by a small
+interface (`setup`, `frame`, `read`), so a native force model can be put through the same runs.
+
 Against ORC certificates (flat water, racing trim), the Monohull 26, sport comes out about 6%
 slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
 Monohull 54, A about 3% slow against a sister boat's. Against the Performance cat builder's
@@ -1462,6 +1475,9 @@ tools/people/           makes src/people/data from the full-size meshes
 tools/stamp.py          marks the published copy with its version
 tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/polar-tables.sh, polar-table.js   every boat's polar from the physics, as tables
+tests/polar-fit.js      fits a boat's coefficients to a published polar
+tests/polar.check.js    checks those tools
 tests/people.check.js   the people aboard, as they are read back from settings
 tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
