@@ -14,6 +14,7 @@ import { settings, changeSettings } from '../settings.js';
 import { voiceRows } from './controls.js';
 import { radioButton } from './voice.js';
 import { courseOf, toOwn, squareTo, lineLength, beatLength, move, addMark, addLeg, dropLeg, flipSide, ownFinish } from './office.js';
+import { chartStars } from './stars-view.js';
 
 const NM = 1852, KN = 0.514444, DEG = Math.PI / 180, FONT = '-apple-system, "Segoe UI", Roboto, sans-serif', deg = (d) => `${String(Math.round(((d % 360) + 360) % 360) % 360).padStart(3, '0')}°`;
 /** Boats' colours on the chart, one for each number in the room. */
@@ -67,7 +68,7 @@ export class OfficeView {
   update(dt) { if (!this.on) return; if (!this.office.me) return this.show(false); if ((this.t += dt) > 0.1) { this.t = 0; this.draw(); this._top(); } if ((this.slow += dt) > 0.5) { this.slow = 0; this.fill(); } }
 
   // ---------------------------------------------------------- the course
-  get how() { const s = settings; return { beat: s.raceBeat, start: s.raceStart, prep: s.racePrep, allow: [...s.raceAllow], ...(typeof s.raceDamage === 'boolean' ? { damage: s.raceDamage } : {}) }; }
+  get how() { const s = settings; return { beat: s.raceBeat, start: s.raceStart, prep: s.racePrep, allow: [...s.raceAllow], ...(typeof s.raceDamage === 'boolean' ? { damage: s.raceDamage } : s.raceStars ? { damage: false } : {}), ...(s.raceStars ? { stars: true } : {}) }; }
   /** A course off the card, where there is room. */
   plan(card = settings.raceCard) { const was = this.office.draft, no = this.office.plan(card, settings.raceBeat, settings.raceStartAt, settings.raceFinishAt); this.why = no || ''; if (!no && was !== this.office.draft) this.commit(); this.fill(true); }
   /** The course has been changed: if it is laid, the boats have it at once. */
@@ -174,9 +175,10 @@ export class OfficeView {
   }
   _rules(live) {
     const on = settings.raceAllow, late = ['engine', 'move'].filter((k) => !on.includes(k)).map((k) => ALLOWS[k].toLowerCase()), dmg = settings.raceDamage;
-    return [{ label: `${late.length ? `${late.join(' and ').replace(/^./, (x) => x.toUpperCase())} until the preparatory signal and not after. ` : ''}${live ? 'A change reaches the boats at once' : 'Those not lit are off for every boat from the laying of the course'}`, id: 'n' },
+    const stars = settings.raceStars; return [{ label: `${late.length ? `${late.join(' and ').replace(/^./, (x) => x.toUpperCase())} until the preparatory signal and not after. ` : ''}${live ? 'A change reaches the boats at once' : 'Those not lit are off for every boat from the laying of the course'}`, id: 'n' },
       { id: 'a', items: Object.entries(ALLOWS).map(([k, text]) => ({ text: k === 'hazards' ? 'Hazards of their own' : text, on: on.includes(k), act: () => this.set({ raceAllow: on.includes(k) ? on.filter((x) => x !== k) : [...on, k] }) })) },
-      { id: 'd', label: 'Sails can tear and masts come down', items: [['For everyone', true], ['For nobody', false], ['As each has it set', null]].map(([text, v]) => ({ text, on: dmg === v, act: () => this.set({ raceDamage: v }) })) }];
+      { id: 'd', label: 'Sails can tear and masts come down', items: [['For everyone', true], ['For nobody', false], ['As each has it set', null]].map(([text, v]) => ({ text, on: dmg === v, act: () => this.set({ raceDamage: v }) })) },
+      { id: 'b', label: `Bonus stars on the course: a boat that sails through one can send a hazard to another${stars && dmg == null ? '. Nothing breaks, unless you say above that it does' : ''}`, items: [['On', true], ['Off', false]].map(([text, v]) => ({ text, on: stars === v, act: () => this.set({ raceStars: v }) })) }];
   }
   _hazards() {
     const O = this.office, boats = O.fleet().filter((o) => o.x != null), to = boats.some((o) => o.id === this.target) ? this.target : 0, out = [...O.haz].filter(([id]) => boats.some((o) => o.id === id)); if (!boats.length) return [{ label: 'When there are boats here you can send any of the hazards at one of them, or at all' }];
@@ -252,6 +254,7 @@ export class OfficeView {
       line([C.pin, C.boat], '#d5501f', 4); if (C.split) line([C.F.pin, C.F.boat], '#1f5fd5', 4); if (C.split) for (const q of [C.F.pin, C.F.boat]) disc(q, 5, '#1f5fd5'); disc(C.mid, 4, '#d5501f'); disc(C.pin, 7, '#ff8a3a'); const [bx, by] = put(...C.boat); g.save(); g.translate(bx, by); g.rotate(C.from * DEG); g.fillStyle = '#1d3557'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(6, -2); g.lineTo(6, 9); g.lineTo(-6, 9); g.lineTo(-6, -2); g.closePath(); g.fill(); g.stroke(); g.restore();
       for (const m of new Set(C.legs)) disc(C.marks[m], 11, markColour(`${m}`), `${m}`);
     }
+    chartStars(g, app.stars, put, 9);
     for (const o of boats) {
       const [x, y] = put(o.x, o.z), on = this.picked === o.id, s = Math.max(1, Math.min(2.2, (o.lwl * V.k) / 16)); g.save(); g.translate(x, y); g.rotate(o.heading * DEG); g.scale(s, s); g.globalAlpha = o.away ? 0.5 : 1; g.fillStyle = colour(o.id); g.strokeStyle = on ? '#12202b' : '#fff'; g.lineWidth = (on ? 2.6 : 1.5) / s; g.beginPath(); g.moveTo(0, -10); g.quadraticCurveTo(6, -1, 4, 8); g.lineTo(-4, 8); g.quadraticCurveTo(-6, -1, 0, -10); g.fill(); g.stroke(); g.restore();
       text(`${o.name}${o.away ? ' (away)' : ''}`, x + 14 * s, y - 9, 13, colour(o.id), 'left', on ? 750 : 600); if (o.haz) text(HAZARDS[o.haz].name, x + 14 * s, y + 7, 11.5, '#b3261e', 'left');

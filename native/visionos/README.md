@@ -23,7 +23,7 @@ apart (`tools/export.py`, below), in two ways:
   *Storm*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
   `sim/menu.js`, so a control added to the web page is in the app at its next build. Two pages are the app's own, *Together* and
   *App*. Below the panel, whatever page is open, are ten and two degrees either way, *Tack* or *Gybe*, the helm and the crew's trimming.
-  Not offered yet, as the app can't show what they do: *Sea life*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
+  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
   plotter with its race plan. What is left out is listed in `sim/menu.js` (`HERE`, `NOT_HERE`), and `tools/menu.check.js`, run by
   the bundler, presses every button and says when the web page has a page nobody has thought about here.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to

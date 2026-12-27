@@ -51,6 +51,6 @@ Sim.start('mono25', 12, 60, 'bay'); press('race', '1 minute'); press('race', 'Ra
   for (const [page, text] of M.NOT_HERE.rows) if (page !== 'race' && !all(page).some((r) => (r.label || '').startsWith(text))) fail(`the web page's ${page} page has no row "${text}" now: look at NOT_HERE in sim/menu.js`);
   for (const [page, text] of M.NOT_HERE.items) if (!all(page).some((r) => r.items.some((i) => i.text.startsWith(text)))) fail(`the web page's ${page} page has no button "${text}" now: look at NOT_HERE in sim/menu.js`);
   // and pages new to the web page are to be thought about here
-  const known = ['sail', 'trim', 'shape', 'anchor', 'storm', 'race', 'weather', 'life', 'hazards', 'sky', 'lights', 'place', 'together', 'boat', 'look', 'view', 'report'], fresh = m('src/sail/controls.js').PAGES.filter((p) => !known.includes(p[0])); if (fresh.length) fail(`the web page has a new page, ${fresh}: put it in HERE in sim/menu.js if the app can show it, and in this list`);
+  const known = ['sail', 'trim', 'shape', 'anchor', 'storm', 'race', 'weather', 'life', 'hazards', 'sky', 'lights', 'place', 'together', 'boat', 'crew', 'look', 'view', 'report'], fresh = m('src/sail/controls.js').PAGES.filter((p) => !known.includes(p[0])); if (fresh.length) fail(`the web page has a new page, ${fresh}: put it in HERE in sim/menu.js if the app can show it, and in this list`);
 }
 print(`menus checked: ${pages.length} pages, ${pressed} buttons pressed`);

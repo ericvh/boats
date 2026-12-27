@@ -12,6 +12,7 @@ import { shapeOf } from './aero.js';
 import { Rig } from './rig.js';
 import { NavLights } from './lights.js';
 import { Look, cleanLook } from './look.js';
+import { HAZARDS } from './hazards.js';
 import { POSE, AWAY, wearPose, poseWorld, poseEta, poseLights } from './net.js';
 
 const NEAR = 800, WAKE = 500;      // metres: within which her sails are worked every frame; within which she leaves a wake
@@ -89,7 +90,7 @@ export class Others {
       b.shape = shapeOf(b.c); if (far < NEAR || ++o.skip % 8 === 0) o.gear.update(far < NEAR ? dt : dt * 8, b);
       o.nav.down = !!b.damage.mast; o.nav.show(poseLights(f), Math.max(Math.abs(b.c.throttle[0]), Math.abs(b.c.throttle[1])) > 0.02);
       if (far < WAKE) wake(b, dt);
-      const name = p.me.name || `Boat ${p.id}`; write(o.label, p.age > AWAY ? `${name} (away)` : app.voice.state === 'on' && app.voice.them.get(p.id)?.radio ? `${name} (radio)` : name); o.label.position.set(b.p[0] - ox, o.top + 2.5, b.p[2] - oz);
+      const name = p.me.name || `Boat ${p.id}`, star = app.stars?.of(p.id), under = star?.under && HAZARDS[star.under].name.toLowerCase(); write(o.label, p.age > AWAY ? `${name} (away)` : app.voice.state === 'on' && app.voice.them.get(p.id)?.radio ? `${name} (radio)` : under ? `${name} (${under})` : star?.has ? `${name} ★` : name); o.label.position.set(b.p[0] - ox, o.top + 2.5, b.p[2] - oz);
       o.seen = { id: p.id, name, boat: o.model.spec.name, standIn: o.id !== p.me.boat, x: b.p[0], z: b.p[2], heading: b.heading, kn: Math.abs(b.out.bsp), far, away: p.age > AWAY };
     }
   }

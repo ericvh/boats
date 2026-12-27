@@ -578,7 +578,7 @@ with the link can join, so send it only to those you mean to sail with.
   `--turn` only by way of that server.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
   from the invitation to the finish, and breaks one boat's line on the way. With `--committee` one
-  more comes to run the race from the committee's screen. The *Relay* workflow
+  more comes to run the race from the committee's screen, and with `--stars` there are bonus stars out. The *Relay* workflow
   runs it on pull requests that touch the relay, over `relay/worker.js` run on the spot, and on main
   from the published site over its own relay.
 
@@ -643,6 +643,30 @@ have avoided the touch, proper course (17), obstructions (19, 20) and tacking in
 (18.3 only takes away the tacker's own claim to room). A boat whose sailor has gone away, her
 browser in the background, stands still, and whoever runs into her is in the wrong. Not sailing
 a race, the same rules say who was in the wrong, and nothing follows from it.
+
+#### Bonus stars
+
+For a race that is less than serious, whoever runs it can put *Bonus stars* on the course: on the Race page before *Race*, or
+under *What the boats may have* on the race committee's screen. Gold stars then float in rows of three across each leg, on the water
+and on the chart plotters. Sail through one (within five metres of the hull counts) and you hold a hazard to send to another boat.
+
+- **What you get** is drawn by lot. Most are light ones, such as skiffs and whirlpools, and about one in eight is a waterspout or the
+  orcas. The big ones that could wreck a boat (kraken, tidal wave, megalodon, giant lizard, pirate ship) are really rare: one star in 25, for the
+  last boat as for the first. The front half of the fleet gets its hazards *Mild* and the back half *Bad*. Never one that needs more water than
+  there is where you are. The volcano and the rapids are not among them, nor *Worst*.
+- **Sending it.** The Race page has a button for each boat, in a headset too. The Enter key sends it to the next boat ahead
+  that can have it, or, with none, to the nearest behind. You hold one at a time. A star that is taken is back after 45 seconds.
+- **How long.** From 40 seconds for the kraken to 75 for the pirate ship, and less if she beats it. Several can be out at once, each on a boat of its own.
+- **Being left in peace.** A boat that is in one cannot be sent another, nor for 45 seconds after. Nor can a boat that has not started, has
+  finished or is out. If she cannot have it, you keep it.
+- **Capsized.** The crew right her after 20 seconds where she lies, on a reach, and she races on. Sails do not tear and masts stay up in
+  these races, unless the committee says that they do.
+
+Each boat meets what she is sent in her own browser, so the others do not see the monster: her name says what has hold of her
+(*Ann (kraken)*), and a star after a name marks a boat that is holding something. The race is judged and scored as any other. The Vision Pro app
+does not have the stars: a boat sailed from there can be in the race, but neither takes them nor can be sent anything.
+
+`tests/run.sh stars.check.js` checks where the stars go, what is in them, three boats sending each other hazards, and how five boats take each of them.
 
 #### The race committee
 
@@ -1484,6 +1508,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
   life.js, creatures.js   the sea life, from jellyfish and gulls to whales: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
+  stars.js, stars-view.js bonus stars in a race: taking them and sending what they hold; how they look
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
   mild.js, mild-view.js       the lower-risk hazards: wakeboard boats, windsurfers, seaweed, icebergs
   weed.js                     seaweed on her keel, rudders and propellers, and clearing it
@@ -1519,6 +1544,7 @@ tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
 tests/office.check.js   the race committee
+tests/stars.check.js    bonus stars in a race, and three boats that send each other hazards
 tests/relay_check.py    the relay in serve.py, over real connections
 tests/together.mjs      a whole race between browsers, over a relay
 tests/voice.mjs         voices between browsers
