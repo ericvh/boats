@@ -48,7 +48,8 @@ async function open(i, url) {
   await p.evaluate(() => { const R = sim.renderer, draw = R.render.bind(R); let k = 0; R.render = (...a) => { if (k++ % 20 === 0) draw(...a); }; });      // with no graphics card, drawing every frame would hold the boat's own clock back (app.js takes at most 0.1 s a frame)
   return p;
 }
-const name = (p, i) => p.evaluate(async (who) => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: who.name, raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'], raceStars: who.stars }); }, { name: NAMES[i], stars });
+// raceStars only with --stars: on a pull request this also tries the published site, which may not have that setting yet (it throws on one it does not know)
+const name = (p, i) => p.evaluate(async (who) => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: who.name, raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'], ...(who.stars && { raceStars: true }) }); }, { name: NAMES[i], stars });
 /** How fast the boat's own time runs beside the clock on the wall: 1, or less if this computer cannot keep up. */
 const pace = async () => { const a = await each(() => [sim.wx.t, performance.now()]); await wait(5000); return (await each(() => [sim.wx.t, performance.now()])).map((b, i) => (b[0] - a[i][0]) / ((b[1] - a[i][1]) / 1000)); };
 const each = (f, x) => Promise.all(pages.map((p) => p.evaluate(f, x)));
@@ -63,7 +64,7 @@ try {
   ok('a room, and an invitation to it', link.includes(`with=${await host.evaluate(() => sim.net.room)}`), link);
   for (let i = 1; i < n; i++) { const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[i]); await name(await open(i, u.href), i); }
   if (committee) {
-    const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[0]); rc = await open(4, u.href); pages.pop(); await rc.setViewportSize({ width: 1280, height: 800 }); await rc.evaluate(async (stars) => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: 'Eve', raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'], raceStars: stars }); }, stars);
+    const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[0]); rc = await open(4, u.href); pages.pop(); await rc.setViewportSize({ width: 1280, height: 800 }); await rc.evaluate(async (stars) => { (await import(new URL('src/settings.js', location.href).href)).changeSettings({ sailor: 'Eve', raceCard: 'W1', raceBeat: 'short', raceStart: 'one', racePrep: 'P', raceAllow: ['steer', 'trim'], ...(stars && { raceStars: true }) }); }, stars);
     await rc.evaluate(() => sim.office.take()); ok('someone else is the committee', await rc.waitForFunction(() => sim.office.me && !document.getElementById('office').hidden, null, { timeout: 30e3 }).then(() => true, () => false) && (await each(() => sim.office.id)).every((id) => id === n + 1));
   }
   for (const p of pages) await p.waitForFunction((n) => sim.others.seen().length === n - 1, n, { timeout: 90e3 });
