@@ -156,11 +156,12 @@ export function rows(page, app) {
     ];
   }
   if (page === 'life') {
-    const bring = (kind) => go(() => { if (settings.life === 'off') changeSettings({ life: 'some' }); app.life.often = settings.life; const no = app.life.call(kind, b); if (no) app.say(no, 7); }), about = [...new Set(app.life.groups.filter((g) => g.kind === 'fish' || g.seen).map((g) => ({ fish: 'fish', dolphins: 'dolphins', orcas: 'orcas', whales: 'a whale', squid: 'a giant squid' })[g.kind]))], pick = (key, list) => list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => { changeSettings({ [key]: v }); app.clearWater(); }) }));
+    const bring = (kind) => go(() => { if (settings.life === 'off') changeSettings({ life: 'some' }); app.life.often = settings.life; const no = app.life.call(kind, b); if (no) app.say(no, 7); }), about = [...new Set(app.life.groups.filter((g) => g.kind === 'fish' || g.seen).map((g) => ({ fish: 'fish', dolphins: 'dolphins', orcas: 'orcas', whales: 'a humpback', sperm: 'a sperm whale', mantas: 'manta rays', sharks: 'a whale shark', birds: 'sea birds', jellies: 'jellyfish', turtles: 'sea turtles', octopus: 'an octopus', squid: 'a giant squid' })[g.kind]))], pick = (key, list) => list.map(([text, v]) => ({ text, on: settings[key] === v, act: go(() => { changeSettings({ [key]: v }); app.clearWater(); }) }));
     return [
       { label: about.length ? `About now: ${about.join(', ')}` : 'Nothing about just now', items: pick('life', [['None', 'off'], ['Now and then', 'some'], ['Often', 'lots']]) },
-      { label: 'Bring some now', items: [['Fish', 'fish'], ['Dolphins', 'dolphins'], ['Orcas', 'orcas']].map(([text, k]) => ({ text, act: bring(k) })) },
-      { label: '', items: [['Whale', 'whales'], ['Giant squid', 'squid']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: 'Bring some now', items: [['Fish', 'fish'], ['Sea birds', 'birds'], ['Turtles', 'turtles'], ['Jellyfish', 'jellies']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: '', items: [['Octopus', 'octopus'], ['Dolphins', 'dolphins'], ['Orcas', 'orcas'], ['Manta rays', 'mantas']].map(([text, k]) => ({ text, act: bring(k) })) },
+      { label: '', items: [['Whale shark', 'sharks'], ['Humpback', 'whales'], ['Sperm whale', 'sperm'], ['Giant squid', 'squid']].map(([text, k]) => ({ text, act: bring(k) })) },
       { label: `Water: you can see about ${CLARITY[app.clarity]?.see} m down. Fish and coral are where it is shallow`, items: pick('clarity', [['Auto', 'auto'], ...Object.entries(CLARITY).map(([id, C]) => [C.name, id])]) },
       { label: '', items: [{ text: 'Take me to the shallows', act: go(() => app.toMoorings()) }] },
     ];

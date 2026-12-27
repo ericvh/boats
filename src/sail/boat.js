@@ -23,6 +23,7 @@ export const REEFS = [1, 0.8, 0.62, 0.45];                       // luff kept at
 // Tuning constants shared by every boat. They stand for things the specifications do not give.
 export const TUNE = {
   sailCloth: 0.95,      // cruising sails and crews against ORC's racing-grade coefficients
+  sails: 1,             // multiplies the lift of her sails, whatever their cloth: for a boat fitted to a polar of her own (`tune` in specs.js)
   catUpwind: 0.75,      // lift a catamaran's rig keeps close-hauled (25 deg apparent) against the ORC tables, all of it from 70 deg: high
                         // booms over hardtops, open trampolines and wide-sheeted genoas. Set so the cruising cats match their reviews
                         // and the Performance cat 50 its builder's VPP upwind
@@ -56,9 +57,10 @@ const FLAT = [0, 0, 0];
 export class Boat {
   constructor(id, spec, opts = {}) {
     this.id = id; this.spec = spec; this.polar = spec.polar || id;      // polar: whose polars she goes by (polars.js); her own, fitted out other than as standard (specs.js, `variants`)
+    this.tune = spec.tune ? { ...TUNE, ...spec.tune } : TUNE;    // tune: constants fitted to this boat alone (tests/fit-polar.js)
     this.hull = opts.hull || buildHull(spec);
     this.wave = waveDrag(spec, this.hull);
-    this.form = spec.mono ? TUNE.form : catForm(spec.lwl / Math.cbrt(spec.displacement / 1025 / 2));
+    this.form = spec.mono ? this.tune.form : catForm(spec.lwl / Math.cbrt(spec.displacement / 1025 / 2));
     const H = this.hull, m = (this.mass = spec.displacement), L = spec.lwl;
     const n = H.sides.length;
     this.keelBuoy = RHO * G * H.keelVol;
@@ -77,7 +79,7 @@ export class Boat {
     this.crew = { n: cin.n, kg: cin.kg, at: opts.crewAt || 'middle', side: 1, x: 0, y: spec.kg, z: 0, s: this.lcg, along: null };
     this._mass();
     let kl = 0; for (const q of H.stations) if (!q.ama) kl += RHO * G * 2 * q.b * q.ds * (this.lcg - q.s) ** 2;
-    this.trimBy = (kl * TUNE.squat) / (m * G);                   // moment that trims her by the stern, N m for each newton of wave drag
+    this.trimBy = (kl * this.tune.squat) / (m * G);                   // moment that trims her by the stern, N m for each newton of wave drag
     const k = RHO * G * H.awp, mh = m + a33;
     this.heaveDamp = (2 * 0.32 * Math.sqrt(k * mh)) / H.awp;     // per m2 of waterplane
     this.maxRM = spec.mono ? null : (m * spec.hull.c + (spec.trapeze || 0) * cin.n * cin.kg) * G;         // all the weight on one hull, and the crew of a beach cat out on the trapeze
@@ -221,7 +223,7 @@ export class Boat {
     // What a head sea costs her is already in `chop`, so a sea pushes her by its slope only as far as she is not meeting it.
     // Each wave is judged by its own direction (weather.js): in crossing seas one may be dead ahead while the main sea is abeam.
     // Anything else that tilts the water (hazards.js) goes by the main sea, as does a sea that cannot tell its waves apart.
-    const slope = wx.waveFrom == null ? 0 : TUNE.slope * clamp((0.35 - Math.cos((this.heading - wx.waveFrom) * DEG)) / 0.7, 0, 1), bow = Math.hypot(R[2], R[8]) || 1, bx = -R[2] / bow, bz = -R[8] / bow;
+    const slope = wx.waveFrom == null ? 0 : this.tune.slope * clamp((0.35 - Math.cos((this.heading - wx.waveFrom) * DEG)) / 0.7, 0, 1), bow = Math.hypot(R[2], R[8]) || 1, bx = -R[2] / bow, bz = -R[8] / bow;
     // Running at a steady trim she neither rises nor falls, so that is no heaving. But her drag is given at her own running trim (squat, below):
     // pressed bow-down of that, or sat down on her stern by her crew, she ploughs and is slowed.
     const sunk = v[2] * (Math.sin(this.lies) + Math.sin(Math.abs(this.lies - this.squat)));
@@ -247,7 +249,7 @@ export class Boat {
       cx /= 3 * area; cy /= 3 * area;
       const V = A * q.ds, B = RHO * G * V; g.vol += V; if (q.ama) float[q.x > 0 ? 1 : 0] += V;
       // pressure pushes square to the water's surface, not straight up: she runs down the face of a sea, and one that takes her quarter slews her
-      const own = wx.waveFrom != null && wt.px != null, tx = own ? wt.px * TUNE.slope + (wt.sx - wt.qx) * slope : wt.sx * slope, tz = own ? wt.pz * TUNE.slope + (wt.sz - wt.qz) * slope : wt.sz * slope;
+      const own = wx.waveFrom != null && wt.px != null, tx = own ? wt.px * this.tune.slope + (wt.sx - wt.qx) * slope : wt.sx * slope, tz = own ? wt.pz * this.tune.slope + (wt.sz - wt.qz) * slope : wt.sz * slope;
       const push = tx || tz ? this.toBody(-tx, 0, -tz) : FLAT;
       this._apply(F, T, B * (ux + push[0]), B * (uy + push[1]), B * (uz + push[2]), cx, cy - kg, z);
       // waves made by heaving, pitching and rolling
@@ -263,13 +265,13 @@ export class Boat {
     const wb = this.toBody(ua * 0.8, 0, wa * 0.8), U = -(v[2] - wb[2]), lat = v[0] - wb[0];
 
     // drag of each hull, with the weight it is carrying
-    const Cf = (S.mono ? frictionORC : friction)(U, S.lwl) * TUNE.rough * this.form, Rw = (lookup(this.wave, U) * TUNE.wave) / H.sides.length;
+    const Cf = (S.mono ? frictionORC : friction)(U, S.lwl) * this.tune.rough * this.form, Rw = (lookup(this.wave, U) * this.tune.wave) / H.sides.length;
     let chop = 0;                                                 // each sea that is running slows her; long swells hardly do
     (wx.seas || []).forEach((sea, i) => {
       const hs = Math.min(sea.hs, 0.09 * S.lwl), into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - sea.from) * DEG), 0.12, 1); // head seas stop a boat, following seas do not
       chop += hs * hs * into * (i ? Math.min(1, (2.5 * S.lwl) / sea.len) ** 2 : 1);
     });
-    chop *= RHO * G * ((2 * H.bMax) ** 2 / S.lwl) * TUNE.chop * (0.6 + 0.4 * clamp(U / 3, 0, 1));
+    chop *= RHO * G * ((2 * H.bMax) ** 2 / S.lwl) * this.tune.chop * (0.6 + 0.4 * clamp(U / 3, 0, 1));
     for (const sd of H.sides) {
       const g = side[sd], f = g.vol / H.hullVol;
       const drag = 0.5 * RHO * Cf * (H.wetted / H.sides.length) * Math.pow(f, 0.6) * U * Math.abs(U)
@@ -281,11 +283,11 @@ export class Boat {
     // Her own wave: as she nears hull speed her stern settles into its hollow and her bow rises (squat), as if she were climbing it. Wave drag is
     // mostly the weight of her on that slope, so it gives the angle. Without this the sails' pull, high up, trims every boat bow-down.
     this.lies += (Math.asin(clamp(-R[5], -1, 1)) - this.lies) * Math.min(1, dt / 3);
-    this.run += (Math.max(0, U) - this.run) * Math.min(1, dt); const climb = lookup(this.wave, this.run); this.squat = (TUNE.squat * climb) / (this.mass * G);
+    this.run += (Math.max(0, U) - this.run) * Math.min(1, dt); const climb = lookup(this.wave, this.run); this.squat = (this.tune.squat * climb) / (this.mass * G);
     const up = this.trimBy * climb * clamp(uy, 0, 1) * clamp(H.sides.reduce((a, sd) => a + side[sd].vol, 0) / H.volume, 0, 1), athwart = this.toBody(R[8] / bow, 0, -R[2] / bow);
     for (let i = 0; i < 3; i++) T[i] += up * athwart[i];          // about a level line across her: about her tilted deck's, it would turn her off the wind when she heels
     T[1] += 0.4 * this.a22 * U * lat;                             // Munk moment: a hull moving at an angle tries to turn further
-    if (S.mono && !S.hull.amas) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + TUNE.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
+    if (S.mono && !S.hull.amas) T[1] -= 0.5 * RHO * U * Math.abs(U) * S.lwl * S.lwl * H.tMax * 0.015 * ux * (1 + this.tune.lopsided * Math.max(0, Math.abs(ux) - 0.4));   // heeled, a beamy hull is lopsided and steers itself to windward
 
     // ---------------------------------------------------------------- keels, boards, rudders
     const K = S.keel, slow = S.mono ? 2 : 1;                     // the Monohull 25's keel is winched up by hand
@@ -305,7 +307,7 @@ export class Boat {
       if (V < 0.02) return 0;
       const a = Math.atan2(vx, Math.abs(vz)) * wash + extra * (vz < 0 ? 1 : -1);
       const k = foil(a, ((2 * wet) / chord) * ((rud < 0 && K.plate) || 1), this._f, rud >= 0 ? this.flow.rudder[rud] : this.flow.keel[sd > 0 ? 1 : 0], (Math.max(V, 1) * dt) / chord);   // a helm thrown about gets ahead of the water
-      if (rud >= 0) k.cl *= 1 - TUNE.air * this._air(dt, rud, Math.abs(a), k.stall, 1 - wet / draft, V);
+      if (rud >= 0) k.cl *= 1 - this.tune.air * this._air(dt, rud, Math.abs(a), k.stall, 1 - wet / draft, V);
       const q = 0.5 * RHO * V2 * A, dx = vx / V, dz = vz / V, sg = vz < 0 ? 1 : -1;
       const fx = q * (k.cl * dz * sg - k.cd * dx), fz = q * (-k.cl * dx * sg - k.cd * dz);
       this._apply(F, T, fx * cs, fx * sn, fz, x, y, z);
@@ -325,7 +327,7 @@ export class Boat {
     for (let i = 0; i < E.n; i++) {
       const th = this.damage.fouled ? 0 : c.throttle[i], x = E.n === 1 ? 0 : (i ? 1 : -1) * E.sep;
       const most = Math.min(E.kw * 135, (E.kw * 1000 * 0.52) / Math.max(0.5, Math.abs(U)));
-      const push = th * Math.abs(th) * most * (th < 0 ? 0.5 : 1), dragP = 0.5 * RHO * TUNE.props * U * Math.abs(U) * (S.mono ? 0 : 1);
+      const push = th * Math.abs(th) * most * (th < 0 ? 0.5 : 1), dragP = 0.5 * RHO * this.tune.props * U * Math.abs(U) * (S.mono ? 0 : 1);
       this._apply(F, T, 0, 0, -push + dragP, x, -0.5 - kg, this.lcg - (S.mono ? -0.3 : 2.2));
     }
 
@@ -411,7 +413,7 @@ export class Boat {
   _air(dt, i, a, stall, bare, V) {
     const let_go = 0.5 - 0.9 * clamp(bare, 0, 1), on = bare > 0.12 && V > 1.5 && a > Math.max(0.05, let_go), off = bare <= 0.08 || V < 1 || a < 0.45 * Math.max(0.1, let_go);
     const v = this.vent[i]; this.vent[i] = clamp(v + (on ? dt / 0.3 : off ? -dt / 0.7 : 0), 0, 1);
-    this._hold = Math.min(1, 1 - Math.max(this.vent[i] * TUNE.air, stall * 0.6)) * clamp(1 - bare, 0, 1); (this._holds ||= [1, 1])[i] = this._hold;
+    this._hold = Math.min(1, 1 - Math.max(this.vent[i] * this.tune.air, stall * 0.6)) * clamp(1 - bare, 0, 1); (this._holds ||= [1, 1])[i] = this._hold;
     return this.vent[i];
   }
 
@@ -473,7 +475,7 @@ export class Boat {
       rec.luff += (s.luff - rec.luff) * Math.min(1, dt * 6); rec.stall += (s.stall - rec.stall) * Math.min(1, dt * 6);
       const torn = key === 'main' ? (kind === 'trysail' ? D.trysail : D.main).torn : jury ? 0 : D.heads[c.headsail]?.torn || 0; if (torn) { rec.luff = Math.max(rec.luff, 0.35 + 0.5 * torn); area *= 1 - 0.8 * torn; }      // what is left of it flogs
       rec.flog = rec.luff * (1 - 0.6 * (B && !torn ? this.hold : 0));
-      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? TUNE.sailCloth) * (S.mono ? 1 : (S.rig?.upwind ?? TUNE.catUpwind) + (1 - (S.rig?.upwind ?? TUNE.catUpwind)) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
+      parts.push({ key, area, W, V, q: 0.5 * RHO_AIR * V2, cl: s.cl * (this.cloth ?? this.tune.sailCloth) * this.tune.sails * (S.mono ? 1 : (S.rig?.upwind ?? this.tune.catUpwind) + (1 - (S.rig?.upwind ?? this.tune.catUpwind)) * clamp((awa - 25) / 45, 0, 1)), cd: s.cd, awa, lee, at: pos(ang) });
       return ang;
     };
     const keep = this.reefNow, M = S.main;
@@ -502,7 +504,7 @@ export class Boat {
     const Aref = parts.reduce((s, p) => s + p.area, 0) || 1, CL = parts.reduce((s, p) => s + p.cl * p.area, 0) / Aref;
     const top = M.head[0] * (0.45 + 0.55 * (this.hoisted > 0.3 ? keep : this.tryUp > 0.3 ? 0.5 : 0.8));
     for (const p of parts) {
-      const he = spanFactor(p.awa) * (S.rig?.seal ?? (S.mono ? 1 : TUNE.seal)) * top, cd = p.cd + (p.cl * CL * Aref) / (Math.PI * he * he);
+      const he = spanFactor(p.awa) * (S.rig?.seal ?? (S.mono ? 1 : this.tune.seal)) * top, cd = p.cd + (p.cl * CL * Aref) / (Math.PI * he * he);
       const lx = (p.lee * p.W[1]) / p.V, lz = (-p.lee * p.W[0]) / p.V;             // lift: square to the wind, to leeward and forward
       const fx = p.q * p.area * (p.cl * lx + (cd * p.W[0]) / p.V), fz = p.q * p.area * (p.cl * lz + (cd * p.W[1]) / p.V);
       this._apply(F, T, fx, 0, fz, ...p.at); tot.fx += fx; tot.fz += fz;

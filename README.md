@@ -27,6 +27,10 @@ preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 |---|---|
 | Leaping beside the Cruising cat 51 | Riding the bow |
 
+| ![Two manta rays just under the surface](docs/screenshots/manta-rays.jpg) | ![A spotted whale shark near the surface beside a catamaran](docs/screenshots/whale-shark.jpg) |
+|---|---|
+| Manta rays alongside | A whale shark |
+
 **Pick your weather** ([night, sky and weather](#night-sky-and-weather))
 
 ![Yacht burying her bow in a big sea, spray bursting over the foredeck](docs/screenshots/weather-spray.jpg)
@@ -956,10 +960,17 @@ The **Sea life** page sets how often animals turn up (*Now and then* to start wi
 never) and brings some at once. The crew call out what they see.
 
 - **Fish** mill about in schools over the shallows and scatter from the boat.
+- **Sea birds**, gulls, wheel over the wake by day, gliding and flapping by turns, and drop to the water for a morsel. You hear them.
+- **Sea turtles** row along on their own or by twos and threes, come up for a breath with their head out, and dive out of the way of the boat.
+- **Jellyfish** drift with the current in a bloom of a few dozen, just down.
+- **An octopus** creeps over the bottom in 10 m or less, about the color of the sand. Come close and it goes red and jets off.
 - **Dolphins** ride the bow when you make a few knots, breathing and leaping.
+- **Manta rays**, 4.7 m across, fly along beside you just under the surface. Now and then one leaps right out.
+- **A whale shark** cruises by, so near the surface that its fin comes out.
 - **Orcas** pass in a pod, coming up one after another.
-- **Whales**, humpbacks, keep their distance. They blow a few times, lift their tail and go
+- **Humpbacks** keep their distance. They blow a few times, lift their tail and go
   down; now and then one breaches.
+- **Sperm whales** do much the same in 30 m or more, with a blow that goes forward and to the left, as theirs does.
 - **A giant squid**, very rarely, over deep water. Live ones stay hundreds of metres down, so
   this one is for fun.
 
@@ -968,6 +979,9 @@ coral heads grow here and there, in loose groups, in 2 to 19 m of sea (never in 
 set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in the tropics and
 coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
 shallows* goes to the mooring balls, which is the place to look for fish and coral.
+
+Manta rays, whale sharks and turtles turn up by themselves only within 35° of the equator, but come anywhere when called. The birds, the turtles,
+the jellyfish and the octopus do not wait for the others to leave, so gulls may wheel over a whale.
 
 Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how
@@ -1110,6 +1124,19 @@ polars against it again, so a physics change that moves a polar shows up. The Ca
 workflow runs it on every change to `src/sail` and fails past 20% on a published test or
 0.15 kn on a polar; `tests/make-polars.js` then remakes the polars. Most misses are fast, by
 5% on average, so the next step is tuning the shared constants to bring them in.
+
+`tests/polar-tables.sh <folder>` works out every boat's whole polar again and writes a table (CSV) for each: speed, VMG,
+heel and leeway at every wind speed and angle, and how far that is from the stored polar. The Calibrate workflow
+does the same, fails past 0.15 kn, and keeps the tables with the run. `tests/run.sh polar-table.js <boat>` prints one,
+also for a boat in a folder of her own, with or without polars.
+
+`tests/run.sh polar-fit.js <boat> [table.json]` fits a boat's sail lift, skin friction and wave drag (and, on a
+catamaran, what the rig keeps close-hauled) to a published polar, or to her published sailing tests, and reports the
+error before and after. It changes nothing: it prints a `tune` to put in the boat's specification, after which her
+polars have to be made again. No boat has one yet.
+
+All of these sail the boat through `settle` in `src/sail/polar.js`, which knows the physics only by a small
+interface (`setup`, `frame`, `read`), so a native force model can be put through the same runs.
 
 Against ORC certificates (flat water, racing trim), the Monohull 26, sport comes out about 6%
 slow on average (9 to 11% in 6 to 8 knots, within 4% from 16 knots up) and the
@@ -1463,7 +1490,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   race.js, committee.js   the course, starts and judging of a race; its signal boat, flags and marks
   office.js, office-view.js   the race committee: courses, fleet, log and hazards; its screen
   bump.js, rules.js, meet.js   boats sailing together: hulls that touch, who was in the wrong, and the call on it
-  life.js, creatures.js   fish, dolphins, orcas, whales and the squid: what they do, and how they look
+  life.js, creatures.js   the sea life, from jellyfish and gulls to whales: what they do, and how they look
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
   stars.js, stars-view.js bonus stars in a race: taking them and sending what they hold; how they look
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
@@ -1487,6 +1514,9 @@ tools/people/           makes src/people/data from the full-size meshes
 tools/stamp.py          marks the published copy with its version
 tools/club.py           makes a version of the site with one fleet's boats alone (/ayc/)
 tests/run.sh            the physics checks
+tests/polar-tables.sh, polar-table.js   every boat's polar from the physics, as tables
+tests/polar-fit.js      fits a boat's coefficients to a published polar
+tests/polar.check.js    checks those tools
 tests/people.check.js   the people aboard, as they are read back from settings
 tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor

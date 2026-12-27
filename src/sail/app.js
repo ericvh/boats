@@ -194,7 +194,7 @@ function toMoorings() {
 /** How clear the water is, what the bottom is made of, and whether coral grows on it: by the settings, the Anchor page's choice and the latitude. */
 app.clearWater = (again) => {
   const lat = Math.abs(here()[0]), bottom = app.boat?.tackle.bottom || 'sand'; app.clarity = settings.clarity === 'auto' ? (lat < 32 ? 'clear' : 'coast') : settings.clarity;
-  sea.look(app.clarity, bottom); const on = lat < 32 && bottom !== 'mud', p = app.place; if (on !== reef.on) again = true; reef.on = on; reef.salt = p && ((x, z) => p.salt(x, z)); if (again) sea.bed && (sea.bed.x = 1e9);
+  sea.look(app.clarity, bottom); const on = lat < 32 && bottom !== 'mud', p = app.place; app.life.warm = lat < 35; if (on !== reef.on) again = true; reef.on = on; reef.salt = p && ((x, z) => p.salt(x, z)); if (again) sea.bed && (sea.bed.x = 1e9);
 };
 /** How much lower the water will get than it is now, metres. */
 function ebb() { const T = app.tide; return T.range ? T.level + T.range / 2 : T.curve ? T.level - Math.min(...T.curve.level) : 0; }
