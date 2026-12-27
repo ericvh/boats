@@ -158,7 +158,7 @@ export class Crew {
   /** One line of advice on what matters most right now. */
   advice() {
     const b = this.boat, c = b.c, o = b.out, m = b.sails.main, j = b.sails.jib, a = Math.abs(o.twa), motoring = Math.abs(c.throttle[0]) > 0.05, set = b.unfurled > 0.3 && c.headsail >= 0;
-    if (b.capsized) return ['Capsized. Choose Start again.', 2];
+    if (b.capsized) return [this.righting || 'Capsized. Choose Start again.', 2];
     const D = b.damage; if (D.fouled) return [D.mast.cutting ? `Cutting the wreckage away, ${Math.round(D.mast.cut * 100)}%` : 'The mast is over the side. Cut it away: see the Sail page.', D.mast.cutting ? 1 : 2];
     const G = b.tackle; if (this.job && !b.aground) return [this.job.text, 0];
     const E = b.drag, gale = o.tws > GALE.jib + 2;

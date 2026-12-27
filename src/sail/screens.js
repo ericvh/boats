@@ -11,6 +11,7 @@ import { wrap } from './boat.js';
 import { polarSpeed } from './crew.js';
 import { markColour } from './coursecard.js';
 import { ISLANDS, contour } from './chart.js';
+import { chartStars } from './stars-view.js';
 
 const DEG = Math.PI / 180, NM = 1852, RANGES = [0.06, 0.125, 0.25, 0.5, 1, 2, 4], SHADES = [[10, '#bcd9ec'], [5, '#93c4e4'], [2, '#69a9d6'], [0, '#e6d29b']];
 const PAGES = [['chart', 'Chart'], ['wind', 'Wind'], ['data', 'Data']], REACH = 3;
@@ -152,6 +153,7 @@ export class Screens {
     for (const q of app.mooring?.list || []) { const [a, c] = put(...q.at); g.beginPath(); g.arc(a, c, 4 * u, 0, 7); g.fillStyle = q.boat ? '#1f5fae' : '#fff'; g.fill(); g.strokeStyle = '#1f5fae'; g.lineWidth = 1.5 * u; g.stroke(); }
     const A = b.tackle; if (A.anchored) { const [a, c] = put(...A.at); g.strokeStyle = A.dragging ? '#d5301f' : '#7a2a8a'; g.lineWidth = 1.5 * u; g.setLineDash([5 * u, 4 * u]); g.beginPath(); g.arc(a, c, (Math.sqrt(Math.max(1, A.out ** 2 - A.depth ** 2)) + b.spec.lwl + (A.ahead || 0)) * k, 0, 7); g.stroke(); g.setLineDash([]); g.fillStyle = g.strokeStyle; g.font = `700 ${18 * u}px ${FONT}`; g.fillText('⚓', a, c); }      // how far she can swing
     for (const q of app.buoys?.shown || []) { if (K?.used.includes(q.text)) continue; const [a, c] = put(...q.at); if (a < X || a > X + w || c < Y || c > Y + h) continue; g.beginPath(); g.arc(a, c, 5.5 * u, 0, 7); g.fillStyle = markColour(q.text); g.fill(); g.strokeStyle = '#3a3a30'; g.lineWidth = u; g.stroke(); g.fillStyle = /^\d/.test(q.text) ? '#fff' : '#12202b'; g.font = `700 ${9 * u}px ${FONT}`; g.fillText(q.text, a, c + 0.5 * u); }      // a club's buoys (buoys.js)
+    chartStars(g, app.stars, put, 7 * u);
     if (K) for (const [q, name, r] of [...K.used.map((i) => [K.marks[i], `${i}`, 7]), [K.ends[0], '', 4], [K.ends[1], '⚑', 5], ...(K.fends ? [[K.fends[0], 'F', 5], [K.fends[1], 'F', 5]] : [])]) { const [a, c] = put(...q), next = !K.done && name === `${K.mark}`; g.beginPath(); g.arc(a, c, r * u, 0, 7); g.fillStyle = r === 7 ? markColour(name) : name === '⚑' ? '#fff' : 'rgba(255,150,90,.9)'; g.fill(); g.strokeStyle = '#402010'; g.lineWidth = 1.5 * u; g.stroke(); if (next) { g.beginPath(); g.arc(a, c, (r + 3) * u, 0, 7); g.strokeStyle = '#ff6a1f'; g.lineWidth = 3 * u; g.stroke(); } g.fillStyle = r === 7 && /^\d/.test(name) ? '#fff' : '#12202b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${11 * u}px ${FONT}`; g.fillText(name, a, c + 0.5 * u); }
     g.strokeStyle = 'rgba(40,60,80,.3)'; g.lineWidth = u; g.beginPath(); g.arc(cx, cy, R * k * 0.5, 0, 7); g.stroke();
     // own ship: bow line, and where she will be in two minutes over the ground
