@@ -1,5 +1,5 @@
 // Things to throw at the boat, as city builders have disasters: a waterspout, a volcano, a tidal wave, a whirlpool,
-// rapids, a kraken, a megalodon, a giant lizard, pirates old and new, and orcas that go for the rudder and ram the hull. One at a time, and only when asked for. What they do to the water,
+// rapids, a kraken, a megalodon, a giant lizard, pirates old and new, and orcas that go for the rudder and ram the hull. The lower-risk ones are in mild.js. One at a time, and only when asked for. What they do to the water,
 // the wind and the hull goes through the same sums as everything else, so each boat takes it in her own way: nothing
 // decides beforehand who capsizes. No graphics here (hazards-view.js draws them).
 //
@@ -11,6 +11,7 @@
 // shader, so that what you see is what she floats on. Change both.
 
 import { G } from './weather.js';
+import { MILD, mildly } from './mild.js';
 
 const DEG = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
 
@@ -27,6 +28,7 @@ export const HAZARDS = {
   pirates: { name: 'Pirate ship', a: 'a pirate ship', least: 8, warn: 'Black sails, and she is running out her guns!', tip: 'A square-rigger cannot sail close to the wind: go to windward of her. Her guns only fire sideways.' },
   skiffs: { name: 'Pirate skiffs', a: 'the skiffs', many: true, least: 3, warn: 'Fast skiffs, with guns!', tip: 'They cannot climb aboard a boat that weaves. Full speed, and keep turning.' },
   orcas: { name: 'Angry orcas', a: 'the orcas', many: true, least: 8, warn: 'Orcas, and they are after the rudder!', tip: 'They bite the rudder and ram the sides. Keep moving, and make for water less than 20 m deep: they give up there.' },
+  ...MILD,
 };
 export const SIZES = { small: ['Mild', 0.6], big: ['Bad', 1], worst: ['Worst', 1.5] };
 export const RINGS = 4, ROCKS = 7, SHALLOW = 20;
@@ -69,7 +71,7 @@ const half_ = (b) => (b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax);
 export class Hazards {
   /** depthAt: depth of the water at a place now. rnd: for the checks. */
   constructor(depthAt, rnd = Math.random) { this.depthAt = depthAt; this.rnd = rnd; this.events = []; this.past = []; this.size = 'big'; this.reset(); }
-  reset() { this.quiet = true; this.now = null; this.t = 0; this.rings = Array.from({ length: RINGS }, () => ({ x: 0, z: 0, r: 0, w: 1, c: 0, a: 0, far: 1, h: 0 })); this.ring = 0; this.kick = []; this.leaks = []; this.events.length = 0; this.trial = null; this.groups = []; }
+  reset() { this.quiet = true; this.now = null; this.t = 0; this.rings = Array.from({ length: RINGS }, () => ({ x: 0, z: 0, r: 0, w: 1, c: 0, a: 0, far: 1, h: 0 })); this.ring = 0; this.kick = []; this.leaks = []; this.events.length = 0; this.trial = null; this.groups = []; this.craft = []; }      // craft: boats among them that leave a wake, for wake.js
   between(a, b) { return a + (b - a) * this.rnd(); }
   get kind() { return this.now?.kind || null; }
 
@@ -80,6 +82,7 @@ export class Hazards {
     /** A place about r away, as near to the bearing `off` from her course as the water allows. */
     const spot = (off, r, least = H.least) => { for (const d of [0, 25, -25, 50, -50, 80, -80, 120, -120, 180]) for (const q of [1, 0.7]) { const [x, z] = at(off + d, r * q); if (this.depthAt(x, z) >= least) return { x, z, a: way + off + d }; } return null; };
     if (this.depthAt(b.p[0], b.p[2]) < Math.min(H.least, 8)) return `Not enough water here for ${H.a}. Sail out to sea first.`;
+    if (H.wind && !(b.out.tws >= H.wind)) return `Not enough wind for ${H.a}: they need ${H.wind} knots.`;
     const side = this.rnd() < 0.5 ? -1 : 1; let s = null;
     if (kind === 'spout') s = spot(side * 35, 320);
     else if (kind === 'wave') s = { ...spot(side * this.between(40, 110), 430, 2) };
@@ -90,6 +93,9 @@ export class Hazards {
     else if (kind === 'pirates') s = spot((Math.sign(b.out.twa) || side) * 48, 300);      // to windward, so that she can run down on you
     else if (kind === 'skiffs') s = spot(180 - side * 25, 300);
     else if (kind === 'orcas') s = spot(180 - side * 12, 85);
+    else if (kind === 'wakeboats') s = spot(side * 20, 150);
+    else if (kind === 'seaweed') s = spot(0, 130);
+    else if (kind === 'ice') s = spot(0, 170);
     else s = { x: b.p[0], z: b.p[2], a: way };
     if (!s || s.x == null) return `No room for ${H.a} here. Sail out to sea first.`;
     this.reset(); this.quiet = false; this.now = { kind, size, k, side, x: s.x, z: s.z, a: s.a, on: 0, t: 0, ...this[`_${kind}0`]?.(b, s, k, side) };
@@ -320,7 +326,7 @@ export class Hazards {
 
   /** Height of rocks and of a new volcano against the sea's surface; far below where there are none. */
   bed(x, z) {
-    const N = this.now; let h = -99; if (N?.kind === 'rapids') for (const r of N.rocks) h = Math.max(h, (r.top + 3) * Math.min(1, N.on * 1.5) - 3 - 3.2 * ((x - r.x) ** 2 + (z - r.z) ** 2) / (r.r * r.r) * (r.top / 3.2 + 0.2));
+    const N = this.now; let h = -99; if (N?.kind === 'rapids') for (const r of N.rocks) h = Math.max(h, (r.top + 3) * Math.min(1, N.on * 1.5) - 3 - 3.2 * ((x - r.x) ** 2 + (z - r.z) ** 2) / (r.r * r.r) * (r.top / 3.2 + 0.2)); if (N?.kind === 'ice') h = this.iceBed(x, z);
     if (N?.kind === 'volcano') { const d = Math.hypot(x - N.x, z - N.z) / N.r; if (d < 2) h = Math.max(h, N.up * N.high * Math.pow(Math.max(0, 1 - d), 1.35) - 60 * Math.max(0, d - 1) - (1 - N.up) * 15 - 4 * d); } return h;
   }
 
@@ -361,9 +367,11 @@ export class Hazards {
   }
   _end(b) {
     const J = this.trial, over = J.capsized && !J.wasOver, r = { kind: J.kind, size: J.size, id: J.id, heel: Math.round(J.heel), pitch: Math.round(J.pitch), jolt: J.jolt, hits: J.hits, litres: Math.round((J.most || 0) * 1000), holes: J.holes || 0, lost: J.lost || 0, tears: b.damage.count - J.tears, mast: b.damage.fell > J.falls, verdict: over ? (b.capsized ? 'capsized' : 'rolled over and came back up') : b.damage.fell > J.falls ? 'lost her mast' : this.now.outcome ? this.now.outcome : J.lost ? (b.hull.sides.length > J.lost ? 'lost one rudder of two' : `lost her rudder${J.lost > 1 ? 's' : ''}`) : J.heel > 60 ? 'was knocked flat and came back up' : J.heel > 35 ? 'was laid right over but held' : J.heel > (b.spec.mono ? 20 : 12) || J.pitch > 14 || J.jolt > 1 ? 'took a tossing and came through' : J.hits ? 'took some knocks and sailed on' : 'hardly noticed' };
-    const fair = !J.wasOver && !J.cut; if (fair) this.past = [r, ...this.past].slice(0, 8); if (b.rudders.some((r) => r < 1)) { b.rudders = [1, 1]; this.say('The crew have patched up the steering.', 0); } this.leaks = []; this.now = null; this.groups = []; this.trial = null; this.events.push({ is: 'end', kind: J.kind, report: fair ? r : null });
+    const fair = !J.wasOver && !J.cut; if (fair) this.past = [r, ...this.past].slice(0, 8); if (b.rudders.some((r) => r < 1)) { b.rudders = [1, 1]; this.say('The crew have patched up the steering.', 0); } this.leaks = []; this.now = null; this.groups = []; this.craft = []; this.trial = null; this.events.push({ is: 'end', kind: J.kind, report: fair ? r : null });
   }
 }
+
+Object.assign(Hazards.prototype, mildly);
 
 /** "Heeled 34°, pitched 12°, 60 L below, struck twice". */
 export function details(r) {

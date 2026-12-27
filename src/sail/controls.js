@@ -54,6 +54,14 @@ function damageRows(b, crew, go) {
   return [{ label: `Torn: ${torn.map(([n, k]) => `${n.toLowerCase()}${k.mend ? `, ${Math.floor(k.mend * 10) * 10}% mended` : ''}`).join('; ')}`, items: [{ text: 'Take it down and mend it', on: !up, act: go(() => crew.mendSails()) }, fix] }];
 }
 
+/** The weed she has picked up, and the ways to be rid of it. Empty when she is clean. */
+function weedRows(b, crew, go) {
+  const W = b.weed, S = b.spec, kn = Math.abs(b.out.bsp || 0), J = W.clearing && W.job; if (!W.any) return []; const astern = b.c.throttle[0] < 0;
+  return [{ label: `Weed on ${W.list}. ${J ? `The crew are pushing it off the ${J[0] === 'prop' ? 'propeller' : J[0]}` : `It drags until it is cleared. The crew can reach the rudder below 6 knots, the rest once she has all but stopped${S.engine.kw > 1 ? '; going astern washes it off' : ''}`}`, items: [
+    { text: 'Clear it', big: true, on: W.clearing, act: go(() => W.clear()) }, ...(kn > 1.5 || crew.want >= 0 ? [{ text: 'Sails down', on: !b.c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }] : []),
+    ...(S.engine.kw > 1 ? [{ text: astern ? 'Stop engines' : 'Go astern', on: astern, act: go(() => { b.c.throttle[0] = b.c.throttle[1] = astern ? 0 : -0.6; }) }] : [])] }];
+}
+
 /** Who the race committee is, and the way to be it. */
 function committeeRow(app, go) {
   const O = app.office, other = O.other; if (O.me) return [{ label: 'You are the race committee. Your boat is out of the water while you are', items: [{ text: 'Committee screen', big: true, act: go(() => app.officeView.show(true)) }, { text: 'Go sailing again', act: go(() => O.resign()) }] }];
@@ -83,7 +91,7 @@ export function rows(page, app) {
   if (page === 'sail') {
     const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
     const board = (name, i) => ({ label: `${name}, ${(i == null ? b.draftNow : b.draft(i)).toFixed(1)} m deep`, items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: (i == null ? c.boards : [c.boards[i]]).every((k) => near(k, v, 0.01)), act: go(() => crew.board(i, v)) })) });
-    const hurt = damageRows(b, crew, go), boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
+    const hurt = [...damageRows(b, crew, go), ...weedRows(b, crew, go)], boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
     return [
       ...hurt,
       { label: 'Helm', items: [
@@ -167,13 +175,13 @@ export function rows(page, app) {
     ];
   }
   if (page === 'hazards') {
-    const H = app.hazards, N = H.now, name = (id) => app.boats.find((q) => q.id === id)?.name || id, bring = (k) => ({ text: HAZARDS[k].name, on: N?.kind === k, act: go(() => { const no = app.race.may('hazards') ? H.start(k, b) : 'There are no hazards in this race.'; if (no) app.say(no, 7); }) }), kinds = Object.keys(HAZARDS).map(bring), away = (to) => go(() => { const x = N.kind === 'wave' ? -N.dir[0] : N.x - b.p[0], z = N.kind === 'wave' ? -N.dir[1] : N.z - b.p[2]; crew.holdCourse(); if (c.helm === 'heading') c.target = (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + to + 360) % 360; });
+    const H = app.hazards, N = H.now, name = (id) => app.boats.find((q) => q.id === id)?.name || id, bring = (k) => ({ text: HAZARDS[k].name, on: N?.kind === k, act: go(() => { const no = app.race.may('hazards') ? H.start(k, b) : 'There are no hazards in this race.'; if (no) app.say(no, 7); }) }), grim = Object.keys(HAZARDS).filter((k) => !HAZARDS[k].mild).map(bring), away = (to) => go(() => { const x = N.kind === 'wave' ? -N.dir[0] : N.x - b.p[0], z = N.kind === 'wave' ? -N.dir[1] : N.z - b.p[2]; crew.holdCourse(); if (c.helm === 'heading') c.target = (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + to + 360) % 360; });
     return [
       { label: N ? `${HAZARDS[N.kind].name}. ${HAZARDS[N.kind].tip}` : 'For fun: see how she copes. It all acts on the boat, and each boat takes it her own way', items: N ? [{ text: HAZARDS[N.kind].many ? 'Look at them' : 'Look at it', act: go(() => app.hazardView.look()) }, ...(N.sent ? [] : [{ text: HAZARDS[N.kind].many ? 'Send them away' : 'Send it away', act: go(() => H.stop()) }])] : [] },
-      ...(N ? [{ label: 'Quickly now', items: [...(N.kind === 'kraken' || N.kind === 'megalodon' ? [] : N.kind === 'skiffs' ? [{ text: 'Weave', on: N.base != null, act: go(() => H.weave(b)) }] : N.kind === 'pirates' ? [{ text: 'Hard on the wind', act: go(() => crew.holdWind(45)) }] : N.kind === 'orcas' ? [{ text: 'To the shallows', act: go(() => { const to = H.shoal(b); if (to == null) return app.say('No shallow water within reach.', 5); crew.holdCourse(); if (c.helm === 'heading') c.target = Math.round(to) % 360; }) }] : [{ text: 'Meet it', act: away(0) }, { text: 'Run', act: away(180) }]), { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, { text: 'Full ahead', on: near(c.throttle[0], 1, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = 1; }) }] }] : []),
-      { label: 'Bring on', items: kinds.slice(0, 4) }, { label: '', items: kinds.slice(4, 8) }, { label: '', items: kinds.slice(8) },
+      ...(N ? [{ label: 'Quickly now', items: [...(N.kind === 'kraken' || N.kind === 'megalodon' ? [] : N.kind === 'skiffs' ? [{ text: 'Weave', on: N.base != null, act: go(() => H.weave(b)) }] : N.kind === 'pirates' ? [{ text: 'Hard on the wind', act: go(() => crew.holdWind(45)) }] : N.kind === 'boards' || N.kind === 'seaweed' ? [{ text: 'Hold her course', on: c.helm === 'heading', act: go(() => crew.holdCourse()) }] : N.kind === 'orcas' ? [{ text: 'To the shallows', act: go(() => { const to = H.shoal(b); if (to == null) return app.say('No shallow water within reach.', 5); crew.holdCourse(); if (c.helm === 'heading') c.target = Math.round(to) % 360; }) }] : [{ text: 'Meet it', act: away(0) }, { text: 'Run', act: away(180) }]), { text: 'Sails down', on: !c.mainUp && crew.want < 0, act: go(() => crew.furlAll()) }, { text: 'Full ahead', on: near(c.throttle[0], 1, 0.01), act: go(() => { c.throttle[0] = c.throttle[1] = 1; }) }] }] : []),
+      { label: 'Bring on', items: grim.slice(0, 4) }, { label: '', items: grim.slice(4, 8) }, { label: '', items: grim.slice(8) }, { label: 'Lower risk', items: Object.keys(HAZARDS).filter((k) => HAZARDS[k].mild).map(bring) },
       { label: 'How bad', items: Object.entries(SIZES).map(([k, [text]]) => ({ text, on: H.size === k, act: go(() => { H.size = k; }) })) },
-      ...damageRows(b, crew, go),
+      ...damageRows(b, crew, go), ...weedRows(b, crew, go),
       { label: 'Damage: sails can tear, and the mast can come down', items: [['On', true], ['Off', false]].map(([text, v]) => ({ text, on: settings.damage === v, act: go(() => changeSettings({ damage: v })) })) },
       ...(b.capsized ? [{ label: 'She has capsized', items: [{ text: 'Start again', big: true, act: go(() => app.restart()) }] }] : []),
       ...H.past.slice(0, N ? 1 : 3).map((r) => ({ label: `${HAZARDS[r.kind].name}, ${SIZES[r.size][0].toLowerCase()}: the ${name(r.id)} ${r.verdict}. ${cap(details(r))}`, items: [] })),

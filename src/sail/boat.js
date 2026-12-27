@@ -13,6 +13,7 @@ import { battensOf } from './specs.js';
 import { Wet } from './wet.js';
 import { Tackle } from './moor.js';
 import { Drag } from './drag.js';
+import { Weed } from './weed.js';
 
 const DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -89,7 +90,7 @@ export class Boat {
     this.foot = spec.main.neck[1] - spec.main.clew[1];
     this.battens = battensOf(spec); this.hold = battenHold(this.battens);
     this._w = { h: 0, hd: 0, u: 0, w: 0 }; this._s = { cl: 0, cd: 0, luff: 0, stall: 0, alpha: 0 }; this._f = { cl: 0, cd: 0, stall: 0 };
-    this.wet = new Wet(this); this.tackle = new Tackle(this); this.drag = new Drag(this); this.damage = new Damage(this);
+    this.wet = new Wet(this); this.tackle = new Tackle(this); this.drag = new Drag(this); this.damage = new Damage(this); this.weed = new Weed(this);
     this.reset();
   }
 
@@ -149,7 +150,7 @@ export class Boat {
     this.vent = [0, 0]; this._hd = null; this.dipped = [1, 1]; this.wild = null; this.wildT = 0; this.calmT = 0; this.broaches = 0; this.boomWet = 0;      // rudder sucking air, 0..1 each, and how much of each blade's span is in the water; out of control: see _control
     this.sails = { main: { side: -1, luff: 0, stall: 0, cl: 0, flow: { a: null, sep: 0 } }, jib: { side: -1, luff: 0, stall: 0, cl: 0, flow: { a: null, sep: 0 } } };
     this.flow = { keel: [{ a: null, sep: 0 }, { a: null, sep: 0 }], rudder: [{ a: null, sep: 0 }, { a: null, sep: 0 }] };      // what the air and the water have settled to, on each sail and foil: flowLag in aero.js
-    this._rot(); this.out = {}; this.wet.reset(); this.tackle.reset(); this.drag.reset(); this.damage.reset(); this._mass();
+    this._rot(); this.out = {}; this.wet.reset(); this.tackle.reset(); this.drag.reset(); this.damage.reset(); this.weed.reset(); this._mass();
     this._instruments([0, 0, 0], { u: 0, w: 0 }, 0);
   }
 
@@ -307,6 +308,7 @@ export class Boat {
       if (V < 0.02) return 0;
       const a = Math.atan2(vx, Math.abs(vz)) * wash + extra * (vz < 0 ? 1 : -1);
       const k = foil(a, ((2 * wet) / chord) * ((rud < 0 && K.plate) || 1), this._f, rud >= 0 ? this.flow.rudder[rud] : this.flow.keel[sd > 0 ? 1 : 0], (Math.max(V, 1) * dt) / chord);   // a helm thrown about gets ahead of the water
+      const weed = rud >= 0 ? this.weed.rudder[rud] : this.weed.keel[sd > 0 ? 1 : 0]; if (weed) this.weed.spoil(k, weed, wet, A);
       if (rud >= 0) k.cl *= 1 - this.tune.air * this._air(dt, rud, Math.abs(a), k.stall, 1 - wet / draft, V);
       const q = 0.5 * RHO * V2 * A, dx = vx / V, dz = vz / V, sg = vz < 0 ? 1 : -1;
       const fx = q * (k.cl * dz * sg - k.cd * dx), fz = q * (-k.cl * dx * sg - k.cd * dz);
@@ -327,7 +329,7 @@ export class Boat {
     for (let i = 0; i < E.n; i++) {
       const th = this.damage.fouled ? 0 : c.throttle[i], x = E.n === 1 ? 0 : (i ? 1 : -1) * E.sep;
       const most = Math.min(E.kw * 135, (E.kw * 1000 * 0.52) / Math.max(0.5, Math.abs(U)));
-      const push = th * Math.abs(th) * most * (th < 0 ? 0.5 : 1), dragP = 0.5 * RHO * this.tune.props * U * Math.abs(U) * (S.mono ? 0 : 1);
+      const push = th * Math.abs(th) * most * (th < 0 ? 0.5 : 1) * this.weed.thrust(i), dragP = 0.5 * RHO * this.tune.props * U * Math.abs(U) * (S.mono ? 0 : 1);
       this._apply(F, T, 0, 0, -push + dragP, x, -0.5 - kg, this.lcg - (S.mono ? -0.3 : 2.2));
     }
 
@@ -403,7 +405,7 @@ export class Boat {
     this.forces = { keelSide, rudderSide, side: aw.fx, drive: -aw.fz };
     if (!S.mono) this.load = 1 - Math.min(side[-1].vol, side[1].vol) / H.hullVol;   // 0 = level, 1 = a hull clear of the water
     this._instruments(wx.wind(this.p[0], this.p[2], 10, [0, 0, 0]), { u: ua, w: wa }, lat, U, flow);
-    this._control(dt); this.damage.step(dt);
+    this._control(dt); this.damage.step(dt); this.weed.step(dt);
   }
 
   /**

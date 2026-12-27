@@ -26,9 +26,10 @@ export function ray(U, tau, th) { const c = U * Math.cos(th), d = (c * tau) / 2;
 
 /** The waves of one of her hulls: for each angle, those of the bow and of the stern as complex heights (metres a radian). */
 export class Shape {
-  /** hull, wave: buildHull's and waveDrag's (hydro.js), as a Boat has them. */
+  /** hull, wave: buildHull's and waveDrag's (hydro.js), as a Boat has them. hull.wash, if any: how many times higher her waves are than that makes them;
+   * hull.sharp: how much more again the short steep ones are, those that run out widest from her track. */
   constructor(hull, wave) {
-    this.wave = wave; this.sides = hull.sides; this.half = hull.bMax; this.done = new Uint8Array(SPEEDS);
+    this.wave = wave; this.sides = hull.sides; this.more = hull.wash || 1; this.sharp = hull.sharp || 0; this.half = hull.bMax; this.done = new Uint8Array(SPEEDS);
     const Q = hull.stations.filter((q) => q.side === hull.sides[0]), first = Q[0], last = Q.at(-1), at = [[hull.s0 - RUN, 0, first.T], [hull.s0, first.b, first.T], ...Q.map((q) => [q.s, q.b, q.T]), [hull.s1, 0, last.T * 0.7]];
     const bow = [], stern = [], dz = hull.tMax / DEEP, half = (b, T, z) => (z >= T ? 0 : b * Math.sqrt(1 - (z / T) ** 2));
     for (let i = 1; i < at.length; i++) for (let part = 0; part < 3; part++) for (let j = 0; j < DEEP; j++) { // the sources: how much narrower she gets going forward, a bit of her side at a time
@@ -51,7 +52,7 @@ export class Shape {
       const pair = this.sides.length > 1 ? 2 * Math.cos(k * Math.sin(th) * x) : 1; sum += (re * re + im * im) * pair * pair * Math.cos(th) ** 3 * dth * (a ? 2 : 1);
     }
     // what they carry off, against her drag: thin-ship theory makes too much of a beamy monohull
-    const drag = (Math.PI / 2) * RHO * U * U * sum, fit = drag > 1e-6 ? clamp(Math.sqrt(lookup(this.wave, U) / drag), 0.35, 1.25) : 0; for (let j = 0; j < ANGLES * 4; j++) out[o + j] *= fit;
+    const drag = (Math.PI / 2) * RHO * U * U * sum, fit = drag > 1e-6 ? clamp(Math.sqrt(lookup(this.wave, U) / drag), 0.35, 1.25) * this.more : 0; for (let j = 0; j < ANGLES * 4; j++) out[o + j] *= fit * (1 + this.sharp * smooth(0.75, 1.1, (j >> 2) * dth));
     this.fit = fit;
   }
 }
@@ -99,14 +100,17 @@ export class Wakes {
    * Work out the waves that the other boats' wakes send under this one, for her physics: boat.wash, a list like Weather's own waves.
    * Near her each train is as good as a straight one, so it is enough to find which waves arrive where she is (from where on the
    * track, at what angle) ten times a second; in between they run on by themselves. Call it each frame, after add.
+   * boat.quick: for somebody close behind the boat that makes them, crossing them, it is worked out every time.
    */
   rock(boat, wx, dt) {
-    const W = (boat.wash ||= []); for (const c of W) c.a += (c.want - c.a) * Math.min(1, dt / 0.5);      // nothing starts or stops at a stroke, as at the edge of an arm
-    boat.washDue ??= LOOK * ((this.turns = ((this.turns || 0) + 0.37) % 1)); if ((boat.washDue -= dt) > 0) return; boat.washDue = LOOK;      // not all the boats in one frame
+    const W = (boat.wash ||= []); for (const c of W) c.a += (c.want - c.a) * Math.min(1, dt / (boat.quick ? 0.08 : 0.5));      // nothing starts or stops at a stroke, as at the edge of an arm
+    boat.washDue ??= LOOK * ((this.turns = ((this.turns || 0) + 0.37) % 1)); if ((boat.washDue -= dt) > 0 && !boat.quick) return; boat.washDue = LOOK;      // not all the boats in one frame
     for (const c of W) c.want = 0;
     const x = boat.p[0] - wx.carried[0], z = boat.p[2] - wx.carried[1]; this.slots.forEach((T, i) => { if (T && T.boat !== boat && T.n >= 3 && Math.hypot(T.x - x, T.z - z) < FELT) this._arriving(T, i, x, z, wx, W); });
     for (let i = W.length - 1; i >= 0; i--) if (!W[i].want && W[i].a < 5e-4) W.splice(i, 1);
   }
+  /** How high the wakes lift something that `rock` is called for, metres. */
+  lift(boat, wx) { const x = boat.p[0] - wx.carried[0], z = boat.p[2] - wx.carried[1]; let h = 0; for (const c of boat.wash || []) h += c.a * Math.cos(c.kx * x + c.kz * z - c.w * wx.t + c.phase); return h; }
   /** The waves of one boat's wake that arrive at (x, z) now. For each of her sources, go back along her track to where a place's circle (see the top) passes through the spot. */
   _arriving(T, slot, x, z, wx, W) {
     const S = this.shapes[T.shape], P = this.past, widest = Math.cos(WIDEST), old = this.now - P[(slot * PAST + ((T.head - T.n + 1 + PAST) % PAST)) * STRIDE + 3];

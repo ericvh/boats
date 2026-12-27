@@ -1025,8 +1025,24 @@ City builders have disasters; the **Hazards** page has these. Bring one on, choo
   less of the blade. A catamaran has a second one, a monohull does not. They give up in water less than 20 m deep.
   Orcas off Spain and Portugal have been breaking rudders since 2020; these are a simplified version.
 
+There are lower-risk ones too:
+
+- **Wakeboard boats.** One to three of them, on lakes above all, run up and down close by with somebody on a wakeboard or surfing the
+  wake. Their wakes come out of the same sums as every other boat's, raised to what was
+  measured behind a real one: about 0.6 m from trough to crest close by when wakeboarding and 0.7 m when wakesurfing, and a third
+  more at the largest size. They roll a small boat hard. Take them on the bow.
+- **Windsurfers.** Windsurfers and wing foilers cross ahead and astern. They keep clear if you hold your course, mostly: now and then one is
+  not looking, or falls in right ahead. Nobody is hurt if you run into one. They need 8 knots of wind.
+- **Seaweed.** Rafts of it, with room to steer between them. What you sail through catches on the keel or daggerboards, the rudders and a turning propeller.
+  It drags, it takes some of the rudder's bite and most of the propeller's thrust, and **it stays until it is cleared**, after the rafts have gone.
+  *Clear it*, at the top of the **Sail** and **Hazards** pages, sets the crew to it: they reach the rudder below 6 knots and the rest once she has all but stopped. Going
+  astern washes it off too, and a daggerboard comes up clean.
+- **Icebergs.** Bergs with a ledge under the water that reaches out further than the ice above, and growlers, awash and hard to see, which
+  she can shoulder aside. Hit a berg at speed and she takes in water until it is plugged. When it is *Bad* a piece breaks off and sends
+  out a wave; at its *Worst* there is a berg right in her way.
+
 *Meet it*, *Run*, *Sails down* and *Full ahead* are there for when there is no time to look for
-them, and *Hard on the wind*, *Weave* and *To the shallows* for those that can be beaten that way.
+them, and *Hard on the wind*, *Weave*, *To the shallows* and *Hold her course* for those that can be beaten that way.
 Afterwards you are told how far she heeled and pitched, what she shipped and what hit her, and the
 last few results stay on the page to compare boats. *Send it away* ends it; *Start again*
 rights a boat that has capsized.
@@ -1494,6 +1510,8 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   damage.js, wreck.js     what tears sails and brings the mast down, and how that is mended; how the mast falls
   stars.js, stars-view.js bonus stars in a race: taking them and sending what they hold; how they look
   hazards.js, hazards-view.js, pirates-view.js   waterspouts, great waves, monsters: what they do to sea, wind and boat; how they look
+  mild.js, mild-view.js       the lower-risk hazards: wakeboard boats, windsurfers, seaweed, icebergs
+  weed.js                     seaweed on her keel, rudders and propellers, and clearing it
   crew.js                 autopilot commands, tacks, sail changes, advice
   sea.js, rig.js, chart.js, sound.js       what you see and hear
   isles.js                                 the shape of the made-up islands (chart.js draws them)
