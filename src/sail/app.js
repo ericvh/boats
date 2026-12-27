@@ -143,7 +143,7 @@ onSettings(breakable);
 /** She has touched: heard, and said what with. */
 function struck(T) {
   const { what, at, speed } = T.hit; T.hit = null; sound.thump(Math.max(3, 250 - speed * 80));      // the further off, the quieter
-  tell(`The ${what} has ${coralAt(at[0], at[1], depthAt(at[0], at[1]) - app.tide.level) > 0 ? 'hit a coral head' : 'touched the bottom'}.`, 6, 2);
+  tell(`The ${what} has ${app.hazards.iceBed(at[0], at[1]) > -90 ? 'touched ice under the water' : coralAt(at[0], at[1], depthAt(at[0], at[1]) - app.tide.level) > 0 ? 'hit a coral head' : 'touched the bottom'}.`, 6, 2);
 }
 /** What has broken: heard, and said. */
 function broken() {

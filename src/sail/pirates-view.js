@@ -9,10 +9,10 @@ import { skin, solid } from './hazards-view.js';
 const DEG = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const WOOD = [0.2, 0.125, 0.07], DARK = [0.032, 0.026, 0.022], BAND = [0.36, 0.2, 0.06], IRON = [0.03, 0.032, 0.036], SKIN = [[0.55, 0.36, 0.25], [0.3, 0.17, 0.1], [0.68, 0.48, 0.36], [0.42, 0.26, 0.17]];
 
-const box = (s, x0, x1, y0, y1, z0, z1, c) => { const r = (z, k = 1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [lerp((x0 + x1) / 2, x, k), lerp((y0 + y1) / 2, y, k), z]); return s.loft([r(z0, 0), r(z0), r(z1), r(z1, 0)], () => c); };
+export const box = (s, x0, x1, y0, y1, z0, z1, c) => { const r = (z, k = 1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [lerp((x0 + x1) / 2, x, k), lerp((y0 + y1) / 2, y, k), z]); return s.loft([r(z0, 0), r(z0), r(z1), r(z1, 0)], () => c); };
 /** A round bar through points [x, y, z, radius]. */
-const bar = (s, pts, c, n = 7) => { const v = (p) => new THREE.Vector3(p[0], p[1], p[2]), t = v(pts.at(-1)).sub(v(pts[0])).normalize(), u = new THREE.Vector3(0, 1, 0); if (Math.abs(t.y) > 0.9) u.set(1, 0, 0); u.addScaledVector(t, -t.dot(u)).normalize(); const w = t.clone().cross(u); return s.loft([[...pts[0].slice(0, 3), 0], ...pts, [...pts.at(-1).slice(0, 3), 0]].map(([x, y, z, r]) => Array.from({ length: n }, (_, k) => { const a = (k / n) * TAU, e = Math.cos(a) * r, f = Math.sin(a) * r; return [x + u.x * e + w.x * f, y + u.y * e + w.y * f, z + u.z * e + w.z * f]; })), () => c); };
-const many = (shape, mat, n) => { const g = shape.make(); g.setAttribute('color', g.attributes.tint); g.deleteAttribute('tint'); const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.raycast = () => {}; return m; };
+export const bar = (s, pts, c, n = 7) => { const v = (p) => new THREE.Vector3(p[0], p[1], p[2]), t = v(pts.at(-1)).sub(v(pts[0])).normalize(), u = new THREE.Vector3(0, 1, 0); if (Math.abs(t.y) > 0.9) u.set(1, 0, 0); u.addScaledVector(t, -t.dot(u)).normalize(); const w = t.clone().cross(u); return s.loft([[...pts[0].slice(0, 3), 0], ...pts, [...pts.at(-1).slice(0, 3), 0]].map(([x, y, z, r]) => Array.from({ length: n }, (_, k) => { const a = (k / n) * TAU, e = Math.cos(a) * r, f = Math.sin(a) * r; return [x + u.x * e + w.x * f, y + u.y * e + w.y * f, z + u.z * e + w.z * f]; })), () => c); };
+export const many = (shape, mat, n) => { const g = shape.make(); g.setAttribute('color', g.attributes.tint); g.deleteAttribute('tint'); const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.raycast = () => {}; return m; };
 const lines = (p, colour) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: new THREE.Color(...colour) })); m.frustumCulled = false; m.raycast = () => {}; return m; };
 
 /** People: n of them, their clothes in colours of their own. kind: 'cutlass' (standing, blade up) or 'rifle' (kneeling, aiming ahead). */
@@ -71,12 +71,13 @@ export const PIRATES = {
   },
 };
 const MASTS = [[-9, 0.36, 26, [[11, 7.4], [18, 5.6], [23.4, 3.9]]], [0.5, 0.4, 30, [[12, 8.2], [20, 6.2], [26.6, 4.2]]], [9.5, 0.3, 22, [[12.4, 4.6], [17.6, 3.9], [20.8, 2.8]]]];
-const quiet = (m) => { m.frustumCulled = false; m.raycast = () => {}; return m; }, _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _o = new THREE.Object3D();
+export const quiet = (m) => { m.frustumCulled = false; m.raycast = () => {}; return m; };
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _o = new THREE.Object3D();
 
 /** Come up out of the haze, and go back into it. */
-function fade(g, on) { if (g.userData.on === on) return; g.userData.on = on; g.traverse((o) => { const m = o.material; if (!m) return; const was = m.userData.soft ??= m.transparent, t = was || on < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = on; }); }
+export function fade(g, on) { if (g.userData.on === on) return; g.userData.on = on; g.traverse((o) => { const m = o.material; if (!m) return; const was = m.userData.soft ??= m.transparent, t = was || on < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = on; }); }
 /** How the water lies under a boat `long` metres long: [height, pitch]. */
-function afloat(V, x, z, hd, long) { const s = Math.sin(hd * DEG) * long * 0.5, c = -Math.cos(hd * DEG) * long * 0.5, a = V.water(x + s, z + c), b = V.water(x - s, z - c); return [(a + b) / 2, Math.atan2(a - b, long)]; }
+export function afloat(V, x, z, hd, long) { const s = Math.sin(hd * DEG) * long * 0.5, c = -Math.cos(hd * DEG) * long * 0.5, a = V.water(x + s, z + c), b = V.water(x - s, z - c); return [(a + b) / 2, Math.atan2(a - b, long)]; }
 
 export function sailPirates(V, N, on, dt, ox, oz, stamps) {
   const g = V._get('pirates'), U = g.userData, S = U.ship, t = V.time, wx = V.app.wx, off = Math.sin((N.hd - wx.from) * DEG), [y, pitch] = afloat(V, N.x, N.z, N.hd, 24); fade(g, on); S.position.set(N.x - ox, y * 0.7, N.z - oz); S.rotation.set(pitch * 0.6 + 0.012 * Math.sin(t * 0.8), -N.hd * DEG, -off * 0.06 * N.v / 5 + 0.03 * Math.sin(t * 0.62), 'YXZ');

@@ -151,7 +151,7 @@ export class Creatures {
         q.swim.array.set([a.phase % 6283.185, a.amp / a.size, a.arch, 0], i * 4); q.hue.array.set(g.kind === 'fish' ? FISH[g.look] : [1, 1, 1], i * 3); q.surf.array[i] = h; i++; if (g.kind !== 'fish' && g.kind !== 'megalodon' && a.y > -0.5 * LONG[g.kind] * 0.13 && a.y < 0.4) stamps.push([a.x - wx.carried[0], a.z - wx.carried[1], LONG[g.kind] * 0.3, Math.min(1, a.v / 6) * 0.07 * dt * 60]); }
       count[g.kind] = i; if (i) any = true; }
     for (const k in this.kinds) { const q = this.kinds[k], n = count[k] || 0; q.under.count = n; if (q.over) q.over.count = n; if (n) q.under.instanceMatrix.needsUpdate = q.swim.needsUpdate = q.hue.needsUpdate = q.surf.needsUpdate = true; }
-    this.app.sea.mesh.renderOrder = any ? -3 : 0; this._events(dt, life, wx, ox, oz, stamps);
+    this.app.sea.mesh.renderOrder = any || this.app.hazardView?.under ? -3 : 0; this._events(dt, life, wx, ox, oz, stamps);
   }
 
   /** Blows, splashes, their sound, and the crew's call. */

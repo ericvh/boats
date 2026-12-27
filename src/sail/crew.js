@@ -190,6 +190,7 @@ export class Crew {
     if (!E.stowed && E.set) return [`Running to the drogue at ${o.bsp.toFixed(1)} kn`, 0];
     if (c.helm === 'wind' && Math.sign(o.twa) !== Math.sign(c.target) && Math.abs(c.target) < 170) return [a < 80 ? 'Tacking' : 'Gybing', 0];
     if (b.spec.trysail && !this.autoSail && gale && ((set && b.spec.headsails[c.headsail].kind !== 'storm') || (b.hoisted > 0.3 && c.reef < 3))) return ['Blowing a gale. Time for the storm sails: see the Storm page.', 1];
+    const X = b.weed; if (X.clearing && X.job) return [`Clearing weed from the ${X.job[0] === 'prop' ? 'propeller' : X.job[0]}`, 0]; if (X.heavy) return [`Weed on ${X.list}, and it is slowing her. Clear it: see the Sail page.`, 1];
     const P = b.whisker, up = b.wing && Math.abs(o.awa) < 138; if (up && c.whisker) return ['Too close to the wind for the whisker pole. Bear away, or take it down.', 1];
     if (P.out > 0 && P.out < 1 && c.headsail === this.want) return [P.out > this._out ? 'Poling out the headsail' : 'Taking the whisker pole down', 0];
     if (c.headsail !== this.want) return [this.want < 0 ? 'Furling the headsail' : `Changing to the ${b.spec.headsails[this.want].name}`, 0];
