@@ -7,6 +7,7 @@ import { polarSpeed, bestAngles } from './crew.js';
 import { wrap } from './boat.js';
 import { clubCourse, courseText, cardName, OWN } from './coursecard.js';
 import { corrected, RANGE } from './phrf.js';
+import { cleanStars, cleanStar } from './stars.js';
 
 const DEG = Math.PI / 180, KN = 0.514444, NM = 1852;
 export const clock = (s) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
@@ -59,11 +60,11 @@ export function parLeg(id, A, B, from, tws) {
   const v = polarSpeed(id, tws, at) * KN; return v < 0.05 ? Infinity : at === a ? l / v : (l * Math.cos(a * DEG)) / (v * Math.cos(at * DEG));
 }
 
-/** A race as whoever runs it tells it to the others, with nothing taken on trust: { n, t0, w, how, laid, ap, off, rev, gather, recall }, or null. rev: how many times the course has been changed since it was laid; gather: how many times the fleet has been brought to the line; recall: postponed by a general recall. n: its number; t0: when the starting signal is, on the clock the room shares (ms); w: which chart. */
+/** A race as whoever runs it tells it to the others, with nothing taken on trust: { n, t0, w, how, laid, ap, off, rev, gather, recall, stars }, or null. stars: where the bonus stars are, in a race that has them (stars.js); rev: how many times the course has been changed since it was laid; gather: how many times the fleet has been brought to the line; recall: postponed by a general recall. n: its number; t0: when the starting signal is, on the clock the room shares (ms); w: which chart. */
 export function cleanShared(m) {
   const h = m?.how, l = m?.laid, num = (...v) => v.every(Number.isFinite), fixed = h?.card === OWN || clubCourse(h?.card) ? cleanFixed(l?.fixed) : null; if (!h || !l || !(CARD[h.card] || fixed) || !BEATS[h.beat] || !STARTS[h.start] || !PREPS[h.prep]) return null;
   if (!num(m.n, m.t0, m.w, l.from, l.tws, l.beat, l.full, l.half) || !Array.isArray(l.mid) || !num(l.mid[0], l.mid[1]) || m.n <= 0 || l.beat < 100 || l.beat > (fixed ? 40 : 3) * NM || l.half < 20 || l.half > 200 || l.tws <= 0) return null;
-  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep, allow: cleanAllow(h.allow), ...(typeof h.damage === 'boolean' ? { damage: h.damage } : {}) }, laid: { from: ((l.from % 360) + 360) % 360, ...(num(l.wind) ? { wind: ((l.wind % 360) + 360) % 360 } : {}), tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min((fixed ? 40 : 3) * NM, l.full)), half: l.half, ...(fixed ? { fixed } : {}), ...(fixed && Array.isArray(l.fin?.mid) && num(l.fin.mid[0], l.fin.mid[1], l.fin.half) && Math.abs(l.fin.mid[0]) < 40000 && Math.abs(l.fin.mid[1]) < 40000 && l.fin.half >= 20 && l.fin.half <= 200 ? { fin: { mid: [l.fin.mid[0], l.fin.mid[1]], half: l.fin.half } } : {}) }, ap: !!m.ap, off: !!m.off, rev: count(m.rev), gather: count(m.gather), recall: !!m.recall };
+  return { n: m.n, t0: m.t0, w: m.w, how: { card: h.card, beat: h.beat, start: h.start, prep: h.prep, allow: cleanAllow(h.allow), ...(typeof h.damage === 'boolean' ? { damage: h.damage } : {}), ...(h.stars === true ? { stars: true } : {}) }, ...(h.stars === true ? { stars: cleanStars(m.stars) } : {}), laid: { from: ((l.from % 360) + 360) % 360, ...(num(l.wind) ? { wind: ((l.wind % 360) + 360) % 360 } : {}), tws: Math.min(80, l.tws), mid: [l.mid[0], l.mid[1]], beat: l.beat, full: Math.max(l.beat, Math.min((fixed ? 40 : 3) * NM, l.full)), half: l.half, ...(fixed ? { fixed } : {}), ...(fixed && Array.isArray(l.fin?.mid) && num(l.fin.mid[0], l.fin.mid[1], l.fin.half) && Math.abs(l.fin.mid[0]) < 40000 && Math.abs(l.fin.mid[1]) < 40000 && l.fin.half >= 20 && l.fin.half <= 200 ? { fin: { mid: [l.fin.mid[0], l.fin.mid[1]], half: l.fin.half } } : {}) }, ap: !!m.ap, off: !!m.off, rev: count(m.rev), gather: count(m.gather), recall: !!m.recall };
 }
 const count = (v) => (Number.isInteger(v) && v > 0 && v < 1e6 ? v : 0);
 /** The marks of a club's course, or of the committee's own, as they were laid: { marks: { name: [x, z] }, legs, sides }, or null. */
@@ -72,11 +73,11 @@ function cleanFixed(f) {
   if (!names.length || names.length > 24 || !names.every((n) => /^[A-Z0-9]{1,3}$/.test(n) && at(f.marks[n])) || !Array.isArray(f.legs) || !f.legs.length || f.legs.length > 24 || !f.legs.every(ok) || !Array.isArray(f.sides) || f.sides.length !== f.legs.length || !f.sides.every((d) => d === 'p' || d === 's')) return null;
   return { marks: Object.fromEntries(names.map((n) => [n, [f.marks[n][0], f.marks[n][1]]])), legs: [...f.legs], sides: [...f.sides] };
 }
-/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of, phrf, est, back, late, splits }, or null. phrf: her rating (phrf.js), null from a version that sends none; est: it is an estimate; back: over at the start, and to go back; late: seconds after the signal that she started; splits: when she rounded each mark. */
+/** How a boat is doing in a race, as she tells the others: { n, next, dist, time, code, owed, of, phrf, est, back, late, star, splits }, or null. star: what she has to do with bonus stars (stars.js); phrf: her rating (phrf.js), null from a version that sends none; est: it is an estimate; back: over at the start, and to go back; late: seconds after the signal that she started; splits: when she rounded each mark. */
 export function cleanRan(m) {
   const int = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo); if (!Number.isFinite(m?.n)) return null;
   return { n: m.n, next: int(m.next, -1, 24), dist: int(m.dist, 0, 99999), time: Number.isFinite(m.time) && m.time > 0 ? m.time : null, code: typeof m.code === 'string' ? m.code.replace(/[^A-Za-z]/g, '').slice(0, 9) : '', owed: int(m.owed, 0, 9), of: Number.isFinite(m.of) && m.of > 0 ? m.of : null, phrf: Number.isFinite(m.phrf) ? int(m.phrf, ...RANGE) : null, est: !!m.est,
-    back: !!m.back, late: Number.isFinite(m.late) && m.late >= 0 ? m.late : null, splits: Array.isArray(m.splits) ? m.splits.filter((v) => Number.isFinite(v) && v > 0).slice(0, 25) : [] };
+    back: !!m.back, late: Number.isFinite(m.late) && m.late >= 0 ? m.late : null, star: cleanStar(m.star), splits: Array.isArray(m.splits) ? m.splits.filter((v) => Number.isFinite(v) && v > 0).slice(0, 25) : [] };
 }
 /**
  * A fleet in order: those who have finished, those still sailing (furthest round first), those yet to start, those who are out. Boats of one
@@ -94,8 +95,8 @@ export function standings(rows, legs) {
 }
 
 export class Race {
-  /** depthAt(x, z): the water there, 0 or less where no mark may lie. */
-  constructor(depthAt) { this.depthAt = depthAt; this.judges = true; this.events = []; this.past = []; this.stop(); }
+  /** depthAt(x, z): the water there, 0 or less where no mark may lie. starry: set where bonus stars (stars.js) can be seen, so that a race that has them says so. */
+  constructor(depthAt) { this.depthAt = depthAt; this.judges = true; this.starry = false; this.events = []; this.past = []; this.stop(); }
   stop() { this.on = false; this.shared = false; this.n = 0; this.back = false; this.flags = new Set(); this.view = null; this.course = null; this.over = false; this.events.length = 0; }
 
   /** Run the signals for others, or (true) judge a boat as well. The race committee's own browser has no boat in the race. */
@@ -141,7 +142,7 @@ export class Race {
   /** Sail a course somebody else has laid: `laid` and `how` as they have them, t seconds after the starting signal (before it, less than 0). */
   take(boat, laid, how, t) {
     this._lay(boat, laid, how, t); this.shared = true; const say = STARTS[how.start].flags; for (const g of this.seq) if (say && g.t < t) { for (const f of g.up || []) this.flags.add(f); for (const f of g.down || []) this.flags.delete(f); }
-    this._tell(`A race: course ${cardName(how.card)}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.${how.allow ? ` ${allowText(how.allow)}.` : ''}`, 12); this.judge(boat);
+    this._tell(`A race: course ${cardName(how.card)}, ${this.board}. ${t < 0 ? `The start is in ${clock(-t)}` : `It started ${clock(t)} ago`}.${this.starry && how.stars ? ' Bonus stars are out: sail through one for a hazard to send to another boat.' : ''}${how.allow ? ` ${allowText(how.allow)}.` : ''}`, 12); this.judge(boat);
   }
   _lay(boat, laid, how, t) { this.stop(); this.how = { ...how }; this.id = boat.id; this._course(boat, laid, how); this.seq = signals(how.start, how.prep); this.prepAt = -STARTS[how.start].prep; this.on = true; this._sequence(t); }
   /** The course from the numbers it is laid from. from: the way the line faces, which is the wind as the course was laid unless `wind` says otherwise. */

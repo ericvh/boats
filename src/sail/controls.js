@@ -71,6 +71,13 @@ export function voiceRows(app, go) {
 /** What is all round: drawn, or a picture (skybox.js). On the Sky page and the Place page; the native app has no pictures. */
 const around = (app, go) => (app.surroundings ? [{ label: app.sky.box ? 'Surroundings: a picture, with its own sun and clouds. No land to run into; the chart still shows it' : 'Surroundings: drawn, or a picture all round', items: [['Drawn', 'drawn'], ...Object.entries(app.surroundings).map(([id, B]) => [B.name, id])].map(([text, id]) => ({ text, on: app.around === id, act: go(() => app.setSurroundings(id)) })) }] : []);
 
+/** The bonus star this boat holds, and whom to send what is in it (stars.js). */
+function starRows(app, go) {
+  const S = app.stars; if (!S?.on || !S.sailing) return []; if (S.pending) return [{ label: `★ On its way to ${app.together.called(S.pending.to)}`, items: [] }];
+  if (!S.has) return [{ label: `★ Bonus stars are out: sail through one for a hazard to send${S.safe > 0 ? '. Nobody can send you one for the moment' : ''}`, items: [] }];
+  const list = S.targets, first = S.next?.id; return [{ label: `★ You have ${HAZARDS[S.has.kind].a} (${SIZES[S.has.size][0].toLowerCase()}). ${list.length ? 'Send it to' : 'There is nobody racing to send it to yet'}`, items: list.map((t) => ({ text: `${t.place} ${t.name}${t.why ? ` (${t.why})` : ''}`, big: t.id === first, act: go(() => (t.ok ? S.send(t.id) : app.say(`${t.name} cannot be sent one just now.`, 4))) })) }];
+}
+
 export function rows(page, app) {
   const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
   if (page === 'sail') {
@@ -111,9 +118,11 @@ export function rows(page, app) {
     const allowed = settings.raceAllow, keys = Object.keys(ALLOWS), may = (k) => ({ text: ALLOWS[k], on: allowed.includes(k), act: go(() => changeSettings({ raceAllow: allowed.includes(k) ? allowed.filter((x) => x !== k) : [...allowed, k] })) });
     const late = ['engine', 'move'].filter((k) => !allowed.includes(k)).map((k) => ALLOWS[k].toLowerCase());
     const allow = app.net.id ? [{ label: `Racing the others, allowed: ${allowed.length ? allowed.map((k) => ALLOWS[k].toLowerCase()).join(', ') : 'none of these'}${late.length ? `; ${late.join(' and ')} only until the preparatory signal` : ''}`, items: keys.slice(0, 3).map(may) }, { label: '', items: keys.slice(3).map(may) }] : [];      // chosen as the course is laid, and the same for every boat in it
+    const starry = app.stars && app.net.id ? [{ label: 'Bonus stars on the course: sail through one and you have a hazard to send to another boat', items: [['On', true], ['Off', false]].map(([text, v]) => ({ text, on: settings.raceStars === v, act: go(() => changeSettings({ raceStars: v })) })) }] : [];
     const rules = F?.mine && R.how.allow ? [{ label: allowText(R.how.allow), items: [] }] : [];
     if (app.office.me) return [...committeeRow(app, go), ...(R.on ? [{ label: `${R.view.text}. Course ${cardName(R.how.card)}, ${R.board}`, items: [] }] : []), ...(F ? [{ label: `The fleet: ${app.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; ') || 'no boats in it yet'}`, items: [] }] : [])];
     if (R.on && !R.over) return [
+      ...starRows(app, go),
       { label: R.view.text, items: led ? [] : R.postponed ? [{ text: 'Take AP down', big: true, act: go(() => app.raceDo('resume')) }] : R.t < 0 ? [{ text: 'On to the next signal', on: false, act: go(() => app.raceDo('skip')) }, { text: 'Postpone', act: go(() => app.raceDo('postpone')) }] : [{ text: 'Abandon', act: go(() => app.raceDo('abandon')) }] },
       ...fleet, ...rules,
       { label: `Course ${cardName(R.how.card)}, ${R.board}. ${R.rounding}${led ? `. ${who} runs this race` : ''}`, items: led ? [...(R.t < 0 && R.may('move') ? [{ text: 'Go to the start line', act: go(() => app.toLine()) }] : []), { text: 'Leave the race', act: go(() => app.raceDo('stop')) }] : [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }, { text: 'Start afresh', act: go(() => app.startRace()) }] },
@@ -142,7 +151,7 @@ export function rows(page, app) {
     return [
       ...last, ...fleet, ...(app.net.id ? committeeRow(app, go) : []), { label: app.net.id ? `${lays}, for every boat sailing with you` : lays, items: [again, ...(R.on ? [{ text: 'Take it away', act: go(() => app.raceDo('stop')) }] : [])] },
       ...clubRows, ...(ours ? [] : [pick(CARD[settings.raceCard] ? `Course ${settings.raceCard}: ${CARD[settings.raceCard].name.toLowerCase()}` : `Course ${cardName(settings.raceCard)}, on a club's card: choose one laid to windward here`, 'raceCard', card.map(([k]) => [k, k])), pick('Length of the beat', 'raceBeat', Object.entries(BEATS).map(([k, [name, nm]]) => [`${name}, ${nm} NM`, k]))]),
-      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), ...allow, aids,
+      pick('Starting sequence', 'raceStart', Object.entries(STARTS).map(([k, v]) => [v.name, k])), ...(STARTS[settings.raceStart].flags ? [pick(`Preparatory flag ${PREPS[settings.racePrep]}: ${PREP_MEANS[settings.racePrep]}`, 'racePrep', Object.entries(PREPS).map(([k, v]) => [v, k]))] : []), ...allow, ...starry, aids,
       ...(R.past.length ? [{ label: `Earlier: ${R.past.map((p) => `${p.card} ${time(p.time)}${p.code ? ` ${p.code}` : ''}`).join(', ')}`, items: [] }] : []),
     ];
   }

@@ -1,0 +1,117 @@
+// Bonus stars: a race for boats sailing together in which stars float about the course. Sail through one and you hold a
+// hazard (hazards.js) to send to another boat. No graphics here: stars-view.js draws the stars, controls.js has the buttons.
+//
+// Whoever runs the race scatters the stars and tells the room with the race (race.js cleanShared). Each boat finds out in
+// her own browser that she has sailed through one, and each browser decides what happens to its own boat: so it is the boat a hazard is sent to
+// that says whether she can have it. Text messages, n being the race's number:
+//   { k: 'star', n, i }                  I have sailed through star i
+//   { k: 'throw', n, to, kind, size }    a hazard for one boat
+//   { k: 'threw', n, by, kind, no, end } what became of it, from her: no, why she cannot have it (by keeps it); end, how it came out
+
+import { HAZARDS, SIZES } from './hazards.js';
+
+export const MOST = 24;           // stars on a course
+export const AGAIN = 45;          // seconds before a star that was taken is back
+export const SAFE = 45;           // seconds after a hazard in which a boat cannot be sent another
+export const RIGHT = 20;          // seconds the crew need to right a boat that has capsized
+const REACH = 5;                  // metres from her hull at which she has it
+const WAIT = 5;                   // seconds for the other boat to answer
+const ACROSS = 0.17;              // how far to each side of the straight way the outer two of a row lie, as a share of the leg
+const APART = 35;                 // metres between stars, at least
+/** What a star can hold: how likely it is for the boat in front and for the one at the back, and for how many seconds it goes on at most. The volcano and the rapids are left out: they take the longest to matter. All chosen to make a good race. */
+export const GIFTS = {
+  skiffs: [3, 1, 60], whirlpool: [3, 1, 45], orcas: [2, 1, 45], spout: [2, 2, 60], pirates: [2, 2, 75], megalodon: [1, 2, 45], lizard: [1, 2, 60], wave: [1, 3, 60], kraken: [1, 3, 40],
+};
+
+/** Stars for a course: a row of three across each leg, a little before the middle of it, so that the rows of two legs over the same water lie apart. need: metres of water. */
+export function scatter(course, depthAt, need = 4) {
+  const out = [], P = course.path, fits = (q) => depthAt(q[0], q[1]) >= need && out.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) >= APART);
+  for (let i = 1; i < P.length; i++) {
+    const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az;
+    for (const side of [0, -1, 1]) for (const k of [1, 0.6, 0.3]) {      // drawn in towards the straight way where it is shallow
+      const q = [ax + dx * 0.42 - dz * side * ACROSS * k, az + dz * 0.42 + dx * side * ACROSS * k].map(Math.round); if (fits(q)) { out.push(q); break; } if (!side) break;
+    }
+  }
+  return out.slice(0, MOST);
+}
+/** The stars as they came from somebody else, with nothing taken on trust. */
+export const cleanStars = (v) => (Array.isArray(v) ? v.filter((q) => Array.isArray(q) && q.length === 2 && q.every((x) => Number.isFinite(x) && Math.abs(x) < 40000)).slice(0, MOST).map((q) => [q[0], q[1]]) : []);
+/** What a boat tells of herself with how she is doing (race.js cleanRan): { has, under, safe }: the hazard she holds and the one she is in, '' for none; or null from a version without stars, or in a race without them. */
+export const cleanStar = (v) => { const kind = (k) => (typeof k === 'string' && Object.hasOwn(GIFTS, k) ? k : ''); return v && typeof v === 'object' ? { has: kind(v.has), under: kind(v.under), safe: !!v.safe } : null; };
+/** What is in a star, for a boat `back` of the way down the fleet (0 the first, 1 the last) in so many metres of water: the boats behind get the worse ones. */
+export function draw(back, depth, rnd = Math.random) {
+  const list = Object.entries(GIFTS).filter(([k]) => HAZARDS[k].least <= depth), from = list.length ? list : [['skiffs', GIFTS.skiffs]], weigh = ([, [a, b]]) => a + (b - a) * back; let at = rnd() * from.reduce((s, e) => s + weigh(e), 0);
+  return { kind: (from.find((e) => (at -= weigh(e)) < 0) || from.at(-1))[0], size: back < 0.5 ? 'small' : 'big' };
+}
+
+export class Stars {
+  /** app: { net, race, boat, hazards, standings(), depthAt, tell(text, seconds, level) }; acts: { called(id), righted() }: a boat's name; put this one back on her feet where she is. */
+  constructor(app, acts, rnd = Math.random) { Object.assign(this, { app, acts, rnd }); this.reset(); }
+  reset() { this.n = 0; this.key = ''; this.spots = []; this.taken = []; this.has = null; this.pending = null; this.hit = null; this.safe = 0; this.over = 0; }
+  get on() { return this.spots.length > 0; }
+  /** Is this boat in the race now, and so able to take, send and be sent things? */
+  get sailing() { const R = this.app.race; return this.on && R.on && R.n === this.n && R.started && !R.over && !R.code && !R.postponed; }
+
+  /** Each frame: the race the room is sailing (its cleanShared), or null. A new one begins with nothing taken; a course that is changed has its stars afresh. */
+  follow(shared) {
+    if (shared && shared === this.from) return; this.from = shared; const spots = (shared?.how.stars && shared.stars) || []; if (!spots.length) { if (this.on) { this._letGo(); this.reset(); } return; }
+    if (shared.n !== this.n) { this._letGo(); this.reset(); this.n = shared.n; } const key = JSON.stringify(spots); if (key !== this.key) { this.key = key; this.spots = spots; this.taken = spots.map(() => 0); }
+  }
+  /** Where star i is now: they drift slowly round, the same for everybody. */
+  at(i) { const t = this.app.net.now() / 1000, a = ((t * 0.09) % (2 * Math.PI)) + i * 2.4, q = this.spots[i]; return [q[0] + 7 * Math.cos(a), q[1] + 7 * Math.sin(a)]; }
+  /** Those there to be taken: [[i, x, z], ...]. */
+  get out() { const now = this.app.net.now(); return this.spots.map((_, i) => i).filter((i) => this.taken[i] <= now).map((i) => [i, ...this.at(i)]); }
+
+  /** A step of this boat's own. */
+  step(dt) {
+    if (!this.on) return; const { app } = this, b = app.boat, H = app.hazards; this.safe = Math.max(0, this.safe - dt);
+    if (this.pending && (this.pending.left -= dt) <= 0) { const p = this.pending; this.pending = null; this.has = p.gift; app.tell(`${this.acts.called(p.to)} did not answer. You still have ${HAZARDS[p.gift.kind].a}.`, 6); }
+    if (this.hit) { const h = this.hit; if (H.now === h.now) { if (h.now.t > GIFTS[h.kind][2]) h.now.over = true; } else this._through(); }
+    if (!this.sailing) { this.over = 0; return; }
+    if (b.capsized) { if ((this.over += dt) >= RIGHT) { this.over = 0; this.safe = SAFE; this._letGo(); this.acts.righted(); app.tell('The crew have righted her. Sail on!', 7); } } else this.over = 0;
+    if (this.has || this.pending || b.capsized) return; const half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax, L = b.spec.lwl;
+    for (const [i, x, z] of this.out) {
+      const on = b.toBody(x - b.p[0], 0, z - b.p[2]), s = b.lcg - on[2]; if (Math.hypot(Math.max(0, Math.abs(on[0]) - half), Math.max(0, -s, s - L)) > REACH) continue;
+      this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), this.rnd); const T = this.next;
+      app.tell(`A star! You have ${HAZARDS[this.has.kind].a} to send${T && !app.player?.inXR ? `. The Enter key sends it to ${T.name}, or choose on the Race page` : ' to another boat, on the Race page of the menu'}.`, 9); this.got?.(); break;
+    }
+  }
+  _take(i) { this.taken[i] = this.app.net.now() + AGAIN * 1000; }
+  /** How far down the fleet she is: 0 the first, 1 the last. */
+  get back() { const all = this.app.standings().filter((r) => !r.code && r.time == null), i = all.findIndex((r) => r.me); return all.length > 1 && i >= 0 ? i / (all.length - 1) : 0.5; }
+  /** The boats a hazard can be meant for, in their order in the race: [{ id, name, place, ok, why }]. */
+  get targets() { return this.app.standings().filter((r) => !r.me && r.star && r.next >= 0 && !r.code && r.time == null).map((r) => ({ id: r.id, name: r.name, place: r.place, ok: !r.star.under && !r.star.safe, why: r.star.under ? 'busy' : r.star.safe ? 'safe for now' : '' })); }
+  /** Whom to send it to if nobody is chosen: the nearest boat ahead that can have it, else the nearest behind. */
+  get next() { const me = this.app.standings().find((r) => r.me)?.place ?? 0, can = this.targets.filter((t) => t.ok); return can.filter((t) => t.place < me).at(-1) || can.find((t) => t.place > me) || null; }
+
+  /** Send what she holds, to boat `id` or, without one, to `next`. */
+  send(id = this.next?.id) {
+    const { app } = this, g = this.has; if (!this.on || !g) return; if (!this.sailing) return app.tell('Only while you are racing.', 5); if (!id) return app.tell('There is nobody to send it to just now.', 5);
+    this.has = null; this.pending = { to: id, gift: g, left: WAIT }; app.net.say({ k: 'throw', n: this.n, to: id, kind: g.kind, size: g.size });
+  }
+  /** Why this boat cannot have what is sent her, or null when it has begun. */
+  _meet(by, kind, size) {
+    const { app } = this, H = app.hazards; if (!this.sailing) return 'she is not racing'; if (app.boat.capsized) return 'she has capsized already'; if (H.now?.sent) return 'she has one already'; if (this.safe > 0) return 'she is safe for now';
+    const no = H.start(kind, app.boat, size); if (no) return 'there is not the water for it where she is';
+    H.now.sent = true; const warn = H.events.find((e) => e.is === 'say'); if (warn) warn.from = this.acts.called(by); this.hit = { by, kind, now: H.now, was: H.past[0] }; return null;
+  }
+  /** What she was sent is over: she is safe for a while, and the others hear how it came out. */
+  _through() { const h = this.hit, r = this.app.hazards.past[0], end = r && r !== h.was && r.kind === h.kind ? r.verdict : ''; this.hit = null; this.safe = SAFE; if (this.n) this.app.net.say({ k: 'threw', n: this.n, by: h.by, kind: h.kind, no: '', end: end || 'is clear of it' }); }
+  _letGo() { const H = this.app.hazards; if (this.hit && H.now === this.hit.now) H.stop(); }
+
+  /** A message about stars: true if this is what it was. */
+  hear(id, m) {
+    if (m.k !== 'star' && m.k !== 'throw' && m.k !== 'threw') return false; const { app, acts } = this, me = app.net.id; if (!this.on || m.n !== this.n) return true;
+    if (m.k === 'star') { if (Number.isInteger(m.i) && m.i >= 0 && m.i < this.spots.length) this._take(m.i); return true; }
+    if (!Object.hasOwn(GIFTS, m.kind)) return true; const a = HAZARDS[m.kind].a;
+    if (m.k === 'throw') { if (m.to === me) { const no = this._meet(id, m.kind, Object.hasOwn(SIZES, m.size) && m.size !== 'worst' ? m.size : 'small'); app.net.say({ k: 'threw', n: this.n, by: id, kind: m.kind, no: no || '', end: '' }); } return true; }
+    if (!Number.isInteger(m.by)) return true; const text = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, 90) : ''), no = text(m.no), end = text(m.end), p = this.pending, mine = m.by === me, who = acts.called(id);
+    if (end) { app.tell(`${who} ${end}.`, 6); return true; }
+    if (mine && p?.to === id && p.gift.kind === m.kind) { this.pending = null; if (no) { this.has = p.gift; app.tell(`${who} cannot have it: ${no}. You still have ${a}.`, 7); } else app.tell(`${who} has met your ${a.replace(/^(an?|the) /, '')}.`, 7); }
+    else if (!mine && !no) app.tell(`${acts.called(m.by)} has sent ${who} ${a}!`, 6);
+    return true;
+  }
+
+  /** For the others, with how she is doing. */
+  get report() { return this.on ? { has: this.has?.kind || '', under: this.hit?.kind || '', safe: this.safe > 0 } : null; }
+}
