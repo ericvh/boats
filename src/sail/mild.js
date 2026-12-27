@@ -3,7 +3,7 @@
 // No graphics here (mild-view.js draws them).
 //
 // The wakeboard boats have hulls of their own, and their wakes come out of the same sums as every other boat's (wake.js): how
-// they rock her is not made up. How they, the boards and the ice behave is simplified, and their numbers are estimates.
+// they rock her is not made up, and how high they are is set by what was measured behind real ones (RIDES). How they, the boards and the ice behave is simplified, and their numbers are estimates.
 
 import { G } from './weather.js';
 import { buildHull, waveDrag } from './hydro.js';
@@ -23,9 +23,14 @@ export const MILD = {
 /** A 7 m inboard wakeboard boat, heavy with ballast: her lines, for the waves she makes (est, after the common ones of 22 to 24 ft). */
 const TOWBOAT = { mono: true, lwl: 6.3, keel: { draft: 0.5, chord: 0.2, s: 3 }, hull: { c: 0, deck: 0.8, ends: [0.02, 6.3], keelLine: [[0, -0.42], [2, -0.46], [4, -0.42], [5.2, -0.26], [6, -0.06], [6.4, 0.2], [6.8, 0.7]], deckHalf: [[0, 1.2], [2, 1.27], [4, 1.24], [5.2, 1.02], [6, 0.66], [6.5, 0.3], [6.8, 0.03]], nS: [[0, 3.6], [3, 3], [5, 2], [6.8, 1.3]], mS: [[0, 3], [3, 2.4], [5, 1.5], [6.8, 1]] } };
 const towboats = {};
-function towboat(kg) { return (towboats[kg] ||= (() => { const S = { ...TOWBOAT, hull: { ...TOWBOAT.hull }, displacement: kg }, hull = buildHull(S); return { hull, wave: waveDrag(S, hull), lcg: hull.lcb }; })()); }
-/** What each kind of ride is: speed, m/s; rope, metres; ballast and all, kg; how far off they pass, metres. */
-export const RIDES = { board: { v: 9.6, rope: 19, kg: 3300, off: 26 }, surf: { v: 5.4, rope: 4.5, kg: 4600, off: 17 } };
+function towboat(kg, wash, sharp) { return (towboats[`${kg} ${wash}`] ||= (() => { const S = { ...TOWBOAT, hull: { ...TOWBOAT.hull }, displacement: kg }, hull = buildHull(S); hull.wash = wash; hull.sharp = sharp; return { hull, wave: waveDrag(S, hull), lcg: hull.lcb }; })()); }
+/** What each kind of ride is: speed, m/s; rope, metres; ballast and all, kg; how far off they pass, metres.
+ * wash: the sums are for hulls that float, and make too little of one that is ballasted to squat and dig a hole in the water, so
+ * her waves are raised to what was measured behind a 23 ft wake boat of these weights: 0.55 m from trough to crest close by and
+ * 0.30 m at 34 m wakeboarding, 0.71 m and 0.41 m wakesurfing (Water Sports Industry Association's wave energy study).
+ * sharp: planing, she leaves two steep ridges, one either side of the white water, for whoever is behind to jump (wake.js; est).
+ * At the largest size they carry more still, for waves 1.3 times that: near the 1 m that is the most anyone measured. */
+export const RIDES = { board: { v: 9.6, rope: 19, kg: 4000, off: 26, wash: 0.75, sharp: 2.5 }, surf: { v: 5.4, rope: 4.5, kg: 4600, off: 17, wash: 1.2, sharp: 0 } };
 
 // ---------------------------------------------------------------- ice
 
@@ -44,7 +49,7 @@ export const mildly = {
   _wakeboats0(b, s, k, side) {
     const rides = k < 0.8 ? ['board'] : k > 1.2 ? ['surf', 'board', 'surf'] : ['surf', 'board'], F = [Math.sin(s.a * DEG), -Math.cos(s.a * DEG)];
     return { list: rides.map((ride, i) => { const R = RIDES[ride], x = s.x + F[0] * i * 45, z = s.z + F[1] * i * 45, hd = s.a + 180;
-      return { ride, x, z, hd, v: R.v, sd: i % 2 ? -side : side, way: 1, off: (R.off + (i > 1 ? 9 : 0)) / Math.sqrt(k), passes: 0, turn: 0, phase: this.rnd() * TAU, rider: [x + F[0] * R.rope, z + F[1] * R.rope], air: 0, up: 0, hop: 4 + 3 * i, boat: { ...towboat(R.kg), p: [x, 0, z], heading: hd, out: { bsp: 0 }, side: null, capsized: false } }; }) };
+      return { ride, x, z, hd, v: R.v, sd: i % 2 ? -side : side, way: 1, off: (R.off + (i > 1 ? 9 : 0)) / Math.sqrt(k), passes: 0, turn: 0, phase: this.rnd() * TAU, rider: [x + F[0] * R.rope, z + F[1] * R.rope], air: 0, up: 0, hop: 4 + 3 * i, boat: { ...towboat(R.kg, R.wash * (k > 1.2 ? 1.3 : 1), R.sharp), p: [x, 0, z], heading: hd, out: { bsp: 0 }, side: null, capsized: false } }; }) };
   },
   _wakeboats(dt, N, b, wx) {
     const go = b.toWorld(...b.v), flow = wx.flow || [0, 0], way = (b.out.sog > 1 ? b.out.cog : b.heading) * DEG, f = [Math.sin(way), -Math.cos(way)], gone = N.over || N.leave;

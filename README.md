@@ -990,7 +990,9 @@ City builders have disasters; the **Hazards** page has these. Bring one on, choo
 There are lower-risk ones too:
 
 - **Wakeboard boats.** One to three of them, on lakes above all, run up and down close by with somebody on a wakeboard or surfing the
-  wake. Their wakes come out of the same sums as every other boat's, and they roll a small boat hard. Take them on the bow.
+  wake. Their wakes come out of the same sums as every other boat's, raised to what was
+  measured behind a real one: about 0.6 m from trough to crest close by when wakeboarding and 0.7 m when wakesurfing, and a third
+  more at the largest size. They roll a small boat hard. Take them on the bow.
 - **Windsurfers.** Windsurfers and wing foilers cross ahead and astern. They keep clear if you hold your course, mostly: now and then one is
   not looking, or falls in right ahead. Nobody is hurt if you run into one. They need 8 knots of wind.
 - **Seaweed.** Rafts of it, with room to steer between them. What you sail through catches on the keel or daggerboards, the rudders and a turning propeller.
