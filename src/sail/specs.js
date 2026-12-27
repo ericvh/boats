@@ -9,6 +9,7 @@
 // main.boomMax is how far the boom swings before it meets the shrouds, less a degree or so (boomStop in tests/clearance.js).
 // phrf: { rating, src, est }: her PHRF rating where one is published for her design (est: true if it is not quite that). Without it she is rated from her polars (phrf.js).
 // poleMax, whiskerMax: the same for a spinnaker pole and for the whisker pole of a jib or genoa (monohulls only), degrees round from dead ahead (75 if not given).
+// tune: { sails, rough, wave }: constants of the physics (TUNE in boat.js) fitted to her alone; tests/polar-fit.js prints them. No boat has any yet.
 // The heights of the clews are set so that the sails clear the coachroof (tests/clearance.js); the physics does not use them.
 //
 // hull.wl / hull.yk / hull.sheer are the waterline half-breadth, canoe-body depth and deck height
