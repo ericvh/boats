@@ -937,6 +937,7 @@ never) and brings some at once. The crew call out what they see.
 
 - **Fish** mill about in schools over the shallows and scatter from the boat.
 - **Sea birds**, gulls, wheel over the wake by day, gliding and flapping by turns, and drop to the water for a morsel. You hear them.
+- **Sea turtles** row along on their own or by twos and threes, come up for a breath with their head out, and dive out of the way of the boat.
 - **Jellyfish** drift with the current in a bloom of a few dozen, just down.
 - **An octopus** creeps over the bottom in 10 m or less, about the color of the sand. Come close and it goes red and jets off.
 - **Dolphins** ride the bow when you make a few knots, breathing and leaping.
@@ -955,8 +956,8 @@ set how far down you see, from about 35 m to 3 m; *Auto* picks clear water in th
 coastal elsewhere. What the bottom is made of follows the Anchor page. *Take me to the
 shallows* goes to the mooring balls, which is the place to look for fish and coral.
 
-Manta rays and whale sharks turn up by themselves only within 35° of the equator, but come anywhere when called. The birds, the jellyfish
-and the octopus do not wait for the others to leave, so gulls may wheel over a whale.
+Manta rays, whale sharks and turtles turn up by themselves only within 35° of the equator, but come anywhere when called. The birds, the turtles,
+the jellyfish and the octopus do not wait for the others to leave, so gulls may wheel over a whale.
 
 Depths are the simulator's own. Corals, weed and where the animals are, are made up, so do not
 read a real reef into them. Sizes are the animals' real ones, roughly; how clear each kind of water is, and how

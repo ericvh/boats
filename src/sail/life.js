@@ -1,4 +1,4 @@
-// Who lives in the sea and what they do: fish, an octopus and jellyfish in the shallows, gulls over the wake, dolphins
+// Who lives in the sea and what they do: fish, turtles, an octopus and jellyfish in the shallows, gulls over the wake, dolphins
 // that ride the bow, manta rays, whale sharks, orcas, whales, and once in a blue moon a giant squid. No graphics (creatures.js draws them) and no effect on the boat.
 // Sizes and manners follow the real animals roughly; how often you meet them is made up, and the squid is for fun:
 // live ones stay hundreds of metres down.
@@ -18,6 +18,7 @@ export const KINDS = {
   sharks: { name: 'A whale shark', least: 12, long: 10, n: [1, 1], fast: 2.6, keep: 6, stay: [100, 200], odds: 1, from: 40, down: 2.2, turn: 12, warm: true },
   birds: { name: 'Sea birds', least: 1.6, long: 0.62, n: [4, 9], stay: [120, 300], odds: 4, from: 60, small: true },
   jellies: { name: 'Jellyfish', least: 2.5, long: 0.42, n: [24, 40], stay: [150, 300], odds: 2, from: 32, small: true },
+  turtles: { name: 'Sea turtles', least: 2.5, long: 1.25, n: [1, 3], stay: [150, 300], odds: 2.5, from: 28, small: true, warm: true },
   octopus: { name: 'An octopus', least: 1.8, most: 10, long: 1.7, n: [1, 1], stay: [120, 240], odds: 2, from: 17, small: true },
   squid: { name: 'A giant squid', least: 30, long: 10, n: [1, 1], fast: 7, keep: 3.5, stay: [40, 75], odds: 0.12, from: 16, down: 13, turn: 40 },
 };
@@ -78,9 +79,9 @@ export class SeaLife {
       const busy = this.groups.some(big), about = new Set(this.groups.map((g) => g.kind)), d = this.depthAt(b.p[0], b.p[2]), pick = Object.entries(KINDS).filter(([k, K]) => K.odds && d >= K.least && d <= (K.most ?? Infinity) * 1.5 && (K.small ? !about.has(k) : !busy) && !(K.warm && !this.warm) && !(k === 'birds' && night)).map(([k, K]) => [k, K.odds * (k === 'squid' && night ? 4 : 1)]); let q = this.rnd() * pick.reduce((s, p) => s + p[1], 0); for (const [k, o] of pick) if ((q -= o) <= 0) { this._arrive(k, b); break; }
     } }
     if ((this.look -= dt) <= 0) { this.look = 2; if (this.depthAt(b.p[0], b.p[2]) < 28) for (let n = this.groups.filter((g) => g.kind === 'fish').length; n < SCHOOLS; n++) this._school(b); }
-    const flow = wx.flow || [0, 0], bow = b.toWorld(0, 0, (b.lcg ?? 0) - b.spec.lwl), f = [Math.sin(b.heading * DEG), -Math.cos(b.heading * DEG)], vel = b.toWorld(...b.v), boat = { x: b.p[0], z: b.p[2], bow: [b.p[0] + bow[0], b.p[2] + bow[2]], f, r: [-f[1], f[0]], go: [vel[0], vel[2]], v: Math.hypot(vel[0], vel[2]), half: (b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax), L: b.spec.lwl };
+    const flow = wx.flow || [0, 0], bow = b.toWorld(0, 0, (b.lcg ?? 0) - b.spec.lwl), f = [Math.sin(b.heading * DEG), -Math.cos(b.heading * DEG)], vel = b.toWorld(...b.v), boat = { x: b.p[0], z: b.p[2], bow: [b.p[0] + bow[0], b.p[2] + bow[2]], f, r: [-f[1], f[0]], go: [vel[0], vel[2]], v: Math.hypot(vel[0], vel[2]), half: (b.spec.mono ? b.hull.bMax : b.spec.hull.c + b.hull.bMax), L: b.spec.lwl, draft: b.draftNow || 1 };
     for (const g of this.groups) { g.t += dt; if (g.kind === 'fish') this._fish(g, dt, boat, flow); else if (g.K.small) this[`_${g.kind}`](g, dt, boat, flow, b); else this._pod(g, dt, boat, flow, b, wx); }
-    this.groups = this.groups.filter((g) => { const far = Math.hypot(g.x - b.p[0], g.z - b.p[2]); return g.kind === 'fish' ? far < 95 : g.kind === 'jellies' || g.kind === 'octopus' ? far < 95 && !(g.gone && far > 40) && !g.sunk : far < 420 && !(g.gone && far > 130) && !g.sunk; });
+    this.groups = this.groups.filter((g) => { const far = Math.hypot(g.x - b.p[0], g.z - b.p[2]); return g.kind === 'fish' ? far < 95 : g.kind === 'jellies' || g.kind === 'octopus' || g.kind === 'turtles' ? far < 95 && !(g.gone && far > 40) && !g.sunk : far < 420 && !(g.gone && far > 130) && !g.sunk; });
   }
 
   /** A step for an animal or a school that needs `need` metres of water: round the shallows or back to deeper water, never further up a beach. Returns the velocity it may have. */
@@ -205,6 +206,22 @@ export class SeaLife {
       const px = a.x - B.x, pz = a.z - B.z, on = px * B.f[0] + pz * B.f[1], under = Math.abs(px * B.r[0] + pz * B.r[1]) < B.half + 0.6 && on > -B.L * 0.65 && on < B.L * 0.65 + B.v * 1.5, bed = 0.5 - this.depthAt(a.x, a.z), want = Math.min(-0.35, Math.max(bed, (under ? -Math.max(a.down, (b.draftNow || 1) + 0.6) : -a.down) - (1 - g.fade) * 3 + 0.2 * Math.sin(g.t * 0.3 + a.beat * 9)));
       a.y += clamp(want - a.y, -1.6 * dt, 0.3 * dt); if (a.y < bed) a.y = Math.min(bed, -0.35); a.phase += a.beat * dt; a.size = a.full * g.fade;
     }
+  }
+
+  // Sea turtles: rowing along slowly, up for a breath with the head out, resting there a moment, and down out of the way when a hull comes near.
+  _turtles1(g) { const r = this.between(1, 5), th = this.rnd() * 6.28, down = this.between(1, 1.9); return { x: g.x + Math.cos(th) * r, z: g.z + Math.sin(th) * r, y: -down, down, hd: g.hd + this.between(-40, 40), v: 0.6, vx: 0, vz: 0, size: this.between(0.8, 1.1), phase: this.rnd() * 6, amp: 0.2, arch: 0, pitch: 0, roll: 0, up: 0, next: this.between(2, 12), turn: this.rnd() * 6 }; }
+  _turtles(g, dt, B, flow) {
+    if (g.t > g.stay) g.gone = true; let near = 1e9;
+    for (const a of g.a) {
+      const dx = a.x - B.x, dz = a.z - B.z, far = Math.hypot(dx, dz), on = dx * B.f[0] + dz * B.f[1], ac = Math.abs(dx * B.r[0] + dz * B.r[1]), shy = ac < B.half + 2.5 && on > -B.L * 0.6 && on < B.L * 0.6 + 2 + B.v * 3; near = Math.min(near, far);
+      if (shy) { a.up = 0; a.next = Math.max(a.next, 4); } else if (a.up > 0) { if ((a.up -= dt) <= 0) a.next = this.between(14, 30); } else if ((a.next -= dt) <= 0 && !g.gone) a.up = this.between(6, 10);
+      const flee = shy || g.gone ? 1 : 0, rest = a.up > 0 && a.y > -0.35; if (flee) a.hd += clamp(wrap(Math.atan2(dx, -dz) / DEG - a.hd), -60 * dt, 60 * dt); else a.hd += 9 * Math.sin(g.t * 0.17 + a.turn) * dt;
+      const ahead = this.depthAt(a.x + Math.sin(a.hd * DEG) * 6, a.z - Math.cos(a.hd * DEG) * 6); if (ahead < g.K.least) a.hd += 50 * dt;
+      const v = flee ? 1.9 : rest ? 0.25 : 0.65; a.v += (v - a.v) * Math.min(1, dt * 1.5); const [vx, vz] = this._wet(a.x, a.z, Math.sin(a.hd * DEG) * a.v + flow[0], -Math.cos(a.hd * DEG) * a.v + flow[1], g.K.least * 0.6, dt); a.x += vx * dt; a.z += vz * dt;
+      const bed = 0.35 - this.depthAt(a.x, a.z), want = Math.min(-0.13, Math.max(bed, shy ? -(B.draft + 1.2) : a.up > 0 ? -0.13 : -a.down - (g.gone ? 2 : 0))), y0 = a.y; a.y += clamp(want - a.y, (shy ? -1.3 : -0.45) * dt, 0.4 * dt); if (a.y < bed) a.y = Math.min(bed, -0.13);
+      this._tilt(a, dt, rest ? 0.14 : clamp((a.y - y0) / dt / Math.max(0.6, a.v), -0.6, 0.45), 1.5); a.roll = 0.07 * Math.sin(g.t * 0.6 + a.turn); a.amp += ((rest ? 0.05 : 0.2 + 0.08 * flee) - a.amp) * Math.min(1, dt * 2); a.phase += dt * (rest ? 1 : 1.9 + 3 * flee);
+    }
+    const n = g.a.length; g.x = g.a.reduce((s, a) => s + a.x / n, 0); g.z = g.a.reduce((s, a) => s + a.z / n, 0); if (!g.seen && near < (g.asked ? 99 : 20)) this._event(g, 'rise', g.a[0], 0);
   }
 
   // An octopus on the bottom: creeping about the colour of the sand, until a hull comes over. Then it goes red and jets off, arms trailing.

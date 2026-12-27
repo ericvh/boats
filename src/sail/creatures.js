@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { AIR } from './sky.js';
 import { KINDS } from './life.js';
 
-const MOST = { fish: 140, dolphins: 8, orcas: 5, whales: 2, sperm: 3, mantas: 4, sharks: 1, birds: 10, jellies: 40, octopus: 1, squid: 1, megalodon: 1 }, LONG = { ...Object.fromEntries(Object.entries(KINDS).map(([k, K]) => [k, K.long])), megalodon: 14 };      // the last is one of the hazards of hazards.js
-const SWAY = { fish: 1, megalodon: 1, sharks: 1, squid: 2, mantas: 3, birds: 3, jellies: 4, octopus: 5 }, SPAN = { mantas: 2.35, birds: 0.7 };      // how each moves in the shader (0: the tail goes up and down), and half the span of what has wings
-const DEEP = new Set(['fish', 'jellies', 'octopus']), CALM = new Set(['fish', 'jellies', 'octopus', 'birds', 'megalodon']), HERD = new Set(['fish', 'jellies']);      // never out of the water; stir up no foam; many, close together, so the sea's height is asked once
+const MOST = { fish: 140, dolphins: 8, orcas: 5, whales: 2, sperm: 3, mantas: 4, sharks: 1, birds: 10, jellies: 40, turtles: 3, octopus: 1, squid: 1, megalodon: 1 }, LONG = { ...Object.fromEntries(Object.entries(KINDS).map(([k, K]) => [k, K.long])), megalodon: 14 };      // the last is one of the hazards of hazards.js
+const SWAY = { fish: 1, megalodon: 1, sharks: 1, squid: 2, mantas: 3, birds: 3, jellies: 4, octopus: 5, turtles: 6 }, SPAN = { mantas: 2.35, birds: 0.7, turtles: 0.98 };      // how each moves in the shader (0: the tail goes up and down), and half the span of what has wings
+const DEEP = new Set(['fish', 'jellies', 'octopus']), CALM = new Set(['fish', 'turtles', 'jellies', 'octopus', 'birds', 'megalodon']), HERD = new Set(['fish', 'jellies']);      // never out of the water; stir up no foam; many, close together, so the sea's height is asked once
 const lerp = (a, b, t) => a + (b - a) * t, mixc = (a, b, t) => a.map((x, i) => lerp(x, b[i], Math.min(1, Math.max(0, t)))), step = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 /** Collects lofts: rows of points joined by quads. x starboard, y up, nose towards -z. */
@@ -109,6 +109,15 @@ const BUILD = {
     const trail = (r, a, len, t, c) => { const rows = []; for (let j = 0; j <= 7; j++) { const f = j / 7, w = t * (1 - 0.8 * f), x = Math.sin(a) * r, z = Math.cos(a) * r; rows.push(Array.from({ length: 4 }, (_, i) => [x + Math.sin((i / 4) * 6.283) * w, -len * f, z + Math.cos((i / 4) * 6.283) * w])); } s.loft(rows, () => c); };
     for (let i = 0; i < 4; i++) trail(0.035, i * 1.571, 0.5, 0.022, rim); for (let i = 0; i < 10; i++) trail(0.19, i * 0.628 + 0.2, 0.36 + 0.1 * (i % 3), 0.005, pale); return s.make();
   },
+  turtles() { // a green turtle: a shell of plates, long front flippers to row with, short hind ones to steer
+    const s = new Shape(), L = 1.25, horn = [0.27, 0.2, 0.1], seam = [0.5, 0.42, 0.24], pale = [0.74, 0.69, 0.5], skin = [0.2, 0.2, 0.14], line = [0.55, 0.52, 0.38];
+    const plate = (q) => { const z = q[2] / 0.19, x = Math.abs(q[0]), row = z - Math.floor(z), mid = x < 0.13 ? Math.abs(row - 0.5) : Math.abs(((z + 0.5) % 1 + 1) % 1 - 0.5); return mid > 0.42 || Math.abs(x - 0.13) < 0.014 || Math.abs(x - 0.33) < 0.014; };
+    s.body(0.96, [[0, 0.01, 0.01, 0.03], [0.04, 0.17, 0.07, 0.03], [0.16, 0.33, 0.13, 0.03], [0.36, 0.41, 0.18, 0.04], [0.58, 0.37, 0.16, 0.03], [0.8, 0.2, 0.09, 0.01], [0.94, 0.02, 0.015, 0]], (q) => (q[1] < -0.02 ? pale : plate(q) ? seam : horn), 56, 64);
+    const scales = (q) => (q[1] < -0.03 ? pale : Math.sin(q[0] * 75) * Math.sin(q[2] * 62) > 0.45 ? line : skin), from = s.p.length; s.body(0.36, [[0, 0.01, 0.01, 0.02], [0.02, 0.045, 0.04, 0.02], [0.1, 0.075, 0.07, 0.035], [0.18, 0.07, 0.065, 0.03], [0.34, 0.08, 0.06, 0.01], [0.36, 0.07, 0.05, 0.01]], scales, 18, 18); for (let i = from + 2; i < s.p.length; i += 3) s.p[i] -= 0.58;      // head and neck
+    const limb = (j) => mixc(skin, line, 0.15 + 0.2 * j);
+    s.pair([[0.27, 0.0, -0.36, 0.2, 0.035], [0.5, -0.02, -0.42, 0.2, 0.028], [0.72, -0.05, -0.3, 0.17, 0.018], [0.9, -0.08, -0.1, 0.11, 0.01], [0.97, -0.1, 0.04, 0.03, 0.004]], [0, 1], limb);
+    return s.pair([[0.18, -0.02, 0.3, 0.14, 0.025], [0.3, -0.03, 0.4, 0.14, 0.016], [0.38, -0.04, 0.52, 0.08, 0.006]], [0, 1], limb).make();
+  },
   octopus() { // sitting on the bottom, arms spread. The shader folds them behind when it jets
     const s = new Shape(), skin = [0.5, 0.36, 0.24], dark = [0.36, 0.23, 0.15], col = (q) => mixc(skin, dark, 0.5 + 0.5 * Math.sin(q[0] * 31 + q[2] * 17) * Math.sin(q[2] * 29 + q[1] * 23)), n = 14;
     const ball = (x, y, z, a, b, c, colour) => { const rows = []; for (let j = 0; j <= 9; j++) { const t = (j / 9) * Math.PI; rows.push(Array.from({ length: n }, (_, i) => [x + Math.sin((i / n) * 6.283) * Math.max(0.01, Math.sin(t)) * a, y + Math.cos((i / n) * 6.283) * Math.max(0.01, Math.sin(t)) * b, z - Math.cos(t) * c])); } s.loft(rows, colour); };
@@ -142,7 +151,9 @@ const VERT = /* glsl */ `
   varying vec3 vPos, vN, vTint; varying float vDeep;
   void main() {
     vec3 p = position; float f = p.z / uLong + 0.5, k = f * f, d = swim.y * k * sin(swim.x - f * 3.2);
-    if (uSide > 4.5) { // an octopus. swim.w: how far its arms are folded behind it
+    if (uSide > 5.5) { // a turtle: only what sticks out past the shell rows
+      float s = smoothstep(0.38, 1.0, abs(p.x) / uSpan) * (1.0 - smoothstep(0.15, 0.3, p.z)); p.y += swim.y * 1.7 * s * sin(swim.x - s); p.z += swim.y * 0.9 * s * cos(swim.x - s);
+    } else if (uSide > 4.5) { // an octopus. swim.w: how far its arms are folded behind it
       float r = length(p.xz), arm = (1.0 - smoothstep(0.095, 0.11, p.y)), out_ = arm * smoothstep(0.1, 0.9, r); p.xz += out_ * swim.y * 1.6 * vec2(sin(swim.x + r * 5.0 + p.z * 3.0), cos(swim.x * 0.8 + r * 5.0 + p.x * 3.0));
       p = mix(p, vec3(p.x * 0.2, 0.2 + p.y + 0.1 * p.x, 0.05 + r), arm * swim.w); if (arm < 0.5) p.y -= 0.08 * swim.w;
     } else if (uSide > 3.5) { // a jellyfish: the bell squeezes, and what hangs from it follows
