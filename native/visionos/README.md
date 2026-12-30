@@ -20,10 +20,10 @@ apart (`tools/export.py`, below), in two ways:
   The headset follows a hand only while it can see it, so a tiller behind you can't be held: *Steering bar* on the *View* page, on by
   itself aboard a boat with a tiller, puts a helm in front of you to slide instead. If a hand is lost from sight at the wheel, the pilot takes her.
   Under way the panel is the web simulator's own menu, page for page: *Sail*, *Trim*, *Shape*, *Race*, *Weather*, *Anchor*,
-  *Storm*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
+  *Sea life*, *Storm*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
   `sim/menu.js`, so a control added to the web page is in the app at its next build. Two pages are the app's own, *Together* and
   *App*. Below the panel, whatever page is open, are ten and two degrees either way, *Tack* or *Gybe*, the helm and the crew's trimming.
-  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
+  Not offered yet, as the app can't show what they do: *Crew*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
   plotter with its race plan. What is left out is listed in `sim/menu.js` (`HERE`, `NOT_HERE`), and `tools/menu.check.js`, run by
   the bundler, presses every button and says when the web page has a page nobody has thought about here.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
@@ -121,6 +121,13 @@ apart (`tools/export.py`, below), in two ways:
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
   Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+  The sea has the web page's life in it: fish over the shallows, turtles, jellyfish and an octopus, gulls over the wake, dolphins that ride the
+  bow, manta rays, a whale shark, orcas, humpbacks and sperm whales, and once in a blue moon a giant squid. Who turns up, and what they do, is
+  the page's own `src/sail/life.js`, run with the physics, and their shapes are its own too (`src/sail/creature-shapes.js`); the *Sea life* page
+  says how often they come, and brings any of them now. `SeaLife.swift` draws them as `src/sail/creatures.js` does, with a Metal kernel
+  (`LifeKernel.swift`) that puts every animal of a kind into one mesh and makes it swim. What is out of the water is drawn as it is. The sea
+  here can't be seen into, so what is under it is laid on the surface, fainter and bluer the deeper it lies, and from close by it looks painted
+  on the water rather than down in it. A whale's blow and a splash are puffs of particles; the crew says what they have seen and where.
 - **My harbor**, on the panel under the boat while she lies on the mooring: tick the boats you want, one by one or a group at a time (blue water, keelboats,
   multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the lists of boats, here and on the *Boat* page, and out of a
   mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
@@ -132,7 +139,7 @@ apart (`tools/export.py`, below), in two ways:
   and it comes by itself whenever the app opens on the model.
 
 What it doesn't have yet: spray, whitecaps, weather,
-night, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, the sounds of sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
