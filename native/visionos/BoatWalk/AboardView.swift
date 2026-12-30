@@ -133,6 +133,7 @@ struct AboardView: View {
                 MenuBar { if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() } }.environment(model)
             }
         }
+        .handlesGameControllerEvents(matching: .gamepad)      // or the system keeps a controller's sticks and buttons to itself
         .gesture(
             DragGesture(minimumDistance: 0.003, coordinateSpace: .local).targetedToAnyEntity()
                 .updating($pinching) { _, on, _ in on = true }
@@ -203,7 +204,7 @@ struct AboardView: View {
         recentred()
         level()
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
-        if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
+        stroll(Pads.sticks(), Float(dt))
         surround(dt)
         let light = model.physics.sky(dt)
         heavens?.update(light)
@@ -292,10 +293,10 @@ struct AboardView: View {
         follow()
     }
 
-    /// A game controller, if one is paired: its left stick walks you about her the way you look, at a stroll, and a push of its
-    /// right stick to either side turns you by 30 degrees, as the web page's does.
-    private func stroll(_ pad: GCExtendedGamepad, _ dt: Float) {
-        let push = SIMD2<Float>(pad.leftThumbstick.xAxis.value, pad.leftThumbstick.yAxis.value), turn = pad.rightThumbstick.xAxis.value
+    /// A game controller, if one is paired (Pads.swift): its left stick walks you about her the way you look, at a stroll, and a push
+    /// of its right stick to either side turns you by 30 degrees, as the web page's does.
+    private func stroll(_ sticks: Pads.Sticks, _ dt: Float) {
+        let push = sticks.move, turn = sticks.turn
         var gone = false
         if simd_length(push) > 0.2 { walk(push * (1.3 * dt)); gone = true }
         if abs(turn) > 0.6, !turned {

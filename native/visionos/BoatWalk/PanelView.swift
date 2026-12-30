@@ -75,6 +75,7 @@ struct PanelView: View {
                          : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go. Sit puts you on the seat, berth or deck under your head, at the height of your own chair. A paired game controller walks you about with its left stick and turns you with its right.")
                 }
             }
+            PadsSection()
             if model.aboard { TimingSection() }
             status
         }
@@ -89,6 +90,7 @@ struct PanelView: View {
                 Text("Pinch the wheel or tiller and move your hand sideways to steer; let go and the pilot holds her on that wind. Flick it hard over the way she turns to tack (or gybe) and let go, and the pilot takes her through onto the other side. Pinch a winch handle and crank it clockwise to sheet in, the other way to ease. Pinch the traveller car and slide it to leeward to let it down, to the middle to pull it up. Pinch a headsail car and slide it forward to deepen the headsail and close its leech, aft to flatten it and open the leech.")
                     .font(.callout)
             }
+            PadsSection()
             TimingSection()
             Section {
                 Text(String(format: "The menus, the boat, wind, waves, crew and pilot are the web simulator's own, run in JavaScriptCore: %.2f ms a frame.", model.physicsMs))

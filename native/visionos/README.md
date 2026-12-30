@@ -137,7 +137,7 @@ apart (`tools/export.py`, below), in two ways:
   Under way you can move about without leaving the helm to chance: the *View* page turns you left or right by 30 degrees, moves you a step the
   way you look (forward, back, left, right), and has *Sit*, which brings the seat, berth or deck under your head up to where a seat would be
   under you, so that you can sit on your own chair or floor whatever its height; *Stand* puts you back. A paired game controller walks you
-  about with its left stick, moored or sailing, and turns you with its right. Walking stops at anything chest high, at more than a step up,
+  about with its left stick, moored or sailing, and turns you with its right; the two PlayStation VR2 Sense controllers do the same, one stick each (`Pads.swift`; the panel's *Controllers* section shows what each controller reports). Walking stops at anything chest high, at more than a step up,
   and at her rail. The places are on the same page, the cabins among them, so you can go below while she sails and come back to the helm.
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
