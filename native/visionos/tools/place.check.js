@@ -55,7 +55,10 @@
   // sailing there: afloat, the weather's own waves, and moorings
   v = sail(20); if (!(v[11] > 2)) fail(`she makes ${v[11]} knots there`);
   press('place', 'Take me to the moorings'); v = sail(3); if (!(Sim.tackle()?.[1].length > 2)) fail(`no mooring balls there: ${said()}`);
-  press('weather', '20', 'Wind'); if (Math.round(Sim.menuNow().knots) !== 20) fail('the wind is not hers to set there');
+  // the weather: live as she arrives; hers to set; and live again when she asks
+  if (!row('place', 'Live at') || !row('weather', 'Live at')) fail('the pages do not say the weather is live');
+  press('place', 'I set it'); press('weather', '20', 'Wind'); if (Math.round(Sim.menuNow().knots) !== 20 || row('weather', 'Live at')) fail('the wind is not hers to set there');
+  { const had = A.weather; press('place', 'Live weather'); sail(1); if (!(A.weather > had) || Math.abs(Sim.menuNow().knots - StandIn.wind.kn) > 0.01 || !row('place', 'Live at')) fail('the live weather did not come back'); }
   // another boat, there still; the chart round the boat; and away again
   Sim.stop(); Sim.start('perfcat50', 12, 60, 'bay'); v = sail(1); if (Sim.land()?.name !== 'Sydney' || !Sim.menuNow().shore || !Sim.chart(v[0], v[2], 300, 5).every((h) => h < -2)) fail('another boat is not put in the same place');
   const before = fetches; press('place', 'Chart round the boat'); if (!arrive('Sydney') || fetches === before) fail(`no chart round the boat: ${said()}`); sail(2);

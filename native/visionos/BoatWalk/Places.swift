@@ -57,6 +57,8 @@ final class Places {
             self.tag = tag
             fresh = true
             Self.photos = Self.photos.filter { $0.key >= tag }          // the photographs of places left behind
+            material.baseColor = .init(tint: .init(red: 0.36, green: 0.42, blue: 0.28, alpha: 1))      // until this place's own are on it
+            painted = 0
         }
         if painted != tag, let photo = Self.photos[tag]?.makeImage() { paint(photo, for: tag) }
         shown = model.menu.now.around.isEmpty                           // a picture all round has its own land
