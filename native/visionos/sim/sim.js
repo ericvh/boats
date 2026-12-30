@@ -29,6 +29,8 @@ const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
 export function ids() { return Object.keys(SAILING); }
+/** A boat of your own (tools/export.py --mine): she sails on her base's specification and polars, as on the web page (boats/custom.js). Returns whether she can sail. */
+export function own(id, base) { if (!SAILING[id] && SAILING[base]) { SAILING[id] = SAILING[base]; LIKE[id] = LIKE[base] || base; } return !!SAILING[id]; }
 /** The groups the lists of boats have them in, as on the web page: [[id, name, [boat ids]], ...]. */
 export function groups() { return GROUPS.map(([id, name]) => [id, name, ids().filter((b) => groupOf(SAILING[b]) === id)]); }
 

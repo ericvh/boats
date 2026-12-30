@@ -150,6 +150,12 @@ xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install
 open BoatWalk.xcodeproj
 ```
 
+**Boats of your own.** A boat made in the web page's customizer comes too: download her there (a `.boat.json`
+file), put the file in `native/visionos/mine/` (git leaves that folder alone) and run the steps above. She is built from the boat she is made from, with her finish
+and added parts and her hull and bottom colours, appears in the list under her own name ("Other boats" in My
+harbor), and sails on her base's figures as on the web. Her name on the topsides, logos, decals and sail colours
+are not brought over, and a boat kept only in the browser has to be downloaded first.
+
 The export page builds each boat as the sailing simulator does (`Kit.split`: the boom, wheels,
 boards and so on as named pieces, with her options as she comes from the yard) and saves her to
 `build/glb/<id>.glb`; it takes a few seconds for all of them, and `?boats=mono25,perfcat52` does just

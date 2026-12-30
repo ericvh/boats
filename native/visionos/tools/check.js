@@ -75,4 +75,10 @@ for (const id of ids) {
   Sim.leaveRoom(); if (Sim.roomStatus() || Sim.isles().length !== 5) fail('together', 'the room is still there');
   Sim.stop();
 }
+{ // a boat of your own sails as the one she is made from
+  if (Sim.own('mycheck', 'no-such-boat')) fail('own', 'a boat made from nothing sails');
+  if (!Sim.own('mycheck', ids[0]) || !Sim.start('mycheck', 14, 60, 'bay')) fail('own', 'a boat of your own does not sail');
+  let v; for (let i = 0; i < 600; i++) v = Sim.step(1 / 60); if (!(v[11] > 0.5)) fail('own', `not sailing: ${v[11]} kn`);
+  Sim.stop();
+}
 print(`physics.js checked: ${ids.length} boats sail, ${kites} with their spinnakers, ${boards} with boards to raise, ${loads} loaded for a passage`);

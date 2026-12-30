@@ -50,6 +50,7 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     let parts: [String: PartInfo]?
     let screens: [ScreenInfo]?
     let hull: HullInfo?
+    var base: String? = nil                // a boat of your own (tools/export.py): the boat she is made from, whose figures she sails on
 
     /// Where she is steered from, as the web simulator has it (src/sail/app.js): square behind the wheel nearest her helm,
     /// 58 cm aft of it, facing forward; by the tiller of a boat with one. Its id is that of the place it stands in for.
@@ -173,6 +174,7 @@ final class AppModel {
 
     init() {
         let boats = Boat.bundled(), physics = Physics()
+        for b in boats { if let base = b.base { physics.own(b.id, base: base) } }
         self.boats = boats
         self.physics = physics
         groups = BoatGroup.sort(boats, by: physics.groups())
