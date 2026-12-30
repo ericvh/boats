@@ -48,6 +48,8 @@ import { Chart, depthAt, charted, setPlace, setLevel, setUnseen } from './chart.
 import { Tide } from './tide.js';
 import { loadPlace, position, PLACES, CREDIT } from './place.js';
 import { liveWeather, findPlaces, stream } from './live.js';
+import { Landmarks } from './landmarks-view.js';
+import { airDraft } from './landmarks.js';
 import { Crew, bestAngles } from './crew.js';
 import { Sound } from './sound.js';
 import { Hud } from './hud.js';
@@ -97,7 +99,7 @@ app.feedback = new Feedback(scene, 'simulator', () => ({
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.plotter = new ChartOverlay(app); app.plan = racePlan(); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.plotter = new ChartOverlay(app); app.plan = racePlan(); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; app.landmarks = new Landmarks(app, quest); wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z), sky.box ? -1e3 : app.landmarks.ground.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -145,6 +147,7 @@ onSettings(breakable);
 /** She has touched: heard, and said what with. */
 function struck(T) {
   const { what, at, speed } = T.hit; T.hit = null; sound.thump(Math.max(3, 250 - speed * 80));      // the further off, the quieter
+  if (app.landmarks.ground.bed(at[0], at[1]) > -90) return tell(`The ${what} has hit a pier.`, 6, 2);
   tell(`The ${what} has ${app.hazards.iceBed(at[0], at[1]) > -90 ? 'touched ice under the water' : coralAt(at[0], at[1], depthAt(at[0], at[1]) - app.tide.level) > 0 ? 'hit a coral head' : 'touched the bottom'}.`, 6, 2);
 }
 /** What has broken: heard, and said. */
@@ -272,14 +275,26 @@ async function goTo(lat, lon, name, led) {
   if (turn !== going) return p.dispose();
   const tide = new Tide(); tide.follow(live?.tide || null, Date.now() / 1000, live?.zone ?? Math.round(lon / 15) * 3600); p.level = tide.level;
   if (!p.berth(wx.from)) { p.dispose(); say(`There is no water to sail on near ${name}.`, 8); return false; }
-  leave(); app.place = p; app.tide = tide; setPlace(p); chart.islands.visible = false; chart.group.add(p.group); app.lights.place(p); app.buoys.set(p);
+  leave(); app.place = p; app.tide = tide; setPlace(p); chart.islands.visible = false; chart.group.add(p.group); app.lights.place(p); app.buoys.set(p); standing();
   sky.reach = [1200, 24000]; camera.far = 30000; camera.updateProjectionMatrix();
   setCurrent(tide.on ? null : 0); if (live) takeLive(live);
   restart(); p.update(app.boat.p[0], app.boat.p[2], true); $('credit').textContent = CREDIT; $('credit').hidden = false; document.body.classList.add('credited');
   const url = new URL(location.href); url.searchParams.set('at', `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`); url.searchParams.set('name', name); history.replaceState(null, '', url);
   say(live ? `${name}. Wind now ${Math.round(live.wind.kn)} knots.${live.wind.kn < 4 ? ' Use the engines, or set your own wind under Weather.' : ''}` : `${name}. The live weather could not be fetched.`, 7); app.changed(); return true;
 }
-function leave() { app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); app.buoys.set(null); }
+function leave() { app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); app.buoys.set(null); standing(); }
+/** Put up the landmarks of the chart there is now (landmarks-view.js), if they are wanted. */
+function standing() { app.landmarks.show(app.place, settings.landmarks).catch((e) => console.warn(`landmarks: ${e.message}`)); }
+let wantMarks = settings.landmarks; onSettings(() => { if (settings.landmarks !== wantMarks) { wantMarks = settings.landmarks; standing(); } });
+/** Under a bridge a mast higher than the room there is does not pass: it comes down, if things can break; if not, she is told what would have happened. */
+let overT = 0, overWas = '';
+function overhead(dt) {
+  if ((overT += dt) < 0.2) return; overT = 0; const b = app.boat, o = sky.box ? null : app.landmarks.ground.over(b.p[0], b.p[2]); if (!o) { overWas = ''; return; } if (o.name === overWas || b.damage.mast) return; overWas = o.name;
+  const room = o.clear - app.tide.level, need = airDraft(b.spec) * Math.max(0, b.R[4]), m = (x) => `${x.toFixed(x < 20 ? 1 : 0)} m`;
+  if (need < room) return tell(`Under the ${o.name}: ${m(room)} of room, and her mast stands ${m(need)}.`, 6);
+  if (!b.damage.on) return tell(`The ${o.name} has ${m(room)} under it, and her mast stands ${m(need)}. It would have come down, if things could break.`, 10, 1);
+  b.damage.rig = 1; b.damage.dismast(); b.damage.events = b.damage.events.filter((e) => e.is !== 'say'); tell(`Her mast, ${m(need)} high, has struck the ${o.name}: there are only ${m(room)} under it.`, 12, 2); app.changed();
+}
 /** Back to the made-up islands. */
 function goToIslands(led) {
   if (net.guest && !led) return say(`${leader()} chooses the place while you sail together.`, 7);
@@ -534,7 +549,7 @@ app.together = {
 const STEP = 1 / 60;
 function tick(dt) {
   if (office.me) return stand(dt);
-  keepRules(dt); wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.hazards.step(dt, app.boat, wx); app.boat.step(dt, wx); app.mooring?.bump(app.boat, wx);
+  keepRules(dt); wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.hazards.step(dt, app.boat, wx); app.boat.step(dt, wx); app.mooring?.bump(app.boat, wx); overhead(dt);
   const d = (app.boat.depth = -wx.bed(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow || app.boat.touch.t > 0; if (app.boat.touch.hit) struck(app.boat.touch); app.life.often = settings.life; if (app.hazards.now) { app.life.wait = Math.max(app.life.wait || 0, 30); for (const g of app.life.groups) g.gone = true; } app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
   if (stars.on) { stars.step(dt); app.crew.righting = stars.over ? 'Capsized. The crew are righting her.' : ''; } else app.crew.righting = '';
   app.track.add(app.boat.p[0], app.boat.p[2]);
@@ -558,7 +573,7 @@ function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1] - (b.spec.sink || 0), o[2] - oz); g.quaternion.set(...b.q); g.visible = !office.me; app.gear.update(dt, b); g.updateMatrixWorld(true);      // sink: loaded, she is drawn that much lower than her marks (specs.js)
   chart.islands.visible = !app.place && !sky.box; if (app.place) app.place.group.visible = !sky.box;
-  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.starView.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
+  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.landmarks.update(dt); app.starView.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4; app.people?.update(dt);
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between

@@ -757,6 +757,39 @@ waves, but does not bend or block the wind.
 Google's maps are not used: their terms do not allow the coast to be worked out
 from them, and they have no depths, weather or currents.
 
+### Landmarks
+
+Eleven of the real places have their big buildings, bridges and lights: Sydney,
+Seattle, San Francisco, Auckland, Cape Town, Annapolis, Newport, the Solent, Palma,
+Hvar and Lake Travis. The best known are built by hand (the Opera House and the
+Harbour Bridge, the Golden Gate and Bay bridges, the Space Needle, the Sky Tower,
+the Spinnaker Tower, Palma's cathedral, Mansfield Dam and so on), and in the cities
+every building of 28 m or more stands where the map has it, as a plain block of its
+real height with lit windows at night. Lighthouses flash, and towers and bridges
+carry their red lights. The chart plotters show the bridges and the names, with
+the room under each bridge.
+
+**Bridges are real to the boat.** Under one, the crew say how much room there is.
+A mast taller than the room comes down, if *Damage* is on; the room changes with
+the tide. Piers, bridge towers and things that stand in the water (Fort Denison,
+Thomas Point Shoal Light, Mile Rocks) can be run into. *Place* lists what is there
+and the lowest bridge against her mast, and *Not shown* takes it all away.
+
+| What | From |
+|---|---|
+| Where the tall buildings are, and how high | OpenStreetMap, through Overture Maps (2026-12-16) |
+| Bridges, lights, and the hand-built shapes | Their published places, spans and clearances |
+
+They are likenesses, not surveys: shapes are simple, some positions are within a
+few tens of metres, the Chesapeake Bay Bridge is drawn as one span where there are
+two, and the east span of the Bay Bridge is simplified. The Virgin Islands and the
+Whitsundays have none yet, nor has the Vision Pro app.
+
+`src/sail/landmarks/sets.js` is the list, in latitude and longitude, and a new thing
+is a line there. `python3 tools/landmarks.py FOLDER [place]` makes a city's blocks again
+from Overture extracts (it needs pyarrow and shapely), and `tests/run.sh landmarks.check.js`
+checks every place: spans, clearances, open water under each bridge.
+
 ### Night, sky and weather
 
 The sun, the moon and about 1,600 stars stand where they really are for the place
@@ -1523,6 +1556,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
+  landmarks.js, structures.js, landmarks-view.js, landmarks/   buildings, bridges and lights of real places
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   skybox.js, skybox/      pictures of sky and shore in place of the drawn ones (painted by tools/skybox.py)
@@ -1539,6 +1573,7 @@ tests/people.check.js   the people aboard, as they are read back from settings
 tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
+tests/landmarks.check.js  every place's landmarks: spans, clearances, open water under bridges
 tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one

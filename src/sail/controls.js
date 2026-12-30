@@ -243,6 +243,8 @@ export function rows(page, app) {
     const P = app.place, out = [{ label: P ? `Sailing at ${P.name}${app.live ? `. Wind now ${Math.round(app.live.wind.kn)} kn from ${Math.round(app.live.wind.from)}°, waves ${wx.hs.toFixed(1)} m` : ''}` : 'Sail somewhere real, with its weather now', items: [{ text: 'Made-up islands', on: !P, act: go(() => P && app.goToIslands()) }, ...(P ? [{ text: 'Chart round the boat', act: go(() => { const [la, lo] = P.toLatLon(b.p[0], b.p[2]); app.goTo(la, lo, P.name); }) }] : [])] }];
     if (P) out.push(live || { label: 'Weather', items: [{ text: 'Live weather', on: false, act: go(() => app.setLive(true)) }, { text: 'I set it', on: true, act: go(() => {}) }] });
     for (let i = 0; i < app.places.length; i += 3) out.push({ items: app.places.slice(i, i + 3).map(([name, la, lo]) => ({ text: name, on: P?.name === name, act: go(() => app.goTo(la, lo, name)) })) });
+    const M = app.landmarks, seen = M?.names || [], span = seen.filter((q) => q.clear).sort((a, c) => a.clear - c.clear)[0];
+    if (M && (seen.length || !settings.landmarks)) out.push({ label: !settings.landmarks ? 'Landmarks: off' : `Landmarks: ${seen.slice(0, 4).map((q) => q.text).join(', ')}${seen.length > 4 ? ` and ${seen.length - 4} more` : ''}${span ? `. Least room under a bridge: ${Math.round(span.clear)} m, the ${span.text}; her mast stands ${M.air(b.spec).toFixed(1)} m` : ''}`, items: [{ text: 'Shown', on: settings.landmarks, act: go(() => changeSettings({ landmarks: true })) }, { text: 'Not shown', on: !settings.landmarks, act: go(() => changeSettings({ landmarks: false })) }] });
     out.push(...around(app, go)); return out;
   }
   if (page === 'weather') return [

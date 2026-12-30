@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 const DEG = Math.PI / 180, EARTH = 6378137, HALF = 13000, G = 1024, CELL = (2 * HALF) / G, CH = 8, SPAN = G / CH;
 const COAST = 'https://tiles.openfreemap.org/planet', DATA = 'https://tiles.versatiles.org/tiles', PHOTO = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g';
-export const CREDIT = 'Coast © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Heights and depths: VersaTiles, © Mapterhorn. Land: Sentinel-2 cloudless by EOX (modified Copernicus data 2016). Weather: Open-Meteo.com. Not for navigation.';
+export const CREDIT = 'Coast © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Buildings: OpenStreetMap, Overture Maps. Heights and depths: VersaTiles, © Mapterhorn. Land: Sentinel-2 cloudless by EOX (modified Copernicus data 2016). Weather: Open-Meteo.com. Not for navigation.';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export const PLACES = [
