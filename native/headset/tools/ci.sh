@@ -79,7 +79,7 @@ declare -F "$stage" > /dev/null || { echo "ci.sh: no stage $stage" >&2; exit 2; 
 "$stage" 2>&1 | tee "$WORK/$stage.log"; ok=${PIPESTATUS[0]}
 if [ $ok != 0 ] && [ -n "$GITHUB_ACTIONS" ]; then
 	# the last lines that say something, joined as one annotation (%0A is its line break)
-	tail=$(grep -av '^\s*$' "$WORK/$stage.log" | sed 's/\x1b\[[0-9;]*m//g' | grep -ai 'error\|fail\|exception\|not found\|cannot\|denied' | tail -12 | cut -c1-300)
+	tail=$(grep -av '^\s*$' "$WORK/$stage.log" | sed 's/\x1b\[[0-9;]*m//g' | grep -av '^Compiling \|^Linking ' | grep -a -B2 -A3 'error:\|Error\|ERROR\|\*\*\*\|FAILED\|fatal\|Exception\|not found\|No such\|cannot\|denied' | head -14 | cut -c1-300)
 	[ -n "$tail" ] || tail=$(grep -av '^\s*$' "$WORK/$stage.log" | sed 's/\x1b\[[0-9;]*m//g' | tail -12 | cut -c1-300)
 	tail=${tail//'%'/'%25'}; tail=${tail//$'\r'/}; tail=${tail//$'\n'/'%0A'}
 	echo "::error title=Headset app, $stage::$tail"
