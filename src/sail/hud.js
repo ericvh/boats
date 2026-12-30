@@ -91,7 +91,7 @@ export class Hud {
     });
     // status line
     const c = b.c, tip = app.crew.advice(), J = b.spec.headsails[c.headsail], sails = b.damage.mast ? `Mast down${b.damage.jury > 0.5 ? ', jury sail' : ''}` : `${b.tryUp > 0.1 ? 'Trysail' : b.hoisted > 0.1 ? (c.reef ? `Main, reef ${c.reef}` : 'Full main') : 'Main down'}${J && b.unfurled > 0.05 ? ` + ${J.name}${b.wing ? ', poled out' : ''}` : ''}${b.drag.stowed ? '' : b.drag.held ? '. Sea anchor out' : '. Drogue out'}`;
-    const helm = c.helm === 'hand' ? 'You have the helm' : c.helm === 'heading' ? `Pilot: ${String(Math.round(c.target)).padStart(3, '0')}°` : `Pilot: ${Math.round(Math.abs(c.target))}° to the wind`;
+    const helm = c.helm === 'hand' ? app.mates?.helmText || 'You have the helm' : c.helm === 'heading' ? `Pilot: ${String(Math.round(c.target)).padStart(3, '0')}°` : `Pilot: ${Math.round(Math.abs(c.target))}° to the wind`;
     g.fillStyle = tip ? [C.accent, C.warn, C.bad][tip[1]] : C.ink; g.font = `600 27px ${FONT}`; g.textAlign = 'left'; const note = tip ? tip[0] : helm; if (g.measureText(note).width < 560) g.fillText(note, 484, 446, 520);
     else { let size = 25, out; do { g.font = `600 ${--size}px ${FONT}`; out = ['']; for (const w of note.split(' ')) { const t = `${out.at(-1)} ${w}`.trim(); if (g.measureText(t).width <= 524) out[out.length - 1] = t; else out.push(w); } } while (out.length > 2 && size > 17); out.slice(0, 3).forEach((l, i) => g.fillText(l, 484, (out.length > 2 ? 420 : 428) + i * (size + 3), 526)); }      // a long one goes on two lines
     g.fillStyle = C.dim; g.font = `500 24px ${FONT}`; g.fillText(K ? `${app.stars?.has ? `★ ${HAZARDS[app.stars.has.kind].name}. ` : ''}${K.text}` : sails, 484, 484, 520);
