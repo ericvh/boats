@@ -19,6 +19,7 @@ import { Tide } from '../../../src/sail/tide.js';
 import { stream } from '../../../src/sail/live.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from '../../../src/sail/world.js';
 import { AppVoice } from './voice.js';
+import { unseen } from './menu.js';
 import { ISLANDS, groundAt, shore, rough, rise } from '../../../src/sail/isles.js';
 
 const DEG = Math.PI / 180, TAG = worldTag(worldKey(null)), CLEAR = 3;      // metres of water to spare where a boat is put
@@ -72,7 +73,7 @@ export class Together {
   join(room, bytes, relay) {
     const code = room ? cleanRoom((/[?&]with=([A-Za-z0-9]+)/.exec(room)?.[1] || room).trim()) : roomCode((a) => a.map((_, i) => bytes[i])); if (!code) return 'That is not a room: it is eight letters and figures, or the link you were sent.';
     const at = /^wss?:\/\/[\w.:-]+$/.test(relay || '') ? relay : RELAY; if (!at) return 'There is no relay to sail together over.';
-    this.fleet.muster(0, false, []); this.wx.bed = (x, z) => groundAt(x, z) - this.app.tide.level; this.fresh = true; if (!this._deep(this.boat.p[0], this.boat.p[2])) this._put({ x: 0, z: 0, heading: this.boat.heading });
+    this.fleet.muster(0, false, []); this.wx.bed = (x, z) => unseen(groundAt(x, z) - this.app.tide.level); this.fresh = true; if (!this._deep(this.boat.p[0], this.boat.p[2])) this._put({ x: 0, z: 0, heading: this.boat.heading });
     this.net.join(at, code); return '';
   }
   /** Sail alone again: the islands are gone, and the wind is as it was. */
