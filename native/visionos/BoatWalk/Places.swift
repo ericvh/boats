@@ -38,8 +38,8 @@ final class Places {
         group.name = "place"
         group.isEnabled = false
         material.baseColor = .init(tint: .init(red: 0.36, green: 0.42, blue: 0.28, alpha: 1))
-        material.roughness = 1
-        material.metallic = 0
+        material.roughness = 1.0
+        material.metallic = 0.0
     }
 
     /// Each frame while sailing. eye: where your eyes are, in the world.
