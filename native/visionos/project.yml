@@ -52,6 +52,12 @@ targets:
       properties:
         CFBundleDisplayName: Boat Walk
         NSMicrophoneUsageDescription: When you turn voice on, the people you sail with hear you.
+        # game controllers (Pads.swift): without these the system gives the app none. SpatialGamepad is the PlayStation VR2 Sense pair
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+          - ProfileName: SpatialGamepad
+        NSAccessoryTrackingUsageDescription: The sticks and buttons of your controllers move you about the boat.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
