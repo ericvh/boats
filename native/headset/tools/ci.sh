@@ -68,12 +68,19 @@ android_setup() {
 	END
 }
 
+# An APK has what the app can't start without: this app's extension, and an OpenXR loader. Says what else is in it.
+inside() {
+	local list; list=$(unzip -Z1 "$1") || return 1
+	echo "::notice title=In $(basename "$1")::$(echo "$list" | grep -c '\.boat$') boats, physics.js $(echo "$list" | grep -c 'boats/physics.js$'), libraries: $(echo "$list" | grep '^lib/.*\.so$' | xargs -n1 basename | tr '\n' ' ')"
+	echo "$list" | grep -q '^lib/arm64-v8a/libjsengine.*\.so$' && echo "$list" | grep -q '^lib/arm64-v8a/libopenxr_loader\.so$'
+}
+
 quest() {       # Meta Quest: an Android app, signed with a throwaway debug key for sideloading
-	android_setup && editor --install-android-build-template --export-debug "Meta Quest" "$OUT/boatwalk-quest.apk" && [ -s "$OUT/boatwalk-quest.apk" ]
+	android_setup && editor --install-android-build-template --export-debug "Meta Quest" "$OUT/boatwalk-quest.apk" && inside "$OUT/boatwalk-quest.apk"
 }
 
 frame_android() {       # Steam Frame's other way in: the same Android app on the Khronos loader
-	android_setup && editor --export-debug "Steam Frame (Android)" "$OUT/boatwalk-frame.apk" && [ -s "$OUT/boatwalk-frame.apk" ]
+	android_setup && editor --export-debug "Steam Frame (Android)" "$OUT/boatwalk-frame.apk" && inside "$OUT/boatwalk-frame.apk"
 }
 
 sizes() {
