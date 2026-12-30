@@ -4,7 +4,7 @@
 
 import { SAILING, LIKE, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
-import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
+import { Weather, KN, WAVES, NOISE, NOISE_N, GUST_TILE } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
@@ -336,6 +336,26 @@ export function waves(cx, cz) {
   wx.waves.forEach((c, i) => { const o = 1 + i * 4; _waves[o] = c.kx; _waves[o + 1] = c.kz; _waves[o + 2] = c.a; _waves[o + 3] = (c.kx * ox + c.kz * oz - c.w * wx.t + c.phase) % TAU; });
   return _waves;
 }
+
+/**
+ * The gusts, to draw on the water (Gusts.swift) as sail/sea.js's shader does: the table the physics reads them from (weather.js
+ * NOISE: n rows of n, the row from x and the column from z), and tile, the metres one tile of it covers.
+ */
+export function gustField() { return { noise: Array.from(NOISE), n: NOISE_N, tile: GUST_TILE }; }
+/**
+ * The gusts round (cx, cz), a place in the world: how gusty it is (weather.js gust), then where that place is in the table, in
+ * tiles, for each of the two sizes of gust the physics adds up (weather.js gustAt): x and z for the broad ones, x and z for the
+ * fine. A point (x, z) metres from it is that much further on, / tile for the broad ones and * 3.1 / tile for the fine, and
+ * the gust there is gust * 0.2 * (0.8 * the table at the first + 0.45 * the table at the second). Worked out here, in double precision.
+ */
+export function gustsAt(cx, cz) {
+  if (!wx) return null;
+  const u = (cx - wx.drift[0]) / GUST_TILE, v = (cz - wx.drift[1]) / GUST_TILE, part = (a) => a - Math.floor(a);
+  return [wx.gust, part(u), part(v), part(u * 3.1 + 0.37), part(v * 3.1 + 0.71)];
+}
+
+/** The gust the wind has at a place in the world, as the sails feel it (+0.25: a quarter more wind): what gustsAt must agree with (tools/check.js). */
+export function gustAt(x, z) { return wx ? wx.gustAt(x, z) : 0; }
 
 const wakes = new Wakes();
 /** The boats' wakes, for Wake.swift: its own arrays (src/sail/wake.js), which stay the same ones, and how they are laid out. */

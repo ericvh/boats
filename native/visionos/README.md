@@ -121,6 +121,9 @@ apart (`tools/export.py`, below), in two ways:
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
   Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+  You can see the gusts coming: the water is darker where there is more wind, out to the edge of the sea, and the patches blow down
+  wind as on the web page. They are read from the table the physics takes its gusts from (`Gusts.swift`, `Sim.gustsAt`), so a dark patch
+  is wind the sails will feel. With *Gusts* at *None* there are none.
 - **My harbor**, on the panel under the boat while she lies on the mooring: tick the boats you want, one by one or a group at a time (blue water, keelboats,
   multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the lists of boats, here and on the *Boat* page, and out of a
   mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
