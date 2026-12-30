@@ -15,6 +15,7 @@ import SwiftUI
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
 ///         │  └ sails
 ///         ├ sea         round you at y = 0, moved in whole tiles of ripples; the physics' waves on it (Sea.swift)
+///         ├ sea life    the animals, moved with the sea, and their blows and splashes (SeaLife.swift)
 ///         ├ regatta     the other boats, the marks and the signal boat (Regatta.swift)
 ///         ├ tackle      what holds her: chain and lines in the water, mooring balls (GroundTackle.swift)
 ///         ├ sky, sun
@@ -33,6 +34,7 @@ struct AboardView: View {
     @State private var spars = Spars(nil)
     @State private var sea: Entity?
     @State private var waves: Sea?
+    @State private var life: SeaLife?                    // the animals round her, while sailing
     @State private var sky: Entity?
     @State private var spot: SIMD3<Float> = [0, 1, 0]    // where you stand, boat space, on the floor
     @State private var facing: Float = 0                 // the way you face aboard: radians clockwise from the bow
@@ -42,6 +44,8 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
+    @State private var daylight: Float = 1               // the sky's own light, 1 by day: for the sea life under the water and what else is drawn in its own colours
+    @State private var odd: Hazards?                     // what the Hazards page has brought on (Hazards.swift)
     @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
@@ -61,6 +65,7 @@ struct AboardView: View {
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
+    @State private var lastFrame = 0.0                   // how long this frame is, seconds
     @State private var charted = 9.0                     // seconds since the plotters' chart was last brought up to date
 
     var body: some View {
@@ -78,6 +83,8 @@ struct AboardView: View {
             if let s = Sea(material: mat, physics: model.physics) { waves = s; water = s.entity } else { water = await Scenery.sea() }
             world.addChild(water)
             sea = water
+            if waves != nil, let l = SeaLife(physics: model.physics) { life = l; world.addChild(l.group); world.addChild(l.spray) }
+            if waves != nil { let h = Hazards(); odd = h; world.addChild(h.group) }
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
             heavens = Heavens(world: world, physics: model.physics)
@@ -189,6 +196,7 @@ struct AboardView: View {
     // MARK: each frame
 
     private func tick(_ dt: TimeInterval) {
+        lastFrame = dt
         let t0 = CACurrentMediaTime()
         var step = 0.0, waves = 0.0
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
@@ -197,7 +205,9 @@ struct AboardView: View {
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
         surround(dt)
-        heavens?.update(model.physics.sky(dt))
+        let light = model.physics.sky(dt)
+        heavens?.update(light)
+        if light.count > 77 { daylight = max(0.05, min(1, light[77])) }
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -455,10 +465,16 @@ struct AboardView: View {
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
-            waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)])
+            let day = daylight
+            if waves != nil { odd?.update(model.physics, dt: Float(lastFrame), centre: at, eye: eyes + up, sky: world, light: day) }      // first: the sea is drawn with what they do to it
+            let shapes = odd?.water ?? OddWater.none
+            waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)], odd: shapes)
+            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world, light: day, odd: shapes) }
             if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
         } else {
             waves?.update(waves: [], boat: boat)
+            life?.hide()
+            odd?.hide()
         }
     }
 

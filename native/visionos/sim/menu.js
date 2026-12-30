@@ -19,17 +19,21 @@ import { groundAt } from '../../../src/sail/isles.js';
 import { Moorings, findField } from '../../../src/sail/moor.js';
 import { SKYBOXES } from '../../../src/sail/skyboxes.js';
 import { pictured, unseen } from './around.js';
+import { SeaLife } from '../../../src/sail/life.js';
+import { Hazards } from '../../../src/sail/hazards.js';
 import { Daylight, SKIES } from '../../../src/sail/daylight.js';
 import { when } from '../../../src/sail/heavens.js';
 import { real } from './place.js';
 
 const DEG = Math.PI / 180;
 /** The pages the app can show the whole effect of, in the web page's order. */
-const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'anchor', 'storm', 'sky', 'place', 'boat', 'view'];
+const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'life', 'hazards', 'anchor', 'storm', 'sky', 'place', 'boat', 'view'];
 export const PAGES = HERE.map((id) => ALL.find((p) => p[0] === id));
 /** Rows (by how their label begins) and buttons (by theirs) of the web page's that mean nothing in this app: page, or '' for any. tools/menu.check.js sees that each is still there to leave out. */
 export const NOT_HERE = {
-  rows: [['sky', 'Seeing'], ['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:']],
+  rows: [['sky', 'Seeing'], ['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:'],
+    ['life', 'Water:'],       // how clear the water is: the app's sea is not seen into, but for the animals near its top (SeaLife.swift)
+    ['hazards', 'Damage:']],  // torn sails and a fallen mast: the app has no way to draw them, so nothing breaks
   items: [['boat', 'Walk through'], ['place', 'Made-up islands']],      // the app's own row has the islands, beside the open sea
 };
 /** Pages whose settings are the host's when you sail in somebody else's room. */
@@ -90,7 +94,9 @@ export class Menu {
     own.setTide = (m) => { own.tide.setRange(m); own.setCurrent(m ? null : 0); };
     if (tide) { own.tide.setRange(tide); own.tide.settle(); } own.setCurrent(tide && tidal ? null : kn, to);
     this.model = { id: boat.id, options: [], spec: { short: SAILING[boat.id].name || '' }, places: [] }; applyOptions(this.model);
-    this.app = this._app(); if (islands) this.wx.bed = this.bed; real.attach(this);
+    this.hazards = new Hazards((x, z) => this.water(x, z));      // what is thrown at her for fun (sim/hazards.js steps them and reads their views off for the app)
+    this.life = new SeaLife((x, z) => this._depth(x, z));      // who is about in the sea (sim/life.js steps them and hands them to the app to draw)
+        this.app = this._app(); if (islands) this.wx.bed = this.bed; real.attach(this);
   }
 
   /** A room begins with the tide and the current you have; a host's then rule. */
@@ -99,12 +105,14 @@ export class Menu {
   /** The tide, the current, the sky and the clock (the tide's) that rule here: the room's, or your own. */
   get world() { return this.room ? this.room.app : this.own; }
   /** There is ground under her: the islands are there. */
-  get shore() { return !!this.wx.bed; }
+  get shore() { const b = this.wx.bed; return !!b && !(b.odd && !b.under); }      // a hazard's rocks or ice on the open sea (hazards.js _ground) are no shore
   say(text, secs = 6, level = 0) { this.fleet._pass([{ text, secs, level }]); }
   /** In somebody else's room: say who sets the wind. */
   led() { const R = this.room; if (!R?.net.guest) return false; this.say(`${this.app.together.leader()} sets the wind for everyone in the room.`, 6); return true; }
   ask(...a) { this.asks.push(a); }
 
+  /** Is it night, by the sky as it was last lit: for the sea life, which has no birds then (src/sail/life.js). */
+  get dark() { const n = this.world.sky.now; return !!n && n.stars > 0.5; }
   /** The light now (lightOf), once a frame: dt since the last. */
   light(dt) {
     const W = this.world, T = W.tide, p = this.boat.p, was = (this._was ||= [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2];
@@ -131,12 +139,20 @@ export class Menu {
     b.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; this.crew.ebb = this._ebb(); if (this.shore) this.balls?.step(dt, wx);
   }
   after() {
-    const { wx, boat: b } = this; if (!this.shore) { b.aground = false; b.depth = undefined; return; }
+    const { wx, boat: b } = this; if (!this.shore) { b.aground = !!wx.bed && b.touch.t > 0; b.depth = undefined; if (b.touch.hit) { this.say(`Her ${b.touch.hit.what} has struck.`, 6, 1); b.touch.hit = null; } return; }
     this.balls?.bump(b, wx); if (!this.room) { b.depth = -wx.bed(b.p[0], b.p[2]); b.aground = b.depth < b.draftNow || b.touch.t > 0; }
   }
   /** How much lower the water will get than it is now, metres (app.js ebb). */
   _ebb() { const T = this.world.tide; return T.range ? T.level + T.range / 2 : T.curve ? T.level - Math.min(...T.curve.level) : 0; }
   _depth(x, z) { return this.wx.bed ? -this.wx.bed(x, z) : 40; }
+  /** "Look at it": the page turns your eye to the hazard; here your head is your own, so the crew say where to look. */
+  whereOdd() {
+    const N = this.hazards.now, b = this.boat; if (!N) return; const wave = N.kind === 'wave', x = wave ? -N.dir[0] : N.x - b.p[0], z = wave ? -N.dir[1] : N.z - b.p[2]; if (!Number.isFinite(x + z)) return;
+    const rel = (((Math.atan2(x, -z) * 180) / Math.PI - b.heading) % 360 + 540) % 360 - 180, a = Math.abs(rel), side = rel < 0 ? 'port' : 'starboard', where = a < 15 ? 'dead ahead' : a > 165 ? 'right astern' : a < 60 ? `on the ${side} bow` : a < 120 ? `on the ${side} beam` : `on the ${side} quarter`, d = Math.hypot(x, z);
+    this.say(wave ? `It comes from ${where}.` : `${d < 30 ? 'Right here' : `${Math.round(d / 10) * 10} metres off`}, ${where}.`, 6);
+  }
+  /** The water's depth but for what a hazard has put in it: rocks, a volcano, ice. */
+  water(x, z) { return this.islands || this.room ? -unseen(groundAt(x, z) - this.world.tide.level) : 40; }
 
   // ------------------------------------------------------------- where she is
 
@@ -185,7 +201,7 @@ export class Menu {
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get sky() { const K = me.world.sky; K.box = box(); return K; }, skies: SKIES, get liveSky() { return real.liveSky; },
       setTime: (to) => me.setTime(to), setMoon(is) { me.world.sky.moonIs = is; me.jump = true; }, setSky(want) { if (real.live) real.setLive(false); me.world.sky.set(want); }, get current() { return me.world.current; }, get mooring() { return me.field(); },
       together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },
-      get office() { return me.room?.office || nobody; },
+      get office() { return me.room?.office || nobody; }, get life() { return me.life; }, get hazards() { return me.hazards; }, hazardView: { look: () => me.whereOdd() },
       player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn: (d) => me.ask('turn', d), goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
       sound: { get on() { return !!me.gear.sound; }, toggle() { me.ask('sound', !me.gear.sound); } },
       best: () => bestAngles(boat.polar, boat.out.tws || wx.tws / KN), depthAt: (x, z) => me._depth(x, z),
