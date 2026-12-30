@@ -19,6 +19,7 @@ import { figures, rings } from '../../../src/sail/particulars.js';
 import { Life, kinds, STRIDE as LIFE_STRIDE } from './life.js';
 import { Odd } from './hazards.js';
 import { STRIDE as PROP_STRIDE } from './props.js';
+import { real, net, fetched, setOnline, landNow, landNext } from './place.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -67,7 +68,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = menu = life = odd = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = life = odd = null; wakes.clear(); real.attach(null); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -451,3 +452,12 @@ export function hazardField(cx, cz) { return odd ? odd.field(cx, cz) : []; }
 export function hazardSpray(cx, cz) { return odd ? odd.spray(cx, cz) : []; }
 /** Bring one on, as the Hazards page does (src/sail/hazards.js HAZARDS has their names). Returns why not, or null. */
 export function hazardStart(kind) { return odd ? odd.H.start(kind, boat) : 'Set sail first.'; }
+
+// Real places (place.js). Swift says it is there to fetch things; each frame it takes what is to be fetched and gives back what it has;
+// and it asks what land there is to draw: the place, and a piece of it at a time.
+export function online(on) { setOnline(on); }
+export function netNow(dt) { return net(dt); }
+export function netGot(id, status, body, n) { fetched(id, status, body, n); }
+export function land() { return landNow(); }
+export function landPiece(x, z, fresh) { return landNext(x, z, !!fresh); }
+

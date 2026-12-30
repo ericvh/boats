@@ -5,6 +5,7 @@
 // Menu.swift shows the rows and says which button was pressed; what only Swift can do is handed back to it as `asks`.
 //
 // Here too: what the page's app does each step for the anchor, the moorings, the tide and the made-up islands (src/sail/app.js).
+// A real place, with its chart, tide and weather, is place.js's; the Place page's rows for it are the web page's own.
 
 import { rows, PAGES as ALL } from '../../../src/sail/controls.js';
 import { settings, changeSettings } from '../../../src/settings.js';
@@ -20,6 +21,7 @@ import { SKYBOXES } from '../../../src/sail/skyboxes.js';
 import { pictured, unseen } from './around.js';
 import { SeaLife } from '../../../src/sail/life.js';
 import { Hazards } from '../../../src/sail/hazards.js';
+import { real } from './place.js';
 
 const DEG = Math.PI / 180;
 /** The pages the app can show the whole effect of, in the web page's order. */
@@ -30,7 +32,7 @@ export const NOT_HERE = {
   rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:'],
     ['life', 'Water:'],       // how clear the water is: the app's sea is not seen into, but for the animals near its top (SeaLife.swift)
     ['hazards', 'Damage:']],  // torn sails and a fallen mast: the app has no way to draw them, so nothing breaks
-  items: [['boat', 'Walk through']],
+  items: [['boat', 'Walk through'], ['place', 'Made-up islands']],      // the app's own row has the islands, beside the open sea
 };
 /** Pages whose settings are the host's when you sail in somebody else's room. */
 const HOSTS = ['weather', 'place'];
@@ -52,14 +54,14 @@ export class Menu {
    * islands, whether she sails among the made-up ones; kn and to, a steady current.
    */
   constructor(boat, crew, wx, fleet, { tide = 0, tidal = false, islands = false, kn = 0, to = 90 } = {}) {
-    Object.assign(this, { boat, crew, wx, fleet, islands, asks: [], shown: null, was: null, company: { n: 0, mixed: false }, gear: {}, bed: (x, z) => unseen(groundAt(x, z) - this.world.tide.level) });
+    Object.assign(this, { boat, crew, wx, fleet, islands, asks: [], shown: null, was: null, company: { n: 0, mixed: false }, gear: {}, bed: (x, z) => unseen((real.place ? real.ground(x, z) : groundAt(x, z)) - this.world.tide.level) });
     const own = (this.own = { tide: new Tide(), current: { kn, to, tidal } }); own.setCurrent = (k, way = own.current.to) => { own.current = k == null ? { ...own.tide.stream(), tidal: true } : { kn: k, to: ((way % 360) + 360) % 360, tidal: false }; wx.flow = stream(own.current.kn, own.current.to); };
     own.setTide = (m) => { own.tide.setRange(m); own.setCurrent(m ? null : 0); };
     if (tide) { own.tide.setRange(tide); own.tide.settle(); } own.setCurrent(tide && tidal ? null : kn, to);
     this.model = { id: boat.id, options: [], spec: { short: SAILING[boat.id].name || '' }, places: [] }; applyOptions(this.model);
     this.hazards = new Hazards((x, z) => this.water(x, z));      // what is thrown at her for fun (sim/hazards.js steps them and reads their views off for the app)
     this.life = new SeaLife((x, z) => this._depth(x, z));      // who is about in the sea (sim/life.js steps them and hands them to the app to draw)
-    this.app = this._app(); if (islands) this.wx.bed = this.bed;
+        this.app = this._app(); if (islands) this.wx.bed = this.bed; real.attach(this);
   }
 
   /** A room begins with the tide and the current you have; a host's then rule. */
@@ -79,11 +81,11 @@ export class Menu {
   before(dt) {
     const { wx, boat: b } = this, R = this.room, W = this.world, T = W.tide;
     if (R !== this.was) { // gone into a room, or come out of one: other water, and another field of balls
-      this.was = R; this.balls = null; if (!R) { this.own.setCurrent(this.own.current.tidal ? null : this.own.current.kn, this.own.current.to); if (!this.islands && !b.tackle.stowed) b.tackle.reset(); }
+      this.was = R; this.balls = null; if (R) real.leave(); if (!R) { this.own.setCurrent(this.own.current.tidal ? null : this.own.current.kn, this.own.current.to); if (!this.islands && !b.tackle.stowed) b.tackle.reset(); }
     }
     if (!R) {
-      if (this.islands) wx.bed ||= this.bed;
-      T.step(dt); if (W.current.tidal) W.setCurrent(null); wx.at[0] = b.p[0] - wx.carried[0]; wx.at[1] = b.p[2] - wx.carried[1];
+      if (this.islands || real.place) wx.bed ||= this.bed;
+      T.step(dt); if (W.current.tidal) W.setCurrent(null); if (real.place) real.step(this, dt); wx.at[0] = b.p[0] - wx.carried[0]; wx.at[1] = b.p[2] - wx.carried[1];
       b.tideRising = T.on && T.rising; if (b.touch.hit) { this.say(`Aground: her ${b.touch.hit.what} has touched the bottom.`, 6, 1); b.touch.hit = null; }
     }
     b.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; this.crew.ebb = this._ebb(); if (this.shore) this.balls?.step(dt, wx);
@@ -92,8 +94,8 @@ export class Menu {
     const { wx, boat: b } = this; if (!this.shore) { b.aground = !!wx.bed && b.touch.t > 0; b.depth = undefined; if (b.touch.hit) { this.say(`Her ${b.touch.hit.what} has struck.`, 6, 1); b.touch.hit = null; } return; }
     this.balls?.bump(b, wx); if (!this.room) { b.depth = -wx.bed(b.p[0], b.p[2]); b.aground = b.depth < b.draftNow || b.touch.t > 0; }
   }
-  /** How much lower the water will get than it is now, metres (the app has only the made-up tide). */
-  _ebb() { const T = this.world.tide; return T.range ? T.level + T.range / 2 : 0; }
+  /** How much lower the water will get than it is now, metres (app.js ebb). */
+  _ebb() { const T = this.world.tide; return T.range ? T.level + T.range / 2 : T.curve ? T.level - Math.min(...T.curve.level) : 0; }
   _depth(x, z) { return this.wx.bed ? -this.wx.bed(x, z) : 40; }
   /** "Look at it": the page turns your eye to the hazard; here your head is your own, so the crew say where to look. */
   whereOdd() {
@@ -108,8 +110,8 @@ export class Menu {
 
   /** The mooring balls, laid the first time they are asked for: one field, as near as can be to where boats start. */
   field() {
-    if (!this.shore) return null; if (this.balls) return this.balls; const T = this.world.tide, low = this._ebb(), dep = (x, z) => this._depth(x, z) - low;
-    return (this.balls = new Moorings(findField(dep, [0, 0], { least: 5, deepest: 11, far: 3500, step: 90 }), (x, z) => this._depth(x, z), T.high - T.level));
+    if (!this.shore) return null; if (this.balls) return this.balls; const T = this.world.tide, low = this._ebb(), p = real.place, near = p && real.berth(this.wx.from), dep = (x, z) => (p && !p.inside(x, z, 300) ? 0 : this._depth(x, z) - low);
+    return (this.balls = new Moorings(findField(dep, near ? [near.x, near.z] : [0, 0], { least: 5, deepest: 11, far: p ? 9000 : 3500, step: p ? 120 : 90 }), (x, z) => this._depth(x, z), T.high - T.level));
   }
   /** Racing with others, unless the race allows it, the boat stays where she is (app.js stays). */
   stays() { if (this.fleet.race.may('move')) return false; this.say('Not while you are racing: the boat stays where she is. Leave the race first, on the Race page.', 7, 1); return true; }
@@ -121,7 +123,7 @@ export class Menu {
     if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; crew.furlAll(); b.c.helm = 'heading'; b.c.target = heading; b.c.throttle = [0.2, 0.2]; } else crew.holdWind(Math.max(40, Math.min(170, Math.abs(b.out.twa))));
     if (!this.room && this.company.n) this.ask('muster');
   }
-  restart() { if (this.stays()) return; const at = { x: 0, z: 0, heading: (this.wx.from - 70 + 360) % 360 }; this.put(this.room ? this.room._apart(at) : at); }
+  restart() { if (this.stays()) return; const at = real.berth(this.wx.from) || { x: 0, z: 0, heading: (this.wx.from - 70 + 360) % 360 }; this.put(this.room ? this.room._apart(at) : at); }
   /** A little way downwind of the mooring balls (app.js toMoorings); from the open sea, among the islands first. */
   toMoorings() {
     if (this.stays()) return; if (!this.shore) this.sailAt(true, true); const M = this.field(); if (!M?.list.length) return this.say('There is nowhere shallow enough to moor near here.');
@@ -129,11 +131,11 @@ export class Menu {
     for (const r of [130, 100, 70, 50]) for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) { if (at) break; const x = mid.x - Math.sin(f + off) * r, z = mid.z + Math.cos(f + off) * r; if (this._depth(x, z) > b.spec.keel.draft + 1.5 && M.list.every((q) => Math.hypot(q.x - x, q.z - z) > 30)) at = [x, z]; }
     at ||= [mid.x - Math.sin(f) * 45, mid.z + Math.cos(f) * 45]; this.put({ x: at[0], z: at[1], heading: wx.from, quiet: b.spec.engine.kw >= 2 });
   }
-  /** Among the made-up islands, or on the open sea. */
+  /** Among the made-up islands, or on the open sea; and away from a real place. */
   sailAt(islands, going) {
-    if (islands === this.islands || this.room || this.stays()) return; this.islands = islands; this.balls = null;
+    const was = !!real.place; if ((islands === this.islands && !was) || this.room || this.stays()) return; real.leave(); this.islands = islands; this.balls = null;
     if (islands) this.wx.bed = this.bed; else { delete this.wx.bed; if (!this.boat.tackle.stowed) this.boat.tackle.reset(); }
-    if (islands && !going && this._depth(this.boat.p[0], this.boat.p[2]) - this._ebb() < this.boat.spec.keel.draft + 3) this.restart();
+    if (was || (islands && !going && this._depth(this.boat.p[0], this.boat.p[2]) - this._ebb() < this.boat.spec.keel.draft + 3)) this.restart();
   }
   /** Start again just to leeward of another boat in the room (app.js alongside). */
   alongside(id) {
@@ -146,7 +148,7 @@ export class Menu {
   _app() {
     const me = this, { boat, crew, wx, fleet, model } = this, none = { id: 0, guest: false, isHost: true, room: '', peers: new Map() }, nobody = { me: false, other: 0, asking: 0, runs: true };      // the race committee, for the Race page: somebody in a browser may be it, but nobody here (together.js)
     return {
-      boat, crew, wx, model, race: fleet.race, place: null, live: null, places: [], scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
+      boat, crew, wx, model, race: fleet.race, get place() { return real.online ? real.place : null; }, get live() { return real.live; }, get places() { return real.online ? real.places : []; }, goTo: (la, lo, name) => real.goTo(la, lo, name), setLive: (on) => real.setLive(on), scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
       get harbor() { return me.gear.boats?.length ? me.gear.boats : [{ id: boat.id, name: model.spec.short }]; }, get boats() { return this.harbor; },
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
       together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },
@@ -188,8 +190,8 @@ export class Menu {
       ...(company.n ? [pick('Which boats', [['The same as yours', false], ['A mixture near her size', true]], company.mixed, (v) => this.ask('mixed', v))] : []),
     ];
     if (page === 'anchor' && !this.shore) return [{ label: 'You are on the open sea. The islands have shallow water, and moorings', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }];
-    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }, this._around(), this._light()] : [this._around(), this._light(), pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
-      ...(this.islands ? [{ label: '', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }] : [])];
+    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }, this._around(), this._light()] : [this._around(), this._light(), pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], real.place ? null : this.islands, (v) => this.sailAt(v)),
+      ...(this.shore ? [{ label: '', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }] : [])];
     return [];
   }
 
@@ -204,9 +206,10 @@ export class Menu {
 
   /** The rows of a page now: [{ label, items: [{ text, act, on, big }] }]. */
   list(page) {
-    const drop = (list, text) => list.some(([p, t]) => (!p || p === page) && text.startsWith(t)), mine = this._own(page), theirs = (page === 'place' ? [] : rows(page, this.app)).filter((r) => !drop(NOT_HERE.rows, r.label || '') && !(mine.length && (r.label || '').startsWith('No mooring balls')));      // on the open sea _own says why
-    const kept = theirs.map((r) => ({ ...r, items: r.items.filter((i) => !drop(NOT_HERE.items, i.text)), all: r.items.length })).filter((r) => r.items.length || !r.all), led = HOSTS.includes(page) && this.app.net.guest;
+    const drop = (list, text) => list.some(([p, t]) => (!p || p === page) && text.startsWith(t)), mine = this._own(page), theirs = (page === 'place' && (this.room || !real.online) ? [] : rows(page, this.app)).filter((r) => !drop(NOT_HERE.rows, r.label || '') && !(mine.length && (r.label || '').startsWith('No mooring balls')));      // on the open sea _own says why
+    const kept = theirs.map((r) => ({ ...r, items: r.items.filter((i) => !drop(NOT_HERE.items, i.text)), all: r.items.length })).filter((r) => r.items.length || !r.all || page === 'place'), led = HOSTS.includes(page) && this.app.net.guest;
     if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) })), ...(page === 'place' ? [this._around(), this._light()] : [])];
+    if (page === 'place' && real.place && kept.length) kept.push({ label: real.credit, items: [] });      // whose maps these are, as the web page says under its picture
     return page === 'race' ? [...kept, ...mine] : page === 'view' ? [...kept.slice(0, 1), ...mine, ...kept.slice(1)] : [...mine, ...kept];
   }
 
