@@ -46,6 +46,8 @@ struct AboardView: View {
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
     @State private var daylight: Float = 1               // the sky's own light, 1 by day: for the sea life under the water and what else is drawn in its own colours
     @State private var odd: Hazards?                     // what the Hazards page has brought on (Hazards.swift)
+    @State private var sticksWalk = false                // under sail the sticks walk you about, not sail her (a controller's button)
+    @State private var steering = false                  // a stick has the helm
     @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
@@ -204,7 +206,7 @@ struct AboardView: View {
         recentred()
         level()
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
-        stroll(Pads.sticks(), Float(dt))
+        pads(dt)
         surround(dt)
         let light = model.physics.sky(dt)
         heavens?.update(light)
@@ -291,6 +293,38 @@ struct AboardView: View {
         }
         unclear = 3
         follow()
+    }
+
+    /// The controllers this frame (Pads.swift), as the web page has them in a headset (sail/player.js): the buttons, and the sticks,
+    /// which sail her while she sails unless you have asked to walk with them.
+    private func pads(_ dt: TimeInterval) {
+        for press in Pads.presses() {
+            switch press {
+            case .menu: if model.panelShown { dismissWindow(id: "panel") } else { openWindow.panel() }
+            case .plotters: instruments?.turnPages()
+            case .tack: if model.sailing { model.physics.turnAbout() }
+            case .helm: if model.sailing { model.takeHelm(!model.handHelm) }
+            case .mode: sticksWalk.toggle()
+            }
+        }
+        let sticks = Pads.sticks()
+        guard model.sailing, !sticksWalk else { stroll(sticks, Float(dt)); return }
+        // the right stick: the helm, and the mainsheet
+        let x = Double(sticks.right.x), y = Double(sticks.right.y), ax = abs(x)
+        if ax > (model.handHelm ? 0.15 : 0.5) {             // a firmer push to take her from the pilot
+            if !model.handHelm { model.takeHelm(true) }
+            let want = (x < 0 ? -1 : 1) * (ax - 0.15) / 0.85
+            model.wheel = max(-1, min(1, model.wheel + max(-2.4 * dt, min(2.4 * dt, want - model.wheel))))
+            steering = true
+        } else if steering {
+            steering = false
+            if model.handHelm { model.letGo() }
+        }
+        if abs(y) > 0.35, abs(y) > ax * 0.5 { model.sheet("main", by: -y * 14 * dt) }      // pulled back eases
+        // the left stick: the headsail's sheet, and the traveller
+        let lx = Double(sticks.left.x), ly = Double(sticks.left.y)
+        if abs(ly) > 0.35, abs(ly) > abs(lx) * 0.5 { model.sheet("jib", by: -ly * 12 * dt) }
+        if abs(lx) > 0.35, abs(lx) > abs(ly) * 0.5 { model.traveller(by: (state.boom < 0 ? -1 : 1) * lx * 10 * dt) }
     }
 
     /// A game controller, if one is paired (Pads.swift): its left stick walks you about her the way you look, at a stroll, and a push

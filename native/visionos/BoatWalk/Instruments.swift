@@ -94,6 +94,12 @@ final class Instruments {
         }
     }
 
+    /// Every plotter on to its next page together, wind, data, chart: a controller's button (Pads.swift).
+    func turnPages() {
+        for s in screens where s.kind != "num" { s.page = s.page == "wind" ? "data" : s.page == "data" ? "chart" : "wind" }
+        age = 1
+    }
+
     /// A pinch on a screen: true if it was one of hers.
     func tap(_ entity: Entity) -> Bool {
         guard let s = screens.first(where: { $0.entity === entity }) else { return false }
