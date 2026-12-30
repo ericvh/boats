@@ -18,13 +18,13 @@ import { POSE, AWAY, wearPose, poseWorld, poseEta, poseLights } from './net.js';
 const NEAR = 800, WAKE = 500;      // metres: within which her sails are worked every frame; within which she leaves a wake
 
 /** A name that floats over a boat, the same size however far off she is. */
-function nameplate() {
+export function nameplate() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, fog: false }));
   s.scale.set(0.224, 0.042, 1); s.renderOrder = 6; s.visible = false; s.userData.text = null;
   return s;
 }
-function write(s, text) {
+export function write(s, text) {
   if (s.userData.text === text) return; s.userData.text = text;
   const tex = s.material.map, c = tex.image, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
   g.font = '600 46px -apple-system, "Segoe UI", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -79,7 +79,8 @@ export class Others {
     const { net, app, f } = this;
     for (const [id, o] of this.list) { const p = net.peers.get(id); if (!p?.me || p.me.boat !== o.asked || o.dress !== dressKey(p.me) || o.sails !== sailsAs(o.id, optsOf(p.me, o.id))) this._drop(id); }      // gone, in another boat, or the same one with another keel: she is built again
     for (const p of net.peers.values()) {
-      if (!p.me) continue; const o = this.list.get(p.id);
+      if (!p.me) continue; const o = this.list.get(p.id), M = app.mates, out = M?.crewing(p.id); if (out) p.poses.length = 0;      // crew on somebody's boat, whatever was still on its way of their own
+      if (out || (M?.aboard && M.skipper === p.id)) { if (o?.ready) { o.group.visible = o.label.visible = false; o.seen = null; } continue; }      // nor is the boat we are aboard drawn twice
       if (!o) { if (!this.building) this._build(p); continue; }
       if (!o.ready) continue;
       if (o.opts !== optsKey(p.me)) { o.opts = optsKey(p.me); applyOptions(o.model, optsOf(p.me, o.id)); }
@@ -90,7 +91,7 @@ export class Others {
       b.shape = shapeOf(b.c); if (far < NEAR || ++o.skip % 8 === 0) o.gear.update(far < NEAR ? dt : dt * 8, b);
       o.nav.down = !!b.damage.mast; o.nav.show(poseLights(f), Math.max(Math.abs(b.c.throttle[0]), Math.abs(b.c.throttle[1])) > 0.02);
       if (far < WAKE) wake(b, dt);
-      const name = p.me.name || `Boat ${p.id}`, star = app.stars?.of(p.id), under = star?.under && HAZARDS[star.under].name.toLowerCase(); write(o.label, p.age > AWAY ? `${name} (away)` : app.voice.state === 'on' && app.voice.them.get(p.id)?.radio ? `${name} (radio)` : under ? `${name} (${under})` : star?.has ? `${name} ★` : name); o.label.position.set(b.p[0] - ox, o.top + 2.5, b.p[2] - oz);
+      const name = p.me.name || `Boat ${p.id}`, star = app.stars?.of(p.id), under = star?.under && HAZARDS[star.under].name.toLowerCase(); const with_ = app.mates?.crewOf(p.id) || [], shown = with_.length ? `${name} with ${with_.map((id) => app.together.called(id)).join(', ')}` : name; write(o.label, p.age > AWAY ? `${name} (away)` : app.voice.state === 'on' && app.voice.them.get(p.id)?.radio ? `${name} (radio)` : under ? `${name} (${under})` : star?.has ? `${name} ★` : shown); o.label.position.set(b.p[0] - ox, o.top + 2.5, b.p[2] - oz);
       o.seen = { id: p.id, name, boat: o.model.spec.name, standIn: o.id !== p.me.boat, x: b.p[0], z: b.p[2], heading: b.heading, kn: Math.abs(b.out.bsp), far, away: p.age > AWAY };
     }
   }

@@ -13,6 +13,7 @@ import { hold, SIDES } from './stance.js';
 import { WHEEL_TURNS } from './rig.js';
 import { loadHumanPackage } from '../people/lib/avatar.js';
 import { everyone, MOST } from './crew-list.js';
+import { nameplate, write } from './others.js';
 
 /** How a hand holds: fingers, the forearm turned at the wheel and at the tiller, and the palm above and short of the spot. */
 const GRIP = { g: 1.45, r: 0.2, t: 0.2, y: 0.02, d: 0.06 };
@@ -31,7 +32,8 @@ export class People {
 
   /** The people wanted now, one key for each: when it changes, that one is built again. */
   _wanted() {
-    const b = this.app.boat, n = settings.showCrew === 'none' || this.app.office?.me ? 0 : settings.showCrew === 'helm' ? 1 : Math.min(this.most, Math.max(1, b.crew.n)), all = everyone(settings.people), k = clamp(b.crew.kg / 80, 0.8, 1.35);
+    const b = this.app.boat, on = this.app.mates?.roster, k0 = clamp(b.crew.kg / 80, 0.8, 1.35); if (on) { const rest = everyone(this.app.mates.aboard ? [] : settings.people), all = [...on.map((q) => q.who || rest[0]), ...(settings.showCrew === 'all' ? rest.slice(on.length, b.crew.n) : [])].slice(0, Math.max(this.most, on.length)); return all.map((who) => ({ who, heavier: k0, key: JSON.stringify([who, k0]) })); }      // friends aboard are always seen, whatever the setting
+    const n = settings.showCrew === 'none' || this.app.office?.me ? 0 : settings.showCrew === 'helm' ? 1 : Math.min(this.most, Math.max(1, b.crew.n)), all = everyone(settings.people), k = clamp(b.crew.kg / 80, 0.8, 1.35);
     return Array.from({ length: n }, (_, i) => ({ who: all[i], heavier: k, key: JSON.stringify([all[i], k]) }));
   }
   /** Build whoever is missing, one at a time, with frames drawn between. The one who was there stays until the new one is ready. */
@@ -57,6 +59,9 @@ export class People {
 
   /** Where each of them belongs with the crew on this side of her (1 starboard, -1 port). The first is the helm. */
   _seat(side) {
+    const P = this._seats(side), on = this.app.mates?.roster, h = on ? on.findIndex((q) => q.id === (this.app.mates.helm || on[0].id)) : 0; if (h > 0 && P[h]) { [P[0], P[h]] = [P[h], P[0]]; P[h].fixed = true; } return P;      // a friend at the wheel, and the skipper in their seat
+  }
+  _seats(side) {
     const { boat: b, gear, model, player: P } = this.app, D = this.deck, S = b.spec, C = b.crew, n = this.folk.length, H = P.steer, out = [], sail = (C.at === 'leeward' ? -side : side), W = gear.wheels, T = gear.tiller, pit = model.places.find((p) => p.id === 'cockpit') || H;
     const benches = D.seats.filter((q) => q.back && q.x * sail > 0.25 && Math.abs(q.s - pit.s) < 1.7 && Math.abs(q.floor - (pit.y ?? P.steerY)) < 0.5), small = S.lwl < 8 && benches.length < 3;      // an open boat without benches: sit on her side
     if (W.length) {
@@ -118,28 +123,44 @@ export class People {
   /** Every frame, once the boat has been put in her place. */
   update(dt) {
     const { app } = this, b = app.boat, M = app.model, G = this.group; if (!b || !app.player) return; this.t += dt; this._fill();
-    const show = settings.showCrew !== 'none' && M.group.visible && this.folk.length > 0; G.visible = show; const n = this._wanted().length; while (this.folk.length > n && !this.busy) this.folk.pop().p.dispose(); if (!show || !this.folk.length) return;
+    const on = app.mates?.roster, show = (settings.showCrew !== 'none' || !!on) && M.group.visible && this.folk.length > 0; G.visible = show; const n = this._wanted().length; while (this.folk.length > n && !this.busy) this.folk.pop().p.dispose(); if (!show || !this.folk.length) return this._names(null);
     G.position.copy(M.group.position); G.quaternion.copy(M.group.quaternion); G.updateMatrixWorld(true);
-    const C = b.crew, key = [M.id, C.at, C.along, this.folk.length, JSON.stringify(settings.crewSpots[b.id] || 0), app.player.steer?.s].join(), fresh = this.model !== M; if (fresh) { this.model = M; this.deck = this._deck(); }
+    const C = b.crew, tiller = !app.gear.wheels.length && b.spec.lwl < 8, live = (i) => !tiller && on?.[i] && !on[i].me && on[i].at, key = [M.id, on && `${app.mates.helm}.${on.map((q, i) => `${q.id}${live(i) ? 'l' : ''}`)}`, C.at, C.along, this.folk.length, JSON.stringify(settings.crewSpots[b.id] || 0), app.player.steer?.s].join(), fresh = this.model !== M; if (fresh) { this.model = M; this.deck = this._deck(); }
     const wind = Math.abs(b.out.heel || 0) > 2 ? -Math.sign(b.out.heel) : Math.sign(b.out.awa || 1) || 1; this.swing = wind === this.side ? 0 : (this.swing || 0) + dt;      // not for a lurch in a wave
     if (fresh || key !== this.key || !this.places || this.swing > 1.2) { this.key = key; this.swing = 0; this._assign(wind, fresh); }
     _up.set(0, 1, 0).applyQuaternion(_q.copy(G.quaternion).invert());      // straight up, in the boat's axes
     const eye = app.camera.getWorldPosition(_v).clone(), deckView = app.player.mode === 'deck' || app.player.inXR, far = eye.distanceTo(G.position), at = deckView && app.player.atHelm, F = M.furnishings;
     this.age++; const near = [], each = far > 60 ? 4 : far > 25 ? 2 : 1;
     this.folk.forEach((f, i) => {
-      const r = f.p.root; if (!f.seat) { r.visible = false; return; }
-      const helm = i === 0, head = G.localToWorld(V(f.at.x, f.at.y + (f.seat.kind === 'wheel' || f.way ? 1.5 : 1), f.at.z)), close = head.distanceTo(eye); this._move(f, dt);
-      r.visible = !(helm && at) && !(helm && this.deck.inside && F && F.stage === SHUT) && !(deckView && close < 0.62) && !(!deckView && close < 0.4); if (!r.visible) return;
+      const r = f.p.root, at_ = live(i); if (at_) this._stand(f, at_, on[i].id === (app.mates.helm || on[0].id) && b.c.helm === 'hand', dt); else if (f.live) { f.live = false; f.way = f.go = null; } if (!f.seat) { r.visible = false; return; }
+      const helm = i === 0, head = G.localToWorld(V(f.at.x, f.at.y + (f.seat.kind === 'wheel' || f.way ? 1.5 : 1), f.at.z)), close = head.distanceTo(eye); if (!at_) this._move(f, dt);
+      r.visible = !(helm && at && !on) && !(deckView && on?.[i]?.me) && !(helm && this.deck.inside && F && F.stage === SHUT) && !(deckView && close < 0.62) && !(!deckView && close < 0.4); if (!r.visible) return;
       near.push([close, f.p]);
       f.t += dt; f.held = (f.held || 0) + dt; if ((this.age + i) % each) return; this._pose(f, f.held, b); f.held = 0; f.p.fine(close < 9);
     });
-    this._finest(near);
+    this._finest(near); this._names(on);
   }
   /** Whoever is nearest in VR gets the headset level; it is made for them one person at a time. */
   _finest(near) {
     const n = !this.app.player.inXR && !this.finestAnywhere ? 0 : FINEST, list = near.sort((a, b) => a[0] - b[0]).slice(0, n), pick = new Set(list.filter(([d, p]) => d < (p.best ? AWAY : STEPS)).map((q) => q[1]));
     for (const f of this.folk) f.p.finest(pick.has(f.p)); const next = list.find(([, p]) => !p.made && !p.spoiled)?.[1]; if (!next || this.honing) return;
     this.honing = true; next.ready().catch((e) => { next.spoiled = true; console.warn(`people: ${e?.message}`); }).finally(() => { this.honing = false; });
+  }
+
+  /** A friend aboard stands where they have walked to, at the wheel if they have it. at: [x, y, z, yaw]. */
+  _stand(f, at, steers, dt) {
+    const W = this.app.gear.wheels, w = steers && W.length ? W.reduce((a, q) => (Math.hypot(q.at.x - at[0], q.at.z - at[2]) < Math.hypot(a.at.x - at[0], a.at.z - at[2]) ? q : a)) : null, by = w && Math.hypot(w.at.x - at[0], w.at.z - at[2]) < 1.3 && Math.abs(w.at.y - at[1] - 0.8) < 0.9;
+    const x = by ? w.at.x : at[0], z = by ? w.at.z + 0.44 : at[2], y = at[1], yaw = by ? 0 : at[3], d = Math.hypot(x - f.at.x, z - f.at.z), fresh = !f.live || f.model !== this.app.model; f.live = true; f.go = null; f.seat = { kind: by ? 'wheel' : 'stand', wheel: by ? w : undefined, x, s: -z, y, floor: y, face: yaw };
+    if (fresh || d > 6 || Math.abs(y - f.at.y) > 1.5) { f.model = this.app.model; f.at.set(x, y, z); f.yaw = yaw; f.way = null; return; }
+    const step = Math.min(d, dt * Math.max(1.4, d * 3)), k = Math.min(1, dt * 7); if (d > 1e-4) { f.at.x += ((x - f.at.x) * step) / d; f.at.z += ((z - f.at.z) * step) / d; } f.at.y += (y - f.at.y) * k;
+    const going = d > 0.08; f.yaw += wrap((going ? Math.atan2(x - f.at.x, -(z - f.at.z)) : yaw) - f.yaw) * k; if (going) { f.way ||= { wait: 0, phase: 0 }; f.way.phase += (dt * 1.4 * Math.PI) / 0.68; } else f.way = null;
+  }
+  /** Where a friend's head is, in the scene, for their voice and their name; null if they are not seen aboard. */
+  headOf(id) { const i = this.app.mates?.roster?.findIndex((q) => q.id === id) ?? -1, f = this.folk[i]; return f?.seat && this.group.visible ? this.group.localToWorld(V(f.at.x, f.at.y + (f.seat.kind === 'wheel' || f.seat.kind === 'stand' || f.way ? 1.65 : f.seat.y - f.seat.floor + 0.8), f.at.z)) : null; }
+  /** Their names over them. */
+  _names(on) {
+    this.names ||= []; const n = on?.length || 0; while (this.names.length < n) { const s = nameplate(); this.names.push(s); this.app.scene.add(s); }
+    this.names.forEach((s, i) => { const at = i < n && !on[i].me && this.headOf(on[i].id); s.visible = !!at; if (at) { write(s, on[i].name); s.position.copy(at).y += 0.45; } });
   }
 
   /** Along the way they are walking, or into their place. */
