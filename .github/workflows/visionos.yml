@@ -36,6 +36,7 @@ jobs:
         run: python3 -I boats/native/visionos/tools/bundle.py
       - name: Races with computer skippers, and two boats in a room
         run: |
+          set -o pipefail
           node boats/native/visionos/tools/fleet.check.js | tail -3
           node boats/native/visionos/tools/together.check.js | tail -3
       - name: The web simulator's own checks, on the bundle
