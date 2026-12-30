@@ -2,7 +2,7 @@
 // Every page has its rows, every button of every page can be pressed and leaves her afloat, and a few do what they say. It also
 // sees that the rows the app leaves out are still in the web page's menus, so that one renamed there does not turn up here.
 const fail = (what) => { throw new Error(`menus: ${what}`); };
-const pages = Sim.menuPages().map((p) => p[0]), know = { boats: [{ id: 'mono25', name: 'A' }, { id: 'perfcat50', name: 'B' }], places: [{ id: 'helm', label: 'Helm' }, { id: 'bow', label: 'Bow' }], place: 'helm', heel: true, sound: true, readout: true, bar: false };
+const pages = Sim.menuPages().map((p) => p[0]), know = { boats: [{ id: 'mono25', name: 'A' }, { id: 'perfcat50', name: 'B' }], places: [{ id: 'helm', label: 'Helm' }, { id: 'bow', label: 'Bow' }], place: 'helm', heel: true, sound: true, readout: true, bar: false, sitting: false };
 if (pages.length < 10) fail(`only ${pages.length} pages`);
 const sail = (s) => { let v; for (let i = 0; i < 60 * s; i++) v = Sim.step(1 / 60); if (!v.every(Number.isFinite)) fail(`a value is not a number after ${last}`); return v; };
 let last = '', pressed = 0;
@@ -19,8 +19,9 @@ for (const [id, islands] of [['mono25', false], ['perfcat50', true], ['dinghy15'
     for (const [label, items] of list) if (typeof label !== 'string' || /undefined|NaN|null/.test(label) || items.some((b) => !b[0] || /undefined|NaN/.test(b[0]))) fail(`${id}: ${page} says "${label}" ${items.map((b) => b[0])}`);
     for (let r = 0; r < 40; r++) for (let i = 0; i < 40; i++) {
       const now = Sim.menuPage(page, know), b = now[r]?.[1][i]; if (!b) break; last = `${id}: ${page}: ${b[0]}`; pressed++;
-      const asks = Sim.menuPress(r, i, b[0]); if (!asks.every((a) => ['stand', 'heel', 'sound', 'readout', 'bar', 'boat', 'load', 'others', 'mixed', 'muster'].includes(a[0]))) fail(`${last} asks for ${JSON.stringify(asks)}`); sail(0.2);
+      const asks = Sim.menuPress(r, i, b[0]); if (!asks.every((a) => ['stand', 'heel', 'sound', 'readout', 'bar', 'boat', 'load', 'others', 'mixed', 'muster', 'turn', 'step', 'sit'].includes(a[0]))) fail(`${last} asks for ${JSON.stringify(asks)}`); sail(0.2);
     }
+    if (page === 'place') press('place', 'Drawn', 'Surroundings');      // the last of its buttons left a picture all round, which hides the land
   }
   sail(5); if (Sim.tackle()?.flat(2).some((n) => !Number.isFinite(n))) fail(`${id}: her lines are nowhere`); Sim.stop();
 }
@@ -37,6 +38,48 @@ Sim.stop();
 Sim.start('mono48', 12, 60, 'bay'); if (JSON.stringify(press('boat', 'Loaded')) !== '[["load",true]]') fail('loading her asks nothing of the app'); Sim.stop();
 // poled out on a run
 Sim.start('mono48', 12, 172, 'flat', { gust: 0 }); if (find('trim', 'Out', 'Whisker')) press('trim', 'Out', 'Whisker'); press('trim', 'Genoa'); sail(30); press('trim', 'Out', 'Whisker'); v = sail(40); if (!(v[56] > 0.9) || !(Math.hypot(v[60], v[62] - v[59]) > 1)) fail(`the whisker pole: ${v.slice(56)}`); Sim.stop();
+// a picture all round: the land is not to be seen, nor to be run into; and the chart
+Sim.start('mono48', 10, 60, 'sheltered', { islands: true });
+// moving about: the web page's own buttons turn you, the app's step and seat you
+if (JSON.stringify(press('view', 'Turn left')) !== '[["turn",-30]]' || JSON.stringify(press('view', 'Back', 'Move')) !== '[["step","b"]]' || JSON.stringify(press('view', 'Sit', 'Sit')) !== '[["sit",true]]') fail('turning, stepping and sitting ask the wrong thing of the app');
+{
+  const grid = () => Sim.chart(0, 0, 3000, 25), land = (g) => g.filter((h) => h > 0).length, drawn = grid();
+  if (drawn.length !== 625 || !drawn.every(Number.isFinite) || land(drawn) < 5 || land(drawn) > 500) fail(`the chart has ${land(drawn)} of ${drawn.length} squares of land`);
+  if (Sim.menuNow().around !== '') fail(`all round is ${Sim.menuNow().around}, before any picture was asked for`);
+  press('place', 'Amalfi', 'Surroundings'); if (Sim.menuNow().around !== 'amalfi' || !on('place', 'Amalfi', 'Surroundings')) fail('the picture was not put up');
+  if (land(grid()) || Math.max(...grid()) > -5) fail('land that a picture hides can still be run into');
+  press('place', 'Drawn', 'Surroundings'); if (Sim.menuNow().around !== '' || land(grid()) !== land(drawn)) fail('the drawn land did not come back');
+}
+Sim.stop(); Sim.start('mono25', 12, 60, 'bay'); if (Sim.chart(0, 0, 3000, 25) !== null) fail('there is a chart of the open sea'); Sim.stop();
+// the sky: the web page's own Sky page sets the clock and the weather overhead, and Sim.sky gives the light they make (menu.js lightOf)
+{
+  const DEG = Math.PI / 180, light = (dt = 1 / 60) => { const L = Sim.sky(dt); if (L.length !== 82 || !L.every(Number.isFinite)) fail(`the light after ${last} is ${L.length} numbers, some not numbers`); return L; }, up = (L, i) => Math.asin(L[i + 1]) / DEG;
+  const unit = (L, i) => Math.abs(Math.hypot(L[i], L[i + 1], L[i + 2]) - 1) < 1e-6, wait = (s) => { let L; for (let i = 0; i < s * 10; i++) { sail(0.1); L = light(0.1); } return L; };
+  const idle = light(); if (!(up(idle, 0) > 20) || idle[34] > 0.01) fail(`moored in the afternoon the sun is ${up(idle, 0)} degrees up, and the stars show ${idle[34]}`);
+  const F = Sim.skyField(); if (F.pattern.length !== F.n * F.n * 4 || F.stars.length % 5 || F.stars.length < 2000 || !F.stars.every(Number.isFinite) || !(F.scale > 0)) fail('skyField() has no clouds or stars');
+  Sim.start('mono25', 12, 60, 'bay'); sail(1); press('sky', 'Clear', 'Clouds'); let L = wait(20);
+  if (!unit(L, 0) || !unit(L, 3) || !unit(L, 6)) fail('the sun, the moon or the light is not a direction');
+  if (find('sky', 'Fog')) fail('the Sky page offers fog, which the app cannot draw');
+  press('sky', 'Night'); L = light(); if (!(up(L, 0) < -12) || !(L[34] > 0.3) || L[9] > 0.25 || !(L[68] < 0.1)) fail(`at night the sun is ${up(L, 0)} degrees up, its light ${L[9]}, the stars ${L[34]}`);
+  press('sky', 'Always full', 'Moon'); L = light(); if (!(up(L, 3) > 12) || !(L[9] > 0.001) || Math.abs(L[7] - Math.max(L[4], 0.05)) > 1e-6) fail(`a full moon at night is ${up(L, 3)} degrees up and lights her ${L[9]}`);
+  press('sky', 'None', 'Moon'); L = light(); if (L[9] > 1e-6) fail('with no moon something still lights her at night');
+  press('sky', 'Where it is', 'Moon'); press('sky', 'Dawn'); L = light(); if (Math.abs(up(L, 0) - 0.5) > 1 || !(L[0] > 0)) fail(`at dawn the sun is ${up(L, 0)} degrees up, in the ${L[0] > 0 ? 'east' : 'west'}`);
+  press('sky', 'Dusk'); L = light(); if (Math.abs(up(L, 0) - 1.5) > 1 || !(L[0] < 0)) fail(`at dusk the sun is ${up(L, 0)} degrees up`);
+  press('sky', 'Day'); L = light(); const fresh = L[67]; if (!(up(L, 0) > 30) || !(L[9] > 2) || !(L[71] > 0.6)) fail(`by day the sun is ${up(L, 0)} degrees up, its light ${L[9]}`);
+  const t0 = Sim.menuNow().clock; press('sky', '+ 1 hour'); if (Math.abs(Sim.menuNow().clock - t0 - 3600) > 2) fail('an hour on is not an hour on');
+  press('sky', '60 ×'); sail(10); if (Math.abs(Sim.menuNow().clock - t0 - 3600 - 600) > 30) fail(`ten seconds at sixty times the pace took the clock on ${Sim.menuNow().clock - t0 - 3600} s`); press('sky', 'Real pace');
+  press('sky', 'Now'); if (Math.abs(Sim.menuNow().clock - Date.now() / 1000) > 5) fail('now is not now');
+  press('sky', 'Day'); press('sky', 'Overcast'); L = wait(20); if (!(L[35] > 0.95) || !(L[9] < 1.2) || !(L[67] > fresh)) fail(`overcast, the cover is ${L[35]}, the sun's light ${L[9]}, and the light all round was made anew ${L[67] - fresh} times`);
+  press('sky', 'Rain', 'Rain'); L = wait(15); if (!(L[65] > 3) || L[66] > 0.1) fail(`raining ${L[65]} mm an hour`);
+  press('sky', 'Snow', 'Rain'); L = wait(15); if (!(L[66] > 1) || L[65] > 0.1) fail(`snowing ${L[66]}`);
+  press('sky', 'None', 'Rain'); press('sky', 'Yes', 'Thunderstorm'); let flash = 0; for (let i = 0; i < 600; i++) { sail(0.1); flash = Math.max(flash, light(0.1)[56]); } if (!(flash > 0.1)) fail('a minute of thunderstorm without lightning');
+  press('sky', 'No', 'Thunderstorm'); press('sky', 'Clear', 'Clouds'); press('sky', 'Night'); const night = Sim.menuNow().clock;
+  // a picture all round has its own sun, and the clock and the sky are still yours when she is stopped and put to sea again
+  press('sky', 'Amalfi', 'Surroundings'); L = light(); if (L[78] !== 1 || !(up(L, 0) > 5) || find('sky', 'Always full')) fail('a picture all round does not have its own sun'); press('sky', 'Drawn', 'Surroundings');
+  Sim.stop(); L = light(1); if (!(up(L, 0) < -12)) fail('stopped, it is no longer night');
+  Sim.start('mono25', 12, 60, 'bay'); sail(1); L = light(); if (!(up(L, 0) < -12) || Math.abs(Sim.menuNow().clock - night) > 30) fail('put to sea again, it is no longer night');
+  press('sky', 'Day'); press('sky', 'Fair', 'Clouds'); Sim.stop();
+}
 // at anchor, and on a mooring, among the islands
 Sim.start('mono48', 10, 60, 'sheltered', { islands: true, tide: 1 }); press('anchor', 'Take me there'); sail(3); if (!(Sim.tackle()?.[1].length > 2)) fail('there are no mooring balls to be seen');
 press('anchor', 'Anchor here'); sail(100); let k = Sim.tackle(); if (!k?.[0].length || Sim.menuPage('anchor', know)[0][0].includes('She carries')) fail(`not anchored: ${Sim.menuPage('anchor', know)[0][0]}`); Sim.stop();

@@ -21,6 +21,7 @@ const DEFAULTS = {
   life: 'some',        // how often sea life turns up in the simulator: off, some, lots
   damage: true,        // sails can tear and the mast can come down in the simulator (sail/damage.js)
   clarity: 'auto',     // how clear its water is: auto (by latitude), or one of CLARITY in sail/sea.js
+  landmarks: true,     // famous buildings, bridges and lighthouses at the places that have them (sail/landmarks.js)
   surroundings: 'drawn', // the simulator's sky and shores: drawn, or one of the pictures in SKYBOXES (sail/skybox.js)
   raceCard: 'W1',      // the course, starting sequence and preparatory flag of the next race (sail/race.js)
   raceBeat: 'short',
@@ -42,6 +43,7 @@ const DEFAULTS = {
   layout: 'line',      // how the walkthrough's boats lie: line, circle or marina (berths.js)
   notInHarbor: [],     // boats left out of the visitor's harbor, by id (harbor.js); a boat not named here is in it
   boatOptions: {},     // per boat, the options chosen (options.js): { mono48: { sprayhood: true }, mono25: { keel: 'fin' } }
+  takeCrew: true,      // others in the room may come aboard your boat as crew (sail/mates.js)
   sailor: '',          // your name, as other boats see it when sailing together (sail/net.js); empty = your boat's name
 };
 /** The sets of telltales on offer. */
@@ -71,6 +73,7 @@ const clean = {
   life: (v) => (['off', 'some', 'lots'].includes(v) ? v : DEFAULTS.life),
   damage: (v) => v !== false,
   clarity: (v) => (['auto', 'gin', 'clear', 'coast', 'murky'].includes(v) ? v : DEFAULTS.clarity),
+  landmarks: (v) => v !== false,
   surroundings: (v) => (['drawn', 'hills', 'fjord', 'amalfi'].includes(v) ? v : DEFAULTS.surroundings),
   raceCard: (v) => (['W1', 'W2', 'W3', 'T1', 'O1'].includes(v) || clubCourse(v) ? v : DEFAULTS.raceCard),      // or a club's course, 'ayc:B-1' (sail/coursecard.js)
   raceBeat: (v) => (['short', 'medium', 'long'].includes(v) ? v : DEFAULTS.raceBeat),
@@ -94,6 +97,7 @@ const clean = {
   fireworks: (v) => (typeof v === 'boolean' ? v : null),
   layout: (v) => (['line', 'circle', 'marina'].includes(v) ? v : DEFAULTS.layout),
   notInHarbor: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))].slice(0, 500) : []),
+  takeCrew: (v) => v !== false,
   sailor: (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) : ''),
   boatOptions: (v) => {   // { boat id: { option id: true | false, or the id of the version chosen } }, ids of letters, digits, - and _ only
     const ok = (k) => /^[\w-]{1,40}$/.test(k), out = {};

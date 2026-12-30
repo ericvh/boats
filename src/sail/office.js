@@ -169,7 +169,7 @@ export class Office {
   fleet() {
     const { net, f } = this, C = this.app.race.course, tag = this.acts.tag(), out = [];
     for (const p of net.peers.values()) {
-      if (!p.me || p.id === this.id) continue; const o = { id: p.id, name: this.acts.called(p.id), boat: p.me.boat, lwl: p.me.lwl, x: null, z: null, heading: 0, kn: 0, away: false, haz: this.haz.get(p.id) || '' }; out.push(o);
+      if (!p.me || p.id === this.id || this.app.mates?.crewing(p.id)) continue; const o = { id: p.id, name: this.acts.called(p.id), boat: p.me.boat, lwl: p.me.lwl, x: null, z: null, heading: 0, kn: 0, away: false, haz: this.haz.get(p.id) || '' }; out.push(o);
       if (!net.sample(p, f) || poseWorld(f) !== tag) continue; const v = poseSpeed(f), [x, y, z, w] = poseTurn(f), h = Math.atan2(-2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
       Object.assign(o, { x: f[1], z: f[3], heading: turn(h / DEG), kn: Math.hypot(v[0], v[2]) / KN, away: p.age > AWAY }); if (!C) continue;
       const d = [o.x - C.mid[0], o.z - C.mid[1]], bow = (Math.sin(h) * C.up[0] - Math.cos(h) * C.up[1]) * p.me.lwl * 0.55; o.line = d[0] * C.up[0] + d[1] * C.up[1] + Math.abs(bow);
@@ -181,7 +181,7 @@ export class Office {
   /** Water wanted under the marks: enough for the deepest boat here. */
   get need() { const d = [...this.net.peers.values()].filter((p) => p.me && p.id !== this.id).map((p) => SAILING[p.me.boat]?.keel?.draft ?? DRAFT); return Math.max(3, ...d.map((x) => x + 1)); }
   /** How long the start line should be for this fleet (race.js begin). */
-  get lineFor() { const all = [...this.net.peers.values()].filter((p) => p.me && p.id !== this.id).map((p) => p.me.lwl); return { fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(0, ...all) }; }
+  get lineFor() { const all = [...this.net.peers.values()].filter((p) => p.me && p.id !== this.id && !this.app.mates?.crewing(p.id)).map((p) => p.me.lwl); return { fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(0, ...all) }; }
   /** A course from the card, where there is room for it: near the fleet, or as near the last one as may be. Returns why not, or null. */
   plan(card, beat, startAt, finishAt) {
     const { app } = this, wx = app.wx, here = this.fleet().filter((o) => o.x != null), at = this.draft ? this.draft.laid.mid : here.length ? [here.reduce((s, o) => s + o.x, 0) / here.length, here.reduce((s, o) => s + o.z, 0) / here.length] : [app.boat.p[0], app.boat.p[2]];

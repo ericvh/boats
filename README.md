@@ -459,7 +459,7 @@ alone; they take the seats there, or sit on the deck, and stay put when she tack
 only: their weight still acts where the *Boat* page says. The page also changes each of them:
 woman or man, height, build, age, skin, hair, beard, clothes, life jacket, hat and sunglasses. *Look closely* brings the camera to them
 (drag to go round, scroll to come nearer), and a code from the Avatar workshop can be pasted in. They are kept in this browser.
-Sailing together, the others do not see your people yet, nor you theirs.
+Sailing together, friends who come aboard as crew stand on deck among them (see *Sail together*); the people on other boats are not drawn.
 
 ### Daggerboards
 
@@ -537,6 +537,23 @@ the link is put in the water beside you, in the boat the link names until they c
   three knots are damaged, and both take water for a couple of minutes. The crew tell you who
   touched whom and who was in the wrong (see *Racing each other*).
 - **One race.** A race the host or the race committee begins is everyone's: see *Racing each other*.
+- **Crew on one boat.** *Go aboard as crew*, beside a boat on the Together page, takes your own boat
+  out of the water and puts you on hers. You walk her decks, sit at her helm and look out from
+  where you stand; her skipper and the rest of her crew see you there, with your name over your
+  head, drawn as you made yourself on the Crew page, and you see them. A boat carries her skipper
+  and up to seven friends. Everyone aboard has the Sail and Trim pages: sheets, reefs, sails,
+  boards, engines, the pilot and the wheel. The wheel is whose hand was last on it, and the Sail
+  page says who that is. The boat herself is sailed in her skipper's browser, so what a crew
+  member does shows at once on their own screen and reaches the boat a moment later; if it does
+  not arrive within a second and a half it is undone. The anchor and moorings, storm gear, her
+  hazards, her fitting out and her paint stay with the skipper, and those pages say so to the crew.
+  A race is the skipper's: the crew see her marks, her start and her place, and she is entered once.
+  With voice on, shipmates are heard from where they stand on deck. *Back to my own boat* puts
+  yours in the water again beside her. The skipper can *Put ashore* any of them, and *May friends
+  come aboard your boat as crew?* on the Together page shuts the boat to them.
+  If the skipper's line breaks the crew wait fifteen seconds for her to come back before they are
+  put in their own boats. Friends add no weight to the boat: her crew weight is what her skipper's
+  Boat page says. A boat the skipper imported from git must be imported by the crew too.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
   sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
@@ -723,6 +740,10 @@ placings.
 memory and checks who is host, that they agree on the time, that a boat is drawn within a few
 centimetres of where she was, and that `relay/worker.js` passes on what it should.
 `python3 tests/relay_check.py` does the same to the relay in `serve.py` over real connections.
+`tests/run.sh mates.check.js` has a skipper and two crew on one boat, joined in memory: who may come
+aboard, whose hand is on what, messages that make no sense, lines that break. `node tests/mates.mjs`
+does it in three browsers (with `python3 serve.py --port 8790` running), one looking on from a boat
+of her own.
 
 ### Real places and live weather
 
@@ -760,6 +781,68 @@ waves, but does not bend or block the wind.
 
 Google's maps are not used: their terms do not allow the coast to be worked out
 from them, and they have no depths, weather or currents.
+
+### Landmarks
+
+Eleven of the real places have their big buildings, bridges and lights: Sydney,
+Seattle, San Francisco, Auckland, Cape Town, Annapolis, Newport, the Solent, Palma,
+Hvar and Lake Travis. The best known are built by hand (the Opera House and the
+Harbour Bridge, the Golden Gate and Bay bridges, the Space Needle, the Sky Tower,
+the Spinnaker Tower, Palma's cathedral, Mansfield Dam and so on), and in the cities
+every building of 28 m or more stands where the map has it, as a plain block of its
+real height with lit windows at night. Lighthouses flash, and towers and bridges
+carry their red lights. The chart plotters show the bridges and the names, with
+the room under each bridge.
+
+**Bridges are real to the boat.** Under one, the crew say how much room there is.
+A mast taller than the room comes down, if *Damage* is on; the room changes with
+the tide. Piers, bridge towers and things that stand in the water (Fort Denison,
+Thomas Point Shoal Light, Mile Rocks) can be run into. *Place* lists what is there
+and the lowest bridge against her mast, and *Not shown* takes it all away.
+
+| What | From |
+|---|---|
+| Where the tall buildings are, and how high | OpenStreetMap, through Overture Maps (2026-12-16) |
+| Bridges, lights, and the hand-built shapes | Their published places, spans and clearances |
+
+They are likenesses, not surveys: shapes are simple, some positions are within a
+few tens of metres, the Chesapeake Bay Bridge is drawn as one span where there are
+two, and the east span of the Bay Bridge is simplified. The Virgin Islands and the
+Whitsundays have none yet, nor has the Vision Pro app.
+
+`src/sail/landmarks/sets.js` is the list, in latitude and longitude, and a new thing
+is a line there. `python3 tools/landmarks.py FOLDER [place]` makes a city's blocks again
+from Overture extracts (it needs pyarrow and shapely), and `tests/run.sh landmarks.check.js`
+checks every place: spans, clearances, open water under each bridge.
+
+### Places of your own
+
+*Place* has a designer for places of your own (on a web page; a headset can sail them
+but not draw them).
+
+- **Add to this place.** In a real place, the chart opens with its real coast. Put
+  down lighthouses, tower blocks, churches, forts, wind turbines, a big wheel and a
+  dozen other things, and bridges of four kinds, by choosing one and clicking where
+  it goes. Click a thing to name it and set its height and which way it faces; drag
+  it to move it. A bridge is two clicks, and has the room under it you give it.
+- **Change these islands** and **New sea.** The made-up sea is yours to lay out:
+  islands of any size and height, dragged about, with the same things on them.
+- **Where she starts** puts the boat where you want her, heading as you say.
+
+*Sail here* keeps the place in this browser and goes there. Kept places are listed
+under *Place*, come back with the address bar's link on the same browser, and are in
+the copy that *Keep a copy* saves. *Save to a file* writes one place as a
+`.place.json` to pass on, and *Open a file* takes one in.
+
+What is put down is as real to the boat as the landmarks are: masts strike bridges
+that are too low, and piers, turbines and lights on piles can be run into. Islands
+of your own are sailed round, anchored off and raced round like the others. When
+you sail together, the host's place goes to everyone (up to about 9 kB of it, which
+is all eighty things with short names).
+
+A place has 80 things and 30 islands at most. The Vision Pro app does not show
+them: sailing together with one, its boats are on the plain islands and are not
+drawn. `tests/run.sh designs.check.js` checks it.
 
 ### Night, sky and weather
 
@@ -1492,6 +1575,7 @@ src/sail/share.js       the link to a boat in a place
 src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
 src/sail/others.js      the other boats, drawn
 src/sail/voice.js       the others' voices: nearby, and by radio
+src/sail/mates.js       friends as crew on one boat: who is aboard, and what they do with her controls
 src/sail/world.js       one wind, sky, clock and chart for everyone in a room: the host's
 relay/worker.js         the relay for the published site, on Cloudflare (serve.py is the relay for a working copy)
 relay/turn/             the TURN server that carries voices where a network lets nothing straight through, on k3s
@@ -1527,6 +1611,9 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
+  terrain.js              a real place without its graphics, shared with the Vision Pro app
+  landmarks.js, structures.js, landmarks-view.js, landmarks/   buildings, bridges and lights of real places
+  designs.js, designer.js   places of your own: what one is and where it is kept; the chart it is drawn on
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   skybox.js, skybox/      pictures of sky and shore in place of the drawn ones (painted by tools/skybox.py)
@@ -1543,6 +1630,8 @@ tests/people.check.js   the people aboard, as they are read back from settings
 tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved copy
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
+tests/landmarks.check.js  every place's landmarks: spans, clearances, open water under bridges
+tests/designs.check.js  places of your own: cleaned, built, started afloat, shared
 tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
@@ -1550,7 +1639,9 @@ tests/meet.check.js     boats that touch, the racing rules between them, a race 
 tests/office.check.js   the race committee
 tests/stars.check.js    bonus stars in a race, and three boats that send each other hazards
 tests/relay_check.py    the relay in serve.py, over real connections
+tests/mates.check.js    friends as crew on one boat, without a browser
 tests/together.mjs      a whole race between browsers, over a relay
+tests/mates.mjs         a skipper, a crew member and an onlooker, in three browsers
 tests/voice.mjs         voices between browsers
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)
