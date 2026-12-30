@@ -64,6 +64,11 @@ To check without a headset:
     godot --headless --path native/headset/app -- --check                 # every boat sails, every menu button works (minutes)
     godot --path native/headset/app -- --shot out.png --sail 1 --boat j24 --wind 18 --page trim --look 30,10
 
+If the controllers do nothing in a headset, read the lines under the boat's name on the panel before casting off (they are on the
+*App* page too): for each controller, whether it is tracked, what kind the headset says it is, and what its stick, trigger and
+last button sent. *NOT tracked* with *none* for its kind means the headset took none of the bindings in
+`app/openxr_action_map.tres` (`tools/actionmap.gd` writes that file).
+
 ## How it is made
 
 - `jsengine/` is a small C++ extension: `JsEngine` (QuickJS, to run `physics.js` and call into it) and `BoatSurface`
@@ -99,7 +104,7 @@ the water out of their cockpits. *Steering bar* and *Sound* on the *View* page a
   on the Quest's renderer (seen only on a PC's software OpenGL here) are all unknown.
 - The Quest and Steam Frame Android builds have only been compiled. The SteamOS build has been exported, and the same
   project runs on a PC, but the arm64 build itself has not been started anywhere.
-- Controllers: the simulated headset has none, so pointing, the trigger, both sticks and the buttons have never been
-  pressed. The Steam Frame's controllers have no bindings of their own in `openxr_action_map.tres`; Valve says they
-  then answer as Touch controllers.
+- Controllers: Monado's simulated ones are tracked and take the simple controller's bindings, and a simulated pointer presses
+  the panel's buttons, but no stick or real trigger has been tried. The Steam Frame's controllers have no bindings of their
+  own in `openxr_action_map.tres`; Valve says they then answer as Touch controllers.
 - Store rules (Meta asks new store apps to target Android 14; the presets do). Nothing has been submitted anywhere.

@@ -71,6 +71,8 @@ var _menu_down := false
 var _look := Vector2.ZERO            # in a window: the way you look, yaw and pitch
 var _frame_ms := 0.0
 var _test := {}
+var _poke: Array = []              # a test's press on the panel: [where, pressed]
+var _last_button := ["", ""]      # the last button each controller sent, for the readout
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -212,6 +214,8 @@ func _people() -> void:
 		hand.pose = "aim"
 		origin.add_child(hand)
 		hands.append(hand)
+		var n := hands.size() - 1
+		hand.button_pressed.connect(func(button: String) -> void: _last_button[n] = button)
 		var grip := MeshInstance3D.new()
 		var body := BoxMesh.new()
 		body.size = Vector3(0.03, 0.03, 0.1)
@@ -503,6 +507,7 @@ func _hands(dt: float) -> void:
 		menu = Input.is_key_pressed(KEY_M)
 		var mouse := get_viewport().get_mouse_position()
 		ray = [camera.project_ray_origin(mouse), camera.project_ray_normal(mouse), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)]
+		if not _poke.is_empty(): ray = [camera.global_position, (panel.spot(_poke[0]) - camera.global_position).normalized(), _poke[1]]
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			var d := Input.get_last_mouse_velocity() * dt * 0.003
 			_look = Vector2(_look.x - d.x, clampf(_look.y - d.y, -1.4, 1.4))
@@ -615,7 +620,24 @@ func _mooring_page() -> void:
 		_actions.append([])
 	rows.append([_app_line(), []])
 	_actions.append([])
-	panel.show_page(_name_of(boat_id), status, side, rows)
+	panel.show_page(_name_of(boat_id), status + ("\n" + _controllers() if in_xr else ""), side, rows)
+
+## What the headset says of each controller, since nobody at a desk can see it: whether it is tracked, what kind the runtime
+## says it is, and what its stick, trigger and buttons send. If a hand reads "not found", the app is getting nothing from it.
+func _controllers() -> String:
+	if not in_xr: return ""
+	var out := PackedStringArray()
+	for i in hands.size():
+		var hand: XRController3D = hands[i]
+		var name := "Left" if i == 0 else "Right"
+		var tracker := XRServer.get_tracker(hand.tracker) as XRPositionalTracker
+		if tracker == null:
+			out.append("%s controller: not found" % name)
+			continue
+		var stick := hand.get_vector2("primary")
+		out.append("%s controller: %s, %s, stick %+.1f %+.1f, trigger %.1f, last button %s" % [name, "tracked" if hand.get_has_tracking_data() else "NOT tracked",
+			tracker.profile.get_file() if not tracker.profile.is_empty() else "no profile", stick.x, stick.y, hand.get_float("trigger"), _last_button[i] if not _last_button[i].is_empty() else "none"])
+	return "\n".join(out)
 
 func _app_line() -> String:
 	return "%d frames a second. This app's own work takes %.1f ms a frame, the physics %.2f ms of it. %s" % [roundi(Engine.get_frames_per_second()), _frame_ms, sim.step_ms,
@@ -641,6 +663,9 @@ func _sailing_page() -> void:
 		_actions.append(where[1])
 		rows.append([_app_line(), []])
 		_actions.append([])
+		if in_xr:
+			rows.append([_controllers(), []])
+			_actions.append([])
 	else:
 		var know := { "boats": boats.filter(func(b: Dictionary) -> bool: return sim.can_sail(b.id)), "places": [], "place": place_id, "loaded": bool(prefs.loaded.get(boat_id, false)),
 			"heel": bool(prefs.heel), "sound": false, "readout": bool(prefs.readout), "bar": false }
@@ -706,6 +731,17 @@ func _shoot() -> void:
 	if _test.has("look"):
 		var l: PackedStringArray = _test.look.split(",")
 		_look = Vector2(deg_to_rad(float(l[0])), deg_to_rad(float(l[1]) if l.size() > 1 else 0.0))
+	if _test.has("poke"):          # press a button of the panel as a pointer would: the whole path from a ray to the button
+		var at := panel.find(_test.poke)
+		print("poke %s at %s" % [_test.poke, at])
+		if at.x >= 0:
+			_poke = [at, false]
+			await get_tree().create_timer(0.4).timeout
+			_poke = [at, true]
+			await get_tree().create_timer(0.4).timeout
+			_poke = [at, false]
+			await get_tree().create_timer(0.4).timeout
+			_poke = []
 	if _test.has("press") and sailing:
 		var made: Variant = sim.ask("menuPage", [page, {}])
 		for r in made.size() if made is Array else 0:
@@ -714,6 +750,7 @@ func _shoot() -> void:
 	await get_tree().create_timer(float(_test.get("then", "1"))).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_test.shot)
+	if in_xr: print(_controllers())
 	camera = null
 	print("shot %s: %s, %.1f kn, %d frames a second, frame %.1f ms, physics %.2f ms" % [_test.shot, status, v[Sim.BSP] if not v.is_empty() else 0.0, roundi(Engine.get_frames_per_second()), _frame_ms, sim.step_ms])
 	get_tree().quit()

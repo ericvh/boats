@@ -205,6 +205,19 @@ func _mouse(at: Vector2, press: bool, away: bool) -> void:
 	e.global_position = e.position
 	_view.push_input(e, true)
 
+## Where a button that says this is, as fractions across and down the panel; (-1, -1) if there is none. For tests.
+func find(text: String) -> Vector2:
+	for b in _view.find_children("*", "Button", true, false):
+		if (b as Button).text == text and (b as Button).is_visible_in_tree():
+			var c := (b as Button).get_global_rect().get_center()
+			return Vector2(c.x / SIZE.x, c.y / SIZE.y)
+	return Vector2(-1, -1)
+
+## The point of the panel, in the world, that is these fractions across and down it.
+func spot(at: Vector2) -> Vector3:
+	var size: Vector2 = (_quad.mesh as QuadMesh).size
+	return global_transform * Vector3((at.x - 0.5) * size.x, (0.5 - at.y) * size.y, 0)
+
 ## Slide the rows up or down.
 func scroll(by: float) -> void:
 	_scroll.scroll_vertical += int(by)
