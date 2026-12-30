@@ -648,17 +648,21 @@ a race, the same rules say who was in the wrong, and nothing follows from it.
 
 For a race that is less than serious, whoever runs it can put *Bonus stars* on the course: on the Race page before *Race*, or
 under *What the boats may have* on the race committee's screen. Gold stars then float in rows of three across each leg, on the water
-and on the chart plotters. Sail through one (within five metres of the hull counts) and you hold a hazard to send to another boat.
+and on the chart plotters. Sail through one and it is gone, and you hold a hazard to send to another boat.
 
 - **What you get** is drawn by lot. Most are light ones, such as skiffs and whirlpools, and about one in eight is a waterspout or the
   orcas. The big ones that could wreck a boat (kraken, tidal wave, megalodon, giant lizard, pirate ship) are really rare: one star in 25, for the
   last boat as for the first. The front half of the fleet gets its hazards *Mild* and the back half *Bad*. Never one that needs more water than
   there is where you are. The volcano and the rapids are not among them, nor *Worst*.
 - **Sending it.** The Race page has a button for each boat, in a headset too. The Enter key sends it to the next boat ahead
-  that can have it, or, with none, to the nearest behind. You hold one at a time. A star that is taken is back after 45 seconds.
+  that can have it, or, with none, to the nearest behind. You hold one at a time.
 - **While you hold one** a gold panel over the instruments says what it is, with a button that sends it. You keep it until you do. If you are the
   only boat in the race there is nobody to send it to, and the panel says so.
-- **Stars that do not count.** Before you have started, or while you hold a hazard already, a star stays where it is, and a message says why.
+- **What counts as through.** A wide box round the whole boat, turning with her: about 9 metres either side of the middle of a 25-foot
+  monohull and 6 beyond her bow and stern, and more for a longer or a wider boat.
+- **Stars that do not count.** Before you have started, or while you hold a hazard already, a star you sail through goes too, but gives you nothing, and a message says why.
+  It goes for you alone: the others can still take it.
+- **Coming back.** A star that has gone is back after 45 seconds, but not for a boat that is still within 60 metres of it.
 - **How long.** From 40 seconds for the kraken to 75 for the pirate ship, and less if she beats it. Several can be out at once, each on a boat of its own.
 - **Being left in peace.** A boat that is in one cannot be sent another, nor for 45 seconds after. Nor can a boat that has not started, has
   finished or is out. If she cannot have it, you keep it.

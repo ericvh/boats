@@ -5,7 +5,7 @@ import { Boat } from '../src/sail/boat.js';
 import { Weather, KN } from '../src/sail/weather.js';
 import { Hazards, HAZARDS } from '../src/sail/hazards.js';
 import { Race, CARD, cleanShared, cleanRan, standings } from '../src/sail/race.js';
-import { Stars, GIFTS, AGAIN, SAFE, RIGHT, MOST, scatter, draw, cleanStars } from '../src/sail/stars.js';
+import { Stars, GIFTS, AGAIN, SAFE, RIGHT, MOST, scatter, draw, cleanStars, box } from '../src/sail/stars.js';
 
 const log = globalThis.print || console.log; let bad = 0;
 const ok = (what, pass, more = '') => { log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };
@@ -37,8 +37,8 @@ const pump = () => { while (wire.length) { const [to, from, m] = wire.shift(); r
 {
   const [A, B, C] = [join(1, 'mono26'), join(2, 'mono26'), join(3, 'perfcat46')], shared = { n: 1, how: { stars: true }, stars: scatter(A.R.course, () => 40) }; for (const o of room.values()) { o.S.follow(shared); o.b.p[0] = 900 + o.id * 60; o.b.p[2] = 900; }
   const go = (o, i = o.S.out[0][0]) => { const [x, z] = o.S.at(i); o.b.p[0] = x; o.b.p[2] = z; return i; }, away = (o) => { o.b.p[0] = 900 + o.id * 60; o.b.p[2] = 900; }, all = [A, B, C]; ok('everyone has the same stars', all.every((o) => JSON.stringify(o.S.out) === JSON.stringify(A.S.out)));
-  C.R.next = -1; const i = go(C); run(0.1); ok('none for a boat that has not started', !C.S.has); ok('and she is told why, once', C.said.filter((t) => /only once you have started/.test(t)).length === 1, C.said.at(-1)); C.R.next = 0; run(0.1); ok('she sails through one and has it', !!C.S.has && C.S.has.size === 'big', C.said.at(-1)); ok('and it is gone for them all', all.every((o) => !o.S.out.some(([k]) => k === i)));
-  const j = go(C); run(0.1); ok('she holds one at a time, and leaves the next', A.S.out.some(([k]) => k === j)); ok('and is told so', /^You hold .* already/.test(C.said.at(-1)), C.said.at(-1)); away(C);
+  C.R.next = -1; const k0 = go(C); run(0.1); ok('none for a boat that has not started', !C.S.has); ok('and she is told why, once', C.said.filter((t) => /only once you have started/.test(t)).length === 1, C.said.at(-1)); ok('but it goes, for her alone', !C.S.there(k0) && A.S.there(k0)); C.R.next = 0; const i = go(C); run(0.1); ok('she sails through one and has it', !!C.S.has && C.S.has.size === 'big', C.said.at(-1)); ok('and it is gone for them all', all.every((o) => !o.S.out.some(([k]) => k === i)));
+  const j = go(C); run(0.1); ok('she holds one at a time, and leaves the next', A.S.out.some(([k]) => k === j) && !C.S.there(j)); ok('and is told so', /^You hold .* already/.test(C.said.at(-1)), C.said.at(-1)); away(C);
   ok('it is for the boat ahead, if she does not say', C.S.next.id === 2 && C.S.targets.length === 2); C.S.has = { kind: 'kraken', size: 'big' }; C.S.send(); pump(); run(0.1);
   ok('it goes to that boat alone', B.H.kind === 'kraken' && B.H.now.sent && !A.H.now && !C.H.now && !C.S.has && !C.S.pending, C.said.at(-1)); ok('the third hears of it', A.said.at(-1) === 'B3 has sent B2 the kraken!', A.said.at(-1)); ok('and the crew are told whose it is', B.H.events.some((e) => e.from === 'B3'));
   A.S.has = { kind: 'orcas', size: 'small' }; ok('she cannot be sent another meanwhile', !A.S.targets.find((t) => t.id === 2).ok); A.S.send(2); run(0.1); ok('and one sent all the same comes back', A.S.has?.kind === 'orcas' && !A.S.pending && B.H.kind === 'kraken', A.said.at(-1));
@@ -48,6 +48,17 @@ const pump = () => { while (wire.length) { const [to, from, m] = wire.shift(); r
   B.b.capsized = true; run(RIGHT - 1); ok('capsized: not at once', B.righted === 0); B.b.capsized = true; run(2); ok('the crew right her', B.righted === 1 && !B.b.capsized && B.S.report.safe);
   B.S.safe = 0; for (const m of [{ n: 2 }, { n: 1, kind: 'volcano' }, { n: 1, kind: 'constructor' }, { n: 1, to: 3 }]) B.S.hear(1, { k: 'throw', to: 2, kind: 'wave', size: 'big', ...m }); ok('nonsense is not listened to', !B.H.now); B.S.hear(1, { k: 'throw', n: 1, to: 2, kind: 'wave', size: 'worst' }); ok('nor is the worst there is', B.H.now?.size === 'small');
   B.R.over = true; run(70); ok('a boat that has finished is left alone', !B.H.now && !A.S.next?.name.includes('B2')); room.delete(2); room.delete(3); A.S.has = { kind: 'orcas', size: 'small' }; A.S.pending = null; A.S.send(); ok('alone: she keeps it, and is told that there is nobody', A.S.has && /only boat in this race/.test(A.said.at(-1)), A.said.at(-1)); A.S.follow({ ...shared, n: 2 }); ok('a new race begins afresh', !A.S.has && A.S.out.length === shared.stars.length); A.S.follow(null); ok('and none without them', !A.S.on && A.S.report === null);
+}
+
+// ---- the box round her, and stars that come back
+{
+  const lone = (kind) => { room.clear(); wire.length = 0; const o = join(1, kind); o.S.follow({ n: 1, how: { stars: true }, stars: [[0, 0]] }); return o; };
+  for (const kind of ['mono25', 'perfcat46']) for (const heading of [0, 60, 250]) {
+    const hits = (ahead, side) => { const o = lone(kind), b = o.b, a = (heading * Math.PI) / 180, [x, z] = o.S.at(0); b.reset({ heading, speed: 3 }); const m = ahead + b.spec.lwl / 2 - b.lcg; b.p[0] = x - Math.sin(a) * m - Math.cos(a) * side; b.p[2] = z + Math.cos(a) * m - Math.sin(a) * side; o.S.step(0.01); return !!o.S.has && !o.S.there(0); };
+    const o = lone(kind).b, half = o.spec.mono ? o.hull.half : o.spec.hull.c + o.hull.bMax, B = box(o.spec.lwl), L2 = o.spec.lwl / 2; ok(`${kind} heading ${heading}: the box turns with her`, [1, -1].every((d) => hits(0, d * (half + B.side - 0.5)) && !hits(0, d * (half + B.side + 0.5)) && hits(d * (L2 + B.ends - 0.5), 0) && !hits(d * (L2 + B.ends + 0.5), 0)), `${(2 * (half + B.side)).toFixed(0)} m wide, ${(2 * (L2 + B.ends)).toFixed(0)} m long`);
+  }
+  { const o = lone('mono25'), [x, z] = o.S.at(0); o.b.reset({ heading: 90, speed: 3 }); o.b.p[0] = x - 14; o.b.p[2] = z; o.S.step(0.01); const no = !o.S.has; o.b.p[0] = x + 14; o.S.step(0.01); ok('a fast boat cannot skip over one', no && !!o.S.has); }
+  { const o = lone('mono25'), [x, z] = o.S.at(0); o.b.p[0] = x; o.b.p[2] = z; o.S.step(0.01); o.S.has = null; clock += (AGAIN + 5) * 1000; o.S.step(0.01); const beside = !o.S.there(0) && !o.S.has; o.b.p[0] = x + 100; o.S.step(0.01); const back = o.S.there(0); o.b.p[0] = x + 45; o.S.step(0.01); ok('a star does not come back beside her, but once she is clear', beside && back && o.S.there(0)); }
 }
 
 // ---- how hard they are: a boat of each kind sent each of them, in 14 knots

@@ -26,9 +26,9 @@ export class StarView {
   }
   update(dt) {
     this._badge(); const { app, size } = this, S = app.stars, race = app.race.view; this.group.visible = !!S?.on && !!race && !app.race.over; if (!this.group.visible) return size.fill(0);
-    this.t += dt; const now = app.net.now(), lv = app.tide.level, bright = app.sky.bright; this.light.opacity = 0.05 + 0.17 * bright; this.gold.emissiveIntensity = 0.35 + 0.35 * bright; this.stars.count = this.shafts.count = S.spots.length;
+    this.t += dt; const lv = app.tide.level, bright = app.sky.bright; this.light.opacity = 0.05 + 0.17 * bright; this.gold.emissiveIntensity = 0.35 + 0.35 * bright; this.stars.count = this.shafts.count = S.spots.length;
     for (let i = 0; i < S.spots.length; i++) {
-      const there = S.taken[i] <= now ? 1 : 0; size[i] += Math.max(-dt * 3, Math.min(dt * 1.5, there - size[i])); const k = Math.max(1e-4, size[i]), [x, z] = S.at(i), y = app.wx.water(x, z, this._w).h + lv;
+      const there = S.there(i) ? 1 : 0; size[i] += Math.max(-dt * 8, Math.min(dt * 1.5, there - size[i])); const k = Math.max(1e-4, size[i]), [x, z] = S.at(i), y = app.wx.water(x, z, this._w).h + lv;
       this.stars.setMatrixAt(i, _m.compose(_p.set(x, y + HIGH + 0.25 * Math.sin(this.t * 1.7 + i), z), _q.setFromAxisAngle(UP, this.t * 1.4 + i), _s.setScalar(k))); this.shafts.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.identity(), _s.set(k, k, k)));
     }
     this.stars.instanceMatrix.needsUpdate = this.shafts.instanceMatrix.needsUpdate = true;
