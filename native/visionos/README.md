@@ -120,7 +120,11 @@ apart (`tools/export.py`, below), in two ways:
   JavaScriptCore cannot: it fetches the tiles (four at a time from a host, saying who the app is, as OpenFreeMap asks), reads the
   pictures, and draws the land. The land is 26 km square and the sky is 600 m away, so land further off than the sea's disc is drawn
   nearer than it is, along its line of sight, every frame. *Chart round the boat* fetches a new chart where she is, *Live weather*
-  follows the wind and waves there, and the page's last row says whose maps these are. Not here yet: the landmarks and places of your
+  follows the wind and waves there, and the page's last row says whose maps these are. The eleven places that have landmarks on
+  the web page have them here: the same buildings, bridges and lighthouses, laid out by the web page's own `src/sail/landmarks.js`
+  (`sim/landmarks.js`), drawn as one mesh with a strip of colours, their lamps lit from dusk to dawn and the lighthouses flashing.
+  Under a bridge she is told the room there is, and a mast too high for it comes down if things can break. Windows are not drawn,
+  and the plotter does not show the landmarks. Not here yet: places of your
   own, searching for a town, real places when you sail together (a room is among the made-up islands), and the sky of the weather.
   The map services cannot be reached from where this was written, so `tools/place.check.js` sails a real place on a stand-in for
   them (`tools/standin.js`), and the real tiles have not been seen in the app.

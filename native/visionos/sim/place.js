@@ -10,6 +10,8 @@ import { Raster } from '../../../src/sail/raster.js';
 import { liveWeather, stream } from '../../../src/sail/live.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { KN } from '../../../src/sail/weather.js';
+import { settings } from '../../../src/settings.js';
+import { marks } from './landmarks.js';
 
 // ------------------------------------------------------------- the network and the clock, through Swift
 
@@ -67,7 +69,7 @@ const drawn = new Map();                                  // the pieces of the l
 const say = (text, secs = 6, level = 0) => menu?.say(text, secs, level);
 
 export const real = {
-  get place() { return place; }, get live() { return live; }, get liveSky() { return liveSky; }, get online() { return online; }, places: PLACES, credit: CREDIT,
+  get place() { return place; }, get live() { return live; }, get liveSky() { return liveSky; }, get online() { return online; }, places: PLACES, credit: CREDIT, marks,
   /** The ground at a spot, metres above mean sea level. */
   ground: (x, z) => place.ground(x, z),
   /** A new sail (sim.js start): the place she was at is still there. */
@@ -94,13 +96,13 @@ async function goTo(lat, lon, name) {
   if (turn !== going || !menu) return false; if (menu.room || menu.stays()) { say('', 0); return false; }
   const T = new Tide(); T.follow(L?.tide || null, Date.now() / 1000, L?.zone ?? Math.round(lon / 15) * 3600); p.level = T.level;
   const at = p.berth(menu.wx.from); if (!at) { say(`There is no water to sail on near ${name}.`, 8, 1); return false; }
-  place = p; tide = T; live = null; tag = turn; start = at; drawn.clear(); edge = false; settle(menu, L); menu.restart();
+  place = p; tide = T; live = null; tag = turn; start = at; drawn.clear(); edge = false; marks.lay(p); settle(menu, L); menu.restart();
   say(L ? `${name}. Wind now ${Math.round(L.wind.kn)} knots.${L.wind.kn < 4 ? ' Use the engines, or set your own wind under Weather.' : ''}` : `${name}. The live weather could not be fetched.`, 7); return true;
 }
 
 /** Away from the real place: the menu goes on to the open sea or the islands. */
 function leave() {
-  going++; liveSky = false; if (!place) return; place = tide = live = start = null; drawn.clear();
+  going++; liveSky = false; if (!place) return; place = tide = live = start = null; drawn.clear(); marks.lay(null);
   if (menu) { menu.wx.live = menu.wx.lee = null; menu.own.tide = new Tide(); menu.own.setCurrent(0); menu.balls = null; }
 }
 
@@ -123,6 +125,7 @@ function shelter(m) { const wx = m.wx, [x, , z] = m.boat.p; if (place.inside(x, 
 /** Each step at a real place, after the tide has moved on (app.js surroundings): slack water in the shallows, shelter, the weather again every quarter of an hour, and the edge of the chart. */
 function step(m, dt) {
   const b = m.boat, [x, , z] = b.p, C = m.own.current, k = Math.min(1, Math.max(0.15, (m._depth(x, z) - 1) / 7)); place.level = tide.level; m.wx.flow = stream(C.kn * k, C.to);
+  if (!!settings.landmarks !== marks.shown) marks.lay(place); marks.overhead(m, dt, tide.level);      // the Place page shows them, or not
   if ((beat += dt) < 0.5) return; beat = 0; shelter(m);
   if (live && clock - liveAt > 15 * 60) setLive(true);
   if (!place.inside(x, z, 900) && !edge) { edge = true; say('You are near the edge of this chart. Choose Place, then “Chart round the boat”.', 10); } else if (place.inside(x, z, 1500)) edge = false;
@@ -130,8 +133,10 @@ function step(m, dt) {
 
 // ------------------------------------------------------------- the land, for Swift to draw
 
-/** The place there is now: { tag, name, level: how high the tide stands, half: metres from its middle to its edge }, or null. */
-export function landNow() { return place ? { tag, name: place.name, level: tide.level, half: place.half } : null; }
+/** The place there is now: { tag, name, level: how high the tide stands, half: metres from its middle to its edge, marks: which laying-out of its landmarks (0: none) }, or null. */
+export function landNow() { return place ? { tag, name: place.name, level: tide.level, half: place.half, marks: marks.n } : null; }
+/** What stands there, to draw (landmarks.js mesh()), or null. */
+export function landMarks() { return place ? marks.mesh() : null; }
 /**
  * A piece of the land that is to be drawn, or drawn finer or coarser, with the boat at (x, z): the nearest first, one at a call.
  * { key, step, pos, nor, uv, idx } as terrain.js's chunk() has them, in typed arrays; { key, gone: true } for a piece all under water;

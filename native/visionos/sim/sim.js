@@ -21,7 +21,7 @@ import { figures, rings } from '../../../src/sail/particulars.js';
 import { Life, kinds, STRIDE as LIFE_STRIDE } from './life.js';
 import { Odd } from './hazards.js';
 import { STRIDE as PROP_STRIDE } from './props.js';
-import { real, net, fetched, setOnline, landNow, landNext } from './place.js';
+import { real, net, fetched, setOnline, landNow, landNext, landMarks } from './place.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -475,4 +475,5 @@ export function netNow(dt) { return net(dt); }
 export function netGot(id, status, body, n) { fetched(id, status, body, n); }
 export function land() { return landNow(); }
 export function landPiece(x, z, fresh) { return landNext(x, z, !!fresh); }
+export function landmarks() { return landMarks(); }
 
