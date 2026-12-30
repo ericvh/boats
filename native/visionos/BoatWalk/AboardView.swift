@@ -42,6 +42,7 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
+    @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
     @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
@@ -56,6 +57,7 @@ struct AboardView: View {
     @State private var seat: Float = 0                   // sitting: how far the boat is lifted, to bring what you sit on up under you
     @State private var stood: SIMD3<Float>?              // where you stood before you sat down
     @State private var turned = false                    // the game controller's stick has turned you, and hasn't come back to the middle
+    @State private var lit = "day"                       // the time of day she is lit by now
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
@@ -212,6 +214,12 @@ struct AboardView: View {
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.quiet = model.together.voice.status?.quiet ?? false
         sounds?.update(s, dt: Float(dt))
+        if spray == nil {
+            let made = Spray()
+            pose.addChild(made.group)
+            spray = made
+        }
+        spray?.update(model.sailing ? model.physics.spray() : [])
         chart(s, dt)
         instruments?.update(s, dt: Float(dt))
         shown += dt
@@ -341,11 +349,17 @@ struct AboardView: View {
         looked += dt
         guard looked > 1 else { return }
         looked = 0
+        let time = model.physics.light()
+        if time != lit {
+            lit = time
+            Task { await Scenery.light(world, as: time) }
+        }
         let wanted = model.physics.surroundings()
         guard (wanted?.id ?? "") != pictured else { return }
         pictured = wanted?.id ?? ""
         Task {
             let dome = await Scenery.surround(world, with: wanted)
+            if wanted == nil { await Scenery.light(world, as: lit) }      // the sun back where this time of day has it
             if (wanted?.id ?? "") == pictured { around = dome; if !model.sailing { follow() } } else { dome?.removeFromParent() }      // or another was asked for meanwhile
         }
     }

@@ -96,6 +96,11 @@ for (const id of ids) {
   Sim.gusts(0); if (Sim.gustsAt(cx, cz)[0] !== 0) fail('gusts', 'still gusty with the gusts turned off');
   Sim.stop(); if (Sim.gustsAt(0, 0) !== null) fail('gusts', 'gusts with no boat on the water');
 }
+{ // spray in a gale and a steep sea, and none on flat water
+  const most = () => { let m = 0; for (let i = 0; i < 60 * 40; i++) { Sim.step(1 / 60); const s = Sim.spray(); if (s.length % 4 || !s.length) fail('spray', `gave ${s.length} numbers`); for (let k = 3; k < s.length; k += 4) m = Math.max(m, s[k]); } return m; };
+  Sim.start(ids[0], 32, 50, 'open'); const rough = most(); Sim.stop(); Sim.start(ids[0], 8, 60, 'flat'); const calm = most(); Sim.stop();
+  if (!(rough > 0.08) || calm > 0.08) fail('spray', `${rough.toFixed(2)} in a gale, ${calm.toFixed(2)} on flat water`);
+}
 { // a boat of your own sails as the one she is made from
   if (Sim.own('mycheck', 'no-such-boat')) fail('own', 'a boat made from nothing sails');
   if (!Sim.own('mycheck', ids[0]) || !Sim.start('mycheck', 14, 60, 'bay')) fail('own', 'a boat of your own does not sail');
