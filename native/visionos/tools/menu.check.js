@@ -46,6 +46,8 @@ if (JSON.stringify(press('view', 'Turn left')) !== '[["turn",-30]]' || JSON.stri
   const grid = () => Sim.chart(0, 0, 3000, 25), land = (g) => g.filter((h) => h > 0).length, drawn = grid();
   if (drawn.length !== 625 || !drawn.every(Number.isFinite) || land(drawn) < 5 || land(drawn) > 500) fail(`the chart has ${land(drawn)} of ${drawn.length} squares of land`);
   if (Sim.menuNow().around !== '') fail(`all round is ${Sim.menuNow().around}, before any picture was asked for`);
+  press('place', 'Night', 'Time of day'); if (Sim.light() !== 'night' || Sim.menuNow().light !== 'night' || !on('place', 'Night', 'Time of day')) fail('it is not night');
+  press('place', 'Day', 'Time of day'); if (Sim.light() !== 'day') fail('it is not day again');
   press('place', 'Amalfi', 'Surroundings'); if (Sim.menuNow().around !== 'amalfi' || !on('place', 'Amalfi', 'Surroundings')) fail('the picture was not put up');
   if (land(grid()) || Math.max(...grid()) > -5) fail('land that a picture hides can still be run into');
   press('place', 'Drawn', 'Surroundings'); if (Sim.menuNow().around !== '' || land(grid()) !== land(drawn)) fail('the drawn land did not come back');
