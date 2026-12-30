@@ -42,6 +42,12 @@ struct RoomSection: View {
         }
     }
 
+    private func aboardText(_ s: RoomStatus) -> String {
+        var text: String = "You are crew on \(s.skipper)\u{2019}s boat. Steer, trim and reef as you would your own."
+        if !s.helm.isEmpty { text += " \(s.helm)." }
+        return text
+    }
+
     @ViewBuilder private func inside(_ s: RoomStatus) -> some View {
         LabeledContent("Room") { Text(s.room).font(.body.monospaced()).textSelection(.enabled) }
         if s.joining {
@@ -62,7 +68,7 @@ struct RoomSection: View {
                 }
             }
             if s.aboard {
-                Text("You are crew on " + s.skipper + "\u{2019}s boat. Steer, trim and reef as you would your own." + (s.helm.isEmpty ? "" : " " + s.helm + ".")).font(.callout).foregroundStyle(.secondary)
+                Text(aboardText(s)).font(.callout).foregroundStyle(.secondary)
                 Button("Back to my own boat") { room.backToMine() }.buttonStyle(.bordered)
             } else if s.asking {
                 Label("Going aboard", systemImage: "figure.sailing").foregroundStyle(.secondary)
