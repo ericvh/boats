@@ -1,0 +1,83 @@
+# Builds the headset app (native/headset: Meta Quest and Steam Frame) whenever it, the Vision Pro app's export tools or the
+# physics change, and runs the physics' checks inside it. The builds are kept with the run for a week, to sideload.
+# Nobody's headset is in this: it shows that the app compiles and that its physics is the web simulator's, not that it runs well.
+name: Headset app
+
+on:
+  pull_request:
+    paths: ['native/headset/**', 'native/visionos/sim/**', 'native/visionos/tools/**', '.github/workflows/headset.yml']
+  push:
+    branches: [main]
+    paths: ['native/headset/**', 'native/visionos/sim/**', 'native/visionos/tools/**', 'src/sail/**', '.github/workflows/headset.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: headset-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: boats
+      - uses: actions/checkout@v7      # the Austin Yacht Club boats: the tools look for them beside this repository
+        with:
+          repository: ericvh/ayc-boats
+          path: ayc-boats
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q g++-aarch64-linux-gnu
+          pipx install scons
+          npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      - name: Export every boat
+        run: boats/native/headset/tools/ci.sh boats
+      - name: Build the extension for this machine, Quest and Steam Frame
+        run: boats/native/headset/tools/ci.sh engine
+      - name: Godot and its export templates
+        run: boats/native/headset/tools/ci.sh godot
+      - name: Every boat sails and every menu button works, in the app's own engine
+        run: boats/native/headset/tools/ci.sh check
+      - name: Steam Frame build
+        run: boats/native/headset/tools/ci.sh frame
+      - name: Meta Quest build
+        run: boats/native/headset/tools/ci.sh quest
+      - name: Steam Frame build, Android
+        run: boats/native/headset/tools/ci.sh frame_android
+      - name: Sizes
+        if: always()
+        run: boats/native/headset/tools/ci.sh sizes
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boatwalk-quest
+          path: boats/native/headset/build/out/boatwalk-quest.apk
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boatwalk-steam-frame
+          path: |
+            boats/native/headset/build/out/frame
+            boats/native/headset/build/out/boatwalk-frame.apk
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: ignore

@@ -5,6 +5,10 @@ browser (WebXR): Safari on Apple Vision Pro, and the Meta Quest Browser.
 There is nothing to install on the headset. The same page works as a desktop
 preview with mouse and keyboard. Try it at <https://ericvh.github.io/boats/>.
 
+Two native apps sail the same boats on the same physics, to compare with the browser: one for
+[Apple Vision Pro](native/visionos/README.md), and a prototype for [Meta Quest and Steam Frame](native/headset/README.md)
+that has not been run on a headset yet.
+
 **Walk through them**
 
 ![The boats moored in a row, the Cruising cat 51 nearest](docs/screenshots/walkthrough-row.jpg)
