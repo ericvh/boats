@@ -7,14 +7,10 @@
 
 import * as THREE from 'three';
 
+import { SKYBOXES, LEAST } from './skyboxes.js';
+
+export { SKYBOXES, LEAST };
 const DEG = Math.PI / 180;
-/** The pictures: sun: its bearing and height in degrees, as in tools/skybox.py. */
-export const SKYBOXES = {
-  hills: { name: 'Lake hills', sun: [222, 38] },
-  fjord: { name: 'Fjord, low sun', sun: [262, 7] },
-  amalfi: { name: 'Amalfi coast', sun: [228, 33] },
-};
-export const LEAST = 5;                    // metres of water there is at least, wherever land is not to be seen
 
 /** GLSL: the picture in a direction; lod: how blurred. In fog it is lost as the drawn sky is (AIR in sky.js comes first). */
 export const BOX = /* glsl */ `

@@ -1,6 +1,7 @@
 import Foundation
 import JavaScriptCore
 import Observation
+import simd
 
 /// A page of the menu, as the web page lists it: rows, each a line of text over some buttons, or a slider that stands at one of them.
 struct MenuRow: Equatable {
@@ -26,6 +27,7 @@ struct MenuNow: Equatable {
     var turn = "Tack"                          // or gybe
     var tales: Set<String> = [], taleSize = "normal"
     var aids = true                            // the beam over the next mark and the band along the line
+    var around = ""                            // the picture all round in place of the drawn sky and land, or none
 }
 
 /// The menu while she sails. Its pages are the web page's own (src/sail/controls.js), made and worked by sim/menu.js in the simulator;
@@ -80,7 +82,7 @@ final class MenuModel {
             "boats": model.harbor.flatMap(\.boats).filter { model.physics.canSail($0.id) }.map { ["id": $0.id, "name": $0.name] },
             "places": (model.boat?.places ?? []).map { ["id": $0.id, "label": $0.label] },
             "place": model.placeID ?? "", "loaded": model.loaded,
-            "heel": model.heelWithBoat, "sound": model.soundOn, "readout": model.readoutOn, "bar": model.helmBar,
+            "heel": model.heelWithBoat, "sound": model.soundOn, "readout": model.readoutOn, "bar": model.helmBar, "sitting": model.sitting,
         ])
         if made != rows { rows = made }
     }
@@ -98,6 +100,9 @@ final class MenuModel {
         case "others": model.racing.others = (value as? NSNumber)?.intValue ?? 0
         case "mixed": model.racing.mixed = on
         case "muster": model.racing.muster()
+        case "turn": model.move(.turn((value as? NSNumber)?.floatValue ?? 0))
+        case "step": if let way = value as? String { model.move(.step(way)) }
+        case "sit": model.move(.sit(on))
         default: break
         }
     }
@@ -132,8 +137,15 @@ extension Physics {
         m.knots = n("knots"); m.from = n("from"); m.gust = n("gust"); m.sea = s("sea"); m.mix = s("mix")
         m.current = n("kn"); m.currentTo = n("to"); m.tidal = yes("tidal"); m.tide = n("tide"); m.level = n("level")
         m.islands = yes("islands"); m.shore = yes("shore"); m.mate = yes("mate"); m.turn = s("turn")
-        m.tales = Set(d["tales"] as? [String] ?? []); m.taleSize = s("taleSize"); m.aids = yes("aids")
+        m.tales = Set(d["tales"] as? [String] ?? []); m.taleSize = s("taleSize"); m.aids = yes("aids"); m.around = s("around")
         return m
+    }
+
+    /// The picture all round, if there is one: which, and its sun's bearing and height, degrees (sim.js surroundings).
+    func surroundings() -> (id: String, sun: SIMD2<Float>)? {
+        guard let v = sim?.invokeMethod("surroundings", withArguments: []), v.isObject, let d = v.toDictionary(),
+              let id = d["id"] as? String, let sun = d["sun"] as? [NSNumber], sun.count == 2 else { return nil }
+        return (id, [sun[0].floatValue, sun[1].floatValue])
     }
 
     /// Come up or turn to starboard (+) by degrees, and tack or gybe: the Sail page's own buttons.

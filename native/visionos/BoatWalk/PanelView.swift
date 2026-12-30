@@ -60,11 +60,19 @@ struct PanelView: View {
                                 .disabled(!model.aboard)
                         }
                     }
+                    HStack {
+                        Button("Turn left", systemImage: "arrow.counterclockwise") { model.move(.turn(-30)) }
+                        Button("Turn right", systemImage: "arrow.clockwise") { model.move(.turn(30)) }
+                        Spacer()
+                        Button(model.sitting ? "Stand" : "Sit", systemImage: model.sitting ? "figure.stand" : "figure.seated.side.right") { model.move(.sit(!model.sitting)) }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.aboard)
                 } header: {
                     Text("Places")
                 } footer: {
                     Text(!model.aboard ? "Go aboard to stand in these places."
-                         : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go.")
+                         : "Or pinch while looking at any deck or floor: a line shows where you'd go. Pinch the ring, or Go here, to go. Sit puts you on the seat, berth or deck under your head, at the height of your own chair. A paired game controller walks you about with its left stick and turns you with its right.")
                 }
             }
             if model.aboard { TimingSection() }

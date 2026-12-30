@@ -2,7 +2,7 @@
 // Every page has its rows, every button of every page can be pressed and leaves her afloat, and a few do what they say. It also
 // sees that the rows the app leaves out are still in the web page's menus, so that one renamed there does not turn up here.
 const fail = (what) => { throw new Error(`menus: ${what}`); };
-const pages = Sim.menuPages().map((p) => p[0]), know = { boats: [{ id: 'mono25', name: 'A' }, { id: 'perfcat50', name: 'B' }], places: [{ id: 'helm', label: 'Helm' }, { id: 'bow', label: 'Bow' }], place: 'helm', heel: true, sound: true, readout: true, bar: false };
+const pages = Sim.menuPages().map((p) => p[0]), know = { boats: [{ id: 'mono25', name: 'A' }, { id: 'perfcat50', name: 'B' }], places: [{ id: 'helm', label: 'Helm' }, { id: 'bow', label: 'Bow' }], place: 'helm', heel: true, sound: true, readout: true, bar: false, sitting: false };
 if (pages.length < 10) fail(`only ${pages.length} pages`);
 const sail = (s) => { let v; for (let i = 0; i < 60 * s; i++) v = Sim.step(1 / 60); if (!v.every(Number.isFinite)) fail(`a value is not a number after ${last}`); return v; };
 let last = '', pressed = 0;
@@ -19,8 +19,9 @@ for (const [id, islands] of [['mono25', false], ['perfcat50', true], ['dinghy15'
     for (const [label, items] of list) if (typeof label !== 'string' || /undefined|NaN|null/.test(label) || items.some((b) => !b[0] || /undefined|NaN/.test(b[0]))) fail(`${id}: ${page} says "${label}" ${items.map((b) => b[0])}`);
     for (let r = 0; r < 40; r++) for (let i = 0; i < 40; i++) {
       const now = Sim.menuPage(page, know), b = now[r]?.[1][i]; if (!b) break; last = `${id}: ${page}: ${b[0]}`; pressed++;
-      const asks = Sim.menuPress(r, i, b[0]); if (!asks.every((a) => ['stand', 'heel', 'sound', 'readout', 'bar', 'boat', 'load', 'others', 'mixed', 'muster'].includes(a[0]))) fail(`${last} asks for ${JSON.stringify(asks)}`); sail(0.2);
+      const asks = Sim.menuPress(r, i, b[0]); if (!asks.every((a) => ['stand', 'heel', 'sound', 'readout', 'bar', 'boat', 'load', 'others', 'mixed', 'muster', 'turn', 'step', 'sit'].includes(a[0]))) fail(`${last} asks for ${JSON.stringify(asks)}`); sail(0.2);
     }
+    if (page === 'place') press('place', 'Drawn', 'Surroundings');      // the last of its buttons left a picture all round, which hides the land
   }
   sail(5); if (Sim.tackle()?.flat(2).some((n) => !Number.isFinite(n))) fail(`${id}: her lines are nowhere`); Sim.stop();
 }
@@ -37,6 +38,19 @@ Sim.stop();
 Sim.start('mono48', 12, 60, 'bay'); if (JSON.stringify(press('boat', 'Loaded')) !== '[["load",true]]') fail('loading her asks nothing of the app'); Sim.stop();
 // poled out on a run
 Sim.start('mono48', 12, 172, 'flat', { gust: 0 }); if (find('trim', 'Out', 'Whisker')) press('trim', 'Out', 'Whisker'); press('trim', 'Genoa'); sail(30); press('trim', 'Out', 'Whisker'); v = sail(40); if (!(v[56] > 0.9) || !(Math.hypot(v[60], v[62] - v[59]) > 1)) fail(`the whisker pole: ${v.slice(56)}`); Sim.stop();
+// a picture all round: the land is not to be seen, nor to be run into; and the chart
+Sim.start('mono48', 10, 60, 'sheltered', { islands: true });
+// moving about: the web page's own buttons turn you, the app's step and seat you
+if (JSON.stringify(press('view', 'Turn left')) !== '[["turn",-30]]' || JSON.stringify(press('view', 'Back', 'Move')) !== '[["step","b"]]' || JSON.stringify(press('view', 'Sit', 'Sit')) !== '[["sit",true]]') fail('turning, stepping and sitting ask the wrong thing of the app');
+{
+  const grid = () => Sim.chart(0, 0, 3000, 25), land = (g) => g.filter((h) => h > 0).length, drawn = grid();
+  if (drawn.length !== 625 || !drawn.every(Number.isFinite) || land(drawn) < 5 || land(drawn) > 500) fail(`the chart has ${land(drawn)} of ${drawn.length} squares of land`);
+  if (Sim.menuNow().around !== '') fail(`all round is ${Sim.menuNow().around}, before any picture was asked for`);
+  press('place', 'Amalfi', 'Surroundings'); if (Sim.menuNow().around !== 'amalfi' || !on('place', 'Amalfi', 'Surroundings')) fail('the picture was not put up');
+  if (land(grid()) || Math.max(...grid()) > -5) fail('land that a picture hides can still be run into');
+  press('place', 'Drawn', 'Surroundings'); if (Sim.menuNow().around !== '' || land(grid()) !== land(drawn)) fail('the drawn land did not come back');
+}
+Sim.stop(); Sim.start('mono25', 12, 60, 'bay'); if (Sim.chart(0, 0, 3000, 25) !== null) fail('there is a chart of the open sea'); Sim.stop();
 // at anchor, and on a mooring, among the islands
 Sim.start('mono48', 10, 60, 'sheltered', { islands: true, tide: 1 }); press('anchor', 'Take me there'); sail(3); if (!(Sim.tackle()?.[1].length > 2)) fail('there are no mooring balls to be seen');
 press('anchor', 'Anchor here'); sail(100); let k = Sim.tackle(); if (!k?.[0].length || Sim.menuPage('anchor', know)[0][0].includes('She carries')) fail(`not anchored: ${Sim.menuPage('anchor', know)[0][0]}`); Sim.stop();

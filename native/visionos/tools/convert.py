@@ -86,6 +86,7 @@ def convert(glb, name):
     if glb.parent == EXPORTED and stand.exists():
         stand = json.loads(stand.read_text())
         if isinstance(stand, dict): info['name'] = stand['name']
+        if isinstance(stand, dict) and stand.get('base'): info['base'] = stand['base']      # a boat of your own: the one she is made from
     parts = EXPORTED / f'{boat}.parts.json'                # the moving pieces' data, from export.html
     if glb.parent == EXPORTED and parts.exists(): info['parts'] = json.loads(parts.read_text())
     screens = EXPORTED / f'{boat}.screens.json'            # her instrument screens, from export.html

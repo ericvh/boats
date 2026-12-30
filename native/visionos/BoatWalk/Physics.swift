@@ -201,6 +201,10 @@ final class Physics {
     }
 
     func canSail(_ id: String) -> Bool { ids.contains(id) }
+    /// A boat of your own sails as the one she is made from does.
+    func own(_ id: String, base: String) {
+        if sim?.invokeMethod("own", withArguments: [id, base])?.toBool() == true { ids.insert(id) }
+    }
 
     /// The groups the lists of boats have them in, as on the web page (src/sail/groups.js): each one's id, name and boats' ids.
     func groups() -> [(id: String, name: String, boats: [String])] {
