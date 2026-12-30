@@ -790,6 +790,35 @@ is a line there. `python3 tools/landmarks.py FOLDER [place]` makes a city's bloc
 from Overture extracts (it needs pyarrow and shapely), and `tests/run.sh landmarks.check.js`
 checks every place: spans, clearances, open water under each bridge.
 
+### Places of your own
+
+*Place* has a designer for places of your own (on a web page; a headset can sail them
+but not draw them).
+
+- **Add to this place.** In a real place, the chart opens with its real coast. Put
+  down lighthouses, tower blocks, churches, forts, wind turbines, a big wheel and a
+  dozen other things, and bridges of four kinds, by choosing one and clicking where
+  it goes. Click a thing to name it and set its height and which way it faces; drag
+  it to move it. A bridge is two clicks, and has the room under it you give it.
+- **Change these islands** and **New sea.** The made-up sea is yours to lay out:
+  islands of any size and height, dragged about, with the same things on them.
+- **Where she starts** puts the boat where you want her, heading as you say.
+
+*Sail here* keeps the place in this browser and goes there. Kept places are listed
+under *Place*, come back with the address bar's link on the same browser, and are in
+the copy that *Keep a copy* saves. *Save to a file* writes one place as a
+`.place.json` to pass on, and *Open a file* takes one in.
+
+What is put down is as real to the boat as the landmarks are: masts strike bridges
+that are too low, and piers, turbines and lights on piles can be run into. Islands
+of your own are sailed round, anchored off and raced round like the others. When
+you sail together, the host's place goes to everyone (up to about 9 kB of it, which
+is all eighty things with short names).
+
+A place has 80 things and 30 islands at most. The Vision Pro app does not show
+them: sailing together with one, its boats are on the plain islands and are not
+drawn. `tests/run.sh designs.check.js` checks it.
+
 ### Night, sky and weather
 
 The sun, the moon and about 1,600 stars stand where they really are for the place
@@ -1557,6 +1586,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
   landmarks.js, structures.js, landmarks-view.js, landmarks/   buildings, bridges and lights of real places
+  designs.js, designer.js   places of your own: what one is and where it is kept; the chart it is drawn on
   tide.js                 rise and fall of the water, and its streams
   heavens.js, sky.js      sun, moon and stars; sky, clouds, fog and lightning
   skybox.js, skybox/      pictures of sky and shore in place of the drawn ones (painted by tools/skybox.py)
@@ -1574,6 +1604,7 @@ tests/custom.check.js   the visitor's own boats: saving, lists, files, a saved c
 tests/harbor.check.js   the groups of boats, and choosing which are in the harbor
 tests/hazards.check.js  how each boat takes each hazard
 tests/landmarks.check.js  every place's landmarks: spans, clearances, open water under bridges
+tests/designs.check.js  places of your own: cleaned, built, started afloat, shared
 tests/wake.check.js     the waves each boat makes
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
