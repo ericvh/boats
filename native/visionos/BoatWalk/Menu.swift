@@ -141,6 +141,9 @@ extension Physics {
         return m
     }
 
+    /// The time of day the Place page has chosen: "dawn", "day", "dusk" or "night" (sim.js light).
+    func light() -> String { sim?.invokeMethod("light", withArguments: [])?.toString() ?? "day" }
+
     /// The picture all round, if there is one: which, and its sun's bearing and height, degrees (sim.js surroundings).
     func surroundings() -> (id: String, sun: SIMD2<Float>)? {
         guard let v = sim?.invokeMethod("surroundings", withArguments: []), v.isObject, let d = v.toDictionary(),

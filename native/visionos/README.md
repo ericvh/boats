@@ -150,6 +150,10 @@ xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install
 open BoatWalk.xcodeproj
 ```
 
+**Time of day and spray.** *Time of day*, on the *Place* page, lights her as at dawn, by day, at dusk or at night
+(stars, and a moon's worth of light); it is the app's own and is day again at each launch, as the web page's clock,
+moon and weather are not here. Her bows and rails throw spray where the physics says they do (`src/sail/wet.js`).
+
 **Boats of your own.** A boat made in the web page's customizer comes too: download her there (a `.boat.json`
 file), put the file in `native/visionos/mine/` (git leaves that folder alone) and run the steps above. She is built from the boat she is made from, with her finish
 and added parts and her hull and bottom colours, appears in the list under her own name ("Other boats" in My

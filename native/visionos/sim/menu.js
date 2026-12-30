@@ -33,8 +33,12 @@ const HOSTS = ['weather', 'place'];
 /** Who is aboard, from the settings, as the web page seats them (app.js seatCrew). */
 export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn?.n || 2, kg: settings.crewKg, at: settings.crewAt, along: settings.crewAlong }); }
 /** The settings, for what Swift draws by them. */
-export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids, around: pictured() ? settings.surroundings : '' });
+export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids, around: pictured() ? settings.surroundings : '', light });
 /** The picture all round, for the app to put up: { id, sun: its bearing and height, degrees }, or null when all is drawn. */
+/** The time of day the app lights her by: its own, as the web page's clock, moon and weather (sail/sky.js) are not here. Day again at each launch. */
+export const LIGHTS = [['Dawn', 'dawn'], ['Day', 'day'], ['Dusk', 'dusk'], ['Night', 'night']];
+let light = 'day';
+export const lightNow = () => light;
 export const around = () => (pictured() ? { id: settings.surroundings, sun: SKYBOXES[settings.surroundings].sun } : null);
 /** A picture is all round, in place of the drawn sky and land (src/sail/skyboxes.js). */
 export const pictured = () => !!SKYBOXES[settings.surroundings];
@@ -173,10 +177,13 @@ export class Menu {
       ...(company.n ? [pick('Which boats', [['The same as yours', false], ['A mixture near her size', true]], company.mixed, (v) => this.ask('mixed', v))] : []),
     ];
     if (page === 'anchor' && !this.shore) return [{ label: 'You are on the open sea. The islands have shallow water, and moorings', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }];
-    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }, this._around()] : [this._around(), pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
+    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }, this._around(), this._light()] : [this._around(), this._light(), pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
       ...(this.islands ? [{ label: '', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }] : [])];
     return [];
   }
+
+  /** Dawn, day, dusk or night. Yours alone, in a room too. */
+  _light() { return { label: 'Time of day', items: LIGHTS.map(([text, id]) => ({ text, on: light === id, act: () => { light = id; } })) }; }
 
   /** What is all round: drawn, or one of the web page's pictures (src/sail/skyboxes.js). Yours alone, in a room too. */
   _around() {
@@ -188,7 +195,7 @@ export class Menu {
   list(page) {
     const drop = (list, text) => list.some(([p, t]) => (!p || p === page) && text.startsWith(t)), mine = this._own(page), theirs = (page === 'place' ? [] : rows(page, this.app)).filter((r) => !drop(NOT_HERE.rows, r.label || '') && !(mine.length && (r.label || '').startsWith('No mooring balls')));      // on the open sea _own says why
     const kept = theirs.map((r) => ({ ...r, items: r.items.filter((i) => !drop(NOT_HERE.items, i.text)), all: r.items.length })).filter((r) => r.items.length || !r.all), led = HOSTS.includes(page) && this.app.net.guest;
-    if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) })), ...(page === 'place' ? [this._around()] : [])];
+    if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) })), ...(page === 'place' ? [this._around(), this._light()] : [])];
     return page === 'race' ? [...kept, ...mine] : page === 'view' ? [...kept.slice(0, 1), ...mine, ...kept.slice(1)] : [...mine, ...kept];
   }
 
