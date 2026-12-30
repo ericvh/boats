@@ -44,6 +44,7 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
+    @State private var daylight: Float = 1               // the sky's own light, 1 by day: for the sea life under the water and what else is drawn in its own colours
     @State private var odd: Hazards?                     // what the Hazards page has brought on (Hazards.swift)
     @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
@@ -60,7 +61,7 @@ struct AboardView: View {
     @State private var seat: Float = 0                   // sitting: how far the boat is lifted, to bring what you sit on up under you
     @State private var stood: SIMD3<Float>?              // where you stood before you sat down
     @State private var turned = false                    // the game controller's stick has turned you, and hasn't come back to the middle
-    @State private var lit = "day"                       // the time of day she is lit by now
+    @State private var heavens: Heavens?                 // the sky as the Sky page has it: the sun, the moon, the clouds, the rain
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
@@ -86,6 +87,7 @@ struct AboardView: View {
             if waves != nil { let h = Hazards(); odd = h; world.addChild(h.group) }
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
+            heavens = Heavens(world: world, physics: model.physics)
             Scenery.receiveSky(water, from: world)
             Scenery.receiveSky(tackle.group, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
@@ -203,6 +205,9 @@ struct AboardView: View {
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
         surround(dt)
+        let light = model.physics.sky(dt)
+        heavens?.update(light)
+        if light.count > 77 { daylight = max(0.05, min(1, light[77])) }
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -356,17 +361,11 @@ struct AboardView: View {
         looked += dt
         guard looked > 1 else { return }
         looked = 0
-        let time = model.physics.light()
-        if time != lit {
-            lit = time
-            Task { await Scenery.light(world, as: time) }
-        }
         let wanted = model.physics.surroundings()
         guard (wanted?.id ?? "") != pictured else { return }
         pictured = wanted?.id ?? ""
         Task {
             let dome = await Scenery.surround(world, with: wanted)
-            if wanted == nil { await Scenery.light(world, as: lit) }      // the sun back where this time of day has it
             if (wanted?.id ?? "") == pictured { around = dome; if !model.sailing { follow() } } else { dome?.removeFromParent() }      // or another was asked for meanwhile
         }
     }
@@ -466,7 +465,7 @@ struct AboardView: View {
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
-            let day: Float = lit == "night" ? 0.12 : lit == "day" ? 1 : 0.6
+            let day = daylight
             if waves != nil { odd?.update(model.physics, dt: Float(lastFrame), centre: at, eye: eyes + up, sky: world, light: day) }      // first: the sea is drawn with what they do to it
             let shapes = odd?.water ?? OddWater.none
             waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)], odd: shapes)

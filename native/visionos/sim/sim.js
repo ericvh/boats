@@ -12,7 +12,9 @@ import { settings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
-import { Menu, PAGES, seat, prefs, around, lightNow } from './menu.js';
+import { Menu, PAGES, seat, prefs, around, idleLight } from './menu.js';
+import { cloudPattern, NT, TILE, BASE } from '../../../src/sail/daylight.js';
+import { stars } from '../../../src/sail/heavens.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
@@ -128,7 +130,7 @@ export function step(dt, wheel) {
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
   for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); odd.step(h); boat.step(h, wx); menu.after(); fleet.step(h); }
-  room?.frame(t); life.step(t, !!odd.now, lightNow() === 'night');
+  room?.frame(t); life.step(t, !!odd.now, menu.dark);
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);
@@ -188,8 +190,21 @@ export function spray() {
   for (const e of boat.wet.edge) _spray.push(e.x, e.y, e.s, Math.max(e.spray, Math.min(1, e.green * 2)));
   return _spray;
 }
-/** The time of day the Place page has chosen: 'dawn', 'day', 'dusk' or 'night'. */
-export function light() { return lightNow(); }
+/**
+ * The light now, sailing or moored, for Heavens.swift (menu.js lightOf says what each number is): the sun and the moon where they
+ * are at the Sky page's time, the sky's colours, clouds, rain and lightning, as src/sail/daylight.js works them out for the web page.
+ * Once a frame: dt, seconds since the last.
+ */
+export function sky(dt) { const t = Math.min(Math.max(dt || 0, 0), 0.25); return menu ? menu.light(t) : idleLight(t); }
+/**
+ * What the sky is drawn from besides, which never changes: pattern, the clouds' (daylight.js cloudPattern: n by n, four bytes a
+ * place); scale, how far across the pattern a cloud overhead is for each unit it lies off (sky.js cloudAt); and stars, five numbers
+ * for each: where it is in the stars' own frame (a unit vector), how bright (sky.js: about 0.07 to 1.9) and how warm (-1 blue .. 1 orange).
+ */
+export function skyField() {
+  const list = stars(900).flatMap((s) => [...s.v, Math.min(1.9, Math.max(0.07, 1.15 * Math.pow(10, -0.22 * (s.mag - 0.3)))), s.warm]);
+  return { pattern: cloudPattern(), n: NT, scale: BASE / TILE, stars: list };
+}
 /** Begin again beside another boat in the room, by her id. */
 export function alongside(id) { menu?.alongside(id); }
 /** Come up or turn to starboard by d degrees, and tack or gybe: the Sail page's own buttons (crew.js nudge, turn). */
