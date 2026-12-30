@@ -36,6 +36,7 @@ STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').reso
 MENUS = HERE / 'menu.check.js'
 PLACES = (HERE / 'standin.js', HERE / 'place.check.js')        # real places, with the map services stood in for
 ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
+BLOCKS = (NATIVE / 'sim' / 'blocks.js').resolve()        # the same: the tall buildings of the places that have landmarks (src/sail/landmarks/<id>.json)
 OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
 
@@ -68,6 +69,7 @@ def more_names(src, i):
 
 
 def read(path, src=None):
+    if src is None and path == BLOCKS: src = blocks()
     src = path.read_text() if src is None else src
     src = re.sub(r'^import\b.*$', lambda m: re.sub(r";[ \t]*(?=import\s*[{\w$])", ';\n', m.group(0)), src, flags=re.M)      # several imports on a line
     where = lambda name: STAND_INS.get(at := (path.parent / name).resolve(), at)
@@ -100,6 +102,12 @@ def read(path, src=None):
     if left: sys.exit(f'{path}: cannot translate "{left.group(0).strip()}"')
     exports += [n if n == a else f'{a}: {n}' for n, a in renamed]
     return {'path': path, 'imports': imports, 'exports': exports, 'names': [e.split(':')[0] for e in exports], 'body': body}
+
+
+def blocks():
+    """A module with each place's tall buildings, which the web page fetches as it needs them (landmarks-view.js)."""
+    files = sorted((REPO / 'src' / 'sail' / 'landmarks').glob('*.json'))
+    return 'export const BLOCKS = {\n' + ''.join(f'  {json.dumps(f.stem)}: {json.dumps(json.loads(f.read_text()).get("blocks") or [], separators=(",", ":"))},\n' for f in files) + '};\n'
 
 
 def adopted(guests):
