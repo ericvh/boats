@@ -1,8 +1,8 @@
 # The Vision Pro app (native/visionos) carries the web simulator's physics and menus, so a change to src/sail can break it.
 # physics: the bundle the app is built with (tools/bundle.py) sails every boat and has every menu button pressed, and the web
 #   simulator's own checks (tests/) pass on the bundle itself (tools/tests.py). In node: this checks the translation.
-# app: the same bundle checked in a Mac's JavaScriptCore, the app's own engine, the app compiled for the simulator, and the
-#   Metal kernels it compiles only as it starts (tools/shaders.py).
+# app: the same bundle checked in a Mac's JavaScriptCore, the app's own engine; the app compiled for the simulator; and the
+#   Metal kernels it compiles only as it starts, compiled (tools/shaders.py) and the sea life's and the hazards' run (tools/kernels).
 # Both with the Austin Yacht Club boats beside this repository, as the app is built. Kept apart from Publish: a failure here
 # flags the change without holding back the site.
 name: Vision Pro
@@ -56,6 +56,16 @@ jobs:
           path: ayc-boats
       - name: The bundle in JavaScriptCore, the app's own engine
         run: python3 -I boats/native/visionos/tools/bundle.py
+      - name: The Metal kernels compile and run
+        working-directory: boats/native/visionos
+        run: |
+          set +e
+          swiftc -O BoatWalk/LifeKernel.swift BoatWalk/SeaKernel.swift BoatWalk/OddWater.swift tools/kernels/main.swift -o "$RUNNER_TEMP/kernels" > kernels.log 2>&1
+          status=$?
+          grep -E "error:" kernels.log | sort -u | head -6 | cut -c1-600 | while IFS= read -r line; do echo "::error title=Metal kernels::$line"; done
+          tail -20 kernels.log
+          [ $status -eq 0 ] || exit $status
+          "$RUNNER_TEMP/kernels"
       - name: Compile the app for the simulator
         working-directory: boats/native/visionos
         run: |

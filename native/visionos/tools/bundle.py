@@ -3,7 +3,7 @@
 
 JavaScriptCore's public API runs scripts, not ES modules, so each module goes inside a function of its
 own and its imports come from the modules before it. It handles only the forms these modules use:
-`import { a, b as c } from './x.js'`, `export const|let|function|class name` and `export { a, b as c };`. Anything else stops it,
+`import { a, b as c } from './x.js'`, `import * as X from './x.js'`, `export const|let|function|class name` and `export { a, b as c };`. Anything else stops it,
 so it never ships a half-translated module. A boat's data may also be `export default` and `import D from`.
 
 The fleets in tools/fleet.py (a checkout of ayc-boats beside this one) go in too: each boat's sailing.js and
@@ -12,7 +12,7 @@ polars.js, with the shared modules they import, handed to src/sail/adopt.js as t
 The menus come from src/sail/controls.js, which names a few things from modules that draw with three.js or need a web
 page; sim/web-only.js stands in for those (STAND_INS).
 
-Then it runs tools/check.js, tools/menu.check.js and tools/place.check.js on the bundle in JavaScriptCore (in node, where there is no Mac):
+Then it runs tools/check.js, tools/menu.check.js, tools/life.check.js, tools/hazards.check.js and tools/place.check.js on the bundle in JavaScriptCore (in node, where there is no Mac):
 every boat must put to sea and sail, every menu button can be pressed, and a real place is fetched (from a stand-in) and sailed in.
 tools/tests.py runs the web simulator's own checks on the bundle; that takes minutes, so the build does not.
 The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
@@ -32,15 +32,19 @@ REPO = NATIVE.parents[1]
 ENTRY = NATIVE / 'sim' / 'sim.js'
 OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
 CHECK = HERE / 'check.js'
-STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').resolve() for p in ('sail/look.js', 'sail/rig.js', 'sail/sea.js', 'xrui.js', 'feedback.js', 'harbor.js')}
+STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').resolve() for p in ('sail/look.js', 'sail/rig.js', 'sail/sea.js', 'sail/sky.js', 'xrui.js', 'feedback.js', 'harbor.js')}
 MENUS = HERE / 'menu.check.js'
+LIFE = HERE / 'life.check.js'
+ODD = HERE / 'hazards.check.js'
 PLACES = (HERE / 'standin.js', HERE / 'place.check.js')        # real places, with the map services stood in for
 ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
 BLOCKS = (NATIVE / 'sim' / 'blocks.js').resolve()        # the same: the tall buildings of the places that have landmarks (src/sail/landmarks/<id>.json)
 OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
+THREE = REPO / 'vendor' / 'three' / 'three.module.min.js'        # what the page's import map calls 'three': the views of the hazards are made with it (sim/props.js)
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
 
 IMPORT = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?[ \t]*$", re.M)
+STAR = re.compile(r"^import\s*\*\s*as\s+([A-Za-z_$][\w$]*)\s+from\s*'([^']+)';?[ \t]*$", re.M)         # import * as THREE from 'three';
 DEFAULT = re.compile(r"^import\s+([A-Za-z_$][\w$]*)\s+from\s*'([^']+)';?[ \t]*$", re.M)
 NAMED = re.compile(r'^export\s*\{([^}]*)\};?[ \t]*$', re.M)          # export { a, b as c };
 EXPORT = re.compile(r'^export\s+(?:async\s+)?(const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)', re.M)
@@ -68,12 +72,27 @@ def more_names(src, i):
     return names
 
 
+def library(path):
+    """three.js as it is published, small and on a few long lines: all of it up to its one list of exports, and that list."""
+    src = path.read_text()
+    at = src.rfind('export{')
+    if at < 0 or not src.rstrip().endswith('};'): sys.exit(f'{path}: cannot find its list of exports')
+    exports = []
+    for part in filter(None, (q.strip() for q in src[at + 7:src.rindex('}')].split(','))):
+        a = re.fullmatch(r'([\w$]+)(?:\s+as\s+([\w$]+))?', part)
+        if not a: sys.exit(f'{path}: cannot read export "{part}"')
+        exports.append(a.group(1) if not a.group(2) else f'{a.group(2)}: {a.group(1)}')
+    return {'path': path, 'imports': [], 'exports': exports, 'names': [e.split(':')[0] for e in exports], 'body': src[:at]}
+
+
 def read(path, src=None):
+    if path == THREE: return library(path)
     if src is None and path == BLOCKS: src = blocks()
     src = path.read_text() if src is None else src
     src = re.sub(r'^import\b.*$', lambda m: re.sub(r";[ \t]*(?=import\s*[{\w$])", ';\n', m.group(0)), src, flags=re.M)      # several imports on a line
-    where = lambda name: STAND_INS.get(at := (path.parent / name).resolve(), at)
+    where = lambda name: THREE if name == 'three' else STAND_INS.get(at := (path.parent / name).resolve(), at)
     imports = [(where(m.group(2)), [('__default', m.group(1))]) for m in DEFAULT.finditer(src)]
+    imports += [(where(m.group(2)), [('*', m.group(1))]) for m in STAR.finditer(src)]
     for m in IMPORT.finditer(src):
         names = []
         for part in m.group(1).split(','):
@@ -83,7 +102,7 @@ def read(path, src=None):
             if not a: sys.exit(f'{path}: cannot read import "{part}"')
             names.append((a.group(1), a.group(2) or a.group(1)))
         imports.append((where(m.group(2)), names))
-    body = DEFAULT.sub('', IMPORT.sub('', src))
+    body = STAR.sub('', DEFAULT.sub('', IMPORT.sub('', src)))
     exports, renamed = [], []
     for m in NAMED.finditer(body):
         for part in filter(None, (q.strip() for q in m.group(1).split(','))):
@@ -138,14 +157,14 @@ def gather(entry, guests=(), had=()):
     visit(entry)
     for m in mods.values():
         for dep, names in m['imports']:
-            missing = [n for n, _ in names if n not in mods[dep]['names']]
+            missing = [n for n, _ in names if n != '*' and n not in mods[dep]['names']]
             if missing: sys.exit(f'{m["path"].name} imports {missing} from {dep.name}, which does not export them')
     return [(p, mods[p]) for p in order if p not in had]
 
 
 def wrap(p, m):
     """A module as a function of its own, its exports kept in __m under its name."""
-    head = [f'const {{ {", ".join(n if n == a else f"{n}: {a}" for n, a in names)} }} = __m[{json.dumps(key(dep))}];' for dep, names in m['imports']]
+    head = [f'const {names[0][1]} = __m[{json.dumps(key(dep))}];' if names[0][0] == '*' else f'const {{ {", ".join(n if n == a else f"{n}: {a}" for n, a in names)} }} = __m[{json.dumps(key(dep))}];' for dep, names in m['imports']]
     return '\n'.join([f'__m[{json.dumps(key(p))}] = (() => {{', *head, m['body'].rstrip(), f'return {{ {", ".join(m["exports"])} }};', '})();'])
 
 
@@ -183,13 +202,13 @@ def engine(where):
 
 
 def check():
-    """Sail every boat on the bundle, and press every button of the menus; if it won't, say why and stop."""
+    """Sail every boat on the bundle, press every button of the menus and call every animal; if it won't, say why and stop."""
     with tempfile.TemporaryDirectory() as where:
         run_with = engine(where)
         if not run_with:
             print('warning: no JavaScriptCore shell or node here, so the bundle is not checked')
             return
-        for test in ((CHECK,), (MENUS,), PLACES):
+        for test in ((CHECK,), (MENUS,), (LIFE,), (ODD,), PLACES):
             run = subprocess.run([*run_with, str(OUT), *map(str, test)], capture_output=True, text=True, timeout=300)
             said = (run.stdout + run.stderr).strip()
             if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/{test[-1].name}:\n{said}')

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { AIR } from './sky.js';
 import { Shape } from './creatures.js';
+import { skin, solid } from './solid.js';
 import { HAZARDS, RINGS, ROCKS, details } from './hazards.js';
 import { whereabouts } from './life.js';
 import { PIRATES, muzzle, runSkiffs, sailPirates } from './pirates-view.js';
@@ -42,7 +43,6 @@ class Smoke {
   clear() { for (const q of this.list) q.age = 99; }
 }
 
-export const skin = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...o });
 /** Scales or warts: the sea's own net pattern laid over a skin from three sides. size: metres a tile; deep: how far it stands out, metres. */
 function rough(mat, tex, size, deep) {
   mat.onBeforeCompile = (s) => {
@@ -52,8 +52,6 @@ function rough(mat, tex, size, deep) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ float hh = (nA + 1.6 * nB) * ${deep.toFixed(3)}; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, normal), b = cross(normal, sx); float k = dot(sx, a); normal = normalize(abs(k) * normal - sign(k) * (dFdx(hh) * a + dFdy(hh) * b)); }`);
   }; return mat;
 }
-/** A Shape as a mesh in three's own materials, which take the sun and the fog. */
-export function solid(shape, mat) { const g = shape.make(); g.setAttribute('color', g.attributes.tint); g.deleteAttribute('tint'); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.raycast = () => {}; return m; }
 /** Rings along a line in the plane of x = x0: rows [y, z, half width, half depth]. */
 function along(s, rows, colour, around = 22, x0 = 0) {
   return s.loft(rows.map(([y, z, w, d], i) => { const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ny = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; return Array.from({ length: around }, (_, k) => { const q = (k / around) * TAU, o = Math.cos(q) * d; return [x0 + Math.sin(q) * w, y + ny * o, z + nz * o]; }); }), colour);
