@@ -98,7 +98,10 @@ final class AppModel {
             racing.ids = rivals
         }
     }
-    var boatID: String { didSet { Saved.set(boatID, "boat") } }
+    var boatID: String { didSet { if berth == nil { Saved.set(boatID, "boat") } } }
+    /// Crew on a friend's boat (Together.swift): what you were started again in, and the boat of your own to go back to.
+    @ObservationIgnored private var berth: RoomStatus.Berth?
+    @ObservationIgnored private var mine: String?
     /// Where to stand aboard; changed by the place buttons, or set to nil when a tap on the deck moves you.
     var placeID: String?
     /// Bumped to ask the immersive view to stand at placeID again, even if it has not changed.
@@ -188,7 +191,34 @@ final class AppModel {
     var place: Place? { boat?.places.first { $0.id == placeID } }
     var canSail: Bool { physics.canSail(boatID) }
 
+    /// Go aboard a friend's boat as crew, or follow her into another boat: start again in it, join the room again and look for her.
+    func crew(on to: RoomStatus.Berth) {
+        guard sailing, let room = together.status?.room, boats.contains(where: { $0.id == to.boat }) else { return }
+        if mine == nil { mine = boatID }
+        berth = to
+        change(to: to.boat, room: room)
+        physics.crewSeek(to.word)
+    }
+    /// Back in a boat of your own, by your choice or her skipper's.
+    func ashore(_ why: String) {
+        guard let own = mine else { return }
+        let room = together.status?.room
+        berth = nil; mine = nil
+        if sailing { change(to: own, room: room) } else { boatID = own }
+        if !why.isEmpty { together.say(why) }
+    }
+    private func change(to id: String, room: String?) {
+        stopSailing()
+        boatID = id
+        placeID = boat?.places.first?.id
+        look()
+        standRequest += 1
+        startSailing()
+        if let room, sailing { together.join(room, self) }
+    }
+
     func choose(boat id: String) {
+        if let own = mine { berth = nil; mine = nil; Saved.set(own, "boat") }      // chosen by hand: no longer anybody's crew
         let wasSailing = sailing, room = together.status?.room
         if sailing { stopSailing() }
         boatID = id
@@ -221,8 +251,9 @@ final class AppModel {
     }
 
     func startSailing() {
-        let c = Conditions(from: windFrom, gust: gust, current: current, currentTo: currentTo, loaded: loaded,
+        var c = Conditions(from: windFrom, gust: gust, current: current, currentTo: currentTo, loaded: loaded,
                            mix: seaMix, tide: tide, tidal: tidal, islands: islands)
+        c.opts = berth?.opts
         guard physics.start(boatID, tws: windKnots, twa: 60, sea: seaKind, c) else {
             status = physics.error ?? "The simulator has no physics for this boat."
             return

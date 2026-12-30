@@ -550,6 +550,7 @@ the link is put in the water beside you, in the boat the link names until they c
   If the skipper's line breaks the crew wait fifteen seconds for her to come back before they are
   put in their own boats. Friends add no weight to the boat: her crew weight is what her skipper's
   Boat page says. A boat the skipper imported from git must be imported by the crew too.
+  The Vision Pro app crews and takes crew as well, without drawing anybody (see its README).
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
   sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
