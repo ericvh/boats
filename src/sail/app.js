@@ -57,7 +57,8 @@ import { SKYBOXES, LEAST, skybox } from './skybox.js';
 import { surf, onshore, AHEAD } from './surf.js';
 import { reef, coralAt } from './coral.js';
 import { ISLANDS, share, shareLink } from './share.js';
-import { Net, relayFor, roomCode, cleanRoom, packPose, poseWorld } from './net.js';
+import { Net, relayFor, isLocal, roomCode, cleanRoom, packPose, poseWorld } from './net.js';
+import { backupFor } from './nats.js';
 import { Others } from './others.js';
 import { Voice } from './voice.js';
 import { planCourse, PLAN_BOAT, PLAN_NAME } from './plan.js';
@@ -337,7 +338,7 @@ function surroundings(now) {
 // Other people's boats in the same water: net.js is the line to them, others.js draws them, world.js keeps one wind,
 // sky, clock and chart for all, which are the host's (whoever has been in the room longest).
 
-const DEG = Math.PI / 180, net = new Net(), relay = relayFor(location, params.get('relay')), _eta = {};
+const DEG = Math.PI / 180, net = new Net(), relay = relayFor(location, params.get('relay')), backup = backupFor(location, params.get('backup'), isLocal(location)), _eta = {};
 let told = '', sig = '', sentSig = '', slow = 0, sinceWorld = 9, flying = '', tried = '', nagged = -1e9, tagOf, tag = 0, lead = 0, fresh = false;
 let gathered = '', sentHaz = '';      // the last bringing of the fleet to the line this boat has heeded; the hazard the committee has sent her
 let shared = null, declined = 0, sentRace = '', sinceRace = 9, sentRan = '', sinceRan = 9, closeHauled = 45;      // the race the room is sailing (race.js cleanShared), if any
@@ -377,7 +378,8 @@ const mine = () => { const S = app.boat.spec, B = app.boat, own = BOATS.find((b)
 
 net.on.change = () => {
   if (net.id !== lined) { lined = net.id; voice.line(!!net.id); }
-  if (net.state === 'full' || net.state === 'lost') { const why = net.state === 'full' ? 'That room is full: ten boats is the most.' : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
+  if (net.state === 'full' || net.state === 'lost') { const far = net.via === 'backup', why = net.state === 'full' ? 'That room is full: ten boats is the most.' : far ? (backup ? 'That room is on the backup server, which did not answer from this network. Choose Together to try again.' : 'That room is on the backup server, which this copy of the site cannot use.') : 'The line to the other boats is down. Choose Together to try again.'; net.leave(); say(why, 9); }
+  if (net.moved && net.id) { net.moved = false; say('Our own server did not answer, so this room is on the public backup server. The invitation copied a moment ago will not open it: choose Copy the invitation on the Together page for one that will.', 14); }
   if (net.isHost) fresh = false; if (net.id && lead !== net.host) { if (lead && net.isHost) tell('You now set the wind, the sky and the place for everyone.', 7); lead = net.host; } if (!net.id) lead = 0;
   if (!net.room) { voice.stop(); app.others.clear(); app.meet.clear(); ran.clear(); shared = null; declined = 0; stars.follow(null); }
   office.roster(); for (const id of ran.keys()) if (!net.peers.has(id)) ran.delete(id);
@@ -483,7 +485,7 @@ function follow(w) {
   flying = want; fresh = false; Promise.resolve(w.place ? goTo(w.place.lat, w.place.lon, w.place.name, true) : goToIslands(true)).catch(() => {}).then(() => { tried = flying; flying = sig = ''; setTimeout(() => { tried = ''; }, 30e3); });
 }
 /** Join a room. Someone who comes into one that is already going is put in the water by the host (see apart). */
-function enter(room) { fresh = true; net.join(relay, room); }
+function enter(room, mine = false) { fresh = true; net.join(relay, room, { backup, mine }); }
 /** Where the host is on this chart, if known: { x, z, heading }. */
 function hostAt() {
   const f = net.guest && (net.peers.get(net.host)?.poses.at(-1) || (net.host === office.id && [...net.peers.values()].find((p) => p.poses.length)?.poses.at(-1)))?.f; if (!f || poseWorld(f) !== worldTag(worldKey(app.place))) return null;
@@ -514,10 +516,10 @@ function together(dt, ox, oz) {
   const run = myRun(), r = run ? JSON.stringify(run) : ''; if (r && (r !== sentRan || (sinceRan += 0.5) >= 2)) { sinceRan = 0; net.say(run); if (r.replace(/"dist":\d+/, '') !== sentRan.replace(/"dist":\d+/, '')) app.changed(); } sentRan = r;
 }
 app.together = {
-  can: !!relay, leader, runner, called: (id) => called(id),
+  can: !!relay || !!backup, leader, runner, called: (id) => called(id),
   /** Open a room and hand over the link to it. */
   /** committee: to run the races there, not to sail. */
-  start(committee) { if (!relay || net.room) return; office.wish = !!committee; enter(roomCode()); this.invite(); },
+  start(committee) { if (!(relay || backup) || net.room) return; office.wish = !!committee; enter(roomCode(), true); if (net.via === 'main') this.invite(); },
   leave() { net.leave(); say('You are sailing alone again.', 5); },
   async invite() { if (!net.room) return; const how = await share(shareLink(location.href, baseId(app.boat.id), app.place, net.room, pictured()), 'Come sailing'); if (how === 'copied') say('Invitation copied. Whoever opens it is put in the water beside you.', 9); },
   /** Start again just to leeward of another boat. */
@@ -674,7 +676,7 @@ if (app.around !== 'drawn') surround(app.around);
 const wanted = params.get('boat'), first = (app.harbor[0] || sailed[0]).id; if (!(await load(BOATS.some((b) => b.id === wanted) && SAILING[wanted] ? wanted : first))) await load(first);
 const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that link (${wanted.slice(0, 40)}) is not ${IMPORTS ? 'in this browser' : 'one of the boats here'}, so this is the ${app.model.spec.name}.${IMPORTS ? ' If it was imported from git, import it under Settings.' : ''}`, 12) : null;
 
-const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
+const invited = () => { const room = cleanRoom(params.get('with')); if (room && (relay || backup)) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
 // Where the address says, or else where this site starts. An invitation without a place is to the made-up islands.
 const home = START && !params.has('at') && !params.has('with') && PLACES.find(([name]) => name === START), at = home ? home.slice(1) : params.has('at') && position(params.get('at'));
 if (at) goTo(at[0], at[1], (home ? START : params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); }
