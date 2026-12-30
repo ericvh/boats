@@ -9,6 +9,7 @@
 import { settingsToKeep, restoreSettings } from './settings.js';
 import { saved as savedBoats } from './boats/imported.js';
 import { customs, cleanCustom, keep, lookKept, register } from './boats/custom.js';
+import { designs as places, cleanDesign, keepDesign } from './sail/designs.js';
 
 const KIND = 'boats.backup', DESIGN = 'boats.look', LOOK = 'boats.look.', DESIGNS = 'boats.designs';
 const MOST = 8e6, DESIGNS_MOST = 200, BOATS_MOST = 60;
@@ -26,6 +27,7 @@ export function collect() {
     kind: KIND, version: 1, at: new Date().toISOString(), settings: settingsToKeep(), looks,
     designs: designsHere().map(({ name, boat, look, at }) => ({ name, boat, look, at })),
     custom: customs(),
+    places: places(),      // places of their own (sail/designs.js)
     boats: savedBoats().map(({ id, name, url, commit }) => ({ id, name, url, ...(commit ? { commit } : {}) })),
   };
 }
@@ -43,6 +45,7 @@ export function parse(text, cleanLook) {
     looks: Object.entries(obj(x.looks)).filter(([id, v]) => okId(id) && v && typeof v === 'object').map(([id, v]) => [id, cleanLook(v)]),
     designs: list(x.designs).filter((d) => d && okId(d.boat) && d.look && typeof d.look === 'object').slice(0, DESIGNS_MOST).map((d) => ({ name: str(d.name, 32) || 'Design', boat: d.boat, look: cleanLook(d.look), at: str(d.at, 30) })),
     custom: list(x.custom).map(cleanCustom).filter((r) => r?.id).slice(0, 100),
+    places: list(x.places).slice(0, 40).map(cleanDesign).filter(Boolean),
     boats: list(x.boats).filter((b) => b && okId(b.id) && typeof b.url === 'string' && b.url.length < 400).slice(0, BOATS_MOST).map((b) => ({ id: b.id, name: str(b.name, 60) || b.id, url: b.url, commit: /^[0-9a-f]{40}$/.test(b.commit) ? b.commit : null })),
   };
 }
@@ -51,7 +54,7 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** "3 looks, 2 designs, your settings and a link to 1 boat". */
 export function summary(doc) {
   const n = Array.isArray(doc.looks) ? doc.looks.length : Object.keys(doc.looks).length;
-  const own = (doc.custom || []).length, bits = [own && `${plural(own, 'boat')} of your own`, n && plural(n, 'look'), doc.designs.length && plural(doc.designs.length, 'design'), doc.settings && 'your settings', doc.boats.length && `${doc.boats.length === 1 ? 'a link' : 'links'} to ${plural(doc.boats.length, 'imported boat')}`].filter(Boolean);
+  const own = (doc.custom || []).length, seas = (doc.places || []).length, bits = [own && `${plural(own, 'boat')} of your own`, seas && `${plural(seas, 'place')} of your own`, n && plural(n, 'look'), doc.designs.length && plural(doc.designs.length, 'design'), doc.settings && 'your settings', doc.boats.length && `${doc.boats.length === 1 ? 'a link' : 'links'} to ${plural(doc.boats.length, 'imported boat')}`].filter(Boolean);
   return bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits[0] || 'nothing';
 }
 
@@ -73,6 +76,7 @@ export function restore(doc, mode) {
   const put = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
   for (const [id, look] of doc.looks) if ((replace || !read(LOOK + id)) && !put(LOOK + id, look)) left++;
   for (const r of doc.custom || []) { if (!replace && customs().some((m) => m.id === r.id)) continue; try { register(keep(r, lookKept(r.id) || {})); } catch { left++; } }      // their looks are among the looks above
+  for (const r of doc.places || []) { if (!replace && places().some((m) => m.id === r.id)) continue; try { keepDesign(r); } catch { left++; } }
   let list = designsHere(); const stamp = Date.now().toString(36);
   doc.designs.forEach((d, i) => {
     const there = list.findIndex((m) => m.boat === d.boat && m.name === d.name); if (there >= 0 && !replace) return;
