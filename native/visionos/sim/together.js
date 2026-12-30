@@ -16,16 +16,15 @@ import { Net, RELAY, POSE, cleanRoom, roomCode, packPose, wearPose, poseWorld, p
 import { Office } from '../../../src/sail/office.js';
 import { Meet } from '../../../src/sail/meet.js';
 import { Tide } from '../../../src/sail/tide.js';
+import { Daylight } from '../../../src/sail/daylight.js';
 import { stream } from '../../../src/sail/live.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from '../../../src/sail/world.js';
 import { AppVoice } from './voice.js';
-import { unseen } from './menu.js';
+import { unseen } from './around.js';
 import { ISLANDS, groundAt, shore, rough, rise } from '../../../src/sail/isles.js';
 
 const DEG = Math.PI / 180, TAG = worldTag(worldKey(null)), CLEAR = 3;      // metres of water to spare where a boat is put
 const wrap = (a) => ((a + 540) % 360) - 180;
-/** The app's sky does not change; this is it as the web page would have it (sky.js CALM), for browsers that follow. */
-const FAIR = { cover: 0.4, high: 0.25, dark: 0.1, rain: 0, snow: 0, vis: 40000, storm: false };
 /** Mid afternoon at the islands, unix seconds, as the web page starts there. */
 const afternoon = (now) => { const zone = -4 * 3600; return Math.floor((now / 1000 + zone) / 86400) * 86400 - zone + 14.6 * 3600; };
 
@@ -38,7 +37,7 @@ export class Together {
     this.was = { from: wx.from, waveFrom: wx.waveFrom, gust: wx.gust, flow: wx.flow, mix: wx.mix };
     const app = (this.app = {      // as much of the web page's app as world.js and meet.js use
       wx, boat, place: null, live: null, tide: new Tide(afternoon(clock())), current: { kn: 0, to: 0, tidal: false },
-      sky: { want: { ...FAIR }, moonIs: null, set(w) { Object.assign(this.want, w); } }, setMoon(m) { this.sky.moonIs = m; }, setClock(t) { this.tide.time = t; }, setTide(m) { this.tide.setRange(m); this.setCurrent(m ? null : 0); },
+      sky: new Daylight(), setMoon(m) { this.sky.moonIs = m; }, setClock(t) { this.tide.time = t; }, setTide(m) { this.tide.setRange(m); this.setCurrent(m ? null : 0); },
       setCurrent(kn, to = this.current.to) { this.current = kn == null ? { ...this.tide.stream(), tidal: true } : { kn, to, tidal: false }; wx.flow = stream(this.current.kn, this.current.to); },
     });
     const net = (this.net = new Net({ clock, later: (f, ms) => this.timers.push({ at: this.time + ms / 1000, f }), socket: (url) => this._socket(url) })); this.meet = new Meet(app, net);

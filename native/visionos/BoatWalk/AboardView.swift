@@ -42,6 +42,7 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
+    @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
     @GestureState private var pinching = false           // goes back to false however the pinch ends, onEnded or not
@@ -56,6 +57,7 @@ struct AboardView: View {
     @State private var seat: Float = 0                   // sitting: how far the boat is lifted, to bring what you sit on up under you
     @State private var stood: SIMD3<Float>?              // where you stood before you sat down
     @State private var turned = false                    // the game controller's stick has turned you, and hasn't come back to the middle
+    @State private var heavens: Heavens?                 // the sky as the Sky page has it: the sun, the moon, the clouds, the rain
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
@@ -78,6 +80,7 @@ struct AboardView: View {
             sea = water
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
+            heavens = Heavens(world: world, physics: model.physics)
             Scenery.receiveSky(water, from: world)
             Scenery.receiveSky(tackle.group, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
@@ -194,6 +197,7 @@ struct AboardView: View {
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
         surround(dt)
+        heavens?.update(model.physics.sky(dt))
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -212,6 +216,12 @@ struct AboardView: View {
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.quiet = model.together.voice.status?.quiet ?? false
         sounds?.update(s, dt: Float(dt))
+        if spray == nil {
+            let made = Spray()
+            pose.addChild(made.group)
+            spray = made
+        }
+        spray?.update(model.sailing ? model.physics.spray() : [])
         chart(s, dt)
         instruments?.update(s, dt: Float(dt))
         shown += dt

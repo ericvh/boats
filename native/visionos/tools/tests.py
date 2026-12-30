@@ -62,6 +62,7 @@ def main():
             lines = [l for l in said.splitlines() if BAD.search(l) or '--threw--' in l] or said.splitlines()[-6:]
             print(f'{"ok  " if ok else "FAIL"} {name} ({took:.0f} s): {said.splitlines()[-1][:150] if said and ok else ""}', flush=True)
             if not ok: print('\n'.join('     ' + l[:400] for l in lines[:20]), flush=True)
+            if not ok and os.environ.get('GITHUB_ACTIONS'): print(f'::error title=Vision Pro physics, {name}::' + ' | '.join(l.strip()[:300] for l in lines[:4]), flush=True)      # where the pull request shows it
     if bad: sys.exit(f'error: tests.py: {bad} of {len(names)} checks fail on the bundled physics')
 
 

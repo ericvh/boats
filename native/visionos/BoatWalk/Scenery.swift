@@ -8,11 +8,12 @@ import RealityKit
 enum Scenery {
     /// A clear sky: deep blue overhead, pale at the horizon, dark sea-blue below it.
     /// Equirectangular, so it serves both as the dome and as the light the boat reflects.
-    static func skyImage(width: Int = 1024, height: Int = 512) -> CGImage? {
+    /// The colours as a picture holds them; Heavens.swift gives the web page's own for the time of day and the weather.
+    static func skyImage(width: Int = 1024, height: Int = 512, zenith: SIMD3<Float> = [0.22, 0.42, 0.74], horizon: SIMD3<Float> = [0.78, 0.86, 0.92],
+                         below: SIMD3<Float> = [0.10, 0.20, 0.27]) -> CGImage? {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let zenith: SIMD3<Float> = [0.22, 0.42, 0.74], horizon: SIMD3<Float> = [0.78, 0.86, 0.92], below: SIMD3<Float> = [0.10, 0.20, 0.27]
         for row in 0..<height {
             // row 0 is the top of the image (straight up); elevation from +90° to -90°
             let elevation = 90 - 180 * (Float(row) + 0.5) / Float(height)
@@ -57,7 +58,7 @@ enum Scenery {
         world.addChild(sun)
     }
 
-    /// The sun of the drawn sky: high on the starboard quarter of a boat heading north.
+    /// The sun of the drawn sky until Heavens.swift puts it where it is: high on the starboard quarter of a boat heading north.
     static let sunFrom: SIMD3<Float> = [6, 9, 4]
 
     /// A picture all round in place of the drawn sky and land, as the web page's src/sail/skybox.js has it: one of its own

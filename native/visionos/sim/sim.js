@@ -4,7 +4,7 @@
 
 import { SAILING, LIKE, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
-import { Weather, KN, WAVES } from '../../../src/sail/weather.js';
+import { Weather, KN, WAVES, NOISE, NOISE_N, GUST_TILE } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
@@ -12,10 +12,13 @@ import { settings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
-import { Menu, PAGES, seat, prefs, around } from './menu.js';
+import { Menu, PAGES, seat, prefs, around, idleLight } from './menu.js';
+import { cloudPattern, NT, TILE, BASE } from '../../../src/sail/daylight.js';
+import { stars } from '../../../src/sail/heavens.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
+import { real, net, fetched, setOnline, landNow, landNext, landMarks } from './place.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -62,7 +65,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); real.attach(null); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -175,6 +178,28 @@ export function menuPress(r, i, text) { return menu ? menu.press(r, i, text) : [
 export function menuNow() { return menu ? { ...menu.now(), ...prefs() } : null; }
 /** The picture all round, moored or sailing: { id, sun: [bearing, height] }, or null when the sky and the land are drawn. */
 export function surroundings() { return around(); }
+const _spray = [];
+/** Where her rails throw spray now (sail/wet.js): x, y and metres forward of the stern of each length of rail, boat space, and how much, 0 to 1 (green water coming over counts too, as on the web page). */
+export function spray() {
+  _spray.length = 0; if (!boat?.wet) return _spray;
+  for (const e of boat.wet.edge) _spray.push(e.x, e.y, e.s, Math.max(e.spray, Math.min(1, e.green * 2)));
+  return _spray;
+}
+/**
+ * The light now, sailing or moored, for Heavens.swift (menu.js lightOf says what each number is): the sun and the moon where they
+ * are at the Sky page's time, the sky's colours, clouds, rain and lightning, as src/sail/daylight.js works them out for the web page.
+ * Once a frame: dt, seconds since the last.
+ */
+export function sky(dt) { const t = Math.min(Math.max(dt || 0, 0), 0.25); return menu ? menu.light(t) : idleLight(t); }
+/**
+ * What the sky is drawn from besides, which never changes: pattern, the clouds' (daylight.js cloudPattern: n by n, four bytes a
+ * place); scale, how far across the pattern a cloud overhead is for each unit it lies off (sky.js cloudAt); and stars, five numbers
+ * for each: where it is in the stars' own frame (a unit vector), how bright (sky.js: about 0.07 to 1.9) and how warm (-1 blue .. 1 orange).
+ */
+export function skyField() {
+  const list = stars(900).flatMap((s) => [...s.v, Math.min(1.9, Math.max(0.07, 1.15 * Math.pow(10, -0.22 * (s.mag - 0.3)))), s.warm]);
+  return { pattern: cloudPattern(), n: NT, scale: BASE / TILE, stars: list };
+}
 /** Begin again beside another boat in the room, by her id. */
 export function alongside(id) { menu?.alongside(id); }
 /** Come up or turn to starboard by d degrees, and tack or gybe: the Sail page's own buttons (crew.js nudge, turn). */
@@ -328,6 +353,26 @@ export function waves(cx, cz) {
   return _waves;
 }
 
+/**
+ * The gusts, to draw on the water (Gusts.swift) as sail/sea.js's shader does: the table the physics reads them from (weather.js
+ * NOISE: n rows of n, the row from x and the column from z), and tile, the metres one tile of it covers.
+ */
+export function gustField() { return { noise: Array.from(NOISE), n: NOISE_N, tile: GUST_TILE }; }
+/**
+ * The gusts round (cx, cz), a place in the world: how gusty it is (weather.js gust), then where that place is in the table, in
+ * tiles, for each of the two sizes of gust the physics adds up (weather.js gustAt): x and z for the broad ones, x and z for the
+ * fine. A point (x, z) metres from it is that much further on, / tile for the broad ones and * 3.1 / tile for the fine, and
+ * the gust there is gust * 0.2 * (0.8 * the table at the first + 0.45 * the table at the second). Worked out here, in double precision.
+ */
+export function gustsAt(cx, cz) {
+  if (!wx) return null;
+  const u = (cx - wx.drift[0]) / GUST_TILE, v = (cz - wx.drift[1]) / GUST_TILE, part = (a) => a - Math.floor(a);
+  return [wx.gust, part(u), part(v), part(u * 3.1 + 0.37), part(v * 3.1 + 0.71)];
+}
+
+/** The gust the wind has at a place in the world, as the sails feel it (+0.25: a quarter more wind): what gustsAt must agree with (tools/check.js). */
+export function gustAt(x, z) { return wx ? wx.gustAt(x, z) : 0; }
+
 const wakes = new Wakes();
 /** The boats' wakes, for Wake.swift: its own arrays (src/sail/wake.js), which stay the same ones, and how they are laid out. */
 export function wakeArrays() { const { past, table, sources, trails } = wakes; return { past, table, sources, trails, slots: SLOTS, places: PAST, stride: STRIDE, angles: ANGLES, widest: WIDEST, speeds: SPEEDS, speed: SPEED, cusp: CUSP }; }
@@ -389,3 +434,13 @@ export function voiceEars() { return room ? room.voice.ears() : []; }
 export function voiceStatus() { return room?.on ? room.voice.status() : null; }
 /** The islands a room is sailed among, to draw (together.js islands). */
 export function isles() { return islands(); }
+
+// Real places (place.js). Swift says it is there to fetch things; each frame it takes what is to be fetched and gives back what it has;
+// and it asks what land there is to draw: the place, and a piece of it at a time.
+export function online(on) { setOnline(on); }
+export function netNow(dt) { return net(dt); }
+export function netGot(id, status, body, n) { fetched(id, status, body, n); }
+export function land() { return landNow(); }
+export function landPiece(x, z, fresh) { return landNext(x, z, !!fresh); }
+export function landmarks() { return landMarks(); }
+

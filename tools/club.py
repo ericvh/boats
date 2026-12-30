@@ -8,7 +8,7 @@ SITE/FOLDER/ gets both pages, for that fleet alone. They run the same scripts as
 SITE/vendor: their import maps only swap the list of boats, src/boats/registry.js, for one of the fleet. Run it before
 tools/stamp.py. serve.py makes the same pages up as they are asked for.
 
-PLACE is where the simulator starts there: a name from PLACES in src/sail/place.js. Without it, the made-up islands.
+PLACE is where the simulator starts there: a name from PLACES in src/sail/terrain.js. Without it, the made-up islands.
 """
 import html as entities
 import json
@@ -76,8 +76,8 @@ def page(html, fleet):
 
 def main(site, source, name, start=None):
     site, source, fleet = Path(site), Path(source), read(source)
-    if start and f"['{start}', " not in (site / "src/sail/place.js").read_text():
-        raise SystemExit(f"tools/club.py: no place called {start!r} in src/sail/place.js")
+    if start and f"['{start}', " not in (site / "src/sail/terrain.js").read_text():
+        raise SystemExit(f"tools/club.py: no place called {start!r} in src/sail/terrain.js")
     out = site / name
     out.mkdir()
     for p in PAGES:

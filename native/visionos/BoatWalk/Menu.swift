@@ -37,7 +37,7 @@ final class MenuModel {
     /// Pages the web page has no like of here: people to sail with are found through the app's own line, and the app's odds and ends.
     static let together = "together", app = "app"
     private static let icons = ["sail": "sailboat", "trim": "slider.horizontal.3", "shape": "wind", "race": "flag.checkered", "weather": "cloud.sun", "anchor": "link",
-                                "storm": "cloud.bolt.rain", "place": "map", "boat": "person.3", "view": "eye"]
+                                "storm": "cloud.bolt.rain", "sky": "moon.stars", "place": "map", "boat": "person.3", "view": "eye"]
     struct Page: Identifiable, Equatable { var id: String, name: String, icon: String }
 
     private(set) var pages: [Page] = []

@@ -20,10 +20,10 @@ apart (`tools/export.py`, below), in two ways:
   The headset follows a hand only while it can see it, so a tiller behind you can't be held: *Steering bar* on the *View* page, on by
   itself aboard a boat with a tiller, puts a helm in front of you to slide instead. If a hand is lost from sight at the wheel, the pilot takes her.
   Under way the panel is the web simulator's own menu, page for page: *Sail*, *Trim*, *Shape*, *Race*, *Weather*, *Anchor*,
-  *Storm*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
+  *Storm*, *Sky*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
   `sim/menu.js`, so a control added to the web page is in the app at its next build. Two pages are the app's own, *Together* and
   *App*. Below the panel, whatever page is open, are ten and two degrees either way, *Tack* or *Gybe*, the helm and the crew's trimming.
-  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
+  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Lights*, *Look*, real places, and the chart
   plotter with its race plan. What is left out is listed in `sim/menu.js` (`HERE`, `NOT_HERE`), and `tools/menu.check.js`, run by
   the bundler, presses every button and says when the web page has a page nobody has thought about here.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
@@ -113,6 +113,21 @@ apart (`tools/export.py`, below), in two ways:
   the *View* page turns that off, for the web app's *steady horizon*: you turn with her heading only.
   *Surroundings*, on the *Place* page, puts one of the web page's pictures all round in place of the drawn sky and land (`src/sail/skyboxes.js`,
   `Scenery.surround`): the picture has its own sun, there is no land to see or to run into, and it stays when you go back to the mooring.
+  The *Place* page also has the web page's real places (Sydney, San Francisco, Lake Travis and the rest): pressing one fetches its
+  coast, heights, sea bed and the weather there now, and puts her in the nearest good water with the land round her, as on the web page.
+  What a place is comes from the web page's own code (`src/sail/terrain.js`, which `src/sail/place.js` draws there), and so do the
+  tide, the live weather, the shelter of the land, the moorings and the chart; `sim/place.js` runs it, and `Places.swift` does what
+  JavaScriptCore cannot: it fetches the tiles (four at a time from a host, saying who the app is, as OpenFreeMap asks), reads the
+  pictures, and draws the land. The land is 26 km square and the sky is 600 m away, so land further off than the sea's disc is drawn
+  nearer than it is, along its line of sight, every frame. *Chart round the boat* fetches a new chart where she is, *Live weather*
+  follows the wind and waves there, and the page's last row says whose maps these are. The eleven places that have landmarks on
+  the web page have them here: the same buildings, bridges and lighthouses, laid out by the web page's own `src/sail/landmarks.js`
+  (`sim/landmarks.js`), drawn as one mesh with a strip of colours, their lamps lit from dusk to dawn and the lighthouses flashing.
+  Under a bridge she is told the room there is, and a mast too high for it comes down if things can break. Windows are not drawn,
+  and the plotter does not show the landmarks. Not here yet: places of your
+  own, searching for a town, real places when you sail together (a room is among the made-up islands), and the sky of the weather.
+  The map services cannot be reached from where this was written, so `tools/place.check.js` sails a real place on a stand-in for
+  them (`tools/standin.js`), and the real tiles have not been seen in the app.
   Under way you can move about without leaving the helm to chance: the *View* page turns you left or right by 30 degrees, moves you a step the
   way you look (forward, back, left, right), and has *Sit*, which brings the seat, berth or deck under your head up to where a seat would be
   under you, so that you can sit on your own chair or floor whatever its height; *Stand* puts you back. A paired game controller walks you
@@ -121,6 +136,9 @@ apart (`tools/export.py`, below), in two ways:
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
   Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
+  You can see the gusts coming: the water is darker where there is more wind, out to the edge of the sea, and the patches blow down
+  wind as on the web page. They are read from the table the physics takes its gusts from (`Gusts.swift`, `Sim.gustsAt`), so a dark patch
+  is wind the sails will feel. With *Gusts* at *None* there are none.
 - **My harbor**, on the panel under the boat while she lies on the mooring: tick the boats you want, one by one or a group at a time (blue water, keelboats,
   multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the lists of boats, here and on the *Boat* page, and out of a
   mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.
@@ -131,8 +149,7 @@ apart (`tools/export.py`, below), in two ways:
   puts her away again while she's out. *Menu* brings the panel back,
   and it comes by itself whenever the app opens on the model.
 
-What it doesn't have yet: spray, whitecaps, weather,
-night, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+What it doesn't have yet: whitecaps, fog, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
@@ -149,6 +166,14 @@ python3 -I tools/convert.py   # build/glb/*.glb → BoatWalk/Boats/*.usdz + plac
 xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install xcodegen)
 open BoatWalk.xcodeproj
 ```
+
+**The sky and spray.** The *Sky* page is the web page's own: the clock (dawn, day, dusk, night, now, an hour on or back,
+and sixty times the pace), the moon, clouds, rain or snow, and thunderstorms. The sun, the moon and the stars are where they
+really are at that time over the made-up islands; what the light is comes from the web page's `src/sail/daylight.js`, run in
+the app, and `Heavens.swift` draws it: the dome's picture (a kernel that is `sky.js`'s dome shader), the sun's lamp, the light
+from all round, and the rain. The clock and the sky are kept from one sail to the next while the app runs, and start each
+launch in the afternoon, as the web page does; in a room they are the host's. Not here: fog over the water (*Seeing*), thunder,
+and rain keeps falling under her roofs. Her bows and rails throw spray where the physics says they do (`src/sail/wet.js`).
 
 **Boats of your own.** A boat made in the web page's customizer comes too: download her there (a `.boat.json`
 file), put the file in `native/visionos/mine/` (git leaves that folder alone) and run the steps above. She is built from the boat she is made from, with her finish
