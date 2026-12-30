@@ -465,7 +465,7 @@ struct AboardView: View {
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
             waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)])
-            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world) }
+            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world, light: lit == "night" ? 0.12 : lit == "day" ? 1 : 0.6) }
             if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
         } else {
             waves?.update(waves: [], boat: boat)

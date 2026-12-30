@@ -124,7 +124,7 @@ export function step(dt, wheel) {
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
   for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); }
-  room?.frame(t); life.step(t);
+  room?.frame(t); life.step(t, false, lightNow() === 'night');
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);

@@ -49,10 +49,11 @@ export class Life {
     /** More animals to draw, as life.js lists its own (groups): the orcas and the megalodon of the hazards. */
     this.more = () => [];
   }
-  /** One frame on. busy: something else has the sea to itself (a hazard), and the animals make themselves scarce, as on the page. */
-  step(dt, busy = false) {
+  /** One frame on. busy: something else has the sea to itself (a hazard), and the animals make themselves scarce, as on the page.
+   *  night: no birds come, and more squid, as on the page. */
+  step(dt, busy = false, night = false) {
     const L = this.sea; L.often = settings.life; if (busy) { L.wait = Math.max(L.wait || 0, 30); for (const g of L.groups) g.gone = true; }
-    L.step(dt, this.boat, this.wx, false);
+    L.step(dt, this.boat, this.wx, night);
   }
   shape(kind) { return (this.shapes[kind] ||= shape(kind)); }
 
