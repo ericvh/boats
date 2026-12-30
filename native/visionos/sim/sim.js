@@ -16,7 +16,7 @@ import { Menu, PAGES, seat, prefs, around, lightNow } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
-import { real, net, fetched, setOnline, landNow, landNext } from './place.js';
+import { real, net, fetched, setOnline, landNow, landNext, landMarks } from './place.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -427,4 +427,5 @@ export function netNow(dt) { return net(dt); }
 export function netGot(id, status, body, n) { fetched(id, status, body, n); }
 export function land() { return landNow(); }
 export function landPiece(x, z, fresh) { return landNext(x, z, !!fresh); }
+export function landmarks() { return landMarks(); }
 

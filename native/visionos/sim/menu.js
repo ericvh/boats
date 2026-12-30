@@ -134,7 +134,7 @@ export class Menu {
   _app() {
     const me = this, { boat, crew, wx, fleet, model } = this, none = { id: 0, guest: false, isHost: true, room: '', peers: new Map() }, nobody = { me: false, other: 0, asking: 0, runs: true };      // the race committee, for the Race page: somebody in a browser may be it, but nobody here (together.js)
     return {
-      boat, crew, wx, model, race: fleet.race, get place() { return real.online ? real.place : null; }, get live() { return real.live; }, get places() { return real.online ? real.places : []; }, goTo: (la, lo, name) => real.goTo(la, lo, name), setLive: (on) => real.setLive(on), scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
+      boat, crew, wx, model, race: fleet.race, get place() { return real.online ? real.place : null; }, get live() { return real.live; }, get landmarks() { return real.place ? real.marks : undefined; }, get places() { return real.online ? real.places : []; }, goTo: (la, lo, name) => real.goTo(la, lo, name), setLive: (on) => real.setLive(on), scope: 5, bottom: 'sand', lineDrop: null, plan: { name: '', on: false, toggle() {} }, plotter: { on: false, toggle() {} }, hud: { podOn: false },
       get harbor() { return me.gear.boats?.length ? me.gear.boats : [{ id: boat.id, name: model.spec.short }]; }, get boats() { return this.harbor; },
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
       together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },

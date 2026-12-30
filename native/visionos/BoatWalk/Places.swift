@@ -33,6 +33,14 @@ final class Places {
     private var material = PhysicallyBasedMaterial()
     private var painted = 0                      // the place whose photographs are on the material
     private var frame = 0
+    // what stands there (sim/landmarks.js): one mesh of all the buildings and bridges, and the lamps of the lighthouses and tall roofs
+    private var marks: Piece?
+    private var marksAre = 0                     // which laying-out of them is drawn (landNow().marks; 0: none)
+    private struct Lamp {
+        let entity: ModelEntity, at: SIMD3<Float>, period: Float, flashes: Float
+    }
+    private var lamps: [Lamp] = []
+    private var time: Float = 0
 
     init() {
         group.name = "place"
@@ -65,9 +73,14 @@ final class Places {
         group.isEnabled = shown
         // one piece a frame is made, or made finer or coarser, the nearest first
         if let piece = sim.invokeMethod("landPiece", withArguments: [Double(eye.x), Double(eye.z), fresh]), piece.isObject { take(piece, sky: sky) }
+        let standing = (place["marks"] as? NSNumber)?.intValue ?? 0
+        if standing != marksAre { stand(standing, sim: sim, sky: sky) }
         guard shown else { return }
         let level = Float((place["level"] as? NSNumber)?.doubleValue ?? 0)
         frame += 1
+        time += Float(dt)
+        if let marks, frame % 2 == 0 { Self.bring(marks, eye: eye, level: level) }
+        if !lamps.isEmpty { light(sim.invokeMethod("light", withArguments: [])?.toString() ?? "day", eye: eye, level: level) }
         for (key, p) in pieces where p.step < 2 || (key + frame) % p.step == 0 { Self.bring(p, eye: eye, level: level) }      // the far, coarse pieces less often
     }
 
@@ -75,6 +88,11 @@ final class Places {
     func clear() {
         for p in pieces.values { p.entity.removeFromParent() }
         pieces = [:]
+        marks?.entity.removeFromParent()
+        marks = nil
+        for l in lamps { l.entity.removeFromParent() }
+        lamps = []
+        marksAre = 0
         tag = 0
         shown = false
         group.isEnabled = false
@@ -89,8 +107,15 @@ final class Places {
         guard piece.forProperty("gone")?.toBool() != true, let step = piece.forProperty("step")?.toNumber()?.intValue,
               let pos = Self.floats(piece.forProperty("pos")), let nor = Self.floats(piece.forProperty("nor")), let uv = Self.floats(piece.forProperty("uv")),
               let idx = Self.indices(piece.forProperty("idx")) else { return }
+        guard let made = Self.piece(pos, nor, uv, idx, step: step, material: material, sky: sky) else { return }
+        group.addChild(made.entity)
+        pieces[key] = made
+    }
+
+    /// A mesh whose points can be moved each frame: three numbers a point in pos and nor, two in uv; idx, its triangles.
+    private static func piece(_ pos: [Float], _ nor: [Float], _ uv: [Float], _ idx: [UInt32], step: Int, material: any RealityKit.Material, sky: Entity) -> Piece? {
         let n = pos.count / 3
-        guard n > 0, nor.count == n * 3, uv.count == n * 2, !idx.isEmpty, idx.allSatisfy({ $0 < UInt32(n) }) else { return }
+        guard n > 0, nor.count == n * 3, uv.count == n * 2, !idx.isEmpty, idx.allSatisfy({ $0 < UInt32(n) }) else { return nil }
         var desc = LowLevelMesh.Descriptor()
         desc.vertexCapacity = n
         desc.indexCapacity = idx.count
@@ -101,7 +126,7 @@ final class Places {
             .init(semantic: .uv0, format: .float2, offset: 24),
         ]
         desc.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 32)]
-        guard let mesh = try? LowLevelMesh(descriptor: desc) else { return }
+        guard let mesh = try? LowLevelMesh(descriptor: desc) else { return nil }
         var at: [SIMD3<Float>] = []
         at.reserveCapacity(n)
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
@@ -121,12 +146,84 @@ final class Places {
         // its points are moved every frame, so its bounds are the whole of what can be seen
         let far: Float = 14000
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: idx.count, topology: .triangle, bounds: BoundingBox(min: [-far, -200, -far], max: [far, 3000, far]))])
-        guard let resource = try? MeshResource(from: mesh) else { return }
+        guard let resource = try? MeshResource(from: mesh) else { return nil }
         let entity = ModelEntity(mesh: resource, materials: [material])
         entity.name = "land"
         entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: sky))
-        group.addChild(entity)
-        pieces[key] = Piece(entity: entity, mesh: mesh, at: at, step: step)
+        return Piece(entity: entity, mesh: mesh, at: at, step: step)
+    }
+
+    // MARK: what stands on it
+
+    /// The landmarks as sim/landmarks.js mesh() gives them: every corner has its colour's place in a strip of colours.
+    private func stand(_ which: Int, sim: JSValue, sky: Entity) {
+        marks?.entity.removeFromParent()
+        marks = nil
+        for l in lamps { l.entity.removeFromParent() }
+        lamps = []
+        marksAre = which
+        guard which > 0, let m = sim.invokeMethod("landmarks", withArguments: []), m.isObject,
+              let pos = Self.floats(m.forProperty("pos")), let nor = Self.floats(m.forProperty("nor")), let uv = Self.floats(m.forProperty("uv")),
+              let palette = Self.colours(m.forProperty("palette")) else { return }
+        var paint = PhysicallyBasedMaterial()
+        paint.roughness = 0.85
+        paint.metallic = 0.0
+        paint.faceCulling = .none                                       // walls are seen from both sides, as on the web page
+        paint.baseColor = .init(tint: .init(white: 0.7, alpha: 1))
+        if let strip = Self.strip(palette), let texture = try? TextureResource(image: strip, options: .init(semantic: .color, mipmapsMode: .none)) {
+            paint.baseColor = .init(tint: .white, texture: .init(texture))
+        }
+        if let made = Self.piece(pos, nor, uv, (0..<UInt32(pos.count / 3)).map { $0 }, step: 2, material: paint, sky: sky) {
+            made.entity.name = "landmarks"
+            group.addChild(made.entity)
+            marks = made
+        }
+        let list = (m.forProperty("lamps")?.toArray() ?? []).compactMap { ($0 as? NSNumber)?.floatValue }
+        let ball = MeshResource.generateSphere(radius: 1)
+        for i in stride(from: 0, to: list.count - 7, by: 8) {
+            let glow = UnlitMaterial(color: .init(red: CGFloat(list[i + 3]), green: CGFloat(list[i + 4]), blue: CGFloat(list[i + 5]), alpha: 1))
+            let e = ModelEntity(mesh: ball, materials: [glow])
+            e.name = "lamp"
+            e.isEnabled = false
+            group.addChild(e)
+            lamps.append(Lamp(entity: e, at: [list[i], list[i + 1], list[i + 2]], period: list[i + 6], flashes: list[i + 7]))
+        }
+    }
+
+    /// The lamps, from dusk to dawn: each where it is seen, as large to the eye far off as near, and the lighthouses flashing
+    /// as the web page has them (so many flashes, 1.6 s apart, in each period).
+    private func light(_ now: String, eye: SIMD3<Float>, level: Float) {
+        let lit = now != "day"
+        for l in lamps {
+            var on = lit
+            if on, l.period > 0 {
+                let u = time.truncatingRemainder(dividingBy: l.period)
+                on = (u / 1.6).rounded(.down) < l.flashes && u.truncatingRemainder(dividingBy: 1.6) < 0.7
+            }
+            l.entity.isEnabled = on
+            guard on else { continue }
+            var q = l.at
+            q.y -= level
+            let d = q - eye, r = simd_length(d)
+            if r > Self.clear {
+                let x = r - Self.clear, room = Self.rim - Self.clear
+                q = eye + d * ((Self.clear + room * x / (x + room)) / r)
+            }
+            l.entity.position = q
+            l.entity.scale = .init(repeating: max(0.25, simd_distance(q, eye) * 0.0012))
+        }
+    }
+
+    /// The colours side by side, four pixels each, one row.
+    private static func strip(_ rgb: [UInt8]) -> CGImage? {
+        let n = rgb.count / 3, each = 4
+        guard n > 0 else { return nil }
+        var px = [UInt8]()
+        px.reserveCapacity(n * each * 4)
+        for i in 0..<n { for _ in 0..<each { px += [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255] } }
+        guard let from = CGDataProvider(data: Data(px) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: n * each, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * each * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: from, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
     /// Put a piece's points where they are to be drawn: lowered by the tide (the sea is always at 0 here), and those beyond `clear`
@@ -174,6 +271,13 @@ final class Places {
               let bytes = JSObjectGetTypedArrayBytesPtr(ctx, ref, nil) else { return nil }
         let n = JSObjectGetTypedArrayLength(ctx, ref, nil), from = JSObjectGetTypedArrayByteOffset(ctx, ref, nil)
         return Array(UnsafeBufferPointer(start: (bytes + from).assumingMemoryBound(to: UInt32.self), count: n))
+    }
+    /// A Uint8Array's.
+    private static func colours(_ v: JSValue?) -> [UInt8]? {
+        guard let v, v.isObject, let ctx = v.context?.jsGlobalContextRef, let ref = v.jsValueRef, JSValueGetTypedArrayType(ctx, ref, nil) == kJSTypedArrayTypeUint8Array,
+              let bytes = JSObjectGetTypedArrayBytesPtr(ctx, ref, nil) else { return nil }
+        let n = JSObjectGetTypedArrayLength(ctx, ref, nil), from = JSObjectGetTypedArrayByteOffset(ctx, ref, nil)
+        return Array(UnsafeBufferPointer(start: (bytes + from).assumingMemoryBound(to: UInt8.self), count: n))
     }
     /// Bytes as a Uint8Array of the simulator's.
     private static func bytes(_ data: Data, in context: JSContext) -> JSValue? {
