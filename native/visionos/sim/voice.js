@@ -61,7 +61,7 @@ export class AppVoice extends Voice {
    */
   ears() {
     const out = [], b = this.room.boat; if (this.state !== 'on') return out;
-    for (const [id, c] of this.calls) { const o = this.room.list.get(id), p = o?.seen ? o.boat.p : null, far = p ? Math.hypot(p[0] - b.p[0], p[2] - b.p[2]) : Infinity; out.push(c.pc.n, this.them.get(id)?.radio ? 1 : 0, p ? loudness(far) : 0, dullness(far), ...(p ? [p[0], p[1] + UP, p[2]] : [0, 0, 0])); }
+    for (const [id, c] of this.calls) { const p = this.room.whereIs(id), far = p ? Math.hypot(p[0] - b.p[0], p[2] - b.p[2]) : Infinity; out.push(c.pc.n, this.them.get(id)?.radio ? 1 : 0, p ? loudness(far) : 0, dullness(far), ...(p ? [p[0], p[1] + UP, p[2]] : [0, 0, 0])); }
     return out;
   }
   /** air: who is on the radio, to show; boats: [{ id, how }], how it is with each that has voice on ('calling', 'direct' or 'relayed'). */

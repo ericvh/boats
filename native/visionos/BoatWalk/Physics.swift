@@ -146,6 +146,7 @@ struct Conditions {
     var mix = "regular"                        // how the seas run: regular, crossing or confused
     var tide: Double = 0, tidal = false        // metres from low to high water; and the current is the tide's own
     var islands = false                        // among the made-up islands, not on the open sea
+    var opts: String?                          // her options as a friend has them (JSON), when you go aboard as crew
 }
 
 /// Her engines, and her daggerboards or swing keel, from sim.js gear().
@@ -216,8 +217,9 @@ final class Physics {
 
     /// sea: "flat", "sheltered", "bay" or "open" (sim.js start).
     func start(_ id: String, tws: Double, twa: Double, sea: String, _ c: Conditions = .init()) -> Bool {
-        let more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded,
+        var more: [String: Any] = ["from": c.from, "gust": c.gust, "kn": c.current, "to": c.currentTo, "loaded": c.loaded,
                                    "mix": c.mix, "tide": c.tide, "tidal": c.tidal, "islands": c.islands]
+        if let opts = c.opts { more["opts"] = opts }
         return sim?.invokeMethod("start", withArguments: [id, tws, twa, sea, more])?.toBool() ?? false
     }
 
