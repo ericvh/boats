@@ -16,7 +16,8 @@ import { stream } from '../../../src/sail/live.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { groundAt } from '../../../src/sail/isles.js';
 import { Moorings, findField } from '../../../src/sail/moor.js';
-import { SKYBOXES, LEAST } from '../../../src/sail/skyboxes.js';
+import { SKYBOXES } from '../../../src/sail/skyboxes.js';
+import { pictured, unseen } from './around.js';
 import { Daylight, SKIES } from '../../../src/sail/daylight.js';
 import { when } from '../../../src/sail/heavens.js';
 
@@ -38,10 +39,6 @@ export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn
 export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids, around: pictured() ? settings.surroundings : '' });
 /** The picture all round, for the app to put up: { id, sun: its bearing and height, degrees }, or null when all is drawn. */
 export const around = () => (pictured() ? { id: settings.surroundings, sun: SKYBOXES[settings.surroundings].sun } : null);
-/** A picture is all round, in place of the drawn sky and land (src/sail/skyboxes.js). */
-export const pictured = () => !!SKYBOXES[settings.surroundings];
-/** The ground at a spot (metres over the water) as it counts: land that a picture hides cannot be run into, as on the web page. */
-export const unseen = (h) => (pictured() ? Math.min(h, -LEAST) : h);
 
 // ------------------------------------------------------------- the sky and the clock (src/sail/daylight.js, tide.js)
 
