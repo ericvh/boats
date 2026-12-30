@@ -17,7 +17,8 @@ import { stream } from '../../../src/sail/live.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { groundAt } from '../../../src/sail/isles.js';
 import { Moorings, findField } from '../../../src/sail/moor.js';
-import { SKYBOXES, LEAST } from '../../../src/sail/skyboxes.js';
+import { SKYBOXES } from '../../../src/sail/skyboxes.js';
+import { pictured, unseen } from './around.js';
 import { real } from './place.js';
 
 const DEG = Math.PI / 180;
@@ -42,10 +43,6 @@ export const LIGHTS = [['Dawn', 'dawn'], ['Day', 'day'], ['Dusk', 'dusk'], ['Nig
 let light = 'day';
 export const lightNow = () => light;
 export const around = () => (pictured() ? { id: settings.surroundings, sun: SKYBOXES[settings.surroundings].sun } : null);
-/** A picture is all round, in place of the drawn sky and land (src/sail/skyboxes.js). */
-export const pictured = () => !!SKYBOXES[settings.surroundings];
-/** The ground at a spot (metres over the water) as it counts: land that a picture hides cannot be run into, as on the web page. */
-export const unseen = (h) => (pictured() ? Math.min(h, -LEAST) : h);
 
 export class Menu {
   /**

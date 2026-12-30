@@ -19,7 +19,7 @@ import { Tide } from '../../../src/sail/tide.js';
 import { stream } from '../../../src/sail/live.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from '../../../src/sail/world.js';
 import { AppVoice } from './voice.js';
-import { unseen } from './menu.js';
+import { unseen } from './around.js';
 import { ISLANDS, groundAt, shore, rough, rise } from '../../../src/sail/isles.js';
 
 const DEG = Math.PI / 180, TAG = worldTag(worldKey(null)), CLEAR = 3;      // metres of water to spare where a boat is put
