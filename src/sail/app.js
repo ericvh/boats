@@ -360,7 +360,7 @@ const office = (app.office = new Office(app, {
 }));
 /** Bonus stars (stars.js), in a race that has them. */
 const stars = (app.stars = new Stars(app, { called: (id) => (id === net.id ? 'You' : called(id)), righted })); app.starView = new StarView(app); app.race.starry = true;
-stars.of = (id) => { const r = ran.get(id); return shared && r?.n === shared.n && !r.code && r.time == null ? r.star : null; }; stars.got = () => { if (app.player.inXR && !app.hud.open) app.hud.page = 'race'; app.changed(); };
+stars.of = (id) => { const r = ran.get(id); return shared && r?.n === shared.n && !r.code && r.time == null ? r.star : null; }; stars.got = () => { sound.chime(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); if (app.player.inXR && !app.hud.open) app.hud.page = 'race'; app.changed(); };
 /** Where the stars go on the course that is laid, for the room. */
 const starry = () => { const R = app.race; return R.how.stars ? { stars: scatter(R.course, R.depthAt) } : {}; };
 /** A boat that has capsized is put back on her feet where she lies, on a reach with way on, and the helm and the sheets are with whoever had them. */

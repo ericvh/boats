@@ -81,9 +81,9 @@ const around = (app, go) => (app.surroundings ? [{ label: app.sky.box ? 'Surroun
 
 /** The bonus star this boat holds, and whom to send what is in it (stars.js). */
 function starRows(app, go) {
-  const S = app.stars; if (!S?.on || !S.sailing) return []; if (S.pending) return [{ label: `★ On its way to ${app.together.called(S.pending.to)}`, items: [] }];
+  const S = app.stars; if (!S?.on) return []; if (!S.sailing) return app.race.on && !app.race.over && !app.race.code ? [{ label: '★ Bonus stars are out. They count once you have started', items: [] }] : []; if (S.pending) return [{ label: `★ On its way to ${app.together.called(S.pending.to)}`, items: [] }];
   if (!S.has) return [{ label: `★ Bonus stars are out: sail through one for a hazard to send${S.safe > 0 ? '. Nobody can send you one for the moment' : ''}`, items: [] }];
-  const list = S.targets, first = S.next?.id; return [{ label: `★ You have ${HAZARDS[S.has.kind].a} (${SIZES[S.has.size][0].toLowerCase()}). ${list.length ? 'Send it to' : 'There is nobody racing to send it to yet'}`, items: list.map((t) => ({ text: `${t.place} ${t.name}${t.why ? ` (${t.why})` : ''}`, big: t.id === first, act: go(() => (t.ok ? S.send(t.id) : app.say(`${t.name} cannot be sent one just now.`, 4))) })) }];
+  const list = S.targets, first = S.next?.id; return [{ label: `★ You hold ${HAZARDS[S.has.kind].a} (${SIZES[S.has.size][0].toLowerCase()}). ${list.length ? 'Send it to' : S.nobody}`, items: list.map((t) => ({ text: `${t.place} ${t.name}${t.why ? ` (${t.why})` : ''}`, big: t.id === first, act: go(() => (t.ok ? S.send(t.id) : app.say(`${t.name} cannot be sent one just now.`, 4))) })) }];
 }
 
 export function rows(page, app) {

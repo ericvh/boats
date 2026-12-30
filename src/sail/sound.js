@@ -83,6 +83,11 @@ export class Sound {
     }
     for (const [a, l] of sounds) { const on = t0 + a, off = on + l; g.gain.setValueAtTime(0, on); g.gain.linearRampToValueAtTime(loud, on + 0.04); g.gain.setValueAtTime(loud, off - 0.04); g.gain.linearRampToValueAtTime(0, off + 0.08); }
   }
+  /** A bonus star taken: three notes going up. */
+  chime() {
+    if (!this.ctx || !this.on) return; const A = this.ctx, t0 = A.currentTime + 0.02;
+    [784, 988, 1319].forEach((f, i) => { const o = A.createOscillator(), g = A.createGain(), t = t0 + i * 0.09; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.55); });
+  }
   /** inside: 0 on deck, 1 down below. rain: mm an hour. */
   update(dt, boat, inside, rain = 0) {
     if (!this.ctx || !this.on) return;

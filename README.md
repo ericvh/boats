@@ -656,6 +656,9 @@ and on the chart plotters. Sail through one (within five metres of the hull coun
   there is where you are. The volcano and the rapids are not among them, nor *Worst*.
 - **Sending it.** The Race page has a button for each boat, in a headset too. The Enter key sends it to the next boat ahead
   that can have it, or, with none, to the nearest behind. You hold one at a time. A star that is taken is back after 45 seconds.
+- **While you hold one** a gold panel over the instruments says what it is, with a button that sends it. You keep it until you do. If you are the
+  only boat in the race there is nobody to send it to, and the panel says so.
+- **Stars that do not count.** Before you have started, or while you hold a hazard already, a star stays where it is, and a message says why.
 - **How long.** From 40 seconds for the kraken to 75 for the pirate ship, and less if she beats it. Several can be out at once, each on a boat of its own.
 - **Being left in peace.** A boat that is in one cannot be sent another, nor for 45 seconds after. Nor can a boat that has not started, has
   finished or is out. If she cannot have it, you keep it.

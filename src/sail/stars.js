@@ -51,7 +51,7 @@ export function draw(back, depth, wind = 99, rnd = Math.random) {
 export class Stars {
   /** app: { net, race, boat, hazards, standings(), depthAt, tell(text, seconds, level) }; acts: { called(id), righted() }: a boat's name; put this one back on her feet where she is. */
   constructor(app, acts, rnd = Math.random) { Object.assign(this, { app, acts, rnd }); this.reset(); }
-  reset() { this.n = 0; this.key = ''; this.spots = []; this.taken = []; this.has = null; this.pending = null; this.hit = null; this.safe = 0; this.over = 0; }
+  reset() { this.n = 0; this.key = ''; this.spots = []; this.taken = []; this.has = null; this.pending = null; this.hit = null; this.safe = 0; this.over = 0; this.through = -1; }
   get on() { return this.spots.length > 0; }
   /** Is this boat in the race now, and so able to take, send and be sent things? */
   get sailing() { const R = this.app.race; return this.on && R.on && R.n === this.n && R.started && !R.over && !R.code && !R.postponed; }
@@ -71,15 +71,24 @@ export class Stars {
     if (!this.on) return; const { app } = this, b = app.boat, H = app.hazards; this.safe = Math.max(0, this.safe - dt);
     if (this.pending && (this.pending.left -= dt) <= 0) { const p = this.pending; this.pending = null; this.has = p.gift; app.tell(`${this.acts.called(p.to)} did not answer. You still have ${HAZARDS[p.gift.kind].a}.`, 6); }
     if (this.hit) { const h = this.hit; if (H.now === h.now) { if (h.now.t > GIFTS[h.kind][1]) h.now.over = true; } else this._through(); }
-    if (!this.sailing) { this.over = 0; return; }
+    if (!this.sailing) { this.over = 0; return this._why(); }
     if (b.capsized) { if ((this.over += dt) >= RIGHT) { this.over = 0; this.safe = SAFE; this._letGo(); this.acts.righted(); app.tell('The crew have righted her. Sail on!', 7); } } else this.over = 0;
-    if (this.has || this.pending || b.capsized) return; const half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax, L = b.spec.lwl;
-    for (const [i, x, z] of this.out) {
-      const on = b.toBody(x - b.p[0], 0, z - b.p[2]), s = b.lcg - on[2]; if (Math.hypot(Math.max(0, Math.abs(on[0]) - half), Math.max(0, -s, s - L)) > REACH) continue;
-      this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), b.out.tws, this.rnd); const T = this.next;
-      app.tell(`A star! You have ${HAZARDS[this.has.kind].a} to send${T && !app.player?.inXR ? `. The Enter key sends it to ${T.name}, or choose on the Race page` : ' to another boat, on the Race page of the menu'}.`, 9); this.got?.(); break;
-    }
+    if (this.has || this.pending || b.capsized) return this._why(); const i = this._touching(); if (i < 0) return;
+    this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), b.out.tws, this.rnd); const T = this.next;
+    app.tell(`A star! You hold ${HAZARDS[this.has.kind].a}, to send to another boat. ${T ? `${app.player?.inXR ? 'Choose who gets it on the Race page' : `The Enter key sends it to ${T.name}, or choose on the Race page`}.` : this.nobody}`, 9); this.got?.();
   }
+  /** The star she is sailing through, or -1. */
+  _touching() {
+    const b = this.app.boat, half = b.spec.mono ? b.hull.half : b.spec.hull.c + b.hull.bMax, L = b.spec.lwl;
+    for (const [i, x, z] of this.out) { const on = b.toBody(x - b.p[0], 0, z - b.p[2]), s = b.lcg - on[2]; if (Math.hypot(Math.max(0, Math.abs(on[0]) - half), Math.max(0, -s, s - L)) <= REACH) return i; } return -1;
+  }
+  /** Sailing through one that she cannot have: say why, once each time. */
+  _why() {
+    const { app } = this, R = app.race; if (!R.on || R.n !== this.n || R.over || this.pending || app.boat.capsized) return; const i = this._touching(), was = this.through; this.through = i; if (i < 0 || i === was) return; const T = this.next;
+    app.tell(this.has ? `You hold ${HAZARDS[this.has.kind].a} already, and can hold only one. ${T ? 'Send it before you take another star.' : this.nobody}` : R.code ? 'You are out of this race, so the stars are not for you.' : R.t < 0 || R.postponed ? 'The stars count only once you have started. Come back for this one after the signal.' : 'The stars count only once you have started: cross the line first, between the pin and the signal boat.', 7);
+  }
+  /** Why there is nobody to send a hazard to, when `next` is null. */
+  get nobody() { return this.targets.length ? 'Nobody can be sent one just now. Keep it a moment.' : this.app.standings().some((r) => !r.me) ? 'None of the others is racing just now, so keep it.' : 'You are the only boat in this race, so there is nobody to send it to.'; }
   _take(i) { this.taken[i] = this.app.net.now() + AGAIN * 1000; }
   /** How far down the fleet she is: 0 the first, 1 the last. */
   get back() { const all = this.app.standings().filter((r) => !r.code && r.time == null), i = all.findIndex((r) => r.me); return all.length > 1 && i >= 0 ? i / (all.length - 1) : 0.5; }
@@ -90,7 +99,7 @@ export class Stars {
 
   /** Send what she holds, to boat `id` or, without one, to `next`. */
   send(id = this.next?.id) {
-    const { app } = this, g = this.has; if (!this.on || !g) return; if (!this.sailing) return app.tell('Only while you are racing.', 5); if (!id) return app.tell('There is nobody to send it to just now.', 5);
+    const { app } = this, g = this.has; if (!this.on || !g) return; if (!this.sailing) return app.tell('Only while you are racing.', 5); if (!id) return app.tell(this.nobody, 7);
     this.has = null; this.pending = { to: id, gift: g, left: WAIT }; app.net.say({ k: 'throw', n: this.n, to: id, kind: g.kind, size: g.size });
   }
   /** Why this boat cannot have what is sent her, or null when it has begun. */
