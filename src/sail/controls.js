@@ -69,6 +69,15 @@ function committeeRow(app, go) {
   return [{ label: 'Race committee: one of you can lay the course, start the races and follow them on a chart, without a boat in the water. With nobody at it, the host runs the races', items: [{ text: O.asking ? 'Asking the host…' : 'Be the race committee', act: go(() => O.take()) }] }];
 }
 
+/** Crew (mates.js): whose boat this is, or who is aboard her, for the top of the Together page. */
+function mateRows(app, go) {
+  const M = app.mates; if (!M) return []; if (M.asking) return [{ label: `Asking ${app.together.called(M.skipper)}…`, items: [] }];
+  if (M.aboard) return [{ label: `You are crew on ${M.skipper ? app.together.called(M.skipper) : 'a friend'}’s boat${M.skipper ? '' : ', whose line has gone. Waiting for it'}${M.ready ? '' : '. Coming aboard'}. Steer, trim and reef as you would your own`, items: [{ text: 'Back to my own boat', big: true, act: go(() => M.leave()) }] }];
+  if (app.office.me) return []; return [...M.list.map((id) => ({ label: `${app.together.called(id)} is aboard as crew`, items: [{ text: 'Put ashore', act: go(() => M.dismiss(id)) }] })), { label: 'May friends come aboard your boat as crew? They can steer, trim and reef her', items: [['Yes', true], ['No', false]].map(([text, v]) => ({ text, on: settings.takeCrew === v, act: go(() => changeSettings({ takeCrew: v })) })) }];
+}
+/** Pages that are the skipper's to see to while you are crew on a friend's boat, and what is there. */
+const SKIPPERS = { anchor: 'the anchor and the moorings', storm: 'the storm sails and the drogue', hazards: 'the hazards', boat: 'the boat and her options', look: 'her paint and sails', life: 'the sea life' };
+
 /** Voice, and the radio, for the Together page and the race committee's screen (office-view.js). radio: the button is held to talk (voice.js press, tap). */
 export function voiceRows(app, go) {
   const V = app.voice; if (!Voice.can) return [{ label: 'Voice needs a secure (https) page and a browser with WebRTC', items: [] }];
@@ -87,15 +96,16 @@ function starRows(app, go) {
 }
 
 export function rows(page, app) {
-  const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); };
+  const b = app.boat, c = b.c, S = b.spec, crew = app.crew, wx = app.wx, o = b.out, go = (f) => () => { f(); app.changed(); }, mate = app.mates?.aboard;
+  if (mate && SKIPPERS[page]) return [{ label: `You are crew on this boat. ${app.mates.skipper ? app.together.called(app.mates.skipper) : 'Her skipper'} sees to ${SKIPPERS[page]}`, items: [] }];
   if (page === 'sail') {
     const twa = Math.abs(o.twa), steer = (a) => go(() => crew.holdWind(a)), held = c.helm === 'wind' ? Math.abs(c.target) : null, { up, down } = app.best();
     const board = (name, i) => ({ label: `${name}, ${(i == null ? b.draftNow : b.draft(i)).toFixed(1)} m deep`, items: [['Down', 1], ['Half', 0.5], ['Up', 0]].map(([text, v]) => ({ text, on: (i == null ? c.boards : [c.boards[i]]).every((k) => near(k, v, 0.01)), act: go(() => crew.board(i, v)) })) });
-    const hurt = [...damageRows(b, crew, go), ...weedRows(b, crew, go)], boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
+    const hurt = mate ? [] : [...damageRows(b, crew, go), ...weedRows(b, crew, go)], boards = !crew.hasBoards ? [] : S.mono ? [board(S.keel.kind === 'board' ? 'Daggerboard' : 'Swing keel', null)] : [board('Both daggerboards', null), board('Port board', 0), board('Starboard board', 1)];
     return [
       ...hurt,
-      { label: 'Helm', items: [
-        { text: 'I steer', on: c.helm === 'hand', act: go(() => crew.hand()) },
+      { label: `Helm${c.helm === 'hand' && app.mates?.helmText ? `: ${app.mates.helmText}` : ''}`, items: [
+        { text: 'I steer', on: c.helm === 'hand' && !app.mates?.helmText, act: go(() => crew.hand()) },
         { text: 'Pilot: course', on: c.helm === 'heading', act: go(() => crew.holdCourse()) },
         { text: 'Pilot: wind', on: c.helm === 'wind', act: go(() => crew.holdWind()) },
       ] },
@@ -110,13 +120,14 @@ export function rows(page, app) {
     const T = app.together, N = app.net, rc = app.office, name = { label: `Your name to the others: ${settings.sailor || app.look?.s.name || 'none, so they see a number'}`, items: [{ text: 'Change it', act: go(() => T.rename()) }] };
     if (!T.can) return [{ label: 'Sailing together needs a relay to pass word between the boats, and this copy of the site has none yet. The README says how to set one up', items: [] }];
     if (!N.room) return [{ label: 'Sail with up to nine other boats: the same place, wind and sky, each of you in a boat of your own. Start, then send the others the link', items: [{ text: 'Sail together', big: true, act: go(() => T.start()) }, { text: 'Run a race for others', act: go(() => T.start(true)) }] }, name];
-    const seen = app.others.seen(), shown = new Set(seen.map((o) => o.id)), rest = [...N.peers.values()].filter((p) => !shown.has(p.id)), n = N.peers.size, V = app.voice, by = { calling: ', voice on its way', direct: ', voice on', relayed: ', voice on through the TURN server', '': V.state === 'on' ? ', no voice' : '' }, bearing = (o) => Math.round(((Math.atan2(o.x - b.p[0], b.p[2] - o.z) * 180) / Math.PI + 360) % 360);
+    const seen = app.others.seen(), shown = new Set(seen.map((o) => o.id)), rest = [...N.peers.values()].filter((p) => !shown.has(p.id)), n = N.peers.size, M = app.mates, mates = rest.filter((p) => M?.crewing(p.id)), afar = rest.filter((p) => !mates.includes(p) && !(mate && p.id === M.skipper)), V = app.voice, by = { calling: ', voice on its way', direct: ', voice on', relayed: ', voice on through the TURN server', '': V.state === 'on' ? ', no voice' : '' }, bearing = (o) => Math.round(((Math.atan2(o.x - b.p[0], b.p[2] - o.z) * 180) / Math.PI + 360) % 360);
     return [
-      { label: N.state !== 'on' ? 'Joining…' : !n ? 'Nobody else is here yet. Send them the invitation' : `Sailing with ${n} other boat${n > 1 ? 's' : ''}. ${N.isHost ? 'You set' : `${T.leader()} sets`} the wind, the sky and the place for everyone`, items: [{ text: 'Copy the invitation', act: go(() => T.invite()) }, { text: 'Leave', act: go(() => T.leave()) }] }, ...committeeRow(app, go),
+      { label: N.state !== 'on' ? 'Joining…' : !n ? 'Nobody else is here yet. Send them the invitation' : `Sailing with ${n} other${n > 1 ? 's' : ''}. ${N.isHost ? 'You set' : `${T.leader()} sets`} the wind, the sky and the place for everyone`, items: [{ text: 'Copy the invitation', act: go(() => T.invite()) }, { text: 'Leave', act: go(() => T.leave()) }] }, ...(N.state === 'on' ? mateRows(app, go) : []), ...(mate ? [] : committeeRow(app, go)),
       ...(N.via === 'backup' ? [{ label: 'This room is on the public backup server, because our own did not answer. What you send is sealed with the invitation. Voice works only where networks let browsers talk straight to each other', items: [] }] : []),
       ...(N.state === 'on' ? voiceRows(app, go) : []),
-      ...seen.map((o) => ({ label: `${o.name}, ${o.boat}${o.standIn ? ' (standing in for a boat this browser does not have)' : ''}: ${o.far < 300 ? `${Math.round(o.far)} m` : `${(o.far / 1852).toFixed(1)} nm`} away at ${String(bearing(o)).padStart(3, '0')}°${o.away ? ', away from the helm' : `, ${o.kn.toFixed(1)} kn`}${by[V.with(o.id)]}`, items: [{ text: 'Go alongside', act: go(() => T.alongside(o.id)) }] })),
-      ...rest.map((p) => ({ label: `${p.me?.name || `Boat ${p.id}`}: ${p.me ? 'on the way here' : 'arriving'}`, items: [] })),
+      ...seen.map((o) => ({ label: `${o.name}, ${o.boat}${o.standIn ? ' (standing in for a boat this browser does not have)' : ''}: ${o.far < 300 ? `${Math.round(o.far)} m` : `${(o.far / 1852).toFixed(1)} nm`} away at ${String(bearing(o)).padStart(3, '0')}°${o.away ? ', away from the helm' : `, ${o.kn.toFixed(1)} kn`}${by[V.with(o.id)]}`, items: mate ? [] : [{ text: 'Go alongside', act: go(() => T.alongside(o.id)) }, ...(!rc.me && M?.takes(o.id) ? [{ text: 'Go aboard as crew', act: go(() => M.board(o.id)) }] : [])] })),
+      ...mates.filter((p) => M.crewing(p.id) !== N.id).map((p) => ({ label: `${T.called(p.id)}: crew on ${M.crewing(p.id) === M.skipper ? 'this boat, with you' : `${T.called(M.crewing(p.id))}’s boat`}`, items: [] })),
+      ...afar.map((p) => ({ label: `${p.me?.name || `Boat ${p.id}`}: ${p.me ? 'on the way here' : 'arriving'}`, items: [] })),
       name,
     ];
   }
@@ -129,6 +140,7 @@ export function rows(page, app) {
     const allow = app.net.id ? [{ label: `Racing the others, allowed: ${allowed.length ? allowed.map((k) => ALLOWS[k].toLowerCase()).join(', ') : 'none of these'}${late.length ? `; ${late.join(' and ')} only until the preparatory signal` : ''}`, items: keys.slice(0, 3).map(may) }, { label: '', items: keys.slice(3).map(may) }] : [];      // chosen as the course is laid, and the same for every boat in it
     const starry = app.stars && app.net.id ? [{ label: 'Bonus stars on the course: sail through one and you have a hazard to send to another boat', items: [['On', true], ['Off', false]].map(([text, v]) => ({ text, on: settings.raceStars === v, act: go(() => changeSettings({ raceStars: v })) })) }] : [];
     const rules = F?.mine && R.how.allow ? [{ label: allowText(R.how.allow), items: [] }] : [];
+    if (mate && !app.office.runs) return [{ label: `${R.on ? `${R.view?.text || ''}. Course ${cardName(R.how.card)}, ${R.board}` : 'No race is on'}. You are crew on this boat, and her skipper enters her`, items: [] }, ...(F ? [{ label: `The fleet: ${app.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; ') || 'no boats in it yet'}`, items: [] }] : []), aids];
     if (app.office.me) return [...committeeRow(app, go), ...(R.on ? [{ label: `${R.view.text}. Course ${cardName(R.how.card)}, ${R.board}`, items: [] }] : []), ...(F ? [{ label: `The fleet: ${app.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; ') || 'no boats in it yet'}`, items: [] }] : [])];
     if (R.on && !R.over) return [
       ...starRows(app, go),
@@ -241,9 +253,14 @@ export function rows(page, app) {
       items: [{ text: 'Next low', act: go(() => D.jump('low')) }, { text: 'Next high', act: go(() => D.jump('high')) }, { text: D.curve ? 'Now' : 'Real pace', on: D.rate === 1 && (!D.curve || Math.abs(D.t - Date.now() / 1000) < 90), act: go(() => D.real()) }, { text: '60 × faster', on: D.rate > 1, act: go(() => { D.rate = D.rate > 1 ? 1 : 60; }) }] }] : []),
   ];
   if (page === 'place') {
-    const P = app.place, out = [{ label: P ? `Sailing at ${P.name}${app.live ? `. Wind now ${Math.round(app.live.wind.kn)} kn from ${Math.round(app.live.wind.from)}°, waves ${wx.hs.toFixed(1)} m` : ''}` : 'Sail somewhere real, with its weather now', items: [{ text: 'Made-up islands', on: !P, act: go(() => P && app.goToIslands()) }, ...(P ? [{ text: 'Chart round the boat', act: go(() => { const [la, lo] = P.toLatLon(b.p[0], b.p[2]); app.goTo(la, lo, P.name); }) }] : [])] }];
+    const P = app.place, out = [{ label: P ? `Sailing at ${P.name}${app.live ? `. Wind now ${Math.round(app.live.wind.kn)} kn from ${Math.round(app.live.wind.from)}°, waves ${wx.hs.toFixed(1)} m` : ''}` : 'Sail somewhere real, with its weather now', items: [{ text: 'Made-up islands', on: !P, act: go(() => P && app.goToIslands()) }, ...(P ? [{ text: 'Chart round the boat', act: go(() => { const [la, lo] = P.toLatLon(b.p[0], b.p[2]); app.goTo(la, lo, P.name, false, app.design); }) }] : [])] }];
     if (P) out.push(live || { label: 'Weather', items: [{ text: 'Live weather', on: false, act: go(() => app.setLive(true)) }, { text: 'I set it', on: true, act: go(() => {}) }] });
     for (let i = 0; i < app.places.length; i += 3) out.push({ items: app.places.slice(i, i + 3).map(([name, la, lo]) => ({ text: name, on: P?.name === name, act: go(() => app.goTo(la, lo, name)) })) });
+    const own = app.designs?.() || [], D = app.designer, A = app.design;      // places of the visitor's own (designs.js); the chart they are drawn on is a web page's
+    if (D || own.length) out.push({ label: A ? `A place of your own: ${A.name}` : 'Places of your own', items: [...(D ? [{ text: A ? 'Change it' : P ? 'Add to this place' : 'Change these islands', act: go(() => D.start()) }, { text: 'New sea', act: go(() => D.fresh()) }] : []), ...own.slice(0, D ? 1 : 3).map((d) => ({ text: d.name, on: A?.id === d.id, act: go(() => app.sailDesign(d)) }))] });
+    for (let i = D ? 1 : 3; i < own.length; i += 3) out.push({ items: own.slice(i, i + 3).map((d) => ({ text: d.name, on: A?.id === d.id, act: go(() => app.sailDesign(d)) })) });
+    const M = app.landmarks, seen = M?.names || [], span = seen.filter((q) => q.clear).sort((a, c) => a.clear - c.clear)[0];
+    if (M && (seen.length || !settings.landmarks)) out.push({ label: !settings.landmarks ? 'Landmarks: off' : `Landmarks: ${seen.slice(0, 4).map((q) => q.text).join(', ')}${seen.length > 4 ? ` and ${seen.length - 4} more` : ''}${span ? `. Least room under a bridge: ${Math.round(span.clear)} m, the ${span.text}; her mast stands ${M.air(b.spec).toFixed(1)} m` : ''}`, items: [{ text: 'Shown', on: settings.landmarks, act: go(() => changeSettings({ landmarks: true })) }, { text: 'Not shown', on: !settings.landmarks, act: go(() => changeSettings({ landmarks: false })) }] });
     out.push(...around(app, go)); return out;
   }
   if (page === 'weather') return [

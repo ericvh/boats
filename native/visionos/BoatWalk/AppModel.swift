@@ -50,6 +50,7 @@ struct Boat: Codable, Identifiable, Hashable, Sendable {
     let parts: [String: PartInfo]?
     let screens: [ScreenInfo]?
     let hull: HullInfo?
+    var base: String? = nil                // a boat of your own (tools/export.py): the boat she is made from, whose figures she sails on
 
     /// Where she is steered from, as the web simulator has it (src/sail/app.js): square behind the wheel nearest her helm,
     /// 58 cm aft of it, facing forward; by the tiller of a boat with one. Its id is that of the place it stands in for.
@@ -113,6 +114,13 @@ final class AppModel {
     }
     /// Go with her as she heels and pitches, so that she keeps still round you and the horizon tilts; or keep the horizon level.
     var heelWithBoat = Saved.bool("heelWithBoat") ?? true { didSet { Saved.set(heelWithBoat, "heelWithBoat") } }
+    /// What you have asked of your own place aboard: to turn (degrees to the right), to take a step ("f", "b", "l" or "r", by where
+    /// you look), or to sit or stand. AboardView does them, and says here whether you sit.
+    enum Move { case turn(Float), step(String), sit(Bool) }
+    @ObservationIgnored var moves: [Move] = []
+    var moveRequest = 0
+    var sitting = false
+    func move(_ m: Move) { moves.append(m); moveRequest += 1 }
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
     var modelShown = false                 // the model on the table is there to be seen
     var status = ""
@@ -166,6 +174,7 @@ final class AppModel {
 
     init() {
         let boats = Boat.bundled(), physics = Physics()
+        for b in boats { if let base = b.base { physics.own(b.id, base: base) } }
         self.boats = boats
         self.physics = physics
         groups = BoatGroup.sort(boats, by: physics.groups())

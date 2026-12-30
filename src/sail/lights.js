@@ -82,10 +82,11 @@ export class Lighting {
     this.spot = new THREE.SpotLight(0xfff2dc, 0, 22, 0.75, 0.6, 1.2); this.spot.visible = false; app.scene.add(this.spot, this.spot.target);
     // the course marks flash yellow; lighthouses and a village on the islands
     this.marks = new Lamps([0, 1, 2, 3, 4].map((i) => ({ at: [0, 0, 0], col: i < 4 ? YELLOW : WHITE, size: 1.6, px: 3, on: 0 }))); app.chart.group.add(this.marks.mesh);
+    const home = (this.home = new THREE.Group()); app.chart.islands.add(home);      // what stands on the islands as they first were: not there on islands of the visitor's own
     const isles = [], body = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.8 }), cap = new THREE.MeshStandardMaterial({ color: 0x8e2a22, roughness: 0.6 }); let r = 7; const rand = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
-    for (const [i, period, n] of [[0, 10, 2], [1, 5, 1], [4, 15, 3]]) { const o = ISLANDS[i], d = Math.hypot(o.x, o.z), x = o.x - (o.x / d) * o.r * 0.62, z = o.z - (o.z / d) * o.r * 0.62, y = groundAt(x, z), tower = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 17, 16).translate(0, 7.5, 0), body), top = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 3, 12).translate(0, 17.5, 0), cap); tower.position.set(x, y, z); top.position.copy(tower.position); app.chart.islands.add(tower, top); isles.push({ at: [x, y + 17.6, z], col: WHITE, size: 9, px: 4.5, on: 0, flash: [period, n] }); }
+    for (const [i, period, n] of [[0, 10, 2], [1, 5, 1], [4, 15, 3]]) { const o = ISLANDS[i], d = Math.hypot(o.x, o.z), x = o.x - (o.x / d) * o.r * 0.62, z = o.z - (o.z / d) * o.r * 0.62, y = groundAt(x, z), tower = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 17, 16).translate(0, 7.5, 0), body), top = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 3, 12).translate(0, 17.5, 0), cap); tower.position.set(x, y, z); top.position.copy(tower.position); home.add(tower, top); isles.push({ at: [x, y + 17.6, z], col: WHITE, size: 9, px: 4.5, on: 0, flash: [period, n] }); }
     for (let k = 0; k < 70; k++) { const o = ISLANDS[1], th = 2.5 + rand() * 0.9, f = 0.9 - rand() * 0.22, x = o.x + o.r * f * Math.cos(th), z = o.z + o.r * f * Math.sin(th); const y = groundAt(x, z); if (y > 1) isles.push({ at: [x, y + 3 + rand() * 3, z], col: rand() < 0.75 ? [1, 0.7, 0.35] : WHITE, size: 2.2, px: 2, on: 0, town: 1 + 1.2 * rand() }); }
-    this.isles = new Lamps(isles); app.chart.islands.add(this.isles.mesh);
+    this.isles = new Lamps(isles); home.add(this.isles.mesh);
   }
 
   /** Lights along a real shore, scattered about its towns. Where the towns are is real, where the lamps are is not. */

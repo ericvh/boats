@@ -44,6 +44,9 @@ targets:
       - path: BoatWalk/Boats
         type: folder
         buildPhase: resources
+      - path: ../../src/sail/skybox             # the web page's painted surroundings, as they are (Scenery.surround)
+        type: folder
+        buildPhase: resources
     info:
       path: BoatWalk/Info.plist
       properties:

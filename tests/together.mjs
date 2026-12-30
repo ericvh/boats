@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const arg = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? or : process.argv[i + 1]; };
-const page = arg('page', 'http://localhost:8790/sail.html'), backup = arg('backup', ''), relay = arg('relay', backup ? 'ws://localhost:9' : ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick'), committee = process.argv.includes('--committee'), stars = process.argv.includes('--stars'); let rc = null;
+const page = arg('page', 'http://localhost:8790/sail.html'), backup = arg('backup', ''), relay = arg('relay', backup ? 'ws://localhost:8799' : ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick'), committee = process.argv.includes('--committee'), stars = process.argv.includes('--stars'); let rc = null;
 const NAMES = ['Ann', 'Bea', 'Cat', 'Dee', 'Eve'], KINDS = ['mono25', 'mono25', 'mono26', 'perfcat46'], LONGEST = 20 * 60;      // seconds before giving the race up
 const T0 = Date.now(), secs = () => (Date.now() - T0) / 1000, log = (...a) => console.log(secs().toFixed(0).padStart(4), ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (what, pass, more = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };

@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['relay/**', 'src/sail/net.js', 'src/sail/nats.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'tests/backup.check.js', 'tests/nats.conf', 'src/sail/net.js', 'src/sail/nats.js', 'src/sail/voice.js', 'tests/together.mjs', 'tests/voice.mjs', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'tests/backup.check.js', 'tests/nats.conf', 'src/sail/net.js', 'src/sail/nats.js', 'src/sail/voice.js', 'src/sail/mates.js', 'tests/together.mjs', 'tests/voice.mjs', 'tests/mates.mjs', 'tests/mates.check.js', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,7 @@ jobs:
         run: |
           python3 tests/relay_check.py
           tests/run.sh net.check.js
+          tests/run.sh mates.check.js
       - name: The public server that stands in when the relay is down, through a NATS server of our own
         run: |
           docker run -d --name nats --network host -v "$PWD/tests/nats.conf:/nats.conf:ro" nats:2.15.4 -c /nats.conf
@@ -63,6 +64,10 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
       - name: Two browsers meet through the NATS server when the relay does not answer
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --backup ws://localhost:4223 --quick
+      - name: Three browsers through it, one of them crew on another's boat
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/mates.mjs --backup ws://localhost:4223
+      - name: Three browsers, one of them crew on another's boat
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/mates.mjs --relay ws://localhost:8787
       - name: Two browsers talk, straight across and then only through the TURN server
         run: |
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"

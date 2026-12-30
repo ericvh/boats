@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import RealityKit
 
 /// The sky, the sun and the sea round the boat, and loading a boat ready to be stood on.
@@ -52,8 +53,67 @@ enum Scenery {
         sun.light.intensity = 4200
         sun.light.color = .init(red: 1, green: 0.96, blue: 0.9, alpha: 1)
         sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 30, depthBias: 1.5)
-        sun.look(at: .zero, from: [6, 9, 4], relativeTo: world)     // high on the starboard quarter
+        sun.look(at: .zero, from: sunFrom, relativeTo: world)
         world.addChild(sun)
+    }
+
+    /// The sun of the drawn sky: high on the starboard quarter of a boat heading north.
+    static let sunFrom: SIMD3<Float> = [6, 9, 4]
+
+    /// A picture all round in place of the drawn sky and land, as the web page's src/sail/skybox.js has it: one of its own
+    /// pictures (src/sail/skybox/<id>.jpg, in the app as they are), the upper half of the view all round with north at its middle
+    /// and its bottom row at the waterline. It hangs on `world` as "surroundings", inside the drawn sky, which still shows below
+    /// the horizon, and the sun goes where the picture has it (bearing and height, degrees). nil takes it away again.
+    /// The light the boat reflects stays the drawn sky's.
+    @discardableResult
+    static func surround(_ world: Entity, with picture: (id: String, sun: SIMD2<Float>)?) async -> Entity? {
+        let sun = world.children.first { $0.name == "sun" }
+        var dome: ModelEntity?
+        if let picture, let url = Bundle.main.url(forResource: picture.id, withExtension: "jpg", subdirectory: "skybox"),
+           let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+           let texture = try? await TextureResource(image: image, options: .init(semantic: .color)), let mesh = half(radius: 590) {
+            var mat = UnlitMaterial()
+            mat.color = .init(tint: .white, texture: .init(texture))
+            dome = ModelEntity(mesh: mesh, materials: [mat])
+            dome?.name = "surroundings"
+            let b = picture.sun.x * .pi / 180, h = picture.sun.y * .pi / 180
+            sun?.look(at: .zero, from: SIMD3<Float>(sin(b) * cos(h), sin(h), -cos(b) * cos(h)) * 12, relativeTo: world)
+        } else {
+            sun?.look(at: .zero, from: sunFrom, relativeTo: world)
+        }
+        for old in world.children.filter({ $0.name == "surroundings" }) { old.removeFromParent() }
+        if let dome {
+            if let sky = world.children.first(where: { $0.name == "sky" }) { dome.position = [sky.position.x, 0, sky.position.z] }
+            world.addChild(dome)
+        }
+        return dome
+    }
+
+    /// The upper half of a ball seen from inside, for a picture of all that is round: across the picture is the bearing, from
+    /// south through west, north (the picture's middle) and east to south again; up it, the height from the horizon to overhead.
+    /// The world's x is east and its z south, as the physics has them.
+    static func half(radius: Float) -> MeshResource? {
+        let around = 96, up = 24
+        var points: [SIMD3<Float>] = [], uv: [SIMD2<Float>] = [], indices: [UInt32] = []
+        for j in 0...up {
+            let h = Float(j) / Float(up) * .pi / 2
+            for i in 0...around {
+                let b = (Float(i) / Float(around) * 2 - 1) * .pi
+                points.append(SIMD3<Float>(sin(b) * cos(h), sin(h), -cos(b) * cos(h)) * radius)
+                uv.append([Float(i) / Float(around), Float(j) / Float(up)])
+            }
+        }
+        for j in 0..<up {
+            for i in 0..<around {
+                let a = UInt32(j * (around + 1) + i), b = a + 1, c = a + UInt32(around + 1), d = c + 1
+                indices += [a, b, c, b, d, c, a, c, b, b, c, d]         // both ways round, so that whichever faces in is seen
+            }
+        }
+        var desc = MeshDescriptor(name: "surroundings")
+        desc.positions = MeshBuffer(points)
+        desc.textureCoordinates = MeshBuffer(uv)
+        desc.primitives = .triangles(indices)
+        return try? MeshResource.generate(from: [desc])
     }
 
     /// Metres one tile of ripples covers. The sea is moved in whole tiles to keep up with the boat, so the ripples stay put.

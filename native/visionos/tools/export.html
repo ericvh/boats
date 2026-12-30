@@ -21,21 +21,38 @@ import { Kit } from 'boats/kit.js';
 import { makeMaterials } from 'boats/materials.js';
 import { BOATS } from 'boats/boats/registry.js';
 import { applyOptions } from 'boats/options.js';
+import { cleanCustom, dressed } from 'boats/boats/custom.js';
 
 Kit.split = true;
 const log = (line) => { document.getElementById('log').textContent += line + '\n'; };
 const wanted = new URLSearchParams(location.search).get('boats')?.split(',');
 const M = makeMaterials(), done = [];
 const fleet = (await (await fetch('/fleet.json')).json()).map((b) => ({ ...b, fleet: true, load: () => import(b.url) }));      // the boats of other repositories (tools/fleet.py)
-for (const entry of [...BOATS, ...fleet]) {
+// boats of your own (export.py: mine/*.boat.json), each made from one of the others
+const mine = [], taken = new Set([...BOATS, ...fleet].map((b) => b.id));
+for (const text of await (await fetch('/mine.json')).json()) {
+  try {
+    const x = JSON.parse(text), rec = x?.kind === 'boats.custom' ? cleanCustom(x) : null, look = x?.look || {}; if (!rec) throw new Error('not a boat saved by the customizer');
+    const base = [...BOATS, ...fleet].find((b) => b.id === rec.base && !b.custom); if (!base) throw new Error(`“${rec.name}” is made from “${rec.base}”, which is not among the boats here`);
+    let id = 'my' + (rec.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'boat'), n = 1; while (taken.has(id)) id = id.replace(/\d*$/, String(++n)); taken.add(id);
+    mine.push({ id, name: rec.name, fleet: true, base: base.id, look, load: () => dressed(base, rec) });
+  } catch (err) { console.error(err); log(`a boat of your own was left out: ${err.message}`); }
+}
+for (const entry of [...BOATS.filter((b) => !b.custom), ...fleet, ...mine]) {
   if (wanted && !wanted.includes(entry.id)) continue;
   try {
+    let after = () => {};
     const out = (await entry.load()).build(M);
     applyOptions({ id: entry.id, options: out.options }, {});                    // as she comes from the yard: one keel, no extras
+    if (entry.look) {                                                            // her paint: the topsides and the bottom (her name, logos and sail colours stay on the web)
+      const c = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+      if (c(entry.look.hull)) { out.topsides?.color.set(entry.look.hull); out.hullMat?.color.set(entry.look.hull); }
+      if (c(entry.look.bottom)) { for (const m of out.bottoms || []) m.color.set(entry.look.bottom); const was = M.antifoul.color.getHex(); M.antifoul.color.set(entry.look.bottom); after = () => M.antifoul.color.setHex(was); }      // the antifouling is every boat's: put back below
+    }
     const copy = new THREE.Group();
     copy.name = out.spec?.name || entry.name;
     for (const m of [...out.group.children]) if (m.name !== 'nav') copy.add(m);   // the walk mesh stays behind, as in the walkthrough's export
-    const data = await new GLTFExporter().parseAsync(copy, { binary: true });       // invisible pieces (the shut-up doors) are left out
+    const data = await new GLTFExporter().parseAsync(copy, { binary: true }).finally(() => after());       // invisible pieces (the shut-up doors) are left out
     const r = await fetch(`/save/${entry.id}.glb`, { method: 'PUT', body: data });
     if (!r.ok) throw new Error(`saving: ${r.status}`);
     // and what the app needs to move the pieces: each one's own data from Kit.as (a wheel's centre, radius and tilt, a rudder's stock), JSON-safe
@@ -49,7 +66,7 @@ for (const entry of [...BOATS, ...fleet]) {
     // and her places to stand, with the numbers her code works out for them (a flybridge's floor, say); a fleet's boat's name too, as convert.py has no index.js of hers to read it from
     const places = (out.places || []).map(({ id, label, t, s, y = 1.2, heading = 0 }) => ({ id, label, t, s, y, heading }));
     if (!places.length || places.some((p) => ![p.t, p.s, p.y, p.heading].every(Number.isFinite))) throw new Error('her places are not all numbers');
-    const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify(entry.fleet ? { name: entry.name, places } : places) });
+    const r5 = await fetch(`/save/${entry.id}.places.json`, { method: 'PUT', body: JSON.stringify(entry.fleet ? { name: entry.name, places, ...(entry.base ? { base: entry.base } : {}) } : places) });
     if (!r5.ok) throw new Error(`saving places: ${r5.status}`);
     // and her length overall and beam, for her figures (src/sail/particulars.js)
     const r4 = await fetch(`/save/${entry.id}.hull.json`, { method: 'PUT', body: JSON.stringify({ loa: out.spec?.loa, beam: out.spec?.beam }) });

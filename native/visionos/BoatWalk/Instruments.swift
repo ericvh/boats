@@ -3,8 +3,8 @@ import UIKit
 
 /// The boat's own instrument screens, switched on, as sail/screens.js switches them on: where they are comes from her model
 /// (K.screen), and each shows its own page. A number display shows one reading, large; pinch it for the next. A wind
-/// screen shows the wind dial, and the readings under it if there's room. A chart plotter shows the data page here
-/// (the native app has no chart yet); pinch a big screen to switch it between the wind and data pages.
+/// screen shows the wind dial, and the readings under it if there's room. A chart plotter shows the chart (Chart.swift);
+/// pinch a big screen for its next page: wind, data, chart.
 /// A compass is no screen but a card that stays pointing north while she turns round it.
 /// Colours and readings are sail/hud.js's and sail/screens.js's.
 @MainActor
@@ -13,6 +13,11 @@ final class Instruments {
     private var screens: [Screen] = []
     private var cards: [Entity] = []
     private var next = 0, age: Float = 0
+    /// What the chart pages show round her, brought up to date now and then by whoever has the physics (AboardView).
+    var chart = ChartView()
+    private var track: [SIMD2<Float>] = []                // where she has been, world x and z
+    /// Some screen shows the chart, so it is worth keeping up to date.
+    var chartShown: Bool { screens.contains { $0.kind != "num" && $0.page == "chart" } }
 
     init(_ list: [ScreenInfo]) {
         group.name = "instruments"
@@ -74,20 +79,25 @@ final class Instruments {
         let north = simd_quatf(angle: Float(state.heading) * .pi / 180, axis: [0, 0, 1])      // the heading comes round to the lubber line
         for card in cards { card.orientation = north }
         guard !screens.isEmpty else { return }
+        let here = SIMD2<Float>(state.origin.x, state.origin.z)
+        if let last = track.last {
+            let far = simd_distance(last, here)
+            if far > 400 { track = [here] } else if far > 12 { track.append(here); if track.count > 500 { track.removeFirst(100) } }      // put somewhere else: begin again
+        } else { track = [here] }
         age += dt
         let each = 0.4 / Float(screens.count)
         while age > each {
             age -= each
             let s = screens[next % screens.count]
             next += 1
-            if let tex = s.texture { try? tex.replace(withImage: s.draw(state), options: .init(semantic: .color)) }
+            if let tex = s.texture { try? tex.replace(withImage: s.draw(state, chart: chart, track: track), options: .init(semantic: .color)) }
         }
     }
 
     /// A pinch on a screen: true if it was one of hers.
     func tap(_ entity: Entity) -> Bool {
         guard let s = screens.first(where: { $0.entity === entity }) else { return false }
-        if s.kind == "num" { s.read = (s.read + 1) % Reading.order.count } else { s.page = s.page == "wind" ? "data" : "wind" }
+        if s.kind == "num" { s.read = (s.read + 1) % Reading.order.count } else { s.page = s.page == "wind" ? "data" : s.page == "data" ? "chart" : "wind" }
         age = 1
         next = screens.firstIndex { $0 === s } ?? next
         return true
@@ -163,10 +173,10 @@ private final class Screen {
 
     init(kind: String, size: CGSize, read: Int) {
         self.kind = kind; self.size = size; self.read = read
-        page = kind == "wind" ? "wind" : "data"
+        page = kind == "wind" ? "wind" : kind == "chart" ? "chart" : "data"
     }
 
-    func draw(_ v: SailState) -> CGImage {
+    func draw(_ v: SailState, chart: ChartView = ChartView(), track: [SIMD2<Float>] = []) -> CGImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -181,6 +191,8 @@ private final class Screen {
                 Self.dial(v, in: CGRect(x: (W - dial) / 2, y: 0, width: dial, height: dial))
                 let rest = H - dial
                 if rest > H * 0.16 { Self.grid(["bsp", "vmg", "hdg", "heel"], v, in: CGRect(x: 0, y: dial, width: W, height: rest), cols: 4) }
+            } else if page == "chart" {
+                Plot.draw(v, chart, track, in: CGRect(origin: .zero, size: size))
             } else {
                 Self.grid(Reading.order, v, in: CGRect(origin: .zero, size: size), cols: W / H > 1.5 ? 4 : 2)
             }

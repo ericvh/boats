@@ -64,16 +64,18 @@ apart (`tools/export.py`, below), in two ways:
   its clew out on the sheet; the two corners crossing over when she gybes. Nearly dead before the wind a
   monohull's crew holds a jib or genoa out to windward, as on the web page, on a whisker pole.
   Her own instrument screens are on, where her model puts them, as the web page's `sail/screens.js`
-  puts them: number displays, the wind dial and a data page, live (the chart plotters show data, since
-  the app has no chart yet), and a compass card that turns with her heading. Pinch a number display for the next reading, or a big screen for the
-  other page. Her numbers are on the bar low in front of you while she sails (the *View* page
+  puts them: number displays, the wind dial, a data page and a chart, live, and a compass card that turns with her heading. Pinch a number display
+  for the next reading, or a big screen for its next page. The chart (`Chart.swift`) is north up with her in the middle: the made-up islands and
+  their shallows when she sails among them, where she has been, a race's marks and line, the other boats, and under it her speed and course over
+  the ground and the depth. It is plainer than the web page's plotter, which has soundings, the race plan and a range to choose. Her numbers are on the bar low in front of you while she sails (the *View* page
   turns it off), an arrow at the masthead points into the apparent wind, and wool on the
   shrouds streams away from it. Screens come with the boats `tools/export.py` exports.
   She sounds as the web page's `sail/sound.js` makes her sound, from filtered noise with nothing
   downloaded, but each sound comes from where it belongs, through RealityKit's spatial audio. The wind
   in the rig comes from the mast, rising and howling as the apparent wind grows. The water comes from
   either side of the hull, louder and brighter with speed. A luffing sail flogs where it is. A winch's
-  pawls click while a sheet comes in, faster as it comes in faster. *Sound* on the *View* page turns it off.
+  pawls click while a sheet comes in, faster as it comes in faster. The engines hum from under the cockpit, higher
+  with the throttle. *Sound* on the *View* page turns it off.
   The sails show their shape: the seams of their panels, double-stitched; the main's battens; draft
   stripes at a quarter, half and three quarters of the height, which bend with the camber; and the
   web page's telltales: wool near each luff, red to windward and green to leeward, and orange ribbons
@@ -109,6 +111,13 @@ apart (`tools/export.py`, below), in two ways:
   it; the voices are encrypted from end to end regardless.
   You go with her as she heels and pitches, so she keeps still round you and the horizon tilts. *Horizon* on
   the *View* page turns that off, for the web app's *steady horizon*: you turn with her heading only.
+  *Surroundings*, on the *Place* page, puts one of the web page's pictures all round in place of the drawn sky and land (`src/sail/skyboxes.js`,
+  `Scenery.surround`): the picture has its own sun, there is no land to see or to run into, and it stays when you go back to the mooring.
+  Under way you can move about without leaving the helm to chance: the *View* page turns you left or right by 30 degrees, moves you a step the
+  way you look (forward, back, left, right), and has *Sit*, which brings the seat, berth or deck under your head up to where a seat would be
+  under you, so that you can sit on your own chair or floor whatever its height; *Stand* puts you back. A paired game controller walks you
+  about with its left stick, moored or sailing, and turns you with its right. Walking stops at anything chest high, at more than a step up,
+  and at her rail. The places are on the same page, the cabins among them, so you can go below while she sails and come back to the helm.
   Casting off puts you square behind the wheel nearest her helm (or by the tiller), as the web page does, and so does that
   place's button. A place comes to where you are in the room when you pick it, not to where you were when you came aboard. The *App* page shows how long the physics took for the frame.
   Your boat and the others leave wakes: the web page's own waves (`src/sail/wake.js`, drawn by `Wake.swift`), seen out to about 100 m, and their foam to 60 m. They rock the other boats, and yours.
@@ -123,7 +132,7 @@ apart (`tools/export.py`, below), in two ways:
   and it comes by itself whenever the app opens on the model.
 
 What it doesn't have yet: spray, whitecaps, weather,
-night, the engines' sound, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+night, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
@@ -140,6 +149,12 @@ python3 -I tools/convert.py   # build/glb/*.glb → BoatWalk/Boats/*.usdz + plac
 xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install xcodegen)
 open BoatWalk.xcodeproj
 ```
+
+**Boats of your own.** A boat made in the web page's customizer comes too: download her there (a `.boat.json`
+file), put the file in `native/visionos/mine/` (git leaves that folder alone) and run the steps above. She is built from the boat she is made from, with her finish
+and added parts and her hull and bottom colours, appears in the list under her own name ("Other boats" in My
+harbor), and sails on her base's figures as on the web. Her name on the topsides, logos, decals and sail colours
+are not brought over, and a boat kept only in the browser has to be downloaded first.
 
 The export page builds each boat as the sailing simulator does (`Kit.split`: the boom, wheels,
 boards and so on as named pieces, with her options as she comes from the yard) and saves her to
@@ -159,7 +174,11 @@ The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` firs
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
 boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a module, or a boat
 won't put to sea on the bundle, the build stops with the reason, so the app never carries stale or
-broken physics. `python3 -I tools/bundle.py` does the same from the command line. Two longer checks need
+broken physics. `python3 -I tools/bundle.py` does the same from the command line (in node, where there is no Mac).
+`python3 -I tools/tests.py` runs the web simulator's own checks (`tests/`) on the bundle itself, 17 of them, the 715 of
+`physics.test.js` among them, so that a fault in the translation or in how the app's engine takes it shows as one in the physics would;
+it takes some minutes, so the build leaves it to the *Vision Pro* workflow, which runs it, and compiles the app, on every pull request
+that touches the app or `src/sail`. Two longer checks need
 only node: `node native/visionos/tools/fleet.check.js` sails whole races with computer skippers (about
 20 s), and `node native/visionos/tools/together.check.js` puts two boats in a room through `relay/worker.js`,
 and has them call each other.

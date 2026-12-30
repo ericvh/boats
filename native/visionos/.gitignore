@@ -5,3 +5,6 @@ BoatWalk.xcodeproj/
 # your own signing team (HEADSET.md)
 Team.xcconfig
 build/
+
+# Your own boats from the web customizer (.boat.json), for tools/export.py
+mine/
