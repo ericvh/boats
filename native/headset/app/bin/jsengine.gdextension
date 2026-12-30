@@ -1,0 +1,13 @@
+; The JavaScript engine the physics runs in, and the boat's shape (../../jsengine). tools/engine.sh builds the libraries.
+[configuration]
+
+entry_symbol = "jsengine_init"
+compatibility_minimum = "4.5"
+
+[libraries]
+
+linux.x86_64 = "res://bin/libjsengine.linux.template_release.x86_64.so"
+linux.arm64 = "res://bin/libjsengine.linux.template_release.arm64.so"
+android.arm64 = "res://bin/libjsengine.android.template_release.arm64.so"
+macos = "res://bin/libjsengine.macos.template_release.universal.dylib"
+windows.x86_64 = "res://bin/libjsengine.windows.template_release.x86_64.dll"

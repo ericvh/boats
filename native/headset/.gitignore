@@ -1,0 +1,14 @@
+# fetched by tools/get.py, built by tools/engine.sh, written by tools/boats.py and by Godot
+build/
+app/bin/*.so
+app/bin/*.dylib
+app/bin/*.dll
+app/boats/
+app/addons/
+app/android/
+app/.godot/
+*.apk
+*.idsig
+jsengine/*.os
+jsengine/*.o
+jsengine/.sconsign.dblite

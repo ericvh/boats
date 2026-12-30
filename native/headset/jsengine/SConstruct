@@ -1,0 +1,17 @@
+# Builds the JavaScript engine for Godot: tools/get.py fetches godot-cpp and QuickJS into ../build/, then tools/engine.sh runs this.
+import os
+env = Environment(tools=['default'], PLATFORM='')
+env['ENV']['PATH'] = os.environ['PATH']
+for k in ('CC', 'CXX', 'AR', 'RANLIB'):        # a cross compiler, for the Steam Frame from a PC: CXX=aarch64-linux-gnu-g++
+    if os.environ.get(k): env[k] = os.environ[k]
+# godot-cpp's library is thousands of objects: under a long path the one command that gathers them is too long for the shell
+env['MAXLINELENGTH'] = 60000
+env['ARCOM'] = '${TEMPFILE("$AR $ARFLAGS $TARGET $SOURCES", "$ARCOMSTR")}'
+env = SConscript('../build/godot-cpp/SConstruct', exports={'env': env})
+env.Append(CPPPATH=['.', '../build/quickjs'])
+c = env.Clone()
+c.Append(CPPDEFINES=['_GNU_SOURCE', 'QUICKJS_NG_BUILD'])
+if c.get('CC') and 'cl' != str(c['CC']): c.Append(CCFLAGS=['-w', '-O2'], CFLAGS=['-std=gnu11'])
+engine = [c.SharedObject(f'../build/obj/{f}{env["suffix"]}', f'../build/quickjs/{f}.c') for f in ('quickjs', 'libregexp', 'libunicode', 'dtoa')]
+lib = env.SharedLibrary(f'../app/bin/libjsengine{env["suffix"]}{env["SHLIBSUFFIX"]}', ['js_engine.cpp', 'surface.cpp', 'register.cpp', *engine])
+Default(lib)

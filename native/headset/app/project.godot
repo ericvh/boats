@@ -1,0 +1,34 @@
+; The sailing simulator for headsets that run OpenXR: Meta Quest and Steam Frame. See ../README.md.
+config_version=5
+
+[application]
+
+config/name="Boat Walk"
+config/description="True-scale sailboats to go aboard and sail, on the web simulator's own physics."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8")
+run/max_fps=0
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+
+[xr]
+
+openxr/enabled=true
+openxr/startup_alert=false
+openxr/foveation_level=3
+openxr/foveation_dynamic=true
+openxr/reference_space=1
+shaders/enabled=true
