@@ -159,7 +159,11 @@ The physics needs nothing by hand: every Xcode build runs `tools/bundle.py` firs
 `src/sail` into `physics.js` as it is now (rewriting it only when it has changed) and sails every
 boat on it in JavaScriptCore (`tools/check.js`). If the bundler can't read a module, or a boat
 won't put to sea on the bundle, the build stops with the reason, so the app never carries stale or
-broken physics. `python3 -I tools/bundle.py` does the same from the command line. Two longer checks need
+broken physics. `python3 -I tools/bundle.py` does the same from the command line (in node, where there is no Mac).
+`python3 -I tools/tests.py` runs the web simulator's own checks (`tests/`) on the bundle itself, 17 of them, the 715 of
+`physics.test.js` among them, so that a fault in the translation or in how the app's engine takes it shows as one in the physics would;
+it takes some minutes, so the build leaves it to the *Vision Pro* workflow, which runs it, and compiles the app, on every pull request
+that touches the app or `src/sail`. Two longer checks need
 only node: `node native/visionos/tools/fleet.check.js` sails whole races with computer skippers (about
 20 s), and `node native/visionos/tools/together.check.js` puts two boats in a room through `relay/worker.js`,
 and has them call each other.
