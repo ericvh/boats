@@ -16,6 +16,7 @@ import { Menu, PAGES, seat, prefs, around, lightNow } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
+import { real, net, fetched, setOnline, landNow, landNext } from './place.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -62,7 +63,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); real.attach(null); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -418,3 +419,12 @@ export function voiceEars() { return room ? room.voice.ears() : []; }
 export function voiceStatus() { return room?.on ? room.voice.status() : null; }
 /** The islands a room is sailed among, to draw (together.js islands). */
 export function isles() { return islands(); }
+
+// Real places (place.js). Swift says it is there to fetch things; each frame it takes what is to be fetched and gives back what it has;
+// and it asks what land there is to draw: the place, and a piece of it at a time.
+export function online(on) { setOnline(on); }
+export function netNow(dt) { return net(dt); }
+export function netGot(id, status, body, n) { fetched(id, status, body, n); }
+export function land() { return landNow(); }
+export function landPiece(x, z, fresh) { return landNext(x, z, !!fresh); }
+

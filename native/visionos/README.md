@@ -113,6 +113,17 @@ apart (`tools/export.py`, below), in two ways:
   the *View* page turns that off, for the web app's *steady horizon*: you turn with her heading only.
   *Surroundings*, on the *Place* page, puts one of the web page's pictures all round in place of the drawn sky and land (`src/sail/skyboxes.js`,
   `Scenery.surround`): the picture has its own sun, there is no land to see or to run into, and it stays when you go back to the mooring.
+  The *Place* page also has the web page's real places (Sydney, San Francisco, Lake Travis and the rest): pressing one fetches its
+  coast, heights, sea bed and the weather there now, and puts her in the nearest good water with the land round her, as on the web page.
+  What a place is comes from the web page's own code (`src/sail/terrain.js`, which `src/sail/place.js` draws there), and so do the
+  tide, the live weather, the shelter of the land, the moorings and the chart; `sim/place.js` runs it, and `Places.swift` does what
+  JavaScriptCore cannot: it fetches the tiles (four at a time from a host, saying who the app is, as OpenFreeMap asks), reads the
+  pictures, and draws the land. The land is 26 km square and the sky is 600 m away, so land further off than the sea's disc is drawn
+  nearer than it is, along its line of sight, every frame. *Chart round the boat* fetches a new chart where she is, *Live weather*
+  follows the wind and waves there, and the page's last row says whose maps these are. Not here yet: the landmarks and places of your
+  own, searching for a town, real places when you sail together (a room is among the made-up islands), and the sky of the weather.
+  The map services cannot be reached from where this was written, so `tools/place.check.js` sails a real place on a stand-in for
+  them (`tools/standin.js`), and the real tiles have not been seen in the app.
   Under way you can move about without leaving the helm to chance: the *View* page turns you left or right by 30 degrees, moves you a step the
   way you look (forward, back, left, right), and has *Sit*, which brings the seat, berth or deck under your head up to where a seat would be
   under you, so that you can sit on your own chair or floor whatever its height; *Stand* puts you back. A paired game controller walks you

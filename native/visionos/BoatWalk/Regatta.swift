@@ -14,6 +14,7 @@ final class Regatta {
     private let marks = Marks()
     private let horn = Horn()
     private let isles = Isles()
+    private let places = Places()               // a real place's land, in the islands' stead
     private var frame = 0
 
     /// One of the other boats: her model where the physics has her, her own sails on it, and her name over her.
@@ -28,6 +29,7 @@ final class Regatta {
         group.addChild(marks.group)
         group.addChild(horn.entity)
         group.addChild(isles.group)
+        group.addChild(places.group)
     }
 
     /// Each frame while sailing. eye: where your eyes are, in the world.
@@ -42,6 +44,8 @@ final class Regatta {
         let view = racing.status == nil ? nil : model.physics.raceView()
         marks.update(view, face: racing.status?.face ?? [], aids: model.menu.now.aids, wind: Float(model.readout.tws), eye: eye, sky: sky)
         isles.update(model, eye: eye, sky: sky)
+        places.update(model, dt: dt, eye: eye, sky: sky)
+        if places.shown { isles.group.isEnabled = false }
         model.together.voice.hear(in: group, eye: eye)
         let sounds = racing.sounds
         racing.sounds = []
@@ -55,6 +59,7 @@ final class Regatta {
         fleet = -1
         marks.update(nil, face: [], aids: false, wind: 0, eye: .zero, sky: nil)
         isles.group.isEnabled = false
+        places.clear()
         horn.stop()
     }
 

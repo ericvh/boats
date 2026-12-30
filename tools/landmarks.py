@@ -20,7 +20,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import shapely
 
-# name: [latitude, longitude] of the middle, as PLACES in src/sail/place.js has it
+# name: [latitude, longitude] of the middle, as PLACES in src/sail/terrain.js has it
 PLACES = {
     'virgin': (18.43, -64.62), 'newport': (41.47, -71.36), 'annapolis': (38.95, -76.43), 'sf': (37.83, -122.43), 'seattle': (47.63, -122.42),
     'travis': (30.405, -97.915), 'solent': (50.78, -1.29), 'palma': (39.53, 2.63), 'hvar': (43.15, 16.42), 'cape': (-33.88, 18.4),

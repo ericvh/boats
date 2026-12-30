@@ -1607,6 +1607,7 @@ src/sail/surf.js        what shoaling water does to the waves, likewise
   player.js, hud.js, controls.js           hands, instruments, menus
   screens.js              the live displays and chart plotters on the boats
   place.js, live.js       real coasts and sea beds; the weather there now
+  terrain.js              a real place without its graphics, shared with the Vision Pro app
   landmarks.js, structures.js, landmarks-view.js, landmarks/   buildings, bridges and lights of real places
   designs.js, designer.js   places of your own: what one is and where it is kept; the chart it is drawn on
   tide.js                 rise and fall of the water, and its streams
