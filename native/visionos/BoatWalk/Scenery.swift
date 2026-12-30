@@ -8,11 +8,12 @@ import RealityKit
 enum Scenery {
     /// A clear sky: deep blue overhead, pale at the horizon, dark sea-blue below it.
     /// Equirectangular, so it serves both as the dome and as the light the boat reflects.
-    static func skyImage(width: Int = 1024, height: Int = 512, _ time: Daylight = .day) -> CGImage? {
+    /// The colours as a picture holds them; Heavens.swift gives the web page's own for the time of day and the weather.
+    static func skyImage(width: Int = 1024, height: Int = 512, zenith: SIMD3<Float> = [0.22, 0.42, 0.74], horizon: SIMD3<Float> = [0.78, 0.86, 0.92],
+                         below: SIMD3<Float> = [0.10, 0.20, 0.27]) -> CGImage? {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let zenith = time.zenith, horizon = time.horizon, below = time.below
         for row in 0..<height {
             // row 0 is the top of the image (straight up); elevation from +90° to -90°
             let elevation = 90 - 180 * (Float(row) + 0.5) / Float(height)
@@ -27,21 +28,6 @@ enum Scenery {
             ctx.setFillColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
             // CGContext's origin is bottom left
             ctx.fill(CGRect(x: 0, y: height - row - 1, width: width, height: 1))
-        }
-        if time.stars > 0 {
-            // the same stars each night: scattered evenly over the sky, drawn wider towards the top of the picture, where it is stretched
-            var seed: UInt64 = 0x9E3779B97F4A7C15
-            func next() -> Float {
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                return Float(seed >> 40) / Float(1 << 24)
-            }
-            for _ in 0..<time.stars {
-                let up: Float = asin(next()), along: Float = next(), bright: Float = 0.35 + 0.65 * pow(next(), 3), blue: Float = 0.9 + 0.1 * next()
-                let y = CGFloat(0.5 + up / Float.pi) * CGFloat(height), x = CGFloat(along) * CGFloat(width)
-                let wide = CGFloat(1 / max(0.12, cos(up))), size: CGFloat = bright > 0.8 ? 1.6 : 1.1
-                ctx.setFillColor(red: 1, green: 1, blue: CGFloat(blue), alpha: CGFloat(bright))
-                ctx.fillEllipse(in: CGRect(x: x - size * wide / 2, y: y - size / 2, width: size * wide, height: size))
-            }
         }
         return ctx.makeImage()
     }
@@ -72,46 +58,7 @@ enum Scenery {
         world.addChild(sun)
     }
 
-    /// The times of day the Place page offers, and how each is lit: the sky's colours overhead, at the horizon and below it,
-    /// how many stars, the sun (or at night the moon): its light, colour and where it stands, and how bright the sky's own light is.
-    struct Daylight {
-        var zenith: SIMD3<Float>, horizon: SIMD3<Float>, below: SIMD3<Float>
-        var stars = 0
-        var sun: Float, colour: SIMD3<Float>, from: SIMD3<Float>
-        var glow: Float                          // the sky's light on her, as a power of two
-        static let day = Daylight(zenith: [0.22, 0.42, 0.74], horizon: [0.78, 0.86, 0.92], below: [0.10, 0.20, 0.27], sun: 4200, colour: [1, 0.96, 0.9], from: [6, 9, 4], glow: 0.6)
-        static let dawn = Daylight(zenith: [0.24, 0.36, 0.62], horizon: [0.96, 0.72, 0.56], below: [0.10, 0.16, 0.22], sun: 1900, colour: [1, 0.78, 0.6], from: [12, 2.2, 1], glow: -0.2)
-        static let dusk = Daylight(zenith: [0.16, 0.22, 0.46], horizon: [0.95, 0.52, 0.34], below: [0.07, 0.10, 0.16], sun: 1500, colour: [1, 0.62, 0.42], from: [-12, 1.8, 1], glow: -0.6)
-        static let night = Daylight(zenith: [0.006, 0.010, 0.030], horizon: [0.030, 0.045, 0.080], below: [0.008, 0.014, 0.022], stars: 1400, sun: 260, colour: [0.72, 0.82, 1], from: [-5, 8, -6], glow: -3.2)
-        static func named(_ name: String) -> Daylight {
-            switch name { case "dawn": dawn; case "dusk": dusk; case "night": night; default: day }
-        }
-    }
-
-    /// Light her as at another time of day: the sky's picture and the light it gives, and the sun. A picture all round
-    /// (surround) keeps its own daylight, though the boat is lit by this.
-    @MainActor
-    static func light(_ world: Entity, as name: String) async {
-        let time = Daylight.named(name)
-        guard let image = skyImage(time) else { return }
-        if let dome = world.children.first(where: { $0.name == "sky" }) as? ModelEntity,
-           let texture = try? await TextureResource(image: image, options: .init(semantic: .color)) {
-            var mat = UnlitMaterial()
-            mat.color = .init(tint: .white, texture: .init(texture))
-            dome.model?.materials = [mat]
-        }
-        if let environment = try? await EnvironmentResource(equirectangular: image) {
-            world.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: time.glow))
-        }
-        if let sun = world.children.first(where: { $0.name == "sun" }), var lamp = sun.components[DirectionalLightComponent.self] {
-            lamp.intensity = time.sun
-            lamp.color = .init(red: CGFloat(time.colour.x), green: CGFloat(time.colour.y), blue: CGFloat(time.colour.z), alpha: 1)
-            sun.components.set(lamp)
-            if world.children.first(where: { $0.name == "surroundings" }) == nil { sun.look(at: .zero, from: time.from, relativeTo: world) }      // a picture has put the sun where it has it
-        }
-    }
-
-    /// The sun of the drawn sky: high on the starboard quarter of a boat heading north.
+    /// The sun of the drawn sky until Heavens.swift puts it where it is: high on the starboard quarter of a boat heading north.
     static let sunFrom: SIMD3<Float> = [6, 9, 4]
 
     /// A picture all round in place of the drawn sky and land, as the web page's src/sail/skybox.js has it: one of its own
