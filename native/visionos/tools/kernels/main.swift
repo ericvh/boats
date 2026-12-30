@@ -111,7 +111,7 @@ for waves in seas {
     for i in 0..<(points * animals.count) {
         let q = SIMD2<Float>(o[i * 8], o[i * 8 + 2])
         guard let sea = truth(q, waves) else { stop("no triangle of the sea over \(q)") }
-        near("a point under the water, on the sea with \(waves.count) waves", o[i * 8 + 1], sea + 0.006 + 0.0006 * simd_length(q), within: 0.003)
+        near("a point under the water, on the sea with \(waves.count) waves", o[i * 8 + 1], sea + 0.009 + 0.0009 * simd_length(q), within: 0.003)
         if !(o[i * 8 + 6] >= 0 && o[i * 8 + 6] <= 1 && o[i * 8 + 7] >= 0 && o[i * 8 + 7] <= 1) { stop("a point off its picture: \(o[i * 8 + 6]), \(o[i * 8 + 7])") }
     }
     // high out of the water: nothing of it is left on the surface
@@ -127,7 +127,7 @@ do {
 }
 // the sea's own kernel: that it compiles (the app finds out only when it starts)
 do {
-    let sea = try device.makeLibrary(source: "#define WAKE_NEAR float(128)\n#define WAKE_FAR float(640)\n" + SeaKernel.source, options: nil)
+    let sea = try device.makeLibrary(source: "#define WAKE_NEAR float(128)\n#define WAKE_FAR float(640)\n#define GUSTS_ACROSS float(1120)\n" + SeaKernel.source, options: nil)
     guard let f = sea.makeFunction(name: "seaWaves"), (try? device.makeComputePipelineState(function: f)) != nil else { stop("SeaKernel has no seaWaves") }
 } catch { stop("SeaKernel does not compile: \(String(describing: error).prefix(900))") }
 

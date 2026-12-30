@@ -1,8 +1,8 @@
 # The Vision Pro app (native/visionos) carries the web simulator's physics and menus, so a change to src/sail can break it.
 # physics: the bundle the app is built with (tools/bundle.py) sails every boat and has every menu button pressed, and the web
 #   simulator's own checks (tests/) pass on the bundle itself (tools/tests.py). In node: this checks the translation.
-# app: the same bundle checked in a Mac's JavaScriptCore, the app's own engine; the Metal kernels the app compiles only when it
-#   starts (tools/kernels), compiled and run; and the app compiled for the simulator.
+# app: the same bundle checked in a Mac's JavaScriptCore, the app's own engine; the app compiled for the simulator; and the
+#   Metal kernels it compiles only as it starts, compiled (tools/shaders.py) and the sea life's and the hazards' run (tools/kernels).
 # Both with the Austin Yacht Club boats beside this repository, as the app is built. Kept apart from Publish: a failure here
 # flags the change without holding back the site.
 name: Vision Pro
@@ -37,6 +37,7 @@ jobs:
         run: python3 -I boats/native/visionos/tools/bundle.py
       - name: Races with computer skippers, and two boats in a room
         run: |
+          set -o pipefail
           node boats/native/visionos/tools/fleet.check.js | tail -3
           node boats/native/visionos/tools/together.check.js | tail -3
       - name: The web simulator's own checks, on the bundle
@@ -78,3 +79,8 @@ jobs:
           grep -E "BUILD (SUCCEEDED|FAILED)" build.log | tail -1 | while IFS= read -r line; do echo "::notice title=Vision Pro app::$line"; done
           tail -40 build.log
           exit $status
+      - name: The Metal kernels the app compiles as it starts
+        if: always()
+        run: |
+          xcrun metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain >/dev/null 2>&1 || true
+          python3 -I boats/native/visionos/tools/shaders.py

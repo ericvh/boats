@@ -180,7 +180,7 @@ kernel void lifeSwim(device const LifeVertex *rest [[buffer(0)]],
         w.xz += sway * float2(sin(F.time * 2.1 + (w.x * 3.0 + w.z * 2.0) * turn), cos(F.time * 1.8 + (w.z * 4.0 - w.x * 2.0) * turn));
         float sea = surface(w.xz, F, radii, waves, odd, wakeNear, wakeFar), deep = sea - w.y;
         // on the surface, under the foam; what is out of the water goes under it, steeply, so that the sea cuts it off at the waterline
-        w.y = deep > 0.0 ? sea + 0.006 + 0.0006 * length(w.xz) : sea + 4.0 * deep - 0.01;
+        w.y = deep > 0.0 ? sea + 0.009 + 0.0009 * length(w.xz) : sea + 4.0 * deep - 0.01;      // over the gusts' veil, under the foam (SeaKernel)
         if (F.map.w != 0.0) {       // inside her: down to just under her bottom, with the sea
             float3 b = (F.toBoat * float4(w, 1.0)).xyz;
             float2 q = (float2(b.x, -b.z) - F.map.xy) / F.map.z;

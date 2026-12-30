@@ -25,6 +25,8 @@ final class Sea {
     let wake: Wake?                             // the boats' waves and foam (Wake.swift)
     private var foam: (mesh: LowLevelMesh, count: Int)?      // the white of them: the middle of the disc again, a hair above the water
     private static let foamReach: Float = 60
+    private let gusts: Gusts?                   // the gusts coming over the water (Gusts.swift)
+    private var veil: (mesh: LowLevelMesh, entity: ModelEntity)?      // the dark of them: the whole disc again, between the water and the foam
 
     /// SeaFrame in the kernel: the same fields in the same places.
     private struct Frame {
@@ -37,7 +39,7 @@ final class Sea {
     /// physics: whose boats leave wakes on it (none: a sea without).
     init?(material: some RealityKit.Material, physics: Physics? = nil) {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let function = (try? device.makeLibrary(source: "#define WAKE_NEAR float(\(Wake.near))\n#define WAKE_FAR float(\(Wake.far))\n" + SeaKernel.source, options: nil))?.makeFunction(name: "seaWaves"),
+              let function = (try? device.makeLibrary(source: "#define WAKE_NEAR float(\(Wake.near))\n#define WAKE_FAR float(\(Wake.far))\n#define GUSTS_ACROSS float(\(Gusts.across))\n" + SeaKernel.source, options: nil))?.makeFunction(name: "seaWaves"),
               let kernel = try? device.makeComputePipelineState(function: function) else { return nil }
         self.device = device
         self.queue = queue
@@ -45,6 +47,7 @@ final class Sea {
         guard let none = device.makeBuffer(bytes: [Float(HullMap.dry)], length: 4) else { return nil }
         hull = none
         wake = physics.flatMap { Wake(device: device, physics: $0) }
+        gusts = physics.flatMap { Gusts(device: device, physics: $0) }
 
         // the disc: a centre, then rings each a fixed fraction further out than the last (LifeKernel.rings has the same: keep them alike)
         let n = Self.around, step = 2 * Float.pi / Float(n), ratio = 1 + step * 0.95
@@ -85,6 +88,21 @@ final class Sea {
             entity.addChild(lace)
             foam = (top, 1 + inner * n)
         }
+        if let gusts, let all = Self.mesh(vertices: count, indices: indices[...], reach: Self.reach),
+           let shape = try? MeshResource(from: all), let picture = try? TextureResource(from: gusts.picture) {
+            var dark = UnlitMaterial(color: .init(red: 0.0, green: 0.012, blue: 0.03, alpha: 1))
+            dark.blending = .transparent(opacity: .init(scale: 1, texture: .init(picture)))
+            dark.faceCulling = .none
+            let shade = ModelEntity(mesh: shape, materials: [dark])
+            shade.name = "gusts"
+            shade.isEnabled = false
+            entity.addChild(shade)
+            veil = (all, shade)
+            // the veil is drawn before the foam, whichever way you look: the foam stays white over a gust
+            let order = ModelSortGroup(depthPass: nil)
+            shade.components.set(ModelSortGroupComponent(group: order, order: 0))
+            entity.findEntity(named: "foam")?.components.set(ModelSortGroupComponent(group: order, order: 1))
+        }
         update(waves: [], boat: matrix_identity_float4x4)
     }
 
@@ -123,6 +141,8 @@ final class Sea {
     func update(waves: [SIMD4<Float>], boat: simd_float4x4, at: SIMD2<Double>? = nil, odd: [Float] = OddWater.none) {
         guard let commands = queue.makeCommandBuffer() else { return }
         wake?.draw(commands, x: at?.x ?? 0, z: at?.y ?? 0, sailing: at != nil)
+        let gusty = veil != nil && at != nil && (gusts?.draw(commands, x: at?.x ?? 0, z: at?.y ?? 0) ?? false)
+        if let veil, veil.entity.isEnabled != gusty { veil.entity.isEnabled = gusty }
         guard let encoder = commands.makeComputeCommandEncoder() else { return commands.commit() }
         var list = waves.isEmpty ? [SIMD4<Float>.zero] : waves
         var frame = Frame(count: UInt32(count), waves: UInt32(waves.count), spacing: spacing, tile: Scenery.rippleTile,
@@ -148,6 +168,13 @@ final class Sea {
             encoder.setBuffer(foam.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 1)
             encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
             encoder.dispatchThreads(MTLSize(width: foam.count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
+        }
+        if gusty, let veil {
+            frame.count = UInt32(count)
+            frame.foam = 2
+            encoder.setBuffer(veil.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 1)
+            encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
+            encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
         }
         encoder.endEncoding()
         commands.commit()

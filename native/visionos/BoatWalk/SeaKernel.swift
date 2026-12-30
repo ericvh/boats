@@ -1,14 +1,17 @@
 import Foundation
 
-/// The sea's kernel (Sea.swift runs it), on its own so that the check of the kernels (tools/kernels) can compile it on a Mac.
+/// The sea's kernel (Sea.swift runs it), on its own so that the check of the kernels (tools/kernels) can compile and run it on a Mac.
 enum SeaKernel {
+    /// With what a hazard does to the water (OddWater) where the text says ODD.
+    static var source: String { body.replacingOccurrences(of: "// ODD\n", with: OddWater.metal) }
+
     /// The kernel, compiled when the sea is made (a few milliseconds), so building the app needs no Metal toolchain.
     /// It is sail/sea.js's vertex shader: the physics' own waves summed at each point of the disc, dropping the waves
     /// too short for the mesh where its rings have grown wide. The height and slope at a point are the boat's water.
-    static let source = #"""
+    private static let body = #"""
 #include <metal_stdlib>
 using namespace metal;
-"""# + OddWater.metal + #"""
+// ODD
 
 struct SeaVertex {              // Sea.swift's vertex layout: 44 bytes
     packed_float3 position;
@@ -29,7 +32,7 @@ struct SeaFrame {
     uint nx, ny;
     uint hasMap;
     uint wake;                  // there are wakes to add
-    uint foam;                  // this is the foam's mesh: raised a little, its uv across the foam's picture
+    uint foam;                  // 1: this is the foam's mesh: raised a little, its uv across the foam's picture. 2: the gusts' veil, likewise, under the foam
 };
 
 kernel void seaWaves(device const float2 *flat [[buffer(0)]],
@@ -63,7 +66,7 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     float3 o = oddField(p, odd);
     h += o.x;
     g += o.yz;
-    if (frame.foam != 0) h += 0.012 + 0.0012 * length(p);
+    if (frame.foam != 0) h += (frame.foam == 2 ? 0.5 : 1.0) * (0.012 + 0.0012 * length(p));
     float3 at = float3(p.x, h, p.y);
     if (frame.hasMap != 0) {    // inside her: down to just under her bottom, where it can't be seen
         float3 b = (frame.toBoat * float4(at, 1.0)).xyz;
@@ -77,7 +80,7 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     out[id].position = packed_float3(at);
     out[id].normal = packed_float3(normalize(float3(-g.x, 1.0, -g.y)));
     out[id].tangent = packed_float3(normalize(float3(1.0, g.x, 0.0)));
-    out[id].uv = packed_float2(frame.foam != 0 ? float2(p.x, -p.y) / WAKE_NEAR + 0.5 : p / frame.tile);      // a picture's v runs up
+    out[id].uv = packed_float2(frame.foam != 0 ? float2(p.x, -p.y) / (frame.foam == 2 ? GUSTS_ACROSS : WAKE_NEAR) + 0.5 : p / frame.tile);      // a picture's v runs up
 }
 """#
 }
