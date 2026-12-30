@@ -18,6 +18,8 @@ const POINTS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const PREFS := "user://prefs.json"
 ## Rows of the Vision Pro app's menu that mean nothing with controllers, by how their label begins.
 const NOT_HERE := ["Steering bar", "Sound"]
+## The menu's pages this app can show. The menu is shared with the Vision Pro app, which gains pages this one can't draw yet.
+const PAGES := ["sail", "trim", "shape", "race", "weather", "anchor", "storm", "place", "boat", "view"]
 
 var sim: Sim
 var prefs := { "boat": "cruisingcat51", "knots": 14.0, "sea": "bay", "from": 0.0, "gust": 0.5, "kn": 0.0, "to": 90.0, "mix": "regular", "tide": 0.0, "tidal": false,
@@ -623,7 +625,8 @@ func _app_line() -> String:
 func _sailing_page() -> void:
 	var side := []
 	var pages: Variant = sim.ask("menuPages")
-	for p in pages if pages is Array else []: side.append([p[0], p[1], p[0] == page])
+	for p in pages if pages is Array else []:
+		if PAGES.has(p[0]): side.append([p[0], p[1], p[0] == page])
 	side.append(["app", "App", page == "app"])
 	var head := "%.1f kn  ·  %d° to the wind (%s)  ·  %03d°  ·  heel %d°" % [v[Sim.BSP], absi(roundi(v[Sim.TWA])), "port" if v[Sim.TWA] < 0 else "starboard", posmod(roundi(v[Sim.HEADING]), 360), absi(roundi(v[Sim.HEEL]))] if not v.is_empty() else ""
 	var hint: Variant = sim.ask("hint")
