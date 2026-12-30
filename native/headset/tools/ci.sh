@@ -11,6 +11,14 @@ GODOT=${GODOT:-$WORK/godot/Godot_v${GODOT_VERSION}_linux.x86_64}
 OUT=$ROOT/build/out
 mkdir -p "$WORK" "$OUT"
 
+# Godot's editor, for an import or an export. On the Actions runner it aborts as it closes, after the work is done (it has
+# no adb daemon to talk to), so that one exit is let by, with a warning, and each stage judges by the files it should have made.
+editor() {
+	"$GODOT" --headless --path "$ROOT/app" "$@"; local status=$?
+	[ $status = 134 ] || return $status
+	echo "::warning title=Headset app::Godot aborted as it closed (exit 134) after: $*"
+}
+
 boats() {       # every boat, exported as for the Vision Pro app by a headless browser, then put where this app bundles them
 	python3 -I "$REPO/native/visionos/tools/export.py" & server=$!
 	sleep 2
@@ -30,7 +38,7 @@ godot() {       # the editor, and the export templates the builds are made from
 	[ -x "$GODOT" ] || { curl -fsSL -o "$WORK/editor.zip" "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q -o "$WORK/editor.zip" -d "$WORK/godot"; } || return 1
 	[ -f "$to/android_source.zip" ] || { curl -fsSL -o "$WORK/templates.tpz" "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" &&
 		unzip -q -o -j "$WORK/templates.tpz" 'templates/version.txt' 'templates/android_*' 'templates/linux_*64' -d "$to" && rm "$WORK/templates.tpz"; } || return 1
-	"$GODOT" --headless --path "$ROOT/app" --import
+	editor --import && [ -s "$ROOT/app/.godot/global_script_class_cache.cfg" ]
 }
 
 check() {       # the Vision Pro app's checks of the bundled physics, run in this app's engine: every boat sails, every menu button works
@@ -40,7 +48,7 @@ check() {       # the Vision Pro app's checks of the bundled physics, run in thi
 }
 
 frame() {       # Steam Frame: SteamOS on arm64
-	mkdir -p "$OUT/frame" && "$GODOT" --headless --path "$ROOT/app" --export-release "Steam Frame" "$OUT/frame/boatwalk.arm64" &&
+	mkdir -p "$OUT/frame" && editor --export-release "Steam Frame" "$OUT/frame/boatwalk.arm64" &&
 		[ -s "$OUT/frame/boatwalk.arm64" ] && [ -s "$OUT/frame/boatwalk.pck" ] && ls "$OUT"/frame/libjsengine*.arm64.so
 }
 
@@ -61,11 +69,11 @@ android_setup() {
 }
 
 quest() {       # Meta Quest: an Android app, signed with a throwaway debug key for sideloading
-	android_setup && "$GODOT" --headless --path "$ROOT/app" --install-android-build-template --export-debug "Meta Quest" "$OUT/boatwalk-quest.apk" && [ -s "$OUT/boatwalk-quest.apk" ]
+	android_setup && editor --install-android-build-template --export-debug "Meta Quest" "$OUT/boatwalk-quest.apk" && [ -s "$OUT/boatwalk-quest.apk" ]
 }
 
 frame_android() {       # Steam Frame's other way in: the same Android app on the Khronos loader
-	android_setup && "$GODOT" --headless --path "$ROOT/app" --export-debug "Steam Frame (Android)" "$OUT/boatwalk-frame.apk" && [ -s "$OUT/boatwalk-frame.apk" ]
+	android_setup && editor --export-debug "Steam Frame (Android)" "$OUT/boatwalk-frame.apk" && [ -s "$OUT/boatwalk-frame.apk" ]
 }
 
 sizes() {
