@@ -20,10 +20,10 @@ apart (`tools/export.py`, below), in two ways:
   The headset follows a hand only while it can see it, so a tiller behind you can't be held: *Steering bar* on the *View* page, on by
   itself aboard a boat with a tiller, puts a helm in front of you to slide instead. If a hand is lost from sight at the wheel, the pilot takes her.
   Under way the panel is the web simulator's own menu, page for page: *Sail*, *Trim*, *Shape*, *Race*, *Weather*, *Anchor*,
-  *Storm*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
+  *Storm*, *Sky*, *Place*, *Boat* and *View*. The rows and buttons aren't copied: `src/sail/controls.js` makes them, run in the app by
   `sim/menu.js`, so a control added to the web page is in the app at its next build. Two pages are the app's own, *Together* and
   *App*. Below the panel, whatever page is open, are ten and two degrees either way, *Tack* or *Gybe*, the helm and the crew's trimming.
-  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Sky*, *Lights*, *Look*, real places, and the chart
+  Not offered yet, as the app can't show what they do: *Crew*, *Sea life*, *Hazards*, *Lights*, *Look*, real places, and the chart
   plotter with its race plan. What is left out is listed in `sim/menu.js` (`HERE`, `NOT_HERE`), and `tools/menu.check.js`, run by
   the bundler, presses every button and says when the web page has a page nobody has thought about here.
   Let the crew trim, or trim yourself: a winch handle sits in each winch the sheets come to
@@ -134,8 +134,7 @@ apart (`tools/export.py`, below), in two ways:
   puts her away again while she's out. *Menu* brings the panel back,
   and it comes by itself whenever the app opens on the model.
 
-What it doesn't have yet: spray, whitecaps, weather,
-night, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
+What it doesn't have yet: whitecaps, fog, sea life, hazards, real places, or the marina; the roadmap is the *Apple Vision Pro* milestone in
 the repo's issues.
 The boom swings with the main, and the stowed main and furled headsail show only while they're down;
 the boat's other moving parts (wheels, rudders, boards, cars) are kept apart too, and move while she sails.
@@ -153,9 +152,13 @@ xcodegen                      # project.yml → BoatWalk.xcodeproj (brew install
 open BoatWalk.xcodeproj
 ```
 
-**Time of day and spray.** *Time of day*, on the *Place* page, lights her as at dawn, by day, at dusk or at night
-(stars, and a moon's worth of light); it is the app's own and is day again at each launch, as the web page's clock,
-moon and weather are not here. Her bows and rails throw spray where the physics says they do (`src/sail/wet.js`).
+**The sky and spray.** The *Sky* page is the web page's own: the clock (dawn, day, dusk, night, now, an hour on or back,
+and sixty times the pace), the moon, clouds, rain or snow, and thunderstorms. The sun, the moon and the stars are where they
+really are at that time over the made-up islands; what the light is comes from the web page's `src/sail/daylight.js`, run in
+the app, and `Heavens.swift` draws it: the dome's picture (a kernel that is `sky.js`'s dome shader), the sun's lamp, the light
+from all round, and the rain. The clock and the sky are kept from one sail to the next while the app runs, and start each
+launch in the afternoon, as the web page does; in a room they are the host's. Not here: fog over the water (*Seeing*), thunder,
+and rain keeps falling under her roofs. Her bows and rails throw spray where the physics says they do (`src/sail/wet.js`).
 
 **Boats of your own.** A boat made in the web page's customizer comes too: download her there (a `.boat.json`
 file), put the file in `native/visionos/mine/` (git leaves that folder alone) and run the steps above. She is built from the boat she is made from, with her finish
