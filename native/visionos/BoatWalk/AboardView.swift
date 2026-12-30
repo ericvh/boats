@@ -15,6 +15,7 @@ import SwiftUI
 ///         │  ├ boat     the model, in boat space: x to starboard, y up, -z forward, origin at the stern on the waterline
 ///         │  └ sails
 ///         ├ sea         round you at y = 0, moved in whole tiles of ripples; the physics' waves on it (Sea.swift)
+///         ├ sea life    the animals, moved with the sea, and their blows and splashes (SeaLife.swift)
 ///         ├ regatta     the other boats, the marks and the signal boat (Regatta.swift)
 ///         ├ tackle      what holds her: chain and lines in the water, mooring balls (GroundTackle.swift)
 ///         ├ sky, sun
@@ -33,6 +34,7 @@ struct AboardView: View {
     @State private var spars = Spars(nil)
     @State private var sea: Entity?
     @State private var waves: Sea?
+    @State private var life: SeaLife?                    // the animals round her, while sailing
     @State private var sky: Entity?
     @State private var spot: SIMD3<Float> = [0, 1, 0]    // where you stand, boat space, on the floor
     @State private var facing: Float = 0                 // the way you face aboard: radians clockwise from the bow
@@ -59,6 +61,7 @@ struct AboardView: View {
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
+    @State private var lastFrame = 0.0                   // how long this frame is, seconds
     @State private var charted = 9.0                     // seconds since the plotters' chart was last brought up to date
 
     var body: some View {
@@ -76,6 +79,7 @@ struct AboardView: View {
             if let s = Sea(material: mat, physics: model.physics) { waves = s; water = s.entity } else { water = await Scenery.sea() }
             world.addChild(water)
             sea = water
+            if waves != nil, let l = SeaLife(physics: model.physics) { life = l; world.addChild(l.group); world.addChild(l.spray) }
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
@@ -186,6 +190,7 @@ struct AboardView: View {
     // MARK: each frame
 
     private func tick(_ dt: TimeInterval) {
+        lastFrame = dt
         let t0 = CACurrentMediaTime()
         var step = 0.0, waves = 0.0
         defer { model.timing.frame(at: t0, work: (CACurrentMediaTime() - t0) * 1000, step: step, waves: waves) }
@@ -446,9 +451,11 @@ struct AboardView: View {
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
             waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)])
+            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world) }
             if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
         } else {
             waves?.update(waves: [], boat: boat)
+            life?.hide()
         }
     }
 

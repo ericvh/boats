@@ -17,14 +17,16 @@ import { Tide } from '../../../src/sail/tide.js';
 import { groundAt } from '../../../src/sail/isles.js';
 import { Moorings, findField } from '../../../src/sail/moor.js';
 import { SKYBOXES, LEAST } from '../../../src/sail/skyboxes.js';
+import { SeaLife } from '../../../src/sail/life.js';
 
 const DEG = Math.PI / 180;
 /** The pages the app can show the whole effect of, in the web page's order. */
-const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'anchor', 'storm', 'place', 'boat', 'view'];
+const HERE = ['sail', 'trim', 'shape', 'race', 'weather', 'life', 'anchor', 'storm', 'place', 'boat', 'view'];
 export const PAGES = HERE.map((id) => ALL.find((p) => p[0] === id));
 /** Rows (by how their label begins) and buttons (by theirs) of the web page's that mean nothing in this app: page, or '' for any. tools/menu.check.js sees that each is still there to leave out. */
 export const NOT_HERE = {
-  rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:']],
+  rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:'],
+    ['life', 'Water:']],      // how clear the water is: the app's sea is not seen into, but for the animals near its top (SeaLife.swift)
   items: [['boat', 'Walk through']],
 };
 /** Pages whose settings are the host's when you sail in somebody else's room. */
@@ -52,6 +54,7 @@ export class Menu {
     own.setTide = (m) => { own.tide.setRange(m); own.setCurrent(m ? null : 0); };
     if (tide) { own.tide.setRange(tide); own.tide.settle(); } own.setCurrent(tide && tidal ? null : kn, to);
     this.model = { id: boat.id, options: [], spec: { short: SAILING[boat.id].name || '' }, places: [] }; applyOptions(this.model);
+    this.life = new SeaLife((x, z) => this._depth(x, z));      // who is about in the sea (sim/life.js steps them and hands them to the app to draw)
     this.app = this._app(); if (islands) this.wx.bed = this.bed;
   }
 
@@ -135,7 +138,7 @@ export class Menu {
       get harbor() { return me.gear.boats?.length ? me.gear.boats : [{ id: boat.id, name: model.spec.short }]; }, get boats() { return this.harbor; },
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
       together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },
-      get office() { return me.room?.office || nobody; },
+      get office() { return me.room?.office || nobody; }, get life() { return me.life; },
       player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn: (d) => me.ask('turn', d), goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
       sound: { get on() { return !!me.gear.sound; }, toggle() { me.ask('sound', !me.gear.sound); } },
       best: () => bestAngles(boat.polar, boat.out.tws || wx.tws / KN), depthAt: (x, z) => me._depth(x, z),

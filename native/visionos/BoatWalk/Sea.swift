@@ -20,9 +20,9 @@ final class Sea {
     private let queue: MTLCommandQueue
     private let kernel: MTLComputePipelineState
     private let device: MTLDevice
-    private var hull: MTLBuffer                 // HullMap.low, or one empty cell
-    private var map: HullMap?
-    private let wake: Wake?                     // the boats' waves and foam (Wake.swift)
+    private(set) var hull: MTLBuffer            // HullMap.low, or one empty cell. SeaLife.swift lays what is under the water on this sea, and reads these three
+    private(set) var map: HullMap?
+    let wake: Wake?                             // the boats' waves and foam (Wake.swift)
     private var foam: (mesh: LowLevelMesh, count: Int)?      // the white of them: the middle of the disc again, a hair above the water
     private static let foamReach: Float = 60
 
@@ -120,7 +120,7 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         hull = none
         wake = physics.flatMap { Wake(device: device, physics: $0) }
 
-        // the disc: a centre, then rings each a fixed fraction further out than the last
+        // the disc: a centre, then rings each a fixed fraction further out than the last (LifeKernel.rings has the same: keep them alike)
         let n = Self.around, step = 2 * Float.pi / Float(n), ratio = 1 + step * 0.95
         var points: [SIMD2<Float>] = [.zero], r: Float = 0.6, rings = 0, inner = 0      // inner: the rings the foam's mesh has
         while r < Self.reach {

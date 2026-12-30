@@ -16,6 +16,7 @@ import { Menu, PAGES, seat, prefs, around } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
+import { Life, kinds, STRIDE as LIFE_STRIDE } from './life.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -24,7 +25,7 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, load = {};
+let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, life = null, load = {};
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
@@ -56,13 +57,14 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
   fleet = new Fleet(boat, crew, wx);
   wakes.clear();
   room = null; load = chosen(loaded); menu = new Menu(boat, crew, wx, fleet, more);
+  life = new Life(boat, wx, menu.life, (text, secs) => menu.say(text, secs));
   return true;
 }
 
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = menu = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = life = null; wakes.clear(); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -122,7 +124,7 @@ export function step(dt, wheel) {
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
   for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); }
-  room?.frame(t);
+  room?.frame(t); life.step(t);
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);
@@ -389,3 +391,14 @@ export function voiceEars() { return room ? room.voice.ears() : []; }
 export function voiceStatus() { return room?.on ? room.voice.status() : null; }
 /** The islands a room is sailed among, to draw (together.js islands). */
 export function isles() { return islands(); }
+
+// ---------------------------------------------------------------- sea life (life.js)
+
+/** The kinds of animal there are, [[name, the most at once, where its own begin in lifeArray()], ...], and how many numbers lifeArray() has for each animal. */
+export function lifeKinds() { return { kinds: kinds(), stride: LIFE_STRIDE }; }
+/** A kind's shape and colours, made the first time one turns up (life.js shape), or null. */
+export function lifeShape(kind) { return life ? life.shape(kind) : null; }
+/** Where every animal is, as lifeNow() last left it: one array for as long as she sails. */
+export function lifeArray() { return life ? life.animals : null; }
+/** Fill lifeArray() for a sea drawn round (cx, cz); returns how many of each kind there are, and then the blows and splashes since (life.js now). */
+export function lifeNow(cx, cz) { return life ? life.now(cx, cz) : []; }

@@ -12,7 +12,7 @@ polars.js, with the shared modules they import, handed to src/sail/adopt.js as t
 The menus come from src/sail/controls.js, which names a few things from modules that draw with three.js or need a web
 page; sim/web-only.js stands in for those (STAND_INS).
 
-Then it runs tools/check.js and tools/menu.check.js on the bundle in JavaScriptCore (in node, where there is no Mac): every boat must put to sea and sail.
+Then it runs tools/check.js, tools/menu.check.js and tools/life.check.js on the bundle in JavaScriptCore (in node, where there is no Mac): every boat must put to sea and sail.
 tools/tests.py runs the web simulator's own checks on the bundle; that takes minutes, so the build does not.
 The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
 carries the physics src/sail has now; physics.js is rewritten only when it changes.
@@ -33,6 +33,7 @@ OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
 CHECK = HERE / 'check.js'
 STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').resolve() for p in ('sail/look.js', 'sail/rig.js', 'sail/sea.js', 'xrui.js', 'feedback.js', 'harbor.js')}
 MENUS = HERE / 'menu.check.js'
+LIFE = HERE / 'life.check.js'
 ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
 OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
@@ -172,13 +173,13 @@ def engine(where):
 
 
 def check():
-    """Sail every boat on the bundle, and press every button of the menus; if it won't, say why and stop."""
+    """Sail every boat on the bundle, press every button of the menus and call every animal; if it won't, say why and stop."""
     with tempfile.TemporaryDirectory() as where:
         run_with = engine(where)
         if not run_with:
             print('warning: no JavaScriptCore shell or node here, so the bundle is not checked')
             return
-        for test in (CHECK, MENUS):
+        for test in (CHECK, MENUS, LIFE):
             run = subprocess.run([*run_with, str(OUT), str(test)], capture_output=True, text=True, timeout=300)
             said = (run.stdout + run.stderr).strip()
             if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/{test.name}:\n{said}')
