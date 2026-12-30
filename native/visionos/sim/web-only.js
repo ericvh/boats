@@ -11,3 +11,5 @@ export const HULLS = [], STRIPES = [], BOTTOMS = [], DEFAULT = {}, CLOTHS = {}, 
 export const goVR = () => {};
 // harbor.js: boats by their groups, in order, without the empty ones
 export const grouped = (boats) => GROUPS.map(([id, name]) => ({ id, name, boats: boats.filter((b) => groupOf(SAILING[b.id]) === id) })).filter((g) => g.boats.length);
+// sky.js: the air's colour, for the shaders of the hazards' views, which the app does not run (sim/props.js)
+export const AIR = '';
