@@ -57,7 +57,7 @@ struct AboardView: View {
     @State private var seat: Float = 0                   // sitting: how far the boat is lifted, to bring what you sit on up under you
     @State private var stood: SIMD3<Float>?              // where you stood before you sat down
     @State private var turned = false                    // the game controller's stick has turned you, and hasn't come back to the middle
-    @State private var lit = "day"                       // the time of day she is lit by now
+    @State private var heavens: Heavens?                 // the sky as the Sky page has it: the sun, the moon, the clouds, the rain
     @State private var pictured = ""                     // the picture all round now, or none
     @State private var around: Entity?                   // and what shows it
     @State private var looked = 9.0                      // seconds since the surroundings were last asked after
@@ -80,6 +80,7 @@ struct AboardView: View {
             sea = water
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
+            heavens = Heavens(world: world, physics: model.physics)
             Scenery.receiveSky(water, from: world)
             Scenery.receiveSky(tackle.group, from: world)
             _ = content.subscribe(to: SceneEvents.Update.self) { event in tick(event.deltaTime) }
@@ -196,6 +197,7 @@ struct AboardView: View {
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
         if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
         surround(dt)
+        heavens?.update(model.physics.sky(dt))
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -349,17 +351,11 @@ struct AboardView: View {
         looked += dt
         guard looked > 1 else { return }
         looked = 0
-        let time = model.physics.light()
-        if time != lit {
-            lit = time
-            Task { await Scenery.light(world, as: time) }
-        }
         let wanted = model.physics.surroundings()
         guard (wanted?.id ?? "") != pictured else { return }
         pictured = wanted?.id ?? ""
         Task {
             let dome = await Scenery.surround(world, with: wanted)
-            if wanted == nil { await Scenery.light(world, as: lit) }      // the sun back where this time of day has it
             if (wanted?.id ?? "") == pictured { around = dome; if !model.sailing { follow() } } else { dome?.removeFromParent() }      // or another was asked for meanwhile
         }
     }

@@ -62,12 +62,12 @@ async function load(lat, lon, name, tag, { high, progress }) {
 
 // ------------------------------------------------------------- being there
 
-let menu = null, place = null, tide = null, live = null, liveAt = 0, going = 0, tag = 0, beat = 0, edge = false, start = null;
+let menu = null, place = null, tide = null, live = null, liveAt = 0, going = 0, tag = 0, beat = 0, edge = false, start = null, liveSky = false;
 const drawn = new Map();                                  // the pieces of the land Swift has, and how fine: key -> { step, keep }
 const say = (text, secs = 6, level = 0) => menu?.say(text, secs, level);
 
 export const real = {
-  get place() { return place; }, get live() { return live; }, get online() { return online; }, places: PLACES, credit: CREDIT,
+  get place() { return place; }, get live() { return live; }, get liveSky() { return liveSky; }, get online() { return online; }, places: PLACES, credit: CREDIT,
   /** The ground at a spot, metres above mean sea level. */
   ground: (x, z) => place.ground(x, z),
   /** A new sail (sim.js start): the place she was at is still there. */
@@ -100,19 +100,20 @@ async function goTo(lat, lon, name) {
 
 /** Away from the real place: the menu goes on to the open sea or the islands. */
 function leave() {
-  going++; if (!place) return; place = tide = live = start = null; drawn.clear();
+  going++; liveSky = false; if (!place) return; place = tide = live = start = null; drawn.clear();
   if (menu) { menu.wx.live = menu.wx.lee = null; menu.own.tide = new Tide(); menu.own.setCurrent(0); menu.balls = null; }
 }
 
-/** The weather as it is there now (app.js takeLive). The sky is not the app's to change yet. */
+/** The weather as it is there now, the sky's too (app.js takeLive). */
 function takeLive(L) {
   const wx = menu.wx; live = L; liveAt = clock; wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open';
   wx.tws = Math.max(1, L.wind.kn) * KN; wx.from = L.wind.from; wx.waveFrom = L.own?.from ?? L.wind.from; wx.gust = Math.min(1.1, Math.max(0.1, (L.wind.gust - L.wind.kn) / Math.max(10, L.wind.kn) / 0.45));
+  if (L.sky) { menu.own.sky.set(L.sky, !liveSky); liveSky = true; }
   if (L.tide && place && !tide.on) { tide.follow(L.tide); menu.own.setCurrent(null); }
 }
 /** Follow the real weather at the boat, or keep what there is and change it by hand (app.js setLive). */
 async function setLive(on) {
-  if (!menu) return; if (!on) { live = menu.wx.live = null; return; } if (!place) return;
+  if (!menu) return; if (!on) { live = menu.wx.live = null; liveSky = false; return; } if (!place) return;
   liveAt = clock; const p = place, [lat, lon] = p.toLatLon(menu.boat.p[0], menu.boat.p[2]);
   try { const L = await liveWeather(lat, lon); if (place === p && menu) takeLive(L); } catch (e) { say('The live weather could not be fetched.', 6); }
 }

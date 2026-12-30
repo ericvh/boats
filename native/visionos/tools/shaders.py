@@ -14,6 +14,7 @@ DEFINES = {
     'Sea.swift': {'WAKE_NEAR': 'float(128.0)', 'WAKE_FAR': 'float(640.0)', 'GUSTS_ACROSS': 'float(1120.0)'},
     'Wake.swift': {'PAST': '256', 'ANGLES': '48', 'SPEEDS': '12', 'SPEED': 'float(1.0)', 'WIDEST': 'float(1.4)', 'STEP': 'float(0.03)', 'SLICK': 'float(0.06)'},
     'Gusts.swift': {'NOISE_N': '128'},
+    'Heavens.swift': {'STAR_GAIN': 'float(4.0)'},
 }
 
 

@@ -37,7 +37,7 @@ final class MenuModel {
     /// Pages the web page has no like of here: people to sail with are found through the app's own line, and the app's odds and ends.
     static let together = "together", app = "app"
     private static let icons = ["sail": "sailboat", "trim": "slider.horizontal.3", "shape": "wind", "race": "flag.checkered", "weather": "cloud.sun", "anchor": "link",
-                                "storm": "cloud.bolt.rain", "place": "map", "boat": "person.3", "view": "eye"]
+                                "storm": "cloud.bolt.rain", "sky": "moon.stars", "place": "map", "boat": "person.3", "view": "eye"]
     struct Page: Identifiable, Equatable { var id: String, name: String, icon: String }
 
     private(set) var pages: [Page] = []
@@ -140,9 +140,6 @@ extension Physics {
         m.tales = Set(d["tales"] as? [String] ?? []); m.taleSize = s("taleSize"); m.aids = yes("aids"); m.around = s("around")
         return m
     }
-
-    /// The time of day the Place page has chosen: "dawn", "day", "dusk" or "night" (sim.js light).
-    func light() -> String { sim?.invokeMethod("light", withArguments: [])?.toString() ?? "day" }
 
     /// The picture all round, if there is one: which, and its sun's bearing and height, degrees (sim.js surroundings).
     func surroundings() -> (id: String, sun: SIMD2<Float>)? {
