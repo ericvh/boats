@@ -53,8 +53,22 @@ struct RoomSection: View {
                     Text(b.name)
                     Spacer()
                     Text(b.text + how(b.id)).monospacedDigit().foregroundStyle(.secondary)
-                    Button("Go alongside") { model.physics.alongside(b.id) }.buttonStyle(.bordered)
+                    if s.crew.contains(where: { $0.id == b.id }) {
+                        Button("Put ashore") { room.putAshore(b.id) }.buttonStyle(.bordered)
+                    } else if !s.aboard {
+                        if b.takes && !s.asking { Button("Go aboard as crew") { room.goAboard(b.id, model) }.buttonStyle(.bordered) }
+                        Button("Go alongside") { model.physics.alongside(b.id) }.buttonStyle(.bordered)
+                    }
                 }
+            }
+            if s.aboard {
+                Text("You are crew on " + s.skipper + "\u{2019}s boat. Steer, trim and reef as you would your own." + (s.helm.isEmpty ? "" : " " + s.helm + ".")).font(.callout).foregroundStyle(.secondary)
+                Button("Back to my own boat") { room.backToMine() }.buttonStyle(.bordered)
+            } else if s.asking {
+                Label("Going aboard", systemImage: "figure.sailing").foregroundStyle(.secondary)
+            } else {
+                Toggle("Friends may come aboard as crew", isOn: $room.takesCrew)
+                if !s.helm.isEmpty { Text(s.helm + ".").font(.callout).foregroundStyle(.secondary) }
             }
             VoiceRows(voice: room.voice)
         }

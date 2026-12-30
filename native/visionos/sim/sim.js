@@ -8,7 +8,7 @@ import { Weather, KN, WAVES, NOISE, NOISE_N, GUST_TILE } from '../../../src/sail
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
-import { settings } from '../../../src/settings.js';
+import { settings, changeSettings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
@@ -27,7 +27,7 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, load = {};
+let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, load = {}, lastWheel = null;
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
@@ -44,9 +44,11 @@ export function groups() { return GROUPS.map(([id, name]) => [id, name, ids().fi
  * Weather page has it); kn and to, the current's speed (knots) and the way it runs (degrees);
  * loaded, for a passage (about().loads); mix, how the seas run ('regular', 'crossing', 'confused'); tide, metres from low to high water, and
  * tidal, whether the current is the tide's own; islands, to sail among the web page's made-up islands. Who is aboard is a setting (the Boat page).
+ * opts: her options as somebody else has them (JSON, as crewGo gives them), for one who goes aboard a friend's boat as crew.
  */
 export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
-  const { from = 0, gust = 0.5, loaded = false, mix } = more, spec = fitted(id, chosen(loaded));
+  let theirs = null; try { theirs = more.opts ? JSON.parse(more.opts) : null; } catch { theirs = null; } if (theirs && (typeof theirs !== 'object' || Array.isArray(theirs))) theirs = null;
+  const { from = 0, gust = 0.5, loaded = false, mix } = more, spec = fitted(id, theirs || chosen(loaded));
   if (!spec) return false;
   wx = new Weather({ tws: tws * KN, from, gust, sea: sea === 'flat' ? 'bay' : sea, flat: sea === 'flat' });
   if (mix) wx.setMix(mix);
@@ -58,7 +60,7 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
   crew.holdWind(twa);
   fleet = new Fleet(boat, crew, wx);
   wakes.clear();
-  room = null; load = chosen(loaded); menu = new Menu(boat, crew, wx, fleet, more);
+  room = null; lastWheel = null; load = theirs || chosen(loaded); menu = new Menu(boat, crew, wx, fleet, more);
   return true;
 }
 
@@ -121,10 +123,16 @@ function rigOf(boat) {
  */
 export function step(dt, wheel) {
   if (!boat) return null;
-  if (wheel != null && boat.c.helm === 'hand') boat.wheel = Math.max(-1, Math.min(1, wheel));
+  // With friends aboard, or aboard a friend's boat, the wheel is whose hand last moved it (sail/mates.js): yours counts when it moves, not while it is only held.
+  const M = room?.on ? room.mates : null, shared = !!M && (M.aboard || M.list.length > 0);
+  if (wheel != null && boat.c.helm === 'hand') {
+    const w = Math.max(-1, Math.min(1, wheel)), moved = lastWheel != null && Math.abs(w - lastWheel) > 0.004, mine = !shared || M.helm === M.net.id || (!M.aboard && !M.helm); lastWheel = w;
+    if (mine || moved) boat.wheel = w; if (shared && moved && !mine && M.aboard) M.claim(); if (room) room.hands.steering = shared && moved;
+  } else { lastWheel = null; if (room) room.hands.steering = false; }
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
-  for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); }
+  const riding = !!M?.aboard;      // crew on a friend's boat: she is sailed where her skipper is, and only shown here
+  for (let i = 0; i < n; i++) { if (riding) { wx.step(h); room.ride(h); } else { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); } }
   room?.frame(t);
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
@@ -418,6 +426,12 @@ export function together(code, bytes, who, models) {
 /** Your name, as the others see it, and what a race you host allows (left out: as the Race page has it). */
 export function sayWho(name, allow = settings.raceAllow) { if (room) Object.assign(room, { name: name || '', allow }); }
 export function leaveRoom() { room?.leave(); }
+/** Friends as crew on one boat (sail/mates.js). To go aboard boat `id`: what to start again with, { boat, opts, word }, or why not (a string). */
+export function crewGo(id) { return room?.on ? room.aboard(id) : 'You are not in a room.'; }
+/** Having started again in her boat and joined the room again: look for her by her word, and go aboard. */
+export function crewSeek(word) { room?.mates.seek(word); }
+/** 'leave': back to a boat of your own (Swift starts again in it when status().crew.back says so). 'ashore': put crew member `id` ashore. 'open': whether friends may come aboard (on). */
+export function crewDo(what, v) { const M = room?.mates; if (what === 'open') changeSettings({ takeCrew: !!v }); else if (!M) return; else if (what === 'leave') { if (M.aboard || M.asking) M.leave(); if (!room.back) room.back = { why: '' }; } else if (what === 'ashore') M.dismiss(v); }
 /** For the panel (together.js status), or null when you sail alone. */
 export function roomStatus() { return room ? room.status() : null; }
 /** The network is Swift's: what to send, and what has come (together.js out and hear). */

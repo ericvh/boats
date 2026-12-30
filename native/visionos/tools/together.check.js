@@ -40,7 +40,8 @@ class Headset {
   }
   async step(h) {
     for (const [n, kind, what] of this.inbox.splice(0)) this.room.hear(n, kind, what);
-    if (this.room.on) this.room.step(h); this.wx.step(h); this.crew.update(h); this.boat.step(h, this.wx); this.fleet.step(h); this.room.frame(h); this.said.push(...this.fleet.heard()); this.voices();
+    if (this.room.on && this.room.mates.aboard) { this.wx.step(h); this.room.ride(h); } else { if (this.room.on) this.room.step(h); this.wx.step(h); this.crew.update(h); this.boat.step(h, this.wx); this.fleet.step(h); }      // as sim.js step has it
+    this.room.frame(h); this.said.push(...this.fleet.heard()); this.voices();
     for (const [n, kind, what] of this.room.out() || []) {
       if (kind === 'open') { const R = roomAt(what.split('/').pop()); made = null; const p = R.fetch(); const s = made; s.room = R; this.socks.set(n, s); const back = (k, x) => this.inbox.push([n, k, k === 'data' ? [...new Uint8Array(x)] : x]); s.to = back; await p; this.inbox.unshift([n, 'open', '']); if (s.first) back('text', s.first); }
       else { const s = this.socks.get(n); if (!s?.open) continue; if (kind === 'close') { s.room.webSocketClose(s, 1000); } else s.room.webSocketMessage(s, kind === 'text' ? what : new Uint8Array(what).buffer); }
@@ -104,4 +105,19 @@ B.boat.reset({ x: L[0].x + 520, z: L[0].z, heading: 270, speed: 3 }); await sail
 // ---- going
 A.room.leave(); await sail([A, B], 2); ok('the host leaves, and the other is host', B.room.net.isHost && B.room.seen.length === 0 && !A.room.on && A.room.status() === null && !A.wx.bed && A.wx.gust === 0.35);
 A.room.join(B.room.net.room, null); await sail([A, B], 5); ok('and may come back as a guest', A.room.net.guest && A.room.seen.length === 1); ok('leaving hung up, and voice is off until it is asked for', A.mic.shut && A.room.voice.state === 'off' && A.pcs.size === 0 && B.pcs.size === 0);
+
+// ---- crew on one boat (src/sail/mates.js): to go aboard, the app starts again in her boat, as AppModel.swift does
+{
+  const far = (x, y) => Math.hypot(x.boat.p[0] - y.boat.p[0], x.boat.p[2] - y.boat.p[2]), go = A.room.aboard(B.room.net.id); ok('a boat in the room takes crew, and says what to start again in', go?.boat === B.boat.id && typeof go.word === 'string' && A.room.status().boats[0].takes, JSON.stringify(go));
+  const code = B.room.net.room; A.room.leave(); await sail([A, B], 1); const C = new Headset(go.boat, 12, 900, 'Ann'); C.room.opts = JSON.parse(go.opts); C.room.join(code, null); C.room.mates.seek(go.word);
+  await sail([C, B], 8, () => C.room.mates.ready && B.room.mates.list.length === 1); await sail([C, B], 1.5); const S = C.room.status(), T = B.room.status();
+  ok('she starts again in her friend\'s boat and is aboard', C.room.mates.ready && S.crew.aboard && S.crew.skipper === 'Ben' && T.crew.list[0]?.name === 'Ann' && T.boats[0].text === 'aboard with you' && S.boats[0].text === 'your skipper', JSON.stringify([S.crew, T.crew, T.boats, S.boats]));
+  await sail([C, B], 3); ok('and is where the boat is, which is drawn once', far(C, B) < 2 && C.room.seen.length === 0 && B.room.seen.length === 0, `${far(C, B).toFixed(2)} m`); ok('her instruments are her skipper\'s', Math.abs(C.boat.out.bsp - B.boat.out.bsp) < 0.5 && Math.abs(C.boat.out.heading - B.boat.out.heading) < 3);
+  C.crew.reef(2); await sail([C, B], 1); ok('the crew reefs her', B.boat.c.reef === 2 && C.boat.c.reef === 2);
+  C.crew.hand(); await sail([C, B], 1); C.boat.wheel = 0.5; await sail([C, B], 0.3); ok('and takes the wheel', B.boat.c.helm === 'hand' && B.room.mates.helm === C.room.net.id && Math.abs(B.boat.wheel - 0.5) < 0.05 && /Ann has the helm/.test(T.crew.helm + B.room.status().crew.helm), B.room.status().crew.helm);
+  ok('voices come from the boat they are both on', C.room.whereIs(B.room.net.id) === C.boat.p && B.room.whereIs(C.room.net.id) === B.boat.p);
+  B.room.mates.dismiss(C.room.net.id); await sail([C, B], 1); ok('put ashore, she is to start again in her own boat', !C.room.mates.aboard && /put you ashore/.test(C.room.status().crew.back?.why) && B.room.mates.list.length === 0);
+  C.room.back = null; C.room.mates.seek(go.word); await sail([C, B], 4); ok('she may ask again', C.room.mates.ready); C.room.mates.leave(); await sail([C, B], 1); ok('and leave of her own accord', !C.room.mates.aboard && C.room.status().crew.back && B.room.mates.list.length === 0);
+  C.room.back = null; C.room.mates.seek('nosuchword'); await sail([C, B], 13); ok('a skipper who is not there does not answer', !C.room.mates.asking && /did not answer/.test(C.room.status().crew.back?.why));
+}
 log(bad ? `${bad} FAILED` : 'All well.'); if (bad) globalThis.process?.exit(1);

@@ -101,6 +101,12 @@ apart (`tools/export.py`, below), in two ways:
   host who is at a real place you aren't in sight of each other. The others see your boat without her
   options or paint, and you see theirs so. The published relay has to have been published since
   `boatwalk://app` was added to `relay/worker.js`, or it turns the app away, and the panel says so.
+  *Crew on one boat* is the web page's too (`src/sail/mates.js`). *Go aboard as crew*, beside a boat on the *Together* page,
+  starts you again in your friend's boat, if the app has her: she is sailed by her skipper, in a browser or a headset, and
+  you steer, trim and reef her with them. *Back to my own boat* starts you again in yours. Friends may come aboard your boat
+  likewise, unless you turn *Friends may come aboard as crew* off, and *Put ashore* sends one away. The app draws no people,
+  so you do not see each other on deck, and a browser shows somebody in the app at their usual place aboard and not where
+  they stand. As crew in the app you do not see a race the boat is in.
   *Voice* in a room is the web page's (`src/sail/voice.js`, through `sim/voice.js`), so the app talks with browsers
   and other headsets. *Turn voice on*, on the *Together* page, and boats nearby hear you from where you lie, fainter with
   distance; hold *Radio* there and everyone hears you loud and clear, or tap it to start and again to stop. The *Menu* bar

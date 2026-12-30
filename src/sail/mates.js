@@ -45,7 +45,7 @@ function write({ boat: b, crew }, k, v) { if (k === 'wheel') b.wheel = v; else i
 
 export class Mates {
   /**
-   * app: { net, boat, crew, wx, race, player, tell }; acts: { board(id), ashore(why), called(id), open(), away(), who(), spot(), view(), fits(me) }: what app.js does for it.
+   * app: { net, boat, crew, wx, race, player, tell }; acts: { board(id), ashore(why), called(id), open(), away(), who(), spot(), view(), fits(me), failed(why)? }: what app.js does for it.
    * board: put this browser aboard boat `id`, a promise of whether it went; fits(me): why this browser can't, or ''.
    */
   constructor(app, acts, random = () => Math.random().toString(36).slice(2, 10).padEnd(6, 'x')) {
@@ -78,6 +78,8 @@ export class Mates {
     const { net, acts, app } = this, p = net.peers.get(id); if (this.aboard || this.asking || !p?.me) return; const no = acts.fits(p.me); if (no) return app.tell(no, 8); if (!this.takes(id)) return app.tell(`${acts.called(id)} ${WHY.shut}.`, 6);
     this.dismiss(); this.asking = WAIT; this.skipper = id; this.word = this.boats.get(id).s; this._say(true);
   }
+  /** Look for the boat whose skipper's word this is, and go aboard her: for one who had to leave the room to get her boat, and so lost her number (the Vision Pro app). */
+  seek(word) { if (this.aboard || this.asking || !isWord(word)) return; this.asking = 2 * WAIT; this.skipper = 0; this.word = word; this.told = ''; }
   /** Go back to a boat of your own. */
   leave() { if (!this.aboard && !this.asking) return; this.net.say({ k: 'ashore', to: 0 }); this._ashore(''); }
   _ashore(why) { const was = this.aboard; this._off(); this.helm = 0; this.told = ''; if (was) this.acts.ashore(why); }
@@ -99,7 +101,7 @@ export class Mates {
     if (m.k === 'crew') {
       if (!isWord(m.s)) return true; const list = Array.isArray(m.list) ? [...new Set(m.list.filter((n) => isId(n) && n !== id))].slice(0, MOST) : [], was = this.boats.get(id); this.boats.set(id, { s: m.s, open: m.open === true, list, who: m.who ? cleanPeople([m.who])[0] : was?.who });
       if (m.s !== this.word || !(this.aboard || this.asking)) return true;
-      if (this.skipper !== id) { this.skipper = id; this.lost = 0; this.deck = null; this._settle(); this._say(false); return true; }      // her line has mended, and she may have a new number
+      if (this.skipper !== id) { this.skipper = id; this.lost = 0; this.deck = null; this._settle(); this._say(!this.aboard); return true; }      // her line has mended, and she may have a new number
       if (list.includes(me)) { this.asking = 0; if (!this.aboard) { this.aboard = true; this._say(false); this._come(); } } return true;
     }
     if (m.k === 'aboard') {
@@ -109,7 +111,7 @@ export class Mates {
     }
     if (m.k === 'ashore') {
       if (m.to === 0) { if (this.list.includes(id)) { this._drop(id); app.tell(`${acts.called(id)} has gone back to a boat of their own.`, 6); app.changed?.(); } this.folk.delete(id); }
-      else if (m.to === me && id === this.skipper && (this.aboard || this.asking)) { const why = `${acts.called(id)} ${WHY[Object.hasOwn(WHY, m.why) ? m.why : 'sent']}.`; if (this.aboard) this._ashore(why); else { this._off(); app.tell(why, 7); } } return true;
+      else if (m.to === me && id === this.skipper && (this.aboard || this.asking)) { const why = `${acts.called(id)} ${WHY[Object.hasOwn(WHY, m.why) ? m.why : 'sent']}.`; if (this.aboard) this._ashore(why); else { this._off(); app.tell(why, 7); acts.failed?.(why); } } return true;
     }
     if (m.k === 'spot') { const F = this.folk.get(id); if (F) F.at = spot(m.p); return true; }
     if (m.k === 'ctl') { if (m.to === me && this.list.includes(id) && !this.aboard) this._obey(id, cleanHeld(m.set)); return true; }
@@ -186,7 +188,8 @@ export class Mates {
     const { net, app, acts } = this; if (!net.id) { if (this.aboard && (this.lost -= dt) <= 0) this._ashore('The line to her was lost.'); return; } this.since += dt; this.kept += dt; this.deckAt += dt; this.spotAt += dt; this.sent += dt;
     for (const id of [...this.boats.keys(), ...this.folk.keys()]) if (!net.peers.has(id)) this.left(id);
     const here = [...net.peers.keys()].join(); if (here !== this.here) { this.here = here; this.told = ''; }      // somebody new has not heard
-    if (this.asking && (this.asking -= dt) <= 0) { const who = acts.called(this.skipper); this._off(); app.tell(`${who} did not answer.`, 6); }
+    if (this.asking && !this.skipper) for (const [id, B] of this.boats) if (B.s === this.word && net.peers.has(id)) { this.skipper = id; this._say(true); break; }      // sought by her word (seek), and she has said it already
+    if (this.asking && (this.asking -= dt) <= 0) { const who = this.skipper ? acts.called(this.skipper) : 'Her skipper', why = `${who} did not answer.`; this._off(); app.tell(why, 6); acts.failed?.(why); }
     if (this.aboard) {
       if (!this.skipper) { if ((this.lost -= dt) <= 0) this._ashore('Her skipper has gone.'); return; }
       if (this.kept > (this.deck ? 2.5 : 0.5)) this._say(false);
