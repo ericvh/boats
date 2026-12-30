@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Shape } from './creatures.js';
 import { gunAt } from './hazards.js';
-import { skin, solid } from './hazards-view.js';
+import { skin, solid } from './solid.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const WOOD = [0.2, 0.125, 0.07], DARK = [0.032, 0.026, 0.022], BAND = [0.36, 0.2, 0.06], IRON = [0.03, 0.032, 0.036], SKIN = [[0.55, 0.36, 0.25], [0.3, 0.17, 0.1], [0.68, 0.48, 0.36], [0.42, 0.26, 0.17]];
