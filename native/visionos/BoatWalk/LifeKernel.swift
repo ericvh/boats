@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// The Metal kernel that puts the sea life where it is and makes it swim (SeaLife.swift), and what it is told each frame.
@@ -40,7 +41,7 @@ enum LifeKernel {
 
     /// near, far: metres across each of the wake's maps (Wake.swift). tile: metres the sea is moved by at a time (Scenery.rippleTile).
     static func source(near: Float, far: Float, tile: Float) -> String {
-        "#define WAKE_NEAR float(\(near))\n#define WAKE_FAR float(\(far))\n#define TILE float(\(tile))\n#define MURK float(\(murk))\n" + body
+        "#define WAKE_NEAR float(\(near))\n#define WAKE_FAR float(\(far))\n#define TILE float(\(tile))\n#define MURK float(\(murk))\n" + body.replacingOccurrences(of: "// ODD\n", with: OddWater.metal)
     }
 
     /// It is src/sail/creatures.js's vertex shader, written out for every animal of a kind at once into one mesh.
@@ -52,6 +53,7 @@ enum LifeKernel {
     private static let body = #"""
 #include <metal_stdlib>
 using namespace metal;
+// ODD
 
 struct LifeVertex {             // SeaLife.swift's vertex layout: 32 bytes
     packed_float3 position;
@@ -73,7 +75,7 @@ struct LifeFrame {
 };
 
 // the sea at one of its mesh's points, as Sea.swift's kernel has it
-static float seaAt(float2 p, constant LifeFrame &F, constant float4 *waves, texture2d<float> wakeNear, texture2d<float> wakeFar) {
+static float seaAt(float2 p, constant LifeFrame &F, constant float4 *waves, constant float4 *odd, texture2d<float> wakeNear, texture2d<float> wakeFar) {
     float gap = max(0.3, length(p) * F.spacing), h = 0.0;
     for (uint i = 0; i < F.waves; i++) {
         float4 c = waves[i];
@@ -87,7 +89,7 @@ static float seaAt(float2 p, constant LifeFrame &F, constant float4 *waves, text
         float4 w = mix(wakeFar.sample(s, p / WAKE_FAR + 0.5, level(0.0)), wakeNear.sample(s, p / WAKE_NEAR + 0.5, level(0.0)), n) * (1.0 - smoothstep(1.8, 4.5, gap));
         h += w.x;
     }
-    return h;
+    return h + oddField(p, odd).x;
 }
 
 static float3 weights(float2 q, float2 a, float2 b, float2 c) {
@@ -98,7 +100,7 @@ static float3 weights(float2 q, float2 a, float2 b, float2 c) {
 }
 
 // the height of the sea's mesh over q: the triangle of its disc that q is in, and across it as it is drawn
-static float surface(float2 q, constant LifeFrame &F, device const float *radii, constant float4 *waves, texture2d<float> wakeNear, texture2d<float> wakeFar) {
+static float surface(float2 q, constant LifeFrame &F, device const float *radii, constant float4 *waves, constant float4 *odd, texture2d<float> wakeNear, texture2d<float> wakeFar) {
     int rings = int(F.rings), n = int(F.around);
     float angle = atan2(q.y, q.x);
     if (angle < 0.0) angle += 6.2831853;
@@ -107,7 +109,7 @@ static float surface(float2 q, constant LifeFrame &F, device const float *radii,
     float2 d0 = float2(cos(a0), sin(a0)), d1 = float2(cos(a1), sin(a1)), a, b, c;
     // the rings are of straight pieces: how far out q is, measured as the corners of the piece it is under are
     float r = dot(q, float2(cos(mid), sin(mid))) / cos(0.5 * F.spacing);
-    if (rings < 2 || r >= radii[rings - 1]) return seaAt(q, F, waves, wakeNear, wakeFar);
+    if (rings < 2 || r >= radii[rings - 1]) return seaAt(q, F, waves, odd, wakeNear, wakeFar);
     float3 w;
     if (r < radii[0]) {
         a = float2(0.0); b = radii[0] * d0; c = radii[0] * d1;
@@ -119,7 +121,7 @@ static float surface(float2 q, constant LifeFrame &F, device const float *radii,
         w = weights(q, a, b, c);
         if (w.x < 0.0) { a = b; b = radii[hi] * d1; w = weights(q, a, b, c); }     // the quad's other half
     }
-    return w.x * seaAt(a, F, waves, wakeNear, wakeFar) + w.y * seaAt(b, F, waves, wakeNear, wakeFar) + w.z * seaAt(c, F, waves, wakeNear, wakeFar);
+    return w.x * seaAt(a, F, waves, odd, wakeNear, wakeFar) + w.y * seaAt(b, F, waves, odd, wakeNear, wakeFar) + w.z * seaAt(c, F, waves, odd, wakeNear, wakeFar);
 }
 
 kernel void lifeSwim(device const LifeVertex *rest [[buffer(0)]],
@@ -129,6 +131,7 @@ kernel void lifeSwim(device const LifeVertex *rest [[buffer(0)]],
                      device const float *hull [[buffer(4)]],            // her lowest surface over each cell, boat space; 4: none
                      device const Animal *animals [[buffer(5)]],
                      device const float *radii [[buffer(6)]],           // the sea's rings
+                     constant float4 *odd [[buffer(7)]],                // what a hazard does to the water (OddWater)
                      texture2d<float> wakeNear [[texture(0)]],
                      texture2d<float> wakeFar [[texture(1)]],
                      uint id [[thread_position_in_grid]]) {
@@ -175,7 +178,7 @@ kernel void lifeSwim(device const LifeVertex *rest [[buffer(0)]],
         // water bends the light: what is under it wavers
         float sway = min(max(A.surf - w.y, 0.0), 3.0) * 0.03, turn = 6.2831853 / TILE;      // whole waves to a tile, so that it does not jump when the sea is moved
         w.xz += sway * float2(sin(F.time * 2.1 + (w.x * 3.0 + w.z * 2.0) * turn), cos(F.time * 1.8 + (w.z * 4.0 - w.x * 2.0) * turn));
-        float sea = surface(w.xz, F, radii, waves, wakeNear, wakeFar), deep = sea - w.y;
+        float sea = surface(w.xz, F, radii, waves, odd, wakeNear, wakeFar), deep = sea - w.y;
         // on the surface, under the foam; what is out of the water goes under it, steeply, so that the sea cuts it off at the waterline
         w.y = deep > 0.0 ? sea + 0.006 + 0.0006 * length(w.xz) : sea + 4.0 * deep - 0.01;
         if (F.map.w != 0.0) {       // inside her: down to just under her bottom, with the sea

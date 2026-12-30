@@ -2,7 +2,7 @@
 // Here they are compiled by a Mac's own Metal and run on a few made-up animals, and what comes out is compared with the same
 // sums done here in Swift. The Vision Pro workflow runs it:
 //
-//     swiftc -O BoatWalk/LifeKernel.swift tools/kernels/main.swift -o /tmp/kernels && /tmp/kernels
+//     swiftc -O BoatWalk/LifeKernel.swift BoatWalk/SeaKernel.swift BoatWalk/OddWater.swift tools/kernels/main.swift -o /tmp/kernels && /tmp/kernels
 //
 // It says what it finds in lines GitHub shows on the pull request (::error, ::notice).
 import Foundation
@@ -68,9 +68,10 @@ func run(_ animals: [[Float]], waves: [SIMD4<Float>], under: Bool, sway: Float, 
           let a = device.makeBuffer(bytes: rest, length: rest.count * 4), let out = device.makeBuffer(length: points * animals.count * 32, options: .storageModeShared),
           let w = device.makeBuffer(bytes: list, length: list.count * 16), let f = device.makeBuffer(bytes: &frame, length: 256), let h = device.makeBuffer(bytes: none, length: 4),
           let an = device.makeBuffer(bytes: flat, length: flat.count * 4), let rr = device.makeBuffer(bytes: radii, length: radii.count * 4),
+          let odd = device.makeBuffer(bytes: OddWater.none, length: OddWater.count * 4),
           let commands = queue.makeCommandBuffer(), let e = commands.makeComputeCommandEncoder() else { stop("could not set the kernel up (its frame is \(MemoryLayout<LifeKernel.Frame>.stride) bytes)") }
     e.setComputePipelineState(kernel)
-    for (i, b) in [a, out, w, f, h, an, rr].enumerated() { e.setBuffer(b, offset: 0, index: i) }
+    for (i, b) in [a, out, w, f, h, an, rr, odd].enumerated() { e.setBuffer(b, offset: 0, index: i) }
     e.dispatchThreads(MTLSize(width: points * animals.count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: min(kernel.maxTotalThreadsPerThreadgroup, 64), height: 1, depth: 1))
     e.endEncoding(); commands.commit(); commands.waitUntilCompleted()
     if let error = commands.error { stop("the kernel would not run: \(error)") }
@@ -124,4 +125,59 @@ do {
     if !(band[0] < band[1] && band[1] < band[2] && band[2] == 23 && band[3] > band[0]) { stop("the copies of the picture by depth: \(band)") }
     worst["bands"] = band[0]
 }
-print("::notice title=Metal kernels::LifeKernel compiles and runs on \(device.name): \(worst.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "; "))")
+// the sea's own kernel: that it compiles (the app finds out only when it starts)
+do {
+    let sea = try device.makeLibrary(source: "#define WAKE_NEAR float(128)\n#define WAKE_FAR float(640)\n" + SeaKernel.source, options: nil)
+    guard let f = sea.makeFunction(name: "seaWaves"), (try? device.makeComputePipelineState(function: f)) != nil else { stop("SeaKernel has no seaWaves") }
+} catch { stop("SeaKernel does not compile: \(String(describing: error).prefix(900))") }
+
+// what a hazard does to the water (OddWater): the slope it gives is the slope of the height it gives
+do {
+    let lib: MTLLibrary
+    do { lib = try device.makeLibrary(source: OddWater.probe, options: nil) } catch { stop("OddWater does not compile: \(String(describing: error).prefix(900))") }
+    guard let f = lib.makeFunction(name: "oddProbe"), let probe = try? device.makeComputePipelineState(function: f) else { stop("OddWater has no oddProbe") }
+    func field(_ spots: [SIMD2<Float>], _ odd: [Float]) -> [SIMD3<Float>] {
+        var flat: [Float] = []
+        for p in spots { flat += [p.x, p.y] }
+        guard odd.count == OddWater.count, let a = device.makeBuffer(bytes: flat, length: flat.count * 4), let out = device.makeBuffer(length: spots.count * 12, options: .storageModeShared),
+              let o = device.makeBuffer(bytes: odd, length: odd.count * 4), let commands = queue.makeCommandBuffer(), let e = commands.makeComputeCommandEncoder() else { stop("could not set the probe up") }
+        e.setComputePipelineState(probe)
+        for (i, b) in [a, out, o].enumerated() { e.setBuffer(b, offset: 0, index: i) }
+        e.dispatchThreads(MTLSize(width: spots.count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        e.endEncoding(); commands.commit(); commands.waitUntilCompleted()
+        let v = UnsafeBufferPointer(start: out.contents().bindMemory(to: Float.self, capacity: spots.count * 3), count: spots.count * 3)
+        return (0..<spots.count).map { [v[$0 * 3], v[$0 * 3 + 1], v[$0 * 3 + 2]] }
+    }
+    func odd(_ kind: Float, _ fours: [Int: SIMD4<Float>]) -> [Float] {
+        var o = OddWater.none
+        o[0] = kind; o[1] = 7; o[2] = 2; o[3] = -3
+        for i in 5..<9 { o[i * 4 + 3] = 1 }
+        o[2 * 4 + 2] = 1
+        for (i, v) in fours { for k in 0..<4 { o[i * 4 + k] = v[k] } }
+        return o
+    }
+    let e: Float = 0.02
+    func slopes(_ name: String, _ o: [Float], _ spots: [SIMD2<Float>], least: Float) {
+        var all: [SIMD2<Float>] = []
+        for p in spots { all += [p, p + [e, 0], p - [e, 0], p + [0, e], p - [0, e]] }
+        let got = field(all, o)
+        var off: Float = 0, high: Float = 0
+        for i in 0..<spots.count {
+            let g = got[i * 5], dx = (got[i * 5 + 1].x - got[i * 5 + 2].x) / (2 * e), dz = (got[i * 5 + 3].x - got[i * 5 + 4].x) / (2 * e)
+            if !(g.x.isFinite && g.y.isFinite && g.z.isFinite) { stop("OddWater: \(name) is not a number at \(spots[i])") }
+            off = max(off, abs(g.y - dx), abs(g.z - dz)); high = max(high, abs(g.x))
+        }
+        if off > 0.03 { stop("OddWater: \(name)'s slope is not its height's, by \(off)") }
+        if high < least { stop("OddWater: \(name) hardly moves the water: \(high) m") }
+        worst["odd " + name] = off
+    }
+    var grid: [SIMD2<Float>] = []
+    for i in -6...6 { for j in -6...6 { grid.append([Float(i) * 9.3 + 0.7, Float(j) * 8.1 - 0.4]) } }
+    let dir = SIMD2<Float>(0.6, 0.8)
+    slopes("wave", odd(2, [1: [dir.x, dir.y, 30, 12], 4: [0.6, 0, 5, 0.3]]), grid.filter { abs(simd_dot(dir, $0 - [2, -3]) - 30) > 1.5 }, least: 3)
+    slopes("whirlpool", odd(3, [2: [10, -5, 30, 4]]), grid, least: 3)
+    slopes("rapids", odd(4, [3: [5, 5, 0.6, 0.8], 4: [100, 40, 0.8, 0.35]]), grid.filter { let q = $0 - [2, -3] - [5, 5]; return abs(simd_dot(q, dir)) < 70 && abs(simd_dot(q, [-dir.y, dir.x])) < 22 }, least: 0.5)
+    slopes("rings", odd(1, [5: [3, 4, 25, 6], 9: [1.5, 0, 0, 0], 6: [-20, 10, 8, 3], 10: [0.7, 0, 0, 0]]), grid.filter { simd_length($0 - [2, -3] - [3, 4]) > 1 && simd_length($0 - [2, -3] - [-20, 10]) > 1 }, least: 0.5)
+    if field(grid, OddWater.none).contains(where: { $0 != .zero }) { stop("OddWater: a sea with no hazard is moved") }
+}
+print("::notice title=Metal kernels::LifeKernel, SeaKernel and OddWater compile and run on \(device.name): \(worst.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "; "))")

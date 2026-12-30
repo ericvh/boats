@@ -95,7 +95,8 @@ final class SeaLife {
     /// Draw them. waves, boat, centre: as the sea was just drawn with (Sea.update): its waves, the boat's space to the sea's, and the sea's
     /// centre in the world. eye: yours, in the world. sea: for its wakes, and the map that keeps the water out of her. sky: lights them.
     /// light: how bright the day is, 0...1, for what is seen through the water (it is not lit by the scene's lights).
-    func update(_ physics: Physics, dt: Float, waves: [SIMD4<Float>], boat: simd_float4x4, centre: SIMD3<Float>, eye: SIMD3<Float>, sea: Sea, sky: Entity, light: Float = 1) {
+    /// odd: what a hazard does to the water (OddWater), as the sea was drawn with.
+    func update(_ physics: Physics, dt: Float, waves: [SIMD4<Float>], boat: simd_float4x4, centre: SIMD3<Float>, eye: SIMD3<Float>, sea: Sea, sky: Entity, light: Float = 1, odd: [Float] = OddWater.none) {
         guard let sim = physics.sim, let context = sim.context?.jsGlobalContextRef,
               let now = sim.invokeMethod("lifeNow", withArguments: [Double(centre.x), Double(centre.z)])?.toArray() as? [NSNumber], now.count >= kinds.count else { return hide() }
         time = (time + dt).truncatingRemainder(dividingBy: 1000)
@@ -121,6 +122,8 @@ final class SeaLife {
         encoder.setBytes(&list, length: list.count * MemoryLayout<SIMD4<Float>>.stride, index: 2)
         encoder.setBuffer(sea.hull, offset: 0, index: 4)
         encoder.setBuffer(radii, offset: 0, index: 6)
+        var shapes = odd.count == OddWater.count ? odd : OddWater.none
+        encoder.setBytes(&shapes, length: OddWater.count * 4, index: 7)
         encoder.setTexture(wake?.maps[0], index: 0)
         encoder.setTexture(wake?.maps[1], index: 1)
         let width = min(kernel.maxTotalThreadsPerThreadgroup, 256)

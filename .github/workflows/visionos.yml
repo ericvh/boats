@@ -59,7 +59,7 @@ jobs:
         working-directory: boats/native/visionos
         run: |
           set +e
-          swiftc -O BoatWalk/LifeKernel.swift tools/kernels/main.swift -o "$RUNNER_TEMP/kernels" > kernels.log 2>&1
+          swiftc -O BoatWalk/LifeKernel.swift BoatWalk/SeaKernel.swift BoatWalk/OddWater.swift tools/kernels/main.swift -o "$RUNNER_TEMP/kernels" > kernels.log 2>&1
           status=$?
           grep -E "error:" kernels.log | sort -u | head -6 | cut -c1-600 | while IFS= read -r line; do echo "::error title=Metal kernels::$line"; done
           tail -20 kernels.log

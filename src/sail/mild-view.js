@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Shape } from './creatures.js';
 import { iceEdge, LEDGE, SKIRT } from './mild.js';
-import { skin, solid } from './hazards-view.js';
+import { skin, solid } from './solid.js';
 import { afloat, bar, box, fade, many, quiet } from './pirates-view.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => lerp(x, b[i], clamp(t, 0, 1)));

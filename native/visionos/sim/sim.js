@@ -17,6 +17,8 @@ import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
 import { Life, kinds, STRIDE as LIFE_STRIDE } from './life.js';
+import { Odd } from './hazards.js';
+import { STRIDE as PROP_STRIDE } from './props.js';
 
 /** Her sheeting as sail/rig.js takes it: a symmetric spinnaker is sheeted to the quarter like her other light sail, unless it has its own. */
 function sheeting(B) {
@@ -25,7 +27,7 @@ function sheeting(B) {
   return lead && !W.symmetric ? { ...W, symmetric: lead } : W;
 }
 
-let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, life = null, load = {};
+let boat = null, wx = null, crew = null, fleet = null, room = null, menu = null, life = null, odd = null, load = {};
 const STEP = 1 / 60;
 
 /** Boats the simulator can sail. */
@@ -58,13 +60,14 @@ export function start(id, tws = 12, twa = 60, sea = 'bay', more = {}) {
   wakes.clear();
   room = null; load = chosen(loaded); menu = new Menu(boat, crew, wx, fleet, more);
   life = new Life(boat, wx, menu.life, (text, secs) => menu.say(text, secs));
+  odd = new Odd(boat, wx, menu.hazards, (text, secs, level) => menu.say(text, secs, level), wakes); life.more = () => odd.H.groups;
   return true;
 }
 
 /** Her options as the web page's settings keep them. */
 const chosen = (loaded) => (loaded ? { load: 'loaded' } : {});
 
-export function stop() { boat = wx = crew = fleet = room = menu = life = null; wakes.clear(); }
+export function stop() { boat = wx = crew = fleet = room = menu = life = odd = null; wakes.clear(); }
 
 /** Her sails where the boat's model has them: [height, metres forward of the stern] for each corner; the headsail is the one set now. */
 export function rig() { return boat && rigOf(boat); }
@@ -123,8 +126,8 @@ export function step(dt, wheel) {
   if (wheel != null && boat.c.helm === 'hand') boat.wheel = Math.max(-1, Math.min(1, wheel));
   if (!(dt > 1e-4)) return stateOf(boat);      // a frame of no length, as the first may be: nothing has moved, and nothing can be divided by it
   const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t / STEP - 0.02)), h = t / n;      // whole frames, as the web page steps, so that time runs true at any frame rate
-  for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); boat.step(h, wx); menu.after(); fleet.step(h); }
-  room?.frame(t); life.step(t, false, lightNow() === 'night');
+  for (let i = 0; i < n; i++) { if (room?.on) room.step(h); wx.step(h); menu.before(h); crew.update(h); odd.step(h); boat.step(h, wx); menu.after(); fleet.step(h); }
+  room?.frame(t); life.step(t, !!odd.now, lightNow() === 'night');
   wakes.step(t); wakes.add(boat, t, wx.carried); for (const e of near()) wakes.add(e.boat, t, wx.carried);
   wakes.rock(boat, wx, t); if (!room?.on) for (const e of near()) wakes.rock(e.boat, wx, t);      // in a room, each rocks in her own sailor's app
   return stateOf(boat);
@@ -411,3 +414,20 @@ export function lifeShape(kind) { return life ? life.shape(kind) : null; }
 export function lifeArray() { return life ? life.animals : null; }
 /** Fill lifeArray() for a sea drawn round (cx, cz); returns how many of each kind there are, and then the blows and splashes since (life.js now). */
 export function lifeNow(cx, cz) { return life ? life.now(cx, cz) : []; }
+
+// ---------------------------------------------------------------- hazards (hazards.js)
+
+/** The hazards' things as they are now, about the sea's centre (cx, cz), for Hazards.swift: how many there are in propArray(), each of propStride() numbers (props.js). dt: the frame's length. */
+export function hazardFrame(dt, cx, cz) { return odd ? odd.frame(dt, cx, cz) : 0; }
+export function propArray() { return odd ? odd.props.items : null; }
+export function propStride() { return PROP_STRIDE; }
+/** Is anything of theirs about: a hazard, or the smoke one has left. */
+export function hazardBusy() { return !!odd && (!!odd.now || !odd.H.quiet || !!odd.view.busy); }
+export function hazardSmoke() { return odd ? odd.smoke() : null; }
+/** One of their shapes, by its number in propArray(): its points, normals, colours and triangles, as three.js has them (props.js geometry). */
+export function propShape(id) { return odd ? odd.props.geometry(id) : null; }
+/** What they do to the water, for the sea's kernel, and the spray they throw (hazards.js field, spray). */
+export function hazardField(cx, cz) { return odd ? odd.field(cx, cz) : []; }
+export function hazardSpray(cx, cz) { return odd ? odd.spray(cx, cz) : []; }
+/** Bring one on, as the Hazards page does (src/sail/hazards.js HAZARDS has their names). Returns why not, or null. */
+export function hazardStart(kind) { return odd ? odd.H.start(kind, boat) : 'Set sail first.'; }

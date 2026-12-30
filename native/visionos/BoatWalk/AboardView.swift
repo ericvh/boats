@@ -44,6 +44,7 @@ struct AboardView: View {
     @State private var handles: WinchHandles?
     @State private var ropes: Ropes?                     // the sheets
     @State private var boards: Boards?                   // her daggerboards or swing keel, moving, while sailing
+    @State private var odd: Hazards?                     // what the Hazards page has brought on (Hazards.swift)
     @State private var spray: Spray?                     // what her bows and rails throw up
     @State private var sounds: Sounds?                   // wind, water, flogging and winches, while sailing
     @State private var instruments: Instruments?         // her own screens, live
@@ -82,6 +83,7 @@ struct AboardView: View {
             world.addChild(water)
             sea = water
             if waves != nil, let l = SeaLife(physics: model.physics) { life = l; world.addChild(l.group); world.addChild(l.spray) }
+            if waves != nil { let h = Hazards(); odd = h; world.addChild(h.group) }
             await Scenery.dress(world)
             sky = world.findEntity(named: "sky")
             Scenery.receiveSky(water, from: world)
@@ -464,12 +466,16 @@ struct AboardView: View {
         guard let at = sea?.position else { return }
         let boat = Transform(translation: -at).matrix * pose.transform.matrix       // boat space (the pose's) to the sea's
         if model.sailing, let w = model.physics.waves(x: Double(at.x), z: Double(at.z)) {
-            waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)])
-            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world, light: lit == "night" ? 0.12 : lit == "day" ? 1 : 0.6) }
+            let day: Float = lit == "night" ? 0.12 : lit == "day" ? 1 : 0.6
+            if waves != nil { odd?.update(model.physics, dt: Float(lastFrame), centre: at, eye: eyes + up, sky: world, light: day) }      // first: the sea is drawn with what they do to it
+            let shapes = odd?.water ?? OddWater.none
+            waves?.update(waves: w.waves, boat: boat, at: [Double(at.x), Double(at.z)], odd: shapes)
+            if let waves { life?.update(model.physics, dt: Float(lastFrame), waves: w.waves, boat: boat, centre: at, eye: eyes + up, sea: waves, sky: world, light: day, odd: shapes) }
             if abs(model.waveHeight - w.height) > 0.02 { model.waveHeight = w.height }     // not every frame: the panel shows it
         } else {
             waves?.update(waves: [], boat: boat)
             life?.hide()
+            odd?.hide()
         }
     }
 
