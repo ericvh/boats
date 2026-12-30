@@ -10,15 +10,15 @@ const DEG = Math.PI / 180;
 const num = (v, lo, hi, or) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
 const run = (s) => (s && [s.hs, s.period, s.from].every(Number.isFinite) && s.period > 0.5 ? { hs: num(s.hs, 0, 20, 0), period: num(s.period, 0.5, 30, 8), from: num(s.from, -360, 720, 0) } : null);
 
-/** A chart's name among charts: the made-up islands, or a real place by where its middle is. */
-export const worldKey = (place) => (place ? `${place.lat.toFixed(4)},${place.lon.toFixed(4)}` : 'isles');
+/** A chart's name among charts: the made-up islands, or a real place by where its middle is; and the visitor's own design of it, if it has one (designs.js: designKey). */
+export const worldKey = (place, design = '') => (place ? `${place.lat.toFixed(4)},${place.lon.toFixed(4)}` : 'isles') + (design ? `#${design}` : '');
 /** The same as a number a pose can carry (net.js): boats on another chart are not drawn. */
 export function worldTag(key) { let h = 7; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 16777213; return h + 1; }
 
 /** What the host has set, to tell whether it has changed: not the clocks, which run on by themselves. */
 export function signature(app, place = true) {
   const { wx, sky } = app, T = app.tide, C = app.current;
-  return JSON.stringify([place && worldKey(app.place), wx.tws.toFixed(2), wx.from, wx.gust, wx.sea, wx.mix, wx.flat, sky.want, sky.moonIs, T.range, T.rate, C.tidal, C.tidal ? 0 : [C.kn, C.to], !!app.live]);
+  return JSON.stringify([place && worldKey(app.place, app.designKey), wx.tws.toFixed(2), wx.from, wx.gust, wx.sea, wx.mix, wx.flat, sky.want, sky.moonIs, T.range, T.rate, C.tidal, C.tidal ? 0 : [C.kn, C.to], !!app.live]);
 }
 
 /** The world as the host has it at `now` (the shared clock, ms). */
@@ -36,6 +36,7 @@ export function packWorld(app, now) {
 export function cleanWorld(w) {
   const W = w?.wx, T = w?.tide, S = w?.sky, C = w?.cur, P = w?.place, L = w?.live; if (!W || !T || !S || !C || !Number.isFinite(w.at) || !Number.isFinite(W.t)) return null;
   return {
+    dk: typeof w.dk === 'string' && /^[\w.-]{1,60}$/.test(w.dk) ? w.dk : '', design: w.design && typeof w.design === 'object' ? w.design : null,      // a place of the host's own: app.js makes sure of it (designs.js)
     at: w.at, place: P && Number.isFinite(P.lat) && Number.isFinite(P.lon) ? { lat: num(P.lat, -85, 85, 0), lon: num(P.lon, -180, 180, 0), name: String(P.name || 'there').slice(0, 60) } : null,
     wx: { t: W.t, drift: [num(W.drift?.[0], -1e9, 1e9, 0), num(W.drift?.[1], -1e9, 1e9, 0)], tws: num(W.tws, 0.5, 40, 7), from: num(W.from, -360, 720, 0), gust: num(W.gust, 0, 1.5, 0.5),
       sea: FETCH[W.sea] ? W.sea : 'bay', mix: MIXES[W.mix] ? W.mix : 'regular', flat: !!W.flat, waveFrom: num(W.waveFrom, -360, 720, 0), oldFrom: num(W.oldFrom, -360, 720, 0), live: W.live ? { own: run(W.live.own), swell: run(W.live.swell) } : null },

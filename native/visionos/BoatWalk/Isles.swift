@@ -17,7 +17,7 @@ final class Isles {
 
     func update(_ model: AppModel, eye: SIMD3<Float>, sky: Entity) {
         let now = model.menu.now
-        group.isEnabled = now.shore
+        group.isEnabled = now.shore && now.around.isEmpty          // a picture all round has its own land
         guard group.isEnabled else { return }
         if land.isEmpty { build(model.physics, sky: sky) }
         for (isle, e) in land {

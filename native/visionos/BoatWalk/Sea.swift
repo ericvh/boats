@@ -25,6 +25,8 @@ final class Sea {
     private let wake: Wake?                     // the boats' waves and foam (Wake.swift)
     private var foam: (mesh: LowLevelMesh, count: Int)?      // the white of them: the middle of the disc again, a hair above the water
     private static let foamReach: Float = 60
+    private let gusts: Gusts?                   // the gusts coming over the water (Gusts.swift)
+    private var veil: (mesh: LowLevelMesh, entity: ModelEntity)?      // the dark of them: the whole disc again, between the water and the foam
 
     /// SeaFrame in the kernel: the same fields in the same places.
     private struct Frame {
@@ -60,7 +62,7 @@ struct SeaFrame {
     uint nx, ny;
     uint hasMap;
     uint wake;                  // there are wakes to add
-    uint foam;                  // this is the foam's mesh: raised a little, its uv across the foam's picture
+    uint foam;                  // 1: this is the foam's mesh: raised a little, its uv across the foam's picture. 2: the gusts' veil, likewise, under the foam
 };
 
 kernel void seaWaves(device const float2 *flat [[buffer(0)]],
@@ -90,7 +92,7 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         h += w.x;
         g += w.yz;
     }
-    if (frame.foam != 0) h += 0.012 + 0.0012 * length(p);
+    if (frame.foam != 0) h += (frame.foam == 2 ? 0.5 : 1.0) * (0.012 + 0.0012 * length(p));
     float3 at = float3(p.x, h, p.y);
     if (frame.hasMap != 0) {    // inside her: down to just under her bottom, where it can't be seen
         float3 b = (frame.toBoat * float4(at, 1.0)).xyz;
@@ -104,14 +106,14 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     out[id].position = packed_float3(at);
     out[id].normal = packed_float3(normalize(float3(-g.x, 1.0, -g.y)));
     out[id].tangent = packed_float3(normalize(float3(1.0, g.x, 0.0)));
-    out[id].uv = packed_float2(frame.foam != 0 ? float2(p.x, -p.y) / WAKE_NEAR + 0.5 : p / frame.tile);      // a picture's v runs up
+    out[id].uv = packed_float2(frame.foam != 0 ? float2(p.x, -p.y) / (frame.foam == 2 ? GUSTS_ACROSS : WAKE_NEAR) + 0.5 : p / frame.tile);      // a picture's v runs up
 }
 """#
 
     /// physics: whose boats leave wakes on it (none: a sea without).
     init?(material: some RealityKit.Material, physics: Physics? = nil) {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let function = (try? device.makeLibrary(source: "#define WAKE_NEAR float(\(Wake.near))\n#define WAKE_FAR float(\(Wake.far))\n" + Self.source, options: nil))?.makeFunction(name: "seaWaves"),
+              let function = (try? device.makeLibrary(source: "#define WAKE_NEAR float(\(Wake.near))\n#define WAKE_FAR float(\(Wake.far))\n#define GUSTS_ACROSS float(\(Gusts.across))\n" + Self.source, options: nil))?.makeFunction(name: "seaWaves"),
               let kernel = try? device.makeComputePipelineState(function: function) else { return nil }
         self.device = device
         self.queue = queue
@@ -119,6 +121,7 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
         guard let none = device.makeBuffer(bytes: [Float(HullMap.dry)], length: 4) else { return nil }
         hull = none
         wake = physics.flatMap { Wake(device: device, physics: $0) }
+        gusts = physics.flatMap { Gusts(device: device, physics: $0) }
 
         // the disc: a centre, then rings each a fixed fraction further out than the last
         let n = Self.around, step = 2 * Float.pi / Float(n), ratio = 1 + step * 0.95
@@ -159,6 +162,21 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
             entity.addChild(lace)
             foam = (top, 1 + inner * n)
         }
+        if let gusts, let all = Self.mesh(vertices: count, indices: indices[...], reach: Self.reach),
+           let shape = try? MeshResource(from: all), let picture = try? TextureResource(from: gusts.picture) {
+            var dark = UnlitMaterial(color: .init(red: 0.0, green: 0.012, blue: 0.03, alpha: 1))
+            dark.blending = .transparent(opacity: .init(scale: 1, texture: .init(picture)))
+            dark.faceCulling = .none
+            let shade = ModelEntity(mesh: shape, materials: [dark])
+            shade.name = "gusts"
+            shade.isEnabled = false
+            entity.addChild(shade)
+            veil = (all, shade)
+            // the veil is drawn before the foam, whichever way you look: the foam stays white over a gust
+            let order = ModelSortGroup(depthPass: nil)
+            shade.components.set(ModelSortGroupComponent(group: order, order: 0))
+            entity.findEntity(named: "foam")?.components.set(ModelSortGroupComponent(group: order, order: 1))
+        }
         update(waves: [], boat: matrix_identity_float4x4)
     }
 
@@ -196,6 +214,8 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
     func update(waves: [SIMD4<Float>], boat: simd_float4x4, at: SIMD2<Double>? = nil) {
         guard let commands = queue.makeCommandBuffer() else { return }
         wake?.draw(commands, x: at?.x ?? 0, z: at?.y ?? 0, sailing: at != nil)
+        let gusty = veil != nil && at != nil && (gusts?.draw(commands, x: at?.x ?? 0, z: at?.y ?? 0) ?? false)
+        if let veil, veil.entity.isEnabled != gusty { veil.entity.isEnabled = gusty }
         guard let encoder = commands.makeComputeCommandEncoder() else { return commands.commit() }
         var list = waves.isEmpty ? [SIMD4<Float>.zero] : waves
         var frame = Frame(count: UInt32(count), waves: UInt32(waves.count), spacing: spacing, tile: Scenery.rippleTile,
@@ -219,6 +239,13 @@ kernel void seaWaves(device const float2 *flat [[buffer(0)]],
             encoder.setBuffer(foam.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 1)
             encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
             encoder.dispatchThreads(MTLSize(width: foam.count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
+        }
+        if gusty, let veil {
+            frame.count = UInt32(count)
+            frame.foam = 2
+            encoder.setBuffer(veil.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 1)
+            encoder.setBytes(&frame, length: MemoryLayout<Frame>.stride, index: 3)
+            encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
         }
         encoder.endEncoding()
         commands.commit()

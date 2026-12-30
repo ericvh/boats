@@ -14,6 +14,10 @@ here, to native/visionos/build/glb/<id>.glb, which convert.py then prefers to mo
 
 A fleet's boats (tools/fleet.py) are exported with this repository's own, with <id>.places.json: the places to stand in her.
 
+Boats of your own: download each from the web page's customizer ("Download", a .boat.json file) and put the files in
+native/visionos/mine/ (or --mine <folder>). Each is built from her base with her finish and added parts, the hull and bottom
+in her colours, and saved as my<name>.glb with the rest; in the app she sails on her base's figures.
+
 It only accepts files on localhost, under build/glb.
 """
 import argparse, functools, http.server, json, re, sys
@@ -25,6 +29,7 @@ from fleet import fleets, roots
 
 REPO = HERE.parents[2]
 OUT = HERE.parent / 'build' / 'glb'
+MINE = HERE.parent / 'mine'
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -33,6 +38,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path == '/mine.json':
+            data = json.dumps([f.read_text() for f in sorted(MINE.glob('*.boat.json'))] if MINE.is_dir() else []).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
         if self.path != '/fleet.json': return super().do_GET()
         n = {str(r): i for i, r in enumerate(roots())}
         data = json.dumps([{'id': b['id'], 'name': b['name'], 'url': f'/fleet/{n[str(b["root"])]}/{b["dir"].relative_to(b["root"])}/index.js'} for b in fleets()]).encode()
@@ -68,7 +80,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--port', type=int, default=8795)
+    p.add_argument('--mine', type=Path, help='a folder of .boat.json files from the web customizer (default: native/visionos/mine)')
     a = p.parse_args()
+    global MINE
+    if a.mine: MINE = a.mine.resolve()
     server = http.server.ThreadingHTTPServer(('127.0.0.1', a.port), functools.partial(Handler, directory=str(REPO)))
     print(f'http://localhost:{a.port}/native/visionos/tools/export.html  (saving to {OUT})', flush=True)
     server.serve_forever()

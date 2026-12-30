@@ -25,6 +25,20 @@ final class Head {
         return [at.x, 0, at.z]
     }
 
+    /// Where your eyes are, from the space's origin.
+    var eye: SIMD3<Float>? {
+        guard tracking.state == .running, let device = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), device.isTracked else { return nil }
+        let at = device.originFromAnchorTransform.columns.3
+        return [at.x, at.y, at.z]
+    }
+
+    /// The way you look, level: radians clockwise, seen from above, from the space's own ahead (-z).
+    var yaw: Float? {
+        guard tracking.state == .running, let device = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), device.isTracked else { return nil }
+        let back = device.originFromAnchorTransform.columns.2          // the headset looks along its -z
+        return atan2(-back.x, back.z)
+    }
+
     /// How high your eyes are over the floor.
     var height: Float? {
         guard tracking.state == .running, let device = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), device.isTracked else { return nil }
