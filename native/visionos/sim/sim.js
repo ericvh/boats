@@ -12,7 +12,7 @@ import { settings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
-import { Menu, PAGES, seat, prefs } from './menu.js';
+import { Menu, PAGES, seat, prefs, around } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
@@ -171,11 +171,22 @@ export function menuPage(page, know) { if (!menu) return []; menu.know(know || {
 export function menuPress(r, i, text) { return menu ? menu.press(r, i, text) : []; }
 /** The weather and the helm as they are now, for the app to keep (menu.js now), and the settings it draws by. */
 export function menuNow() { return menu ? { ...menu.now(), ...prefs() } : null; }
+/** The picture all round, moored or sailing: { id, sun: [bearing, height] }, or null when the sky and the land are drawn. */
+export function surroundings() { return around(); }
 /** Begin again beside another boat in the room, by her id. */
 export function alongside(id) { menu?.alongside(id); }
 /** Come up or turn to starboard by d degrees, and tack or gybe: the Sail page's own buttons (crew.js nudge, turn). */
 export function turnBy(d) { crew?.nudge(d); }
 export function turn() { crew?.turn(); }
+/**
+ * The chart round (x, z), for her plotters: n rows of n heights of the ground over the water now (metres, below zero where there is water),
+ * from x - half to x + half and z - half to z + half, the first row furthest north. null on the open sea, where there is no ground.
+ */
+export function chart(x, z, half, n) {
+  if (!wx?.bed) return null; const out = new Array(n * n), at = (i) => ((i / (n - 1)) * 2 - 1) * half;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out[j * n + i] = wx.bed(x + at(i), z + at(j));
+  return out;
+}
 /** What holds her, or could: the lines and floats in the water, to draw (menu.js tackle), or null. */
 export function tackle() { return menu ? menu.tackle() : null; }
 

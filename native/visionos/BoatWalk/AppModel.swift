@@ -113,6 +113,13 @@ final class AppModel {
     }
     /// Go with her as she heels and pitches, so that she keeps still round you and the horizon tilts; or keep the horizon level.
     var heelWithBoat = Saved.bool("heelWithBoat") ?? true { didSet { Saved.set(heelWithBoat, "heelWithBoat") } }
+    /// What you have asked of your own place aboard: to turn (degrees to the right), to take a step ("f", "b", "l" or "r", by where
+    /// you look), or to sit or stand. AboardView does them, and says here whether you sit.
+    enum Move { case turn(Float), step(String), sit(Bool) }
+    @ObservationIgnored var moves: [Move] = []
+    var moveRequest = 0
+    var sitting = false
+    func move(_ m: Move) { moves.append(m); moveRequest += 1 }
     var panelShown = false                 // the panel's window is open (it can be hidden while you're aboard)
     var modelShown = false                 // the model on the table is there to be seen
     var status = ""

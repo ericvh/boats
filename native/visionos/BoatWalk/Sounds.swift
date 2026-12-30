@@ -4,8 +4,8 @@ import RealityKit
 
 /// The sounds of her sailing, made as sail/sound.js makes them: from one loop of filtered noise, nothing downloaded.
 /// Each comes from where it belongs, spatialized by RealityKit: the wind in the rig from the mast, the water along her
-/// from both sides of the hull, a luffing sail flogging where it is, and a winch's pawls clicking while a sheet comes in.
-/// Levels and filters follow sail/sound.js's update; the winch is this app's own.
+/// from both sides of the hull, a luffing sail flogging where it is, a winch's pawls clicking while a sheet comes in, and
+/// the engines' hum from under the cockpit. Levels and filters follow sail/sound.js's update; the winch is this app's own.
 @MainActor
 final class Sounds {
     let group = Entity()
@@ -14,13 +14,15 @@ final class Sounds {
     private let wash = [Layer(.low, 900, 0.3), Layer(.low, 900, 0.3)], hiss = [Layer(.high, 2400, 0.3), Layer(.high, 2400, 0.3)]
     private let flog = Layer(.band, 170, 1.1, smoothing: 0.02)
     private let pawls = Layer(.band, 2600, 3, smoothing: 0.01)
+    private let motor = Layer(.saw, 160, 1)
     private let flogAt = Entity(), winchAt = Entity()
     private let plan: SailPlan
     private let winches: Winches?
     private var t: Float = 0
     private var sheets: (main: Double, jib: Double)?
 
-    init(plan: SailPlan, winches: Winches?) {
+    /// engines: how many she has; they are heard from under the cockpit, as one.
+    init(plan: SailPlan, winches: Winches?, engines: Int = 0) {
         self.plan = plan
         self.winches = winches
         group.name = "sounds"
@@ -33,6 +35,7 @@ final class Sounds {
         }
         voices.append(Voice(entity: flogAt, layers: [flog], in: group))
         voices.append(Voice(entity: winchAt, layers: [pawls], in: group))
+        if engines > 0 { voices.append(Voice(at: [0, 0.3, -min(2, plan.side.y)], layers: [motor], in: group)) }
     }
 
     /// Sound on or off.
@@ -73,6 +76,9 @@ final class Sounds {
         if let which { winchAt.position = which }
         let run = c(rate / 12, 0, 1)
         pawls.set(gain: which != nil && run > 0.03 ? 0.18 + 0.3 * run : 0, freq: 2600, pulse: 5 + 13 * run)
+        // the engines, as sail/sound.js has them: a low hum that rises with the throttle, ahead or astern
+        let th = Float(abs(s.throttle))
+        motor.set(gain: th > 0.02 ? 0.05 + 0.1 * th : 0, tone: 24 + 46 * th)
     }
 }
 
@@ -100,8 +106,9 @@ private final class Voice {
 
 /// One layer of filtered noise, as sail/sound.js's layer: a biquad filter on the noise loop, and a gain that
 /// eases towards where it's set (setTargetAtTime). Set from the main thread; read on the audio thread.
+/// A `saw` layer filters a sawtooth of its own instead of the noise, as sail/sound.js's motor does.
 private final class Layer: @unchecked Sendable {
-    enum Kind { case low, high, band }
+    enum Kind { case low, high, band, saw }
     static let rate: Float = 48_000
     /// sail/sound.js's noise: a little brown, a little white, four seconds of it, looped without a click.
     static let noise: [Float] = {
@@ -118,9 +125,9 @@ private final class Layer: @unchecked Sendable {
     }()
 
     let kind: Kind, q: Float, smoothing: Float
-    private var target: Float = 0, freq: Float, pulseHz: Float = 0
+    private var target: Float = 0, freq: Float, pulseHz: Float = 0, tone: Float = 30
     // the audio thread's own
-    private var gain: Float = 0, at: Float, phase: Float = 0
+    private var gain: Float = 0, at: Float, phase: Float = 0, toneAt: Float = 30, ramp: Float = 0
     private var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
     private var b0: Float = 0, b1: Float = 0, b2: Float = 0, a1: Float = 0, a2: Float = 0, built: Float = -1
 
@@ -130,10 +137,11 @@ private final class Layer: @unchecked Sendable {
     }
     private var pos: Int
 
-    /// gain: as sail/sound.js's; freq: the filter's; pulse: clicks a second (0 for a steady sound).
-    func set(gain: Float, freq: Float? = nil, pulse: Float = 0) {
+    /// gain: as sail/sound.js's; freq: the filter's; pulse: clicks a second (0 for a steady sound); tone: a sawtooth's pitch, Hz.
+    func set(gain: Float, freq: Float? = nil, pulse: Float = 0, tone: Float? = nil) {
         target = gain
         if let freq { self.freq = freq }
+        if let tone { self.tone = tone }
         pulseHz = pulse
     }
 
@@ -141,12 +149,20 @@ private final class Layer: @unchecked Sendable {
     func add(into out: UnsafeMutablePointer<Float>, count: Int) {
         let fs = Self.rate, k = 1 - exp(-1 / (fs * smoothing)), kf = 1 - exp(-Float(count) / (fs * 0.15))
         at += (freq - at) * kf
+        toneAt += (tone - toneAt) * kf
+        let saw = kind == .saw, rise = toneAt / fs
         if abs(at - built) > 0.5 { build() }
         let noise = Self.noise, n = noise.count, want = target, step = 2 * Float.pi * pulseHz / fs
         if want == 0 && gain < 1e-5 { gain = 0; return }
         for i in 0..<count {
-            let x = noise[pos]
-            pos += 1; if pos == n { pos = 0 }
+            let x: Float
+            if saw {
+                ramp += rise; if ramp >= 1 { ramp -= 1 }
+                x = 2 * ramp - 1
+            } else {
+                x = noise[pos]
+                pos += 1; if pos == n { pos = 0 }
+            }
             let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
             x2 = x1; x1 = x; y2 = y1; y1 = y
             gain += (want - gain) * k
@@ -166,7 +182,7 @@ private final class Layer: @unchecked Sendable {
         let Q = kind == .band ? max(q, 0.05) : pow(10, q / 20)
         let alpha = sw / (2 * Q), a0 = 1 + alpha
         switch kind {
-        case .low: b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2
+        case .low, .saw: b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2
         case .high: b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2
         case .band: b0 = alpha; b1 = 0; b2 = -alpha
         }

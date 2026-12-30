@@ -1,3 +1,4 @@
+import GameController
 import QuartzCore
 import RealityKit
 import SwiftUI
@@ -52,6 +53,13 @@ struct AboardView: View {
     @State private var regatta = Regatta()               // the other boats, and the race
     @State private var tackle = GroundTackle()           // the anchor's chain, a mooring, a drogue
     @State private var rigged = -2                       // the headsail the sails and winch handles were made for
+    @State private var seat: Float = 0                   // sitting: how far the boat is lifted, to bring what you sit on up under you
+    @State private var stood: SIMD3<Float>?              // where you stood before you sat down
+    @State private var turned = false                    // the game controller's stick has turned you, and hasn't come back to the middle
+    @State private var pictured = ""                     // the picture all round now, or none
+    @State private var around: Entity?                   // and what shows it
+    @State private var looked = 9.0                      // seconds since the surroundings were last asked after
+    @State private var charted = 9.0                     // seconds since the plotters' chart was last brought up to date
 
     var body: some View {
         RealityView { content, attachments in
@@ -153,6 +161,7 @@ struct AboardView: View {
         .task { await head.start() }
         .task(id: model.boatID) { await load() }
         .onChange(of: model.standRequest) { standAtPlace() }
+        .onChange(of: model.moveRequest) { moved() }
         .onChange(of: aim) { _, to in
             guard let to else { marker.group.isEnabled = false; return }
             let hand = pose.convert(position: (head.floor ?? foot) + [0, 1, 0], from: nil)
@@ -183,6 +192,8 @@ struct AboardView: View {
         recentred()
         level()
         if unclear > 0 { unclear -= 1; if unclear == 0 { clearBars() } }
+        if let pad = GCController.current?.extendedGamepad { stroll(pad, Float(dt)) }
+        surround(dt)
         guard model.sailing else { return }
         guard let s = model.physics.step(dt, wheel: model.handHelm ? model.wheel : nil) else { return }
         let ms = (CACurrentMediaTime() - t0) * 1000
@@ -201,6 +212,7 @@ struct AboardView: View {
         regatta.update(model, dt: dt, eye: s.origin + s.rotation.act(spot + [0, 1.5, 0]), sky: world)
         sounds?.quiet = model.together.voice.status?.quiet ?? false
         sounds?.update(s, dt: Float(dt))
+        chart(s, dt)
         instruments?.update(s, dt: Float(dt))
         shown += dt
         cost = cost * 0.95 + ms * 0.05
@@ -231,10 +243,121 @@ struct AboardView: View {
     private func go() {
         guard let to = aim, !model.sailing else { return }
         aim = nil
+        up()
         model.placeID = nil
         spot = to
         bringHere()
         follow()
+    }
+
+    // MARK: moving about
+
+    /// Where your spot aboard is brought to in the room: under you on the floor, or as much higher as brings a seat up under you.
+    private var feet: SIMD3<Float> { foot + [0, seat, 0] }
+    /// A seated person's eyes over the seat, for someone 1.76 m tall (src/posture.js: 0.45 of their height).
+    private static let seated: Float = 0.79
+
+    /// What the panel has asked of your place aboard (AppModel.Move).
+    private func moved() {
+        let asked = model.moves
+        model.moves = []
+        for m in asked {
+            switch m {
+            case .turn(let degrees): facing += degrees * .pi / 180
+            case .step(let way): walk(way == "f" ? [0, 0.5] : way == "b" ? [0, -0.5] : way == "l" ? [-0.5, 0] : [0.5, 0])
+            case .sit(let down): if down { sit() } else { stand() }
+            }
+        }
+        unclear = 3
+        follow()
+    }
+
+    /// A game controller, if one is paired: its left stick walks you about her the way you look, at a stroll, and a push of its
+    /// right stick to either side turns you by 30 degrees, as the web page's does.
+    private func stroll(_ pad: GCExtendedGamepad, _ dt: Float) {
+        let push = SIMD2<Float>(pad.leftThumbstick.xAxis.value, pad.leftThumbstick.yAxis.value), turn = pad.rightThumbstick.xAxis.value
+        var gone = false
+        if simd_length(push) > 0.2 { walk(push * (1.3 * dt)); gone = true }
+        if abs(turn) > 0.6, !turned {
+            turned = true
+            facing += (turn > 0 ? 30 : -30) * .pi / 180
+            gone = true
+        } else if abs(turn) < 0.3 {
+            turned = false
+        }
+        if gone { unclear = 3; if !model.sailing { follow() } }       // under way, place() follows every frame
+    }
+
+    /// Walk by this much: metres to your right and ahead, by where you look. Only where there is something to stand on no more than
+    /// a step up or down, and nothing at chest height in the way: you can't walk through a bulkhead, off her deck or over the wheel.
+    private func walk(_ by: SIMD2<Float>) {
+        guard let scene = pose.scene, simd_length(by) > 0.0005 else { return }
+        let yaw = head.yaw ?? 0
+        let ahead = SIMD3<Float>(sin(yaw), 0, -cos(yaw)), right = SIMD3<Float>(cos(yaw), 0, sin(yaw))
+        var d = pose.convert(direction: right * by.x + ahead * by.y, from: nil)          // from the room to the boat
+        d.y = 0
+        let far = simd_length(d)
+        guard far > 0.0005 else { return }
+        if model.sitting { stand() }
+        let chest = pose.convert(position: spot + [0, 0.9, 0], to: nil), way = pose.convert(direction: d / far, to: nil)
+        if scene.raycast(origin: chest, direction: way, length: far + 0.25, query: .nearest).first != nil { return }
+        guard let to = floor(below: spot + d + [0, 0.65, 0], depth: 1.4), to.y - spot.y < 0.55 else { return }
+        spot = to
+        model.placeID = nil
+    }
+
+    /// Sit on whatever of her is under your head: a seat, a berth, the deck. It comes up to where a seat would be under your
+    /// eyes, so that you can sit on a chair of your own, or the floor, whatever its height. Standing puts you back where you stood.
+    private func sit() {
+        guard let eye = head.eye else { return }
+        let over = pose.convert(position: eye, from: nil)
+        guard let under = floor(below: over, depth: 2.4) else { return }
+        if !model.sitting { stood = spot }
+        spot = under
+        foot = [eye.x, 0, eye.z]
+        near.position = [foot.x, near.position.y, foot.z]
+        seat = max(eye.y - Self.seated, -0.3)
+        model.sitting = true
+        model.placeID = nil
+    }
+
+    private func stand() {
+        guard model.sitting else { return }
+        if let stood { spot = stood }
+        up()
+    }
+
+    /// No longer sitting: her floor is at yours again.
+    private func up() {
+        seat = 0
+        stood = nil
+        if model.sitting { model.sitting = false }
+    }
+
+    // MARK: all round, and the chart
+
+    /// A picture all round in place of the drawn sky, if the Place page has asked for one (Scenery.surround). Looked at once a second.
+    private func surround(_ dt: TimeInterval) {
+        looked += dt
+        guard looked > 1 else { return }
+        looked = 0
+        let wanted = model.physics.surroundings()
+        guard (wanted?.id ?? "") != pictured else { return }
+        pictured = wanted?.id ?? ""
+        Task {
+            let dome = await Scenery.surround(world, with: wanted)
+            if (wanted?.id ?? "") == pictured { around = dome; if !model.sailing { follow() } } else { dome?.removeFromParent() }      // or another was asked for meanwhile
+        }
+    }
+
+    /// Keep the plotters' chart up to date, while one of her screens shows it: every few seconds, since the ground stays where it
+    /// is and only the other boats move.
+    private func chart(_ s: SailState, _ dt: TimeInterval) {
+        charted += dt
+        guard charted > 3, let instruments, instruments.chartShown else { return }
+        charted = 0
+        let others = model.physics.othersNow(model.physics.otherBoats().count).map(\.origin)
+        instruments.chart = model.physics.chartView(round: s.origin.x, s.origin.z, others: others)
     }
 
     /// You've gone to another spot aboard: it comes to where you are in the room now, and the readouts with it.
@@ -284,6 +407,8 @@ struct AboardView: View {
         guard let eyes = head.height, eyes > 0.7 else { return }
         let to = min(eyes - 1.6, 0.4)
         if abs(to - near.position.y) > 0.2 { near.position.y = to; unclear = 3 }
+        // you chose Sit and then sat down, or got up: what you sit on comes with you
+        if model.sitting, abs(eyes - Self.seated - seat) > 0.2 { seat = max(eyes - Self.seated, -0.3); if !model.sailing { follow() } }
     }
 
     /// Holding the Digital Crown moves the room's origin to you, all at once: keep you on your spot.
@@ -305,12 +430,13 @@ struct AboardView: View {
         if model.heelWithBoat {
             let turn = simd_quatf(angle: facing, axis: [0, 1, 0]) * state.rotation.inverse
             world.orientation = turn
-            world.position = foot - turn.act(pose.position + state.rotation.act(spot))
+            world.position = feet - turn.act(pose.position + state.rotation.act(spot))
         } else {
             let turn = simd_quatf(angle: facing + heading, axis: [0, 1, 0])
             world.orientation = turn
-            world.position = foot - turn.act(eyes)
+            world.position = feet - turn.act(eyes)
         }
+        around?.position = [eyes.x, 0, eyes.z]                // a picture all round: its foot on the water
         // the sky goes with you; the sea in whole ripple tiles, so its ripples stay where they are on the water, which the current carries
         sky?.position = eyes
         let tile = Scenery.rippleTile, c = state.carried
@@ -396,7 +522,7 @@ struct AboardView: View {
             Scenery.receiveSky(k.group, from: world)
             boards = k
         }
-        let noise = Sounds(plan: plan, winches: model.physics.winches())
+        let noise = Sounds(plan: plan, winches: model.physics.winches(), engines: model.gear.engines)
         noise.on = model.soundOn
         pose.addChild(noise.group)
         sounds = noise
@@ -453,6 +579,7 @@ struct AboardView: View {
 
     private func standAtPlace() {
         aim = nil
+        up()
         guard current != nil else { return }
         pinchable()
         if model.sailing != (sails != nil) { rig() }

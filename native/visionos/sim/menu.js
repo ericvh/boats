@@ -16,6 +16,7 @@ import { stream } from '../../../src/sail/live.js';
 import { Tide } from '../../../src/sail/tide.js';
 import { groundAt } from '../../../src/sail/isles.js';
 import { Moorings, findField } from '../../../src/sail/moor.js';
+import { SKYBOXES, LEAST } from '../../../src/sail/skyboxes.js';
 
 const DEG = Math.PI / 180;
 /** The pages the app can show the whole effect of, in the web page's order. */
@@ -24,7 +25,7 @@ export const PAGES = HERE.map((id) => ALL.find((p) => p[0] === id));
 /** Rows (by how their label begins) and buttons (by theirs) of the web page's that mean nothing in this app: page, or '' for any. tools/menu.check.js sees that each is still there to leave out. */
 export const NOT_HERE = {
   rows: [['view', 'Your height'], ['view', 'Pointer beams'], ['view', 'Open the menu by turning a hand'], ['view', 'Extra instrument panel'], ['view', 'Race plan'], ['view', 'Chart plotter'], ['race', 'The fleet'], ['race', 'Race committee:']],
-  items: [['view', 'Turn left'], ['view', 'Turn right'], ['boat', 'Walk through']],
+  items: [['boat', 'Walk through']],
 };
 /** Pages whose settings are the host's when you sail in somebody else's room. */
 const HOSTS = ['weather', 'place'];
@@ -32,7 +33,13 @@ const HOSTS = ['weather', 'place'];
 /** Who is aboard, from the settings, as the web page seats them (app.js seatCrew). */
 export function seat(boat) { boat.setCrew({ n: settings.crew || boat.spec.crewIn?.n || 2, kg: settings.crewKg, at: settings.crewAt, along: settings.crewAlong }); }
 /** The settings, for what Swift draws by them. */
-export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids });
+export const prefs = () => ({ tales: settings.tales, taleSize: settings.taleSize, aids: settings.raceAids, around: pictured() ? settings.surroundings : '' });
+/** The picture all round, for the app to put up: { id, sun: its bearing and height, degrees }, or null when all is drawn. */
+export const around = () => (pictured() ? { id: settings.surroundings, sun: SKYBOXES[settings.surroundings].sun } : null);
+/** A picture is all round, in place of the drawn sky and land (src/sail/skyboxes.js). */
+export const pictured = () => !!SKYBOXES[settings.surroundings];
+/** The ground at a spot (metres over the water) as it counts: land that a picture hides cannot be run into, as on the web page. */
+export const unseen = (h) => (pictured() ? Math.min(h, -LEAST) : h);
 
 export class Menu {
   /**
@@ -40,7 +47,7 @@ export class Menu {
    * islands, whether she sails among the made-up ones; kn and to, a steady current.
    */
   constructor(boat, crew, wx, fleet, { tide = 0, tidal = false, islands = false, kn = 0, to = 90 } = {}) {
-    Object.assign(this, { boat, crew, wx, fleet, islands, asks: [], shown: null, was: null, company: { n: 0, mixed: false }, gear: {}, bed: (x, z) => groundAt(x, z) - this.world.tide.level });
+    Object.assign(this, { boat, crew, wx, fleet, islands, asks: [], shown: null, was: null, company: { n: 0, mixed: false }, gear: {}, bed: (x, z) => unseen(groundAt(x, z) - this.world.tide.level) });
     const own = (this.own = { tide: new Tide(), current: { kn, to, tidal } }); own.setCurrent = (k, way = own.current.to) => { own.current = k == null ? { ...own.tide.stream(), tidal: true } : { kn: k, to: ((way % 360) + 360) % 360, tidal: false }; wx.flow = stream(own.current.kn, own.current.to); };
     own.setTide = (m) => { own.tide.setRange(m); own.setCurrent(m ? null : 0); };
     if (tide) { own.tide.setRange(tide); own.tide.settle(); } own.setCurrent(tide && tidal ? null : kn, to);
@@ -129,7 +136,7 @@ export class Menu {
       get net() { return me.room?.net || none; }, get tide() { return me.world.tide; }, get current() { return me.world.current; }, get mooring() { return me.field(); },
       together: { leader: () => me.room?.called(me.room.net.host) || '', runner: () => me.room?.called(me.room.office.runner) || '' },
       get office() { return me.room?.office || nobody; },
-      player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn() {}, goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
+      player: { place: '', inXR: true, height: { now: 1.76, step() {}, fit() {}, unfit() {} }, turn: (d) => me.ask('turn', d), goTo: (id) => me.ask('stand', id), get level() { return !me.gear.heel; }, set level(v) { me.ask('heel', !v); } },
       sound: { get on() { return !!me.gear.sound; }, toggle() { me.ask('sound', !me.gear.sound); } },
       best: () => bestAngles(boat.polar, boat.out.tws || wx.tws / KN), depthAt: (x, z) => me._depth(x, z),
       changed() {}, clearWater() {}, say: (t, s) => me.say(t, s), seatCrew: () => seat(boat), stays: () => me.stays(), restart: () => me.restart(), toMoorings: () => me.toMoorings(), goToIslands() {},
@@ -146,7 +153,7 @@ export class Menu {
 
   /**
    * What Swift knows and the pages show: boats [{ id, name }] to change to; places [{ id, label }] aboard; loaded; place, where you stand;
-   * and which of heel, sound, readout and bar (the steering bar) are on.
+   * and which of heel, sound, readout, bar (the steering bar) and sitting are on.
    */
   know(gear) {
     this.gear = { ...gear, boats: (gear.boats || []).filter((b) => SAILING[b.id]) }; this.model.places = gear.places || []; const mine = this.gear.boats.find((b) => b.id === this.boat.id); if (mine) this.model.spec.short = mine.name; this.app.player.place = gear.place || '';
@@ -156,6 +163,8 @@ export class Menu {
   _own(page) {
     const { gear, room, company } = this, pick = (label, list, now, act) => ({ label, items: list.map(([text, v]) => ({ text, on: now === v, act: () => act(v) })) });
     if (page === 'view') return [
+      { label: 'Move a step the way you look. With a game controller paired, its left stick walks you about and its right stick turns you', items: [['Forward', 'f'], ['Back', 'b'], ['Left', 'l'], ['Right', 'r']].map(([text, v]) => ({ text, act: () => this.ask('step', v) })) },
+      pick('Sit on the seat, the deck or the berth under you, wherever your own chair is', [['Sit', true], ['Stand', false]], !!gear.sitting, (v) => this.ask('sit', v)),
       pick('Her numbers on the bar low in front of you', [['Show', true], ['Hide', false]], !!gear.readout, (v) => this.ask('readout', v)),
       pick('Steering bar: a helm in front of you, where the headset can see your hand', [['Show', true], ['Hide', false]], !!gear.bar, (v) => this.ask('bar', v)),
     ];
@@ -164,16 +173,22 @@ export class Menu {
       ...(company.n ? [pick('Which boats', [['The same as yours', false], ['A mixture near her size', true]], company.mixed, (v) => this.ask('mixed', v))] : []),
     ];
     if (page === 'anchor' && !this.shore) return [{ label: 'You are on the open sea. The islands have shallow water, and moorings', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }];
-    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }] : [pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
+    if (page === 'place') return room ? [{ label: 'A room is sailed among the made-up islands', items: [] }, this._around()] : [this._around(), pick('Where you sail. The islands have beaches to run aground on, shallow water to anchor in, and moorings', [['The open sea', false], ['Made-up islands', true]], this.islands, (v) => this.sailAt(v)),
       ...(this.islands ? [{ label: '', items: [{ text: 'Take me to the moorings', act: () => this.toMoorings() }] }] : [])];
     return [];
+  }
+
+  /** What is all round: drawn, or one of the web page's pictures (src/sail/skyboxes.js). Yours alone, in a room too. */
+  _around() {
+    const now = pictured() ? settings.surroundings : 'drawn';
+    return { label: now === 'drawn' ? 'Surroundings: drawn, or a picture all round' : 'Surroundings: a picture, with its own sun. No land to see or to run into', items: [['Drawn', 'drawn'], ...Object.entries(SKYBOXES).map(([id, B]) => [B.name, id])].map(([text, id]) => ({ text, on: now === id, act: () => changeSettings({ surroundings: id }) })) };
   }
 
   /** The rows of a page now: [{ label, items: [{ text, act, on, big }] }]. */
   list(page) {
     const drop = (list, text) => list.some(([p, t]) => (!p || p === page) && text.startsWith(t)), mine = this._own(page), theirs = (page === 'place' ? [] : rows(page, this.app)).filter((r) => !drop(NOT_HERE.rows, r.label || '') && !(mine.length && (r.label || '').startsWith('No mooring balls')));      // on the open sea _own says why
     const kept = theirs.map((r) => ({ ...r, items: r.items.filter((i) => !drop(NOT_HERE.items, i.text)), all: r.items.length })).filter((r) => r.items.length || !r.all), led = HOSTS.includes(page) && this.app.net.guest;
-    if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) }))];
+    if (led) return [{ label: `${this.app.together.leader()} sets these for everyone in the room`, items: [] }, ...kept.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, off: true, act() {} })) })), ...(page === 'place' ? [this._around()] : [])];
     return page === 'race' ? [...kept, ...mine] : page === 'view' ? [...kept.slice(0, 1), ...mine, ...kept.slice(1)] : [...mine, ...kept];
   }
 
