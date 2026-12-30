@@ -71,8 +71,8 @@ ok('poses pass, each from the boat that sent it', [A, B, C].every((n) => [...n.p
 ok('the way to a voice is a public STUN server only', JSON.stringify(await B.askTurn()) === '[{"urls":["stun:stun.cloudflare.com:3478"]}]');
 
 // ---- what anyone else on the server sees, and can do
-const seen = spy.heard.slice(), flat = seen.map((m) => m.subject + ' ' + td.decode(m.data)).join('\n'), { subject } = await keysFor(room);
-ok('a stranger sees only sealed messages on a subject that is not the code', seen.length > 20 && seen.every((m) => m.subject === subject) && !flat.includes(room) && !flat.includes(room.slice(2)) && !flat.includes('Ann') && !flat.includes('world') && !flat.includes('here'), `${seen.length} messages`);
+const { subject } = await keysFor(room), seen = spy.heard.filter((m) => m.subject === subject), flat = spy.heard.map((m) => m.subject + ' ' + td.decode(m.data)).join('\n');      // a real server may have other rooms on it
+ok('a stranger sees only sealed messages on a subject that is not the code', seen.length > 20 && !flat.includes(room) && !flat.includes(room.slice(2)) && !flat.includes('Ann') && !flat.includes('world') && !flat.includes('here'), `${seen.length} messages`);
 { const before = B.heard.length, told = seen.filter((m) => m.data.length > 60 && m.data.length < 120); for (const m of seen.slice(0, 80)) spy.publish(subject, m.data); for (const m of told) spy.publish(subject, m.data);
   spy.publish(subject, te.encode('1 {"k":"world"}')); spy.publish(subject, crypto.getRandomValues(new Uint8Array(90)));
   const other = await keysFor('b-zzzzzzzzzzzzzzzz'), iv = new Uint8Array(12), forged = new Uint8Array([...iv, ...new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, other.key, new Uint8Array([1, 0, 0, 0, 9, 9, 1, 2, 3, 4, 5, 6, 7, 8, ...te.encode('{"k":"world"}')])))]); spy.publish(subject, forged);
