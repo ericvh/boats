@@ -18,9 +18,9 @@ function readCode(text) {
 
 /** go: wraps an action so that the menus are drawn again after it. */
 export function crewRows(app, go) {
-  const show = settings.showCrew, n = show === 'none' ? 0 : show === 'helm' ? 1 : Math.min(app.people?.most ?? 8, Math.max(1, app.boat.crew.n)), P = app.people, out = [
+  const solo = !!app.mates?.aboard, show = solo ? 'helm' : settings.showCrew, n = show === 'none' ? 0 : show === 'helm' ? 1 : Math.min(app.people?.most ?? 8, Math.max(1, app.boat.crew.n)), P = app.people, out = [
     { label: 'People to see aboard. Showing or placing them does not change how she sails', items: [['None', 'none'], ['Helm only', 'helm'], ['Everyone', 'all']].map(([text, v]) => ({ text, on: show === v, act: go(() => changeSettings({ showCrew: v })) })) },
-  ]; if (!n) return out;
+  ]; if (!n) return out; if (solo) out[0] = { label: 'How the others aboard see you', items: [] };
   const i = (at.who = Math.min(at.who, n - 1)), { look: L, wear: W } = everyone(settings.people)[i], sex = L.sex === 'm' ? 'm' : 'f', set = (look, wear) => go(() => put(i, look, wear));
   const choose = (label, map, key, per = 4) => rowsOf(Object.entries(map), per).map((r, j) => ({ label: j ? '' : label, items: r.map(([k, text]) => ({ text, on: W[key] === k, act: set(null, { [key]: k }) })) }));
   const colors = (label, list, now, act) => ({ label: `${label}: ${(list.find((c) => c[1] === now)?.[0] || 'another').toLowerCase()}`, dots: true, items: list.map(([text, c]) => ({ text, dot: c, on: c === now, act: act(c) })) });

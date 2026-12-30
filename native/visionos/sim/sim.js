@@ -12,7 +12,7 @@ import { settings } from '../../../src/settings.js';
 import { Fleet, choices } from './fleet.js';
 import { Together, islands } from './together.js';
 import { GROUPS, groupOf } from '../../../src/sail/groups.js';
-import { Menu, PAGES, seat, prefs, around } from './menu.js';
+import { Menu, PAGES, seat, prefs, around, lightNow } from './menu.js';
 import { TWS, TWA, POLARS } from '../../../src/sail/polars.js';
 import { Wakes, SLOTS, PAST, STRIDE, ANGLES, WIDEST, SPEEDS, SPEED, CUSP } from '../../../src/sail/wake.js';
 import { figures, rings } from '../../../src/sail/particulars.js';
@@ -176,6 +176,15 @@ export function menuPress(r, i, text) { return menu ? menu.press(r, i, text) : [
 export function menuNow() { return menu ? { ...menu.now(), ...prefs() } : null; }
 /** The picture all round, moored or sailing: { id, sun: [bearing, height] }, or null when the sky and the land are drawn. */
 export function surroundings() { return around(); }
+const _spray = [];
+/** Where her rails throw spray now (sail/wet.js): x, y and metres forward of the stern of each length of rail, boat space, and how much, 0 to 1 (green water coming over counts too, as on the web page). */
+export function spray() {
+  _spray.length = 0; if (!boat?.wet) return _spray;
+  for (const e of boat.wet.edge) _spray.push(e.x, e.y, e.s, Math.max(e.spray, Math.min(1, e.green * 2)));
+  return _spray;
+}
+/** The time of day the Place page has chosen: 'dawn', 'day', 'dusk' or 'night'. */
+export function light() { return lightNow(); }
 /** Begin again beside another boat in the room, by her id. */
 export function alongside(id) { menu?.alongside(id); }
 /** Come up or turn to starboard by d degrees, and tack or gybe: the Sail page's own buttons (crew.js nudge, turn). */

@@ -455,7 +455,7 @@ alone; they take the seats there, or sit on the deck, and stay put when she tack
 only: their weight still acts where the *Boat* page says. The page also changes each of them:
 woman or man, height, build, age, skin, hair, beard, clothes, life jacket, hat and sunglasses. *Look closely* brings the camera to them
 (drag to go round, scroll to come nearer), and a code from the Avatar workshop can be pasted in. They are kept in this browser.
-Sailing together, the others do not see your people yet, nor you theirs.
+Sailing together, friends who come aboard as crew stand on deck among them (see *Sail together*); the people on other boats are not drawn.
 
 ### Daggerboards
 
@@ -533,6 +533,23 @@ the link is put in the water beside you, in the boat the link names until they c
   three knots are damaged, and both take water for a couple of minutes. The crew tell you who
   touched whom and who was in the wrong (see *Racing each other*).
 - **One race.** A race the host or the race committee begins is everyone's: see *Racing each other*.
+- **Crew on one boat.** *Go aboard as crew*, beside a boat on the Together page, takes your own boat
+  out of the water and puts you on hers. You walk her decks, sit at her helm and look out from
+  where you stand; her skipper and the rest of her crew see you there, with your name over your
+  head, drawn as you made yourself on the Crew page, and you see them. A boat carries her skipper
+  and up to seven friends. Everyone aboard has the Sail and Trim pages: sheets, reefs, sails,
+  boards, engines, the pilot and the wheel. The wheel is whose hand was last on it, and the Sail
+  page says who that is. The boat herself is sailed in her skipper's browser, so what a crew
+  member does shows at once on their own screen and reaches the boat a moment later; if it does
+  not arrive within a second and a half it is undone. The anchor and moorings, storm gear, her
+  hazards, her fitting out and her paint stay with the skipper, and those pages say so to the crew.
+  A race is the skipper's: the crew see her marks, her start and her place, and she is entered once.
+  With voice on, shipmates are heard from where they stand on deck. *Back to my own boat* puts
+  yours in the water again beside her. The skipper can *Put ashore* any of them, and *May friends
+  come aboard your boat as crew?* on the Together page shuts the boat to them.
+  If the skipper's line breaks the crew wait fifteen seconds for her to come back before they are
+  put in their own boats. Friends add no weight to the boat: her crew weight is what her skipper's
+  Boat page says. A boat the skipper imported from git must be imported by the crew too.
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
   sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
 
@@ -719,6 +736,10 @@ placings.
 memory and checks who is host, that they agree on the time, that a boat is drawn within a few
 centimetres of where she was, and that `relay/worker.js` passes on what it should.
 `python3 tests/relay_check.py` does the same to the relay in `serve.py` over real connections.
+`tests/run.sh mates.check.js` has a skipper and two crew on one boat, joined in memory: who may come
+aboard, whose hand is on what, messages that make no sense, lines that break. `node tests/mates.mjs`
+does it in three browsers (with `python3 serve.py --port 8790` running), one looking on from a boat
+of her own.
 
 ### Real places and live weather
 
@@ -1550,6 +1571,7 @@ src/sail/share.js       the link to a boat in a place
 src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
 src/sail/others.js      the other boats, drawn
 src/sail/voice.js       the others' voices: nearby, and by radio
+src/sail/mates.js       friends as crew on one boat: who is aboard, and what they do with her controls
 src/sail/world.js       one wind, sky, clock and chart for everyone in a room: the host's
 relay/worker.js         the relay for the published site, on Cloudflare (serve.py is the relay for a working copy)
 relay/turn/             the TURN server that carries voices where a network lets nothing straight through, on k3s
@@ -1613,7 +1635,9 @@ tests/meet.check.js     boats that touch, the racing rules between them, a race 
 tests/office.check.js   the race committee
 tests/stars.check.js    bonus stars in a race, and three boats that send each other hazards
 tests/relay_check.py    the relay in serve.py, over real connections
+tests/mates.check.js    friends as crew on one boat, without a browser
 tests/together.mjs      a whole race between browsers, over a relay
+tests/mates.mjs         a skipper, a crew member and an onlooker, in three browsers
 tests/voice.mjs         voices between browsers
 tests/damage.check.js   what breaks in which wind
 tests/clearance.js      do the sails and sheets cut through the boat? (run in the browser)

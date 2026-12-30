@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'src/sail/voice.js', 'tests/together.mjs', 'tests/voice.mjs', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'src/sail/voice.js', 'src/sail/mates.js', 'tests/together.mjs', 'tests/voice.mjs', 'tests/mates.mjs', 'tests/mates.check.js', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,7 @@ jobs:
         run: |
           python3 tests/relay_check.py
           tests/run.sh net.check.js
+          tests/run.sh mates.check.js
       - name: Get a browser
         run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
       - name: The TURN server for voice, set up as relay/turn/turn.yaml has it
@@ -55,6 +56,8 @@ jobs:
           (nohup python3 serve.py --port 8790 > /dev/null 2>&1 &)
           curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/ || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
+      - name: Three browsers, one of them crew on another's boat
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/mates.mjs --relay ws://localhost:8787
       - name: Two browsers talk, straight across and then only through the TURN server
         run: |
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
