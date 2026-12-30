@@ -12,7 +12,8 @@ polars.js, with the shared modules they import, handed to src/sail/adopt.js as t
 The menus come from src/sail/controls.js, which names a few things from modules that draw with three.js or need a web
 page; sim/web-only.js stands in for those (STAND_INS).
 
-Then it runs tools/check.js and tools/menu.check.js on the bundle in JavaScriptCore (in node, where there is no Mac): every boat must put to sea and sail.
+Then it runs tools/check.js, tools/menu.check.js and tools/place.check.js on the bundle in JavaScriptCore (in node, where there is no Mac):
+every boat must put to sea and sail, every menu button can be pressed, and a real place is fetched (from a stand-in) and sailed in.
 tools/tests.py runs the web simulator's own checks on the bundle; that takes minutes, so the build does not.
 The Xcode build runs this before it copies the app's resources (see project.yml), so the app always
 carries the physics src/sail has now; physics.js is rewritten only when it changes.
@@ -33,6 +34,7 @@ OUT = NATIVE / 'BoatWalk' / 'Boats' / 'physics.js'
 CHECK = HERE / 'check.js'
 STAND_INS = {(REPO / 'src' / p).resolve(): (NATIVE / 'sim' / 'web-only.js').resolve() for p in ('sail/look.js', 'sail/rig.js', 'sail/sea.js', 'xrui.js', 'feedback.js', 'harbor.js')}
 MENUS = HERE / 'menu.check.js'
+PLACES = (HERE / 'standin.js', HERE / 'place.check.js')        # real places, with the map services stood in for
 ADOPTED = NATIVE / 'sim' / 'adopted.js'        # made up here, never written
 OURS = {p.name for p in (REPO / 'src' / 'boats').iterdir() if p.is_dir()}
 JSC = Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc')
@@ -158,12 +160,13 @@ def main():
     check()
 
 
-HOST = "globalThis.print = (...a) => console.log(...a); const fs = require('fs'), vm = require('vm'), files = process.argv.slice(2); process.argv.length = 2; for (const f of files) vm.runInThisContext(fs.readFileSync(f, 'utf8'), f);"
+HOST = "globalThis.print = (...a) => console.log(...a); require('v8').setFlagsFromString('--allow-natives-syntax'); globalThis.drainMicrotasks = new Function('%PerformMicrotaskCheckpoint()'); const fs = require('fs'), vm = require('vm'), files = process.argv.slice(2); process.argv.length = 2; for (const f of files) vm.runInThisContext(fs.readFileSync(f, 'utf8'), f);"
 
 
 def engine(where):
     """The command that runs plain scripts one after another, as the app's engine does: a Mac's JavaScriptCore, or node where there is none
-    (which checks the translation, not the engine). where: a folder to keep node's few lines in. None if there is neither."""
+    (which checks the translation, not the engine). where: a folder to keep node's few lines in. None if there is neither.
+    Either has drainMicrotasks(), which lets promises run in the middle of a script (place.check.js)."""
     if JSC.exists(): return [str(JSC)]
     if not shutil.which('node'): return None
     host = Path(where) / 'host.cjs'
@@ -178,10 +181,10 @@ def check():
         if not run_with:
             print('warning: no JavaScriptCore shell or node here, so the bundle is not checked')
             return
-        for test in (CHECK, MENUS):
-            run = subprocess.run([*run_with, str(OUT), str(test)], capture_output=True, text=True, timeout=300)
+        for test in ((CHECK,), (MENUS,), PLACES):
+            run = subprocess.run([*run_with, str(OUT), *map(str, test)], capture_output=True, text=True, timeout=300)
             said = (run.stdout + run.stderr).strip()
-            if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/{test.name}:\n{said}')
+            if run.returncode != 0 or 'checked' not in said: sys.exit(f'the bundled physics fails tools/{test[-1].name}:\n{said}')
             print(said)
 
 
