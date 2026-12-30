@@ -58,7 +58,7 @@ const pump = () => { while (wire.length) { const [to, from, m] = wire.shift(); r
     const o = lone(kind).b, half = o.spec.mono ? o.hull.half : o.spec.hull.c + o.hull.bMax, B = box(o.spec.lwl), L2 = o.spec.lwl / 2; ok(`${kind} heading ${heading}: the box turns with her`, [1, -1].every((d) => hits(0, d * (half + B.side - 0.5)) && !hits(0, d * (half + B.side + 0.5)) && hits(d * (L2 + B.ends - 0.5), 0) && !hits(d * (L2 + B.ends + 0.5), 0)), `${(2 * (half + B.side)).toFixed(0)} m wide, ${(2 * (L2 + B.ends)).toFixed(0)} m long`);
   }
   { const o = lone('mono25'), [x, z] = o.S.at(0); o.b.reset({ heading: 90, speed: 3 }); o.b.p[0] = x - 14; o.b.p[2] = z; o.S.step(0.01); const no = !o.S.has; o.b.p[0] = x + 14; o.S.step(0.01); ok('a fast boat cannot skip over one', no && !!o.S.has); }
-  { const o = lone('mono25'), [x, z] = o.S.at(0); o.b.p[0] = x; o.b.p[2] = z; o.S.step(0.01); o.S.has = null; clock += (AGAIN + 5) * 1000; o.S.step(0.01); const beside = !o.S.there(0) && !o.S.has; o.b.p[0] = x + 100; o.S.step(0.01); const back = o.S.there(0); o.b.p[0] = x + 45; o.S.step(0.01); ok('a star does not come back beside her, but once she is clear', beside && back && o.S.there(0)); }
+  { const o = lone('mono25'), [x, z] = o.S.at(0); o.b.p[0] = x; o.b.p[2] = z; o.S.step(0.01); o.S.has = null; clock += (AGAIN + 5) * 1000; o.S.step(0.01); const beside = !o.S.there(0) && !o.S.has; o.b.p[0] = x + 100; o.S.step(0.01); const back = o.S.there(0); o.b.p[0] = x + 45; o.S.step(0.01); ok('a star does not come back beside her, but once she is clear', beside && back && o.S.there(0), [beside, back, o.S.there(0)].join(' ')); }
 }
 
 // ---- how hard they are: a boat of each kind sent each of them, in 14 knots

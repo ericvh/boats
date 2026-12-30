@@ -675,8 +675,8 @@ and on the chart plotters. Sail through one and it is gone, and you hold a hazar
   that can have it, or, with none, to the nearest behind. You hold one at a time.
 - **While you hold one** a gold panel over the instruments says what it is, with a button that sends it. You keep it until you do. If you are the
   only boat in the race there is nobody to send it to, and the panel says so.
-- **What counts as through.** A wide box round the whole boat, turning with her: about 9 metres either side of the middle of a 25-foot
-  monohull and 6 beyond her bow and stern, and more for a longer or a wider boat.
+- **What counts as through.** A wide box round the whole boat, turning with her: about 13 metres either side of the middle of a 25-foot
+  monohull and 8 beyond her bow and stern, and more for a longer or a wider boat.
 - **Stars that do not count.** Before you have started, or while you hold a hazard already, a star you sail through goes too, but gives you nothing, and a message says why.
   It goes for you alone: the others can still take it.
 - **Coming back.** A star that has gone is back after 45 seconds, but not for a boat that is still within 60 metres of it.

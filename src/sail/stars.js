@@ -15,7 +15,7 @@ export const AGAIN = 45;          // seconds before a star that was taken is bac
 export const SAFE = 45;           // seconds after a hazard in which a boat cannot be sent another
 export const RIGHT = 20;          // seconds the crew need to right a boat that has capsized
 /** The box round a boat, turning with her, in which she has a star: metres beyond her side and beyond her bow and stern, by her length on the water. Wide, so that nobody has to aim. */
-export const box = (L) => ({ side: Math.max(8, L * 0.75), ends: Math.max(6, L * 0.5) });
+export const box = (L) => ({ side: Math.max(12, L), ends: Math.max(8, L * 0.5) });
 const CLEAR = 60;                 // metres a boat must be from a star that was taken before she sees it back
 const JUMP = 30;                  // metres in one step: she was moved, and did not sail there
 const WAIT = 5;                   // seconds for the other boat to answer
@@ -79,7 +79,7 @@ export class Stars {
     const met = this._met(); if (!this.sailing) { this.over = 0; return this._pass(met); }
     if (b.capsized) { if ((this.over += dt) >= RIGHT) { this.over = 0; this.safe = SAFE; this._letGo(); this.acts.righted(); app.tell('The crew have righted her. Sail on!', 7); } } else this.over = 0;
     if (this.has || this.pending || b.capsized) return this._pass(met); const i = met[0]; if (i == null) return;
-    this._take(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), b.out.tws, this.rnd); const T = this.next;
+    this._take(i); this.near.add(i); app.net.say({ k: 'star', n: this.n, i }); this.has = draw(this.back, app.depthAt(b.p[0], b.p[2]), b.out.tws, this.rnd); const T = this.next;
     app.tell(`A star! You hold ${HAZARDS[this.has.kind].a}, to send to another boat. ${T ? `${app.player?.inXR ? 'Choose who gets it on the Race page' : `The Enter key sends it to ${T.name}, or choose on the Race page`}.` : this.nobody}`, 9); this.got?.();
   }
   /** The stars that have been in the box round her since the last step, wherever on her way that was: so a fast boat cannot skip over one. */
@@ -93,7 +93,7 @@ export class Stars {
   }
   /** Sailing through stars that she cannot have: they go for her alone, so the others can still take them, and she is told why. */
   _pass(met) {
-    const { app } = this, R = app.race; if (!met.length || !R.on || R.n !== this.n || R.over || app.boat.capsized) return; for (const i of met) this._take(i); const T = this.next;
+    const { app } = this, R = app.race; if (!met.length || !R.on || R.n !== this.n || R.over || app.boat.capsized) return; for (const i of met) { this._take(i); this.near.add(i); } const T = this.next;
     app.tell(this.pending ? 'You cannot take a star while your hazard is still on its way.' : this.has ? `You hold ${HAZARDS[this.has.kind].a} already, and can hold only one. ${T ? 'Send it before you take another star.' : this.nobody}` : R.code ? 'You are out of this race, so the stars are not for you.' : R.t < 0 || R.postponed ? 'The stars count only once you have started. This one will be back later.' : 'The stars count only once you have started: cross the line first, between the pin and the signal boat.', 7);
   }
   /** Why there is nobody to send a hazard to, when `next` is null. */
