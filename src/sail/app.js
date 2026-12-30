@@ -48,6 +48,8 @@ import { Chart, depthAt, charted, setPlace, setLevel, setUnseen } from './chart.
 import { Tide } from './tide.js';
 import { loadPlace, position, PLACES, CREDIT } from './place.js';
 import { liveWeather, findPlaces, stream } from './live.js';
+import { Landmarks } from './landmarks-view.js';
+import { airDraft } from './landmarks.js';
 import { Crew, bestAngles } from './crew.js';
 import { Sound } from './sound.js';
 import { Hud } from './hud.js';
@@ -62,6 +64,10 @@ import { Others } from './others.js';
 import { Voice } from './voice.js';
 import { planCourse, PLAN_BOAT, PLAN_NAME } from './plan.js';
 import { worldKey, worldTag, signature, packWorld, cleanWorld, followWorld } from './world.js';
+import { cleanDesign, designKey, thingsOf, startOf, afloat, fits, designs } from './designs.js';
+import { Designer } from './designer.js';
+import { reshape } from './screens.js';
+import { setIslands } from './chart.js';
 
 Kit.split = true;                                        // keep booms, stowed sails and wheels as separate pieces
 
@@ -91,13 +97,13 @@ const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 
 
 const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, harbor: [], boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
-  skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : charted(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
+  skies: SKIES, load, restart: (spot) => stays() || restart(spot), startRace, race: new Race((x, z) => (app.place && !app.place.inside(x, z, 300) ? 0 : charted(x, z) - ebb())), setTime, setMoon, setSky, setWind, goTo, goToIslands, sailDesign, designs, design: null, designKey: '', designer: null, setLive, setCurrent, setTide, toMoorings, mooring: null, say: (t, s) => say(t, s), tell, depthAt, changed() { app.hud?.refresh(); refresh(); }, best: () => bestAngles(app.boat.id, app.boat.out.tws || wx.tws / KN) };
 app.feedback = new Feedback(scene, 'simulator', () => ({
   boat: { id: baseId(app.boat.id), name: app.model.spec.name, imported: BOATS.find((b) => b.id === app.boat.id)?.imported },
   group: app.model.group, eye: camera.getWorldPosition(new THREE.Vector3()), look: camera.getWorldDirection(new THREE.Vector3()), skip: [app.feedback.pin],
 }));
 app.feedback.onChange = () => app.changed();
-window.sim = app; app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.plotter = new ChartOverlay(app); app.plan = racePlan(); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
+window.sim = app; if (!quest) app.designer = new Designer(app); app.tackle = new TackleView(app, quest); app.life = new SeaLife(depthAt); app.creatures = new Creatures(app, quest); app.committee = new Committee(app); app.plotter = new ChartOverlay(app); app.plan = racePlan(); app.buoys = new Buoys(app); app.sighted = (e) => tell(`${KINDS[e.kind].name} ${whereabouts(app.boat, e.x, e.z)}.`, 6); app.lights = new Lighting(app, quest); sky.thunder = (far) => sound.thunder(far); app.hazards = new Hazards((x, z) => (app.place && !app.place.inside(x, z, 60) ? 0 : depthAt(x, z))); app.hazardView = new HazardView(app, quest); wx.odd = app.hazards; wx.shore = depthAt; app.landmarks = new Landmarks(app, quest); wx.bed = (x, z) => { const d = depthAt(x, z); return Math.max(coralAt(x, z, d - app.tide.level) - d, app.hazards.bed(x, z), sky.box ? -1e3 : app.landmarks.ground.bed(x, z)); }; app.tide.range = num('tide', 0, 0, 12); if (app.tide.range) app.current.tidal = true;
 const HOME = [18.4, -64.6];                              // where in the world the made-up islands lie, for the sun and stars
 function afternoon() { const T = app.tide; T.zone = -4 * 3600; T.time = Math.floor((Date.now() / 1000 + T.zone) / 86400) * 86400 - T.zone + 14.6 * 3600; }
 afternoon();
@@ -145,6 +151,7 @@ onSettings(breakable);
 /** She has touched: heard, and said what with. */
 function struck(T) {
   const { what, at, speed } = T.hit; T.hit = null; sound.thump(Math.max(3, 250 - speed * 80));      // the further off, the quieter
+  if (app.landmarks.ground.bed(at[0], at[1]) > -90) return tell(`The ${what} has hit a pier.`, 6, 2);
   tell(`The ${what} has ${app.hazards.iceBed(at[0], at[1]) > -90 ? 'touched ice under the water' : coralAt(at[0], at[1], depthAt(at[0], at[1]) - app.tide.level) > 0 ? 'hit a coral head' : 'touched the bottom'}.`, 6, 2);
 }
 /** What has broken: heard, and said. */
@@ -170,8 +177,13 @@ function mountDials(steer) {
 }
 
 /** Put the boat back at the start, sailing on a close reach with the right sails up. */
+/** Where a place of the visitor's own starts her: where they said, or the nearest water to the middle of a sea of their own. */
+function begin(from) {
+  const d = app.design; if (!d) return null; const s = startOf(d, (la, lo) => app.place.toXZ(la, lo), charted); if (s) return s; if (d.base) return null;
+  const w = afloat(charted); return w && { x: w[0], z: w[1], heading: (from - 70 + 360) % 360 };
+}
 function restart(spot) {
-  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); sentHaz = ''; app.life.reset(); sea.wakes.wakes.clear(); b.wash = null; app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
+  const b = app.boat, tws = wx.tws / KN, from = wx.from; app.race.stop(); sentHaz = ''; app.life.reset(); sea.wakes.wakes.clear(); b.wash = null; app.hazards.reset(); app.clearWater(true); app.track.pts.length = 0; app.tide.settle(); setLevel(app.tide.level); if (app.place) app.place.level = app.tide.level; const go = spot || apart(begin(from) || app.place?.berth(from) || { x: 0, z: 0, heading: (from - 70 + 360) % 360 }), quiet = spot?.quiet;
   wx.waveFrom = app.live?.own?.from ?? from; wx.oldFrom = from; wx.carried = [0, 0]; wx.at = [go.x, go.z]; b.reset({ x: go.x, z: go.z, heading: go.heading, speed: quiet ? 0.8 : Math.min(3, wx.tws * 0.35) }); for (const q of app.mooring?.list || []) q.boat = false; surroundings(true); wx._waves(1);
   b._instruments(wx.wind(go.x, go.z, 10, [0, 0, 0]), { u: 0, w: 0 }, 0); app.crew.autoSail = true; app.crew.prepare(tws); if (!spot) { layMoorings([go.x, go.z]); b.tackle.bottom = app.bottom || 'sand'; }
   if (quiet) { b.c.mainUp = b.hoisted = 0; b.c.headsail = -1; b.unfurled = 0; app.crew.furlAll(); b.c.helm = 'heading'; b.c.target = from; b.c.throttle = [0.2, 0.2]; } else app.crew.holdWind(spot ? 50 : 70);
@@ -226,7 +238,7 @@ function startRace() {
   const how = { card: s.raceCard, beat: s.raceBeat, start: s.raceStart, prep: s.racePrep, fleet: all.reduce((a, l) => a + l, 0), longest: Math.max(0, ...all), ...(net.id ? { allow: [...s.raceAllow], ...(s.raceStars ? { stars: true, damage: false } : {}) } : {}) }, K = clubCourse(s.raceCard), at = K && app.buoys.forCourse(s.raceCard, s.raceStartAt, s.raceFinishAt);
   if (K && !at) return tell(`Course ${K.code} is on the ${CLUBS[K.club].name}'s course card: sail on ${CLUBS[K.club].where} to race it, or choose another course.`, 9, 1);
   const no = K ? R.beginAt(app.boat, wx.from, Math.max(2, wx.tws / KN), how, at) : R.begin(app.boat, wx.from, Math.max(2, wx.tws / KN), how); if (no) return tell(no, 8, 1);
-  if (net.id) { const { fleet: _, longest: __, ...how } = R.how; shared = { n: Math.floor(net.now() / 100) % 1e9 || 1, t0: net.now() - R.t * 1000, w: worldTag(worldKey(app.place)), how, laid: R.laid, ...starry(), ap: false, off: false, rev: 0, gather: 0, recall: false }; R.shared = true; R.n = shared.n; R.rev = 0; ran.clear(); } else shared = null;
+  if (net.id) { const { fleet: _, longest: __, ...how } = R.how; shared = { n: Math.floor(net.now() / 100) % 1e9 || 1, t0: net.now() - R.t * 1000, w: worldTag(worldKey(app.place, app.designKey)), how, laid: R.laid, ...starry(), ap: false, off: false, rev: 0, gather: 0, recall: false }; R.shared = true; R.n = shared.n; R.rev = 0; ran.clear(); } else shared = null;
   referee();
 }
 /** Racing with others, unless the race allows it, the boat stays where she is: no starting again, nowhere else, no other boat. If so, says so and gives true. */
@@ -261,7 +273,7 @@ function setWind(knots, from) {
 
 let going = 0, beat = 0;
 /** Sail somewhere real: fetch its chart and its weather now, and put the boat there. */
-async function goTo(lat, lon, name, led) {
+async function goTo(lat, lon, name, led, design = null) {
   if (net.guest && !led) { say(`${leader()} chooses the place while you sail together.`, 7); return false; }
   if (!led && stays()) return false;
   const turn = ++going; say(`Fetching the chart of ${name}…`);
@@ -272,20 +284,43 @@ async function goTo(lat, lon, name, led) {
   if (turn !== going) return p.dispose();
   const tide = new Tide(); tide.follow(live?.tide || null, Date.now() / 1000, live?.zone ?? Math.round(lon / 15) * 3600); p.level = tide.level;
   if (!p.berth(wx.from)) { p.dispose(); say(`There is no water to sail on near ${name}.`, 8); return false; }
-  leave(); app.place = p; app.tide = tide; setPlace(p); chart.islands.visible = false; chart.group.add(p.group); app.lights.place(p); app.buoys.set(p);
+  leave(); setDesign(design); app.place = p; app.tide = tide; setPlace(p); chart.islands.visible = false; chart.group.add(p.group); app.lights.place(p); app.buoys.set(p); standing();
   sky.reach = [1200, 24000]; camera.far = 30000; camera.updateProjectionMatrix();
   setCurrent(tide.on ? null : 0); if (live) takeLive(live);
   restart(); p.update(app.boat.p[0], app.boat.p[2], true); $('credit').textContent = CREDIT; $('credit').hidden = false; document.body.classList.add('credited');
-  const url = new URL(location.href); url.searchParams.set('at', `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`); url.searchParams.set('name', name); history.replaceState(null, '', url);
+  const url = new URL(location.href); url.searchParams.set('at', `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`); url.searchParams.set('name', name); ownUrl(url); history.replaceState(null, '', url);
   say(live ? `${name}. Wind now ${Math.round(live.wind.kn)} knots.${live.wind.kn < 4 ? ' Use the engines, or set your own wind under Weather.' : ''}` : `${name}. The live weather could not be fetched.`, 7); app.changed(); return true;
 }
-function leave() { app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); app.buoys.set(null); }
+function leave() { setDesign(null); app.lights.place(null); app.liveSky = false; if (app.place) { chart.group.remove(app.place.group); app.place.dispose(); } app.place = app.live = wx.live = wx.lee = null; setPlace(null); app.buoys.set(null); standing(); }
+/** Put up the landmarks of the chart there is now (landmarks-view.js), if they are wanted. */
+function standing() { app.landmarks.show(app.place, settings.landmarks, thingsOf(app.design)).catch((e) => console.warn(`landmarks: ${e.message}`)); }
+let wantMarks = settings.landmarks; onSettings(() => { if (settings.landmarks !== wantMarks) { wantMarks = settings.landmarks; standing(); } });
+/** Under a bridge a mast higher than the room there is does not pass: it comes down, if things can break; if not, she is told what would have happened. */
+let overT = 0, overWas = '', sent = null, sentN = 0;
+function overhead(dt) {
+  if ((overT += dt) < 0.2) return; overT = 0; const b = app.boat, o = sky.box ? null : app.landmarks.ground.over(b.p[0], b.p[2]); if (!o) { overWas = ''; return; } if (o.name === overWas || b.damage.mast) return; overWas = o.name;
+  const room = o.clear - app.tide.level, need = airDraft(b.spec) * Math.max(0, b.R[4]), m = (x) => `${x.toFixed(x < 20 ? 1 : 0)} m`;
+  if (need < room) return tell(`Under the ${o.name}: ${m(room)} of room, and her mast stands ${m(need)}.`, 6);
+  if (!b.damage.on) return tell(`The ${o.name} has ${m(room)} under it, and her mast stands ${m(need)}. It would have come down, if things could break.`, 10, 1);
+  b.damage.rig = 1; b.damage.dismast(); b.damage.events = b.damage.events.filter((e) => e.is !== 'say'); tell(`Her mast, ${m(need)} high, has struck the ${o.name}: there are only ${m(room)} under it.`, 12, 2); app.changed();
+}
 /** Back to the made-up islands. */
-function goToIslands(led) {
+function goToIslands(led, design = null) {
   if (net.guest && !led) return say(`${leader()} chooses the place while you sail together.`, 7);
   if (!led && stays()) return;
-  going++; leave(); app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = FAR; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
-  const url = new URL(location.href); if (START) url.searchParams.set('at', ISLANDS); else url.searchParams.delete('at'); url.searchParams.delete('name'); history.replaceState(null, '', url); restart(); say(''); app.changed();
+  going++; leave(); if (design) { setDesign(design); standing(); } app.tide = new Tide(); afternoon(); sky.set(CALM, true); setCurrent(0); chart.islands.visible = true; sky.reach = [500, 4600]; camera.far = FAR; camera.updateProjectionMatrix(); $('credit').hidden = true; document.body.classList.remove('credited');
+  const url = new URL(location.href); if (START) url.searchParams.set('at', ISLANDS); else url.searchParams.delete('at'); url.searchParams.delete('name'); ownUrl(url); history.replaceState(null, '', url); restart(); say(design ? `${design.name}.` : '', design ? 5 : 0); app.changed();
+}
+/** The place of the visitor's own that is sailed in now (designs.js), or none. A made-up one brings its own islands. */
+function setDesign(d) {
+  const was = app.design; app.design = d; app.designKey = designKey(d); if ((was && !was.base) || (d && !d.base)) { setIslands(d && !d.base ? d.isles : null); chart.lay(); reshape(); app.lights.home.visible = !(d && !d.base); }
+}
+const ownUrl = (url) => { if (app.design && designs().some((q) => q.id === app.design.id)) url.searchParams.set('mine', app.design.id); else url.searchParams.delete('mine'); };
+/** Sail in a place of the visitor's own: a real place with their things in it, or a sea of their own islands. */
+async function sailDesign(d, led) {
+  d = cleanDesign(d); if (!d) return false; if (net.guest && !led) { say(`${leader()} chooses the place while you sail together.`, 7); return false; }
+  if (!led && net.id && !fits(d)) say('This place is too big to send to the others: they will not see it.', 8);
+  if (d.base) return goTo(d.base.lat, d.base.lon, d.name, led, d); if (!led && stays()) return false; goToIslands(true, d); return true;
 }
 function takeLive(L) {
   app.live = L; app.liveAt = performance.now(); wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open';
@@ -479,14 +514,14 @@ function touches() {
 function follow(w) {
   if (sig && !flying && signature(app, false) !== sig && performance.now() - nagged > 15e3) { nagged = performance.now(); tell(`${leader()} sets the wind, the sky and the place while you sail together.`, 7); }
   followWorld(app, w, net.now()); sig = signature(app, false);
-  const want = worldKey(w.place); if (want === worldKey(app.place)) { if (fresh && !flying && hostAt()) { fresh = false; restart(); sig = signature(app, false); } return; } if (want === flying || want === tried) return;
-  flying = want; fresh = false; Promise.resolve(w.place ? goTo(w.place.lat, w.place.lon, w.place.name, true) : goToIslands(true)).catch(() => {}).then(() => { tried = flying; flying = sig = ''; setTimeout(() => { tried = ''; }, 30e3); });
+  if (w.design) { const d = cleanDesign(w.design); if (d && designKey(d) === w.dk) sent = d; } const want = worldKey(w.place, w.dk); if (want === worldKey(app.place, app.designKey)) { if (fresh && !flying && hostAt()) { fresh = false; restart(); sig = signature(app, false); } return; } if (want === flying || want === tried) return; const d = w.dk ? (designKey(sent) === w.dk ? sent : null) : null; if (w.dk && !d) return;      // the design comes with one message in five
+  flying = want; fresh = false; Promise.resolve(d ? sailDesign(d, true) : w.place ? goTo(w.place.lat, w.place.lon, w.place.name, true) : goToIslands(true)).catch(() => {}).then(() => { tried = flying; flying = sig = ''; setTimeout(() => { tried = ''; }, 30e3); });
 }
 /** Join a room. Someone who comes into one that is already going is put in the water by the host (see apart). */
 function enter(room) { fresh = true; net.join(relay, room); }
 /** Where the host is on this chart, if known: { x, z, heading }. */
 function hostAt() {
-  const f = net.guest && (net.peers.get(net.host)?.poses.at(-1) || (net.host === office.id && [...net.peers.values()].find((p) => p.poses.length)?.poses.at(-1)))?.f; if (!f || poseWorld(f) !== worldTag(worldKey(app.place))) return null;
+  const f = net.guest && (net.peers.get(net.host)?.poses.at(-1) || (net.host === office.id && [...net.peers.values()].find((p) => p.poses.length)?.poses.at(-1)))?.f; if (!f || poseWorld(f) !== worldTag(worldKey(app.place, app.designKey))) return null;
   const [x, y, z, w] = f.subarray(4, 8); return { x: f[1], z: f[3], heading: ((Math.atan2(-2 * (x * z + y * w), 1 - 2 * (x * x + y * y)) / DEG) % 360 + 360) % 360 };
 }
 /** Sailing together, boats do not all start on one spot: each has a place in a line across the wind, by the host if she is in sight, else at the berth. */
@@ -502,14 +537,14 @@ function apart(go) {
 /** Each frame: say how this boat lies, draw the others, and now and then pass on who this is and (the host) the weather. */
 function together(dt, ox, oz) {
   if (!net.room) return;
-  const b = app.boat; if (tagOf !== app.place) { tagOf = app.place; tag = worldTag(worldKey(app.place)); }
+  const b = app.boat; { const k = worldKey(app.place, app.designKey); if (tagOf !== k) { tagOf = k; tag = worldTag(k); } }
   const state = app.meet.stand(b, app.race, closeHauled); office.update(dt); hazardOver();
   if (net.beat(dt) && !office.me) net.pose(packPose(b, net.now(), { world: tag, eta: wx.water(b.p[0], b.p[2], _eta).h, lights: app.lights.navOn, state }));
   app.others.update(dt, ox, oz, tag, wakeStamps); if (office.me) app.meet.clock += dt; else app.meet.update(dt, tag, state); if (app.meet.events.length) touches(); keepRace(); stars.follow(shared && !office.me && app.race.n !== shared.n ? null : shared);
   if ((slow += dt) < 0.5 || !net.id) return; slow = 0; closeHauled = bestAngles(b.polar, Math.max(3, wx.tws / KN)).up;
   const me = mine(), m = JSON.stringify(me); if (m !== told) { told = m; net.say(me); }
   for (const p of net.peers.values()) if (p.me && !p.met) { p.met = true; tell(`${p.me.name || `Boat ${p.id}`} is sailing with you.`, 6); app.changed(); }
-  if (net.isHost) { const s = signature(app); if (s !== sentSig || (sinceWorld += 0.5) >= 2) { sentSig = s; sinceWorld = 0; net.say(packWorld(app, net.now())); } }
+  if (net.isHost) { const s = signature(app); if (s !== sentSig || (sinceWorld += 0.5) >= 2) { const W = packWorld(app, net.now()); if (app.design && fits(app.design)) { W.dk = app.designKey; if (s !== sentSig || ++sentN % 5 === 0) W.design = app.design; } sentSig = s; sinceWorld = 0; net.say(W); } }
   if (office.runs) { if (shared && shared.w !== tag) shared = null; const r = JSON.stringify(raceNews()); if (r !== sentRace || (shared && (sinceRace += 0.5) >= 2)) { sentRace = r; sinceRace = 0; net.say(JSON.parse(r)); } }
   const run = myRun(), r = run ? JSON.stringify(run) : ''; if (r && (r !== sentRan || (sinceRan += 0.5) >= 2)) { sinceRan = 0; net.say(run); if (r.replace(/"dist":\d+/, '') !== sentRan.replace(/"dist":\d+/, '')) app.changed(); } sentRan = r;
 }
@@ -534,7 +569,7 @@ app.together = {
 const STEP = 1 / 60;
 function tick(dt) {
   if (office.me) return stand(dt);
-  keepRules(dt); wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.hazards.step(dt, app.boat, wx); app.boat.step(dt, wx); app.mooring?.bump(app.boat, wx);
+  keepRules(dt); wx.at[0] = app.boat.p[0] - wx.carried[0]; wx.at[1] = app.boat.p[2] - wx.carried[1]; if ((beat += dt) > 0.5) { beat = 0; surroundings(); } app.tide.step(dt); setLevel(app.tide.level); wx.step(dt); const T = app.tide; app.boat.tackle.rise = T.on ? Math.max(0, T.high - T.level) : 0; app.crew.ebb = !T.on ? 0 : T.range ? T.level + T.range / 2 : T.level - Math.min(...T.curve.level); app.mooring?.step(dt, wx); app.crew.update(dt); app.hazards.step(dt, app.boat, wx); app.boat.step(dt, wx); app.mooring?.bump(app.boat, wx); overhead(dt);
   const d = (app.boat.depth = -wx.bed(app.boat.p[0], app.boat.p[2])); app.boat.aground = d < app.boat.draftNow || app.boat.touch.t > 0; if (app.boat.touch.hit) struck(app.boat.touch); app.life.often = settings.life; if (app.hazards.now) { app.life.wait = Math.max(app.life.wait || 0, 30); for (const g of app.life.groups) g.gone = true; } app.life.step(dt, app.boat, wx, sky.sunHeight < -4);
   if (stars.on) { stars.step(dt); app.crew.righting = stars.over ? 'Capsized. The crew are righting her.' : ''; } else app.crew.righting = '';
   app.track.add(app.boat.p[0], app.boat.p[2]);
@@ -558,7 +593,7 @@ function place(dt) {
   const b = app.boat, g = app.model.group, o = b.origin(), ox = b.p[0], oz = b.p[2];
   g.position.set(o[0] - ox, o[1] - (b.spec.sink || 0), o[2] - oz); g.quaternion.set(...b.q); g.visible = !office.me; app.gear.update(dt, b); g.updateMatrixWorld(true);      // sink: loaded, she is drawn that much lower than her marks (specs.js)
   chart.islands.visible = !app.place && !sky.box; if (app.place) app.place.group.visible = !sky.box;
-  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.starView.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
+  light(dt); toBoat.copy(g.matrixWorld).invert(); sea.update(wx, ox, oz, toBoat, dt); app.tackle.update(); app.committee.update(dt); app.landmarks.update(dt); app.starView.update(dt); app.buoys.update(dt); sea.bottom(depthAt, app.tide.level, ox, oz); chart.group.position.set(-ox, -app.tide.level, -oz);       // the sea stays at height 0 and the land sinks and rises
   app.player._stern.copy(g.position); app.player._stern.y *= 0.4; app.people?.update(dt);
 
   // The sun's shadows: drawn afresh every frame on a computer and every few frames on a headset, in between
@@ -677,7 +712,8 @@ const missing = wanted && app.boat?.id !== wanted ? () => say(`The boat in that 
 const invited = () => { const room = cleanRoom(params.get('with')); if (room && relay) enter(room); else if (room) say('That link is an invitation to sail together, which this copy of the site cannot do yet.', 9); };
 // Where the address says, or else where this site starts. An invitation without a place is to the made-up islands.
 const home = START && !params.has('at') && !params.has('with') && PLACES.find(([name]) => name === START), at = home ? home.slice(1) : params.has('at') && position(params.get('at'));
-if (at) goTo(at[0], at[1], (home ? START : params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); }
+const own = params.get('mine') && designs().find((q) => q.id === params.get('mine'));
+if (own) sailDesign(own).then(() => { missing?.(); invited(); }); else if (at) goTo(at[0], at[1], (home ? START : params.get('name') || 'your position').slice(0, 60)).then(() => { missing?.(); invited(); }); else { missing?.(); invited(); }
 
 // Where to sail: a name, a latitude and longitude, or a map link
 const hits = (list) => $('found').replaceChildren(...list.map((r) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r.where ? `${r.name}, ${r.where}` : r.name; b.onclick = () => { hits([]); $('where').value = ''; goTo(r.lat, r.lon, r.name); }; return b; }));
