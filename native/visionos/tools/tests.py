@@ -39,10 +39,10 @@ def script(name, text, had):
     return '\n'.join(out)
 
 
-def run(name, text, had, where):
+def run(name, text, had, where, with_):
     f = Path(where) / name
     f.write_text(script(name, text, had))
-    cmd = [*engine(where), str(f)]
+    cmd = [*with_, str(f)]
     t0 = time.time()
     try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     except subprocess.TimeoutExpired: return name, False, 'took more than 15 minutes', 900
@@ -56,7 +56,8 @@ def main():
     print(f'{len(names)} checks on the bundled physics, in {"JavaScriptCore" if JSC.exists() else "node"}', flush=True)
     bad = 0
     with tempfile.TemporaryDirectory() as where, ThreadPoolExecutor(max_workers=max(1, min(4, os.cpu_count() or 1))) as pool:
-        for name, ok, said, took in pool.map(lambda n: run(n, text, had, where), names):
+        with_ = engine(where)      # once, before any check starts: it writes node's few lines to a file, and a check starting while another wrote them again read an empty file and said nothing
+        for name, ok, said, took in pool.map(lambda n: run(n, text, had, where, with_), names):
             bad += not ok
             if len(names) == 1: print(said)
             lines = [l for l in said.splitlines() if BAD.search(l) or '--threw--' in l] or said.splitlines()[-6:]
