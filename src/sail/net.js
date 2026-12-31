@@ -4,6 +4,11 @@
 //
 // Every browser sails its own boat and tells the rest how she lies ten times a second (a "pose": binary, below).
 // Each draws the others a moment late, between two poses, so they move smoothly. Slower news goes as text (JSON).
+//
+// When the relay does not answer someone opening a room, the room is opened on a public server instead (nats.js), under a
+// code of another shape. A room is on one or the other for as long as it lasts, and its code says which.
+
+import { Line, backupRoom, backupCode } from './nats.js';
 
 /** The published relay: relay/worker.js at its own name (it also answers at wss://boats-relay.ericvh.workers.dev, which some networks block). Empty: only a working copy (serve.py) can sail together. */
 export const RELAY = 'wss://vyc.ageddon.com';
@@ -12,18 +17,20 @@ export const LATE = 0.15;                     // seconds behind that the others 
 const JUMP = 40;                              // metres between two poses that no boat sails
 const EVERY = 0.1, COAST = 0.5;               // seconds: between poses; how long a boat runs on with no news
 export const AWAY = 3;                        // seconds without a pose before a boat is shown as away
+const WAIT = 4000;                            // ms the relay has to answer someone opening a room, before the room goes to the public server
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';      // none that are mistaken for another
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+/** A working copy, served by serve.py on this computer or network. */
+export const isLocal = (loc) => /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(loc.hostname);
 /** Where the relay is for a page: its own server if that is serve.py, else the published one. `asked` is the page's ?relay=, a developer's aid. */
 export function relayFor(loc, asked) {
   if (asked && /^wss?:\/\/[\w.:-]+$/.test(asked)) return asked;
-  const local = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(loc.hostname);
-  return local ? `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}` : RELAY || null;
+  return isLocal(loc) ? `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}` : RELAY || null;
 }
 /** A name for a new room: eight letters and figures nobody could guess. */
 export function roomCode(random = (a) => crypto.getRandomValues(a)) { return [...random(new Uint8Array(8))].map((b) => LETTERS[b % LETTERS.length]).join(''); }
-export const cleanRoom = (text) => (/^[A-Za-z0-9]{4,16}$/.test(text || '') ? text.toLowerCase() : null);
+export const cleanRoom = (text) => (/^(b-)?[a-z0-9]{4,16}$/i.test(text || '') ? text.toLowerCase() : null);      // "b-": a room on the public server (nats.js)
 
 // ---------------------------------------------------------------------- pose
 // A boat as the others need her to draw her: a time (shared clock, ms, 8 bytes) and POSE numbers (4 bytes each).
@@ -86,7 +93,7 @@ export const poseWorld = (f) => f[0], poseEta = (f) => f[ETA], poseLights = (f) 
 export class Net {
   /** socket: makes a WebSocket; clock: this computer's time, ms; later: setTimeout. Given so the checks can run without a browser. */
   constructor({ socket = (url) => new WebSocket(url), clock = () => Date.now(), later = (f, ms) => setTimeout(f, ms) } = {}) {
-    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0, wanted: [] });
+    Object.assign(this, { socket, clock, later, ws: null, url: '', room: '', backup: null, mine: false, met: false, moved: false, id: 0, host: 0, state: 'off', peers: new Map(), skew: 0, lag: Infinity, tries: 0, owed: 0, pinged: 0, pings: 0, wanted: [] });
     this.on = { change() {}, joined() {}, left() {}, text() {} };      // the roster or the state changed; a boat came; one went; text(id, message)
   }
   /** The time on the clock everyone in the room shares, ms. */
@@ -94,16 +101,28 @@ export class Net {
   get isHost() { return this.id > 0 && this.id === this.host; }
   /** Following someone else's wind and place. */
   get guest() { return this.id > 0 && this.id !== this.host; }
+  /** Which server the room is on: 'backup' is the public one (nats.js), where voices have no TURN server to fall back on. */
+  get via() { return backupRoom(this.room) ? 'backup' : 'main'; }
 
-  join(relay, room) { this.leave(); this.relay = relay; this.room = room; this.tries = 0; this._open(); }
+  /** backup: the public server's address, if it may be used. mine: this room is being opened, not joined, so nobody else has its code yet and it can
+   *  still go to the public server if the relay does not answer; it then has another code, and `moved` is set. */
+  join(relay, room, { backup = null, mine = false } = {}) {
+    this.leave(); Object.assign(this, { relay, room, backup, mine: mine && !!backup, met: false, moved: false, tries: 0, who: {} });
+    if (!relay && this.mine) this._move(); else this._open();
+  }
+  _move() { const old = this.ws; this.ws = null; try { old?.close(); } catch { /* never opened */ } this.room = backupCode(roomCode() + roomCode()); this.mine = false; this.moved = true; this.tries = 0; this.who = {}; this._open(); }
   leave() { const ws = this.ws; this.ws = null; this.room = ''; this._gone('off'); try { ws?.close(1000); } catch { /* never opened */ } }
   _gone(state) { const had = this.id; this.id = this.host = 0; this.peers.clear(); this.state = state; if (had || state !== 'off') this.on.change(); }
 
   _open() {
-    const ws = (this.ws = this.socket(`${this.relay}/relay/${this.room}`)); ws.binaryType = 'arraybuffer'; this.state = 'joining'; this.lag = Infinity; this.pings = 0; this.on.change();
+    const far = backupRoom(this.room); if (far ? !this.backup : !this.relay) return this._gone('lost');
+    const ws = (this.ws = far ? new Line(this.backup, this.room, { socket: this.socket, clock: this.clock, later: this.later, skew: () => this.skew, most: MOST, who: this.who }) : this.socket(`${this.relay}/relay/${this.room}`));
+    ws.binaryType = 'arraybuffer'; this.state = 'joining'; this.lag = Infinity; this.pings = 0; this.on.change();
+    if (this.mine) this.later(() => { if (ws === this.ws && this.mine && !this.met) this._move(); }, WAIT);
     ws.onmessage = (e) => { if (ws === this.ws) this._hear(e.data); };
     ws.onclose = (e) => {
       if (ws !== this.ws) return; this.ws = null;
+      if (this.mine && !this.met && e.code !== 4001 && e.code !== 4002) return this._move();
       if (e.code === 4001) return this._gone('full');
       if (e.code === 4002 || ++this.tries > 5) return this._gone('lost');
       this._gone('joining'); this.later(() => { if (!this.ws && this.room && this.state === 'joining') this._open(); }, 1500 * this.tries);
@@ -120,11 +139,12 @@ export class Net {
     }
     const gap = data.indexOf(' '), word = gap < 0 ? data : data.slice(0, gap), rest = gap < 0 ? '' : data.slice(gap + 1);
     if (word === 'hi') {
-      const [id, now, host, others] = rest.split(' '); this.id = +id; this.host = +host; this.skew = +now - this.clock(); this.tries = 0; this.peers.clear(); this.state = 'on';
+      const [id, now, host, others] = rest.split(' '); this.id = +id; this.host = +host; this.skew = +now - this.clock(); this.tries = 0; this.met = true; this.peers.clear(); this.state = 'on';
       for (const o of (others || '').split(',')) if (o) this._peer(+o);
       this._ping(); this.on.change(); for (const p of this.peers.values()) this.on.joined(p.id);
     } else if (word === 'in') { if (this._peer(+rest)) { this.on.joined(+rest); this.on.change(); } }
     else if (word === 'out') { const [id, host] = rest.split(' '); const p = this.peers.get(+id); this.host = +host || this.host; if (this.peers.delete(+id)) this.on.left(+id, p); this.on.change(); }
+    else if (word === 'host') { if (+rest > 0) { this.host = +rest; this.on.change(); } }      // only from a room on the public server: who leads has changed and nobody has left
     else if (word === 'pong') {
       const [sent, theirs] = rest.split(' ').map(Number), lag = this.clock() - sent; if (!(lag >= 0)) return;
       if (lag <= this.lag) { this.lag = lag; this.skew = theirs - (sent + lag / 2); } else this.lag *= 1.05;      // the quickest answer is the truest; let an old one age, for clocks drift

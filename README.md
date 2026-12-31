@@ -557,6 +557,17 @@ the link is put in the water beside you, in the boat the link names until they c
   The Vision Pro app crews and takes crew as well, without drawing anybody (see its README).
 - **Not yet.** Each sailor's mooring balls, sea life and hazards are their own, and nobody else
   sees them. That goes for a hazard the race committee sends, too: each boat meets her own.
+- **When our own server is down.** If the relay does not answer within four seconds when you open a
+  room, the room is opened on a public server instead (NATS's demonstration server,
+  `wss://demo.nats.io:8443`), and you are told. The invitation copied as you pressed the button is
+  then no use: *Copy the invitation* gives the right one. Everything else is the same, with
+  three differences. The server is not ours, so it may be gone or slow without warning, and a
+  network that blocks port 8443 cannot reach it. Anyone can listen to it, so everything is sealed
+  with a key made from the invitation: someone without it can see that a room is busy, and nothing
+  of what is said in it. And voice has no TURN server there, so it works only between networks
+  that let browsers talk straight to each other. A room stays on the server it was opened on: if
+  the relay goes down in the middle, the line is lost as before, and *Sail together* opens a new
+  room. The Vision Pro app cannot join a room on the public server.
 
 **Voice.** *Turn voice on*, on the Together page, asks for your microphone. Then there are two ways to be heard:
 
@@ -598,6 +609,11 @@ with the link can join, so send it only to those you mean to sail with.
   server if it has the secret for it (`TURN_HOST` in `relay/wrangler.toml` and `TURN_SECRET`). The voices
   themselves never pass through it. `node tests/voice.mjs` has two browsers talk to each other, and with
   `--turn` only by way of that server.
+- The public server is in `src/sail/nats.js`, which says at the top who does there what the relay
+  does. `node tests/backup.check.js` tries it without a browser through a NATS server kept in
+  memory, and with `--server ws://localhost:4223` through a real one (`nats-server -c tests/nats.conf`);
+  `node tests/together.mjs --backup ws://localhost:4223` sails the race through it. `?backup=ws://...`
+  on the page's address names another NATS server, and is the only way a working copy uses one.
 - `node tests/together.mjs` sails a whole race over a relay between two browsers (or up to four),
   from the invitation to the finish, and breaks one boat's line on the way. With `--committee` one
   more comes to run the race from the committee's screen, and with `--stars` there are bonus stars out. The *Relay* workflow
@@ -1581,6 +1597,7 @@ sail.html               the sailing simulator's page
 src/sail/app.js         the simulator: boat, sea, camera and person put together
 src/sail/share.js       the link to a boat in a place
 src/sail/net.js         sailing together: the line to the relay, the shared clock, how each boat lies
+src/sail/nats.js        sailing together when the relay is down: a room on a public NATS server
 src/sail/others.js      the other boats, drawn
 src/sail/voice.js       the others' voices: nearby, and by radio
 src/sail/mates.js       friends as crew on one boat: who is aboard, and what they do with her controls

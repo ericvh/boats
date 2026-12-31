@@ -5,9 +5,9 @@ name: Relay
 on:
   push:
     branches: [main]
-    paths: ['relay/**', 'src/sail/net.js', 'tests/together.mjs', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'src/sail/net.js', 'src/sail/nats.js', 'tests/together.mjs', '.github/workflows/relay.yml']
   pull_request:
-    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'src/sail/net.js', 'src/sail/voice.js', 'src/sail/mates.js', 'tests/together.mjs', 'tests/voice.mjs', 'tests/mates.mjs', 'tests/mates.check.js', '.github/workflows/relay.yml']
+    paths: ['relay/**', 'serve.py', 'tests/relay_check.py', 'tests/net.check.js', 'tests/backup.check.js', 'tests/nats.conf', 'src/sail/net.js', 'src/sail/nats.js', 'src/sail/voice.js', 'src/sail/mates.js', 'tests/together.mjs', 'tests/voice.mjs', 'tests/mates.mjs', 'tests/mates.check.js', '.github/workflows/relay.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,12 @@ jobs:
           python3 tests/relay_check.py
           tests/run.sh net.check.js
           tests/run.sh mates.check.js
+      - name: The public server that stands in when the relay is down, through a NATS server of our own
+        run: |
+          docker run -d --name nats --network host -v "$PWD/tests/nats.conf:/nats.conf:ro" nats:2.15.4 -c /nats.conf
+          for i in $(seq 30); do (exec 3<>/dev/tcp/127.0.0.1/4223) 2>/dev/null && break; sleep 1; done
+          node tests/backup.check.js
+          node tests/backup.check.js --server ws://localhost:4223 || { docker logs nats | tail -40; exit 1; }
       - name: Get a browser
         run: npm i --no-save --prefix "$RUNNER_TEMP/pw" playwright && npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
       - name: The TURN server for voice, set up as relay/turn/turn.yaml has it
@@ -56,6 +62,10 @@ jobs:
           (nohup python3 serve.py --port 8790 > /dev/null 2>&1 &)
           curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/ || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --relay ws://localhost:8787
+      - name: Two browsers meet through the NATS server when the relay does not answer
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/together.mjs --backup ws://localhost:4223 --quick
+      - name: Three browsers through it, one of them crew on another's boat
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/mates.mjs --backup ws://localhost:4223
       - name: Three browsers, one of them crew on another's boat
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/mates.mjs --relay ws://localhost:8787
       - name: Two browsers talk, straight across and then only through the TURN server

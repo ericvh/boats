@@ -1,10 +1,13 @@
-// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--boats n] [--shot file.png] [--quick] [--committee] [--stars]
+// A whole race between browsers, over a relay: node tests/together.mjs [--page url] [--relay ws://...] [--backup ws://...] [--boats n] [--shot file.png] [--quick] [--committee] [--stars]
 // It opens a room as a sailor would, joins it from the invitation, sails everyone round the course to the finish, breaks one
 // boat's line on the way, and checks that all of them agree on how it came out. About ten minutes: a race takes as long as it takes.
 //
 // --committee: one more comes, is the race committee, and lays a course of their own and starts it from the committee's screen.
 //
 // --stars: with bonus stars on the course (src/sail/stars.js). Each boat goes for one on her first leg and sends what is in it at once.
+//
+// --backup: the relay does not answer and the room goes to a NATS server at this address, as it would to the public one
+// (src/sail/nats.js): `nats-server -c tests/nats.conf` gives ws://localhost:4223.
 //
 // It needs Playwright and its Chromium. By default it opens the working copy, which serve.py must be serving at :8790 (and is the
 // relay for). --relay: another one, such as `npx wrangler dev` in relay/ (ws://localhost:8787). --page
@@ -13,7 +16,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const arg = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? or : process.argv[i + 1]; };
-const page = arg('page', 'http://localhost:8790/sail.html'), relay = arg('relay', ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick'), committee = process.argv.includes('--committee'), stars = process.argv.includes('--stars'); let rc = null;
+const page = arg('page', 'http://localhost:8790/sail.html'), backup = arg('backup', ''), relay = arg('relay', backup ? 'ws://localhost:8799' : ''), n = Math.min(4, Math.max(2, +arg('boats', 2))), shot = arg('shot', ''), quick = process.argv.includes('--quick'), committee = process.argv.includes('--committee'), stars = process.argv.includes('--stars'); let rc = null;
 const NAMES = ['Ann', 'Bea', 'Cat', 'Dee', 'Eve'], KINDS = ['mono25', 'mono25', 'mono26', 'perfcat46'], LONGEST = 20 * 60;      // seconds before giving the race up
 const T0 = Date.now(), secs = () => (Date.now() - T0) / 1000, log = (...a) => console.log(secs().toFixed(0).padStart(4), ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (what, pass, more = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? `: ${more}` : ''}`); if (!pass) bad++; };
@@ -56,11 +59,12 @@ const each = (f, x) => Promise.all(pages.map((p) => p.evaluate(f, x)));
 const table = () => sim.standings().map((r) => ({ who: r.me ? '' : r.name, place: r.place, time: r.time, code: r.code, text: r.text }));
 
 try {
-  const extra = (url) => { const u = new URL(url); u.searchParams.set('light', ''); if (relay) u.searchParams.set('relay', relay); return u.href; };
+  const extra = (url) => { const u = new URL(url); u.searchParams.set('light', ''); if (relay) u.searchParams.set('relay', relay); if (backup) u.searchParams.set('backup', backup); return u.href; };
   const host = await open(0, extra(`${page}?boat=${KINDS[0]}`)); await name(host, 0);
   if (!await host.evaluate(() => sim.together.can)) throw new Error('this page has no relay: RELAY in src/sail/net.js is empty');
   await host.evaluate(() => sim.together.start()); await host.waitForFunction(() => sim.net.id === 1, null, { timeout: 30e3 });
-  let link = ''; for (let k = 0; k < 20 && !link.includes('with='); k++) { await wait(250); link = await host.evaluate(() => navigator.clipboard.readText()); }
+  if (backup) { ok('the relay does not answer, so the room is on the other server, and she is told', await host.evaluate(() => sim.net.via === 'backup' && /^b-/.test(sim.net.room) && /backup server/.test(document.getElementById('note').textContent)), await host.evaluate(() => `${sim.net.room}: ${document.getElementById('note').textContent}`)); await host.evaluate(() => sim.together.invite()); }
+  let link = ''; for (let k = 0; k < 20 && !(link.includes('with=') && (!backup || link.includes('with=b-'))); k++) { await wait(250); link = await host.evaluate(() => navigator.clipboard.readText()); }
   ok('a room, and an invitation to it', link.includes(`with=${await host.evaluate(() => sim.net.room)}`), link);
   for (let i = 1; i < n; i++) { const u = new URL(extra(link)); u.searchParams.set('boat', KINDS[i]); await name(await open(i, u.href), i); }
   if (committee) {
@@ -71,7 +75,7 @@ try {
   ok('everyone sees everyone', true, `${await host.evaluate(() => sim.net.relay)}: ` + (await each(() => `${sim.others.seen().map((o) => `${o.name} ${o.far.toFixed(0)} m`)}, ${sim.net.lag.toFixed(0)} ms to the relay and back, ${sim.fps().toFixed(0)} frames a second`)).join('; '));
 
   log(`the boats' time runs at ${(await pace()).map((v) => v.toFixed(2)).join(', ')} of real time`);
-  if (quick) { await pages[1].evaluate(() => sim.net.ws.close()); await wait(2000); ok('a broken line mends', await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false)); } else {
+  if (quick) { await pages[1].evaluate(() => (sim.net.ws.ws || sim.net.ws).close()); await wait(2000); ok('a broken line mends', await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false)); } else {
   await each(PILOT, stars);
   if (rc) {
     const press = (text) => rc.evaluate((t) => { const b = [...document.querySelectorAll('#office button')].find((q) => q.textContent === t); if (!b || b.disabled) throw new Error(`no ${t} button`); b.click(); }, text);
@@ -90,7 +94,7 @@ try {
     await wait(5000); const s = await each(() => ({ t: sim.race.t, next: sim.race.next, over: sim.race.over, note: sim.standings().map((r) => `${r.place} ${r.name}, ${r.text}`).join('; '), age: Math.max(0, ...[...sim.net.peers.values()].map((p) => p.age).filter(Number.isFinite)) }));
     over = s.every((x) => x.over); if (k % 6 === 0 || over) s.forEach((x, i) => log(`${NAMES[i]} at ${x.t.toFixed(0)} s: ${x.note} (last heard ${x.age.toFixed(1)} s ago)`));
     if (!cut && s[1].next >= 0) {
-      cut = true; await pages[1].evaluate(() => sim.net.ws.close()); const back = await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false);
+      cut = true; await pages[1].evaluate(() => (sim.net.ws.ws || sim.net.ws).close()); const back = await pages[1].waitForFunction((n) => sim.net.state === 'on' && sim.others.seen().length === n - 1, n, { timeout: 40e3 }).then(() => true, () => false);
       ok('a broken line mends, and she is still in the race', back && await pages[1].evaluate(() => sim.race.on && !sim.race.over && sim.fleetRace()?.mine));
     }
   }
