@@ -61,6 +61,19 @@ export class Spray {
     });
   }
 
+  /** Crests breaking near the boat throw up spray of their own, and the wind takes it. thr: how steep a crest breaks (sea.js breaksAt); the same sum as the sea's foam is laid by. */
+  crests(dt, wx, thr) {
+    const b = this.boat; if (!b || wx.flat || wx.hs < 0.3 || dt <= 0) return; const W = wx.waves, [rx, rz] = wx.runTo, far = this.small ? 38 : 60, fast = 0.7 * Math.sqrt((9.81 * wx.seas[0].len) / 6.283), big = Math.min(1.5, 0.5 + wx.hs / 3);
+    this.tries = (this.tries || 0) + Math.min(0.1, dt) * (this.small ? 500 : 2000); let n = Math.floor(this.tries); this.tries -= n;
+    while (n-- > 0) {
+      const r = far * Math.sqrt(Math.random()), a = Math.random() * 6.283, dx = r * Math.cos(a), dz = r * Math.sin(a), x = b.p[0] + dx - wx.carried[0], z = b.p[2] + dz - wx.carried[1]; let steep = 0, h = 0;
+      for (let i = 0; i < W.length; i++) { const c = W[i]; if (c.a < 1e-4) continue; const co = Math.cos(c.kx * x + c.kz * z - c.w * wx.t + c.phase) * c.a; h += co; steep += co * c.k; }
+      if (steep < thr + 0.05 || Math.random() > (steep - thr) * 6) continue;
+      for (let k = 0; k < 3; k++) { const mist = k > 0, v = fast * (0.5 + 0.5 * Math.random());
+        this._one(dx + rnd(0.7), h + 0.1, dz + rnd(0.7), rx * v + rnd(0.8), big * (mist ? 0.6 + 1.4 * Math.random() : 1.2 + 2.6 * Math.random()), rz * v + rnd(0.8), big * (mist ? 0.9 + 1.3 * Math.random() : 0.35 + 0.5 * Math.random()), mist ? 0.9 + 0.9 * Math.random() : 0.6 + 0.6 * Math.random(), mist, h - 1.2); }
+    }
+  }
+
   /** wind: over the ground where the boat is; tall: pixels from top to bottom. */
   update(dt, wind, toBoat, tall) {
     const b = this.boat; if (!b || dt <= 0) return; this.time += dt;

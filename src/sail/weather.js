@@ -53,18 +53,34 @@ export const MIXES = {            // older seas: height against the wind's sea, 
   confused: { spread: 1.7, old: [[0.75, 28, 70], [0.65, 24, -115]] },      // about as steep as a young wind sea. Shorter (20 and 17 times their height) no sea left over from another wind is, and it slewed a keelboat round faster than her rudder could answer
 };
 export const FETCH = { sheltered: 4e3, bay: 25e3, open: 250e3 };
+/** Waves the visitor has chosen: the heights (metres) and the times from crest to crest (seconds) on offer, and what any choice is held to. */
+export const HEIGHTS = [0.3, 0.6, 1, 1.5, 2.5, 4, 6], PERIODS = [2, 3, 4, 6, 8, 11, 15], HIGHEST = 9, PERIOD = [1.5, 18];
+const STEEP = 1 / 20, YOUNG = 4.3, LONGEST = 75;      // no sea stands steeper for long (height to length, about what the steepest storm seas measure: beyond it the crests break and the height is lost); seconds a wind sea takes to pass, by the root of its height; the fixed wavelengths are stretched once the main waves are longer than this
+/** How long waves are that pass every `period` seconds, in deep water. */
+export const lengthOf = (period) => (G * period * period) / (2 * Math.PI);
+
+/** Where a crest breaks. Each wave bends the surface by its height times its wavenumber squared; summed, that is how hard the water at a
+ *  crest is falling away from under itself, as a share of gravity. Real crests spill at about 0.3 to 0.4 of it; wind pushes them over sooner. kn: the wind. */
+export const breaksAt = (kn) => Math.min(0.33, Math.max(0.26, 0.33 - 0.002 * (kn - 8)));
+/** The share of the sea that is breaking at any moment, taking the surface for a Gaussian one (which a sum of many waves nearly is). */
+export function breaking(waves, kn) {
+  let v = 0; for (const c of waves) v += (c.a * c.k) ** 2 / 2; if (v < 1e-8) return 0;
+  const x = breaksAt(kn) / Math.sqrt(2 * v), t = 1 / (1 + 0.3275911 * x); return 0.5 * t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);      // half of erfc
+}
 
 export class Weather {
   /** tws in m/s at 10 m; from = direction the wind blows from, degrees clockwise from north. */
   constructor({ tws = 12 * KN, from = 0, gust = 0.5, sea = 'bay', mix = 'regular', seed = 5, flat = false } = {}) {
     this.tws = tws; this.from = from; this.gust = gust; this.sea = sea; this.mix = mix; this.flat = flat;
     this.t = 0; this.drift = [0, 0]; this.shift = 0; this._s = { gain: 1, white: 0 };
+    this.chosen = { hs: null, period: null };                    // the visitor's own waves: how high (m) and how long from crest to crest (s). Null: as the wind raises them. setWaves
+    this.stretch = 1;                                            // the wind's own waves are all this many times their usual length: more than 1 only for a chosen sea longer than they reach
     const r = rng(seed);
     this.waves = [];
     const N = OWN;
     for (let i = 0; i < N; i++) {                                // wavelengths 2.6 to 115 m, evenly spread in ratio
       const len = 115 * Math.pow(2.6 / 115, (i + 0.35 * (r() - 0.5)) / (N - 1)), k = (2 * Math.PI) / len;
-      this.waves.push({ k, w: Math.sqrt(G * k), off: (r() + r() + r() - 1.5) * 55 * DEG, phase: r() * 2 * Math.PI, a: 0, kx: 0, kz: 0 });
+      this.waves.push({ k, k0: k, w: Math.sqrt(G * k), off: (r() + r() + r() - 1.5) * 55 * DEG, phase: r() * 2 * Math.PI, a: 0, kx: 0, kz: 0 });
     }
     for (let i = OWN; i < WAVES; i++) { const [len, , off] = OLD[(i - OWN) % 4]; this.waves.push({ k: 1, w: 1, len, off: off * DEG, phase: r() * 2 * Math.PI, a: 0, kx: 0, kz: 0 }); }
     this.waveFrom = this.oldFrom = from;                         // oldFrom: the wind when the older seas were set going; they do not turn with it
@@ -85,23 +101,39 @@ export class Weather {
     const U = Math.max(1.5, this.tws), lee = this.lee?.own, live = this.flat || this.mix !== 'regular' ? null : this.live, X = (G * (lee && (live?.own || lee.open < 0.5) ? Math.min(lee.length, FETCH[this.sea]) : FETCH[this.sea])) / (U * U);
     const wp = live?.own && (lee?.open ?? 1) > 0.5 ? (2 * Math.PI) / live.own.period : Math.max(0.86 * (G / U), 22 * (G / U) * Math.pow(X, -1 / 3));
     const alpha = Math.max(0.0081, 0.076 * Math.pow(X, -0.22));
-    const own = this.waves.slice(0, OWN), ws = own.map((c) => c.w), mix = MIXES[this.mix];
-    const want = own.map((c, i) => {
-      const hi = i + 1 < ws.length ? (ws[i] + ws[i + 1]) / 2 : ws[i] * 1.08, lo = i ? (ws[i] + ws[i - 1]) / 2 : ws[i] * 0.93;
-      const sg = c.w <= wp ? 0.07 : 0.09, q = Math.exp(-((c.w - wp) ** 2) / (2 * sg * sg * wp * wp));
-      const S = (alpha * G * G) / c.w ** 5 * Math.exp(-1.25 * (wp / c.w) ** 4) * Math.pow(2.2, q);
-      return this.flat ? 0 : Math.min(Math.sqrt(2 * S * (hi - lo)), 0.055 * ((2 * Math.PI) / c.k));
-    });
-    if (live?.own) {                                             // as high as reported in the open; behind land, what the wind can raise over the water there is
+    const own = this.waves.slice(0, OWN), mix = MIXES[this.mix], C = this.flat ? null : this.chosen, pick = !!C && (C.hs != null || C.period != null);
+    const heights = (wp, f) => {                                 // each wave's height for a sea whose main waves come every 2 pi / wp seconds, the waves f times their usual length
+      const ws = own.map((c) => Math.sqrt((G * c.k0) / f));      // not c.w: the waves may be on their way back from another length
+      return own.map((c, i) => {
+        const w = ws[i], hi = i + 1 < ws.length ? (w + ws[i + 1]) / 2 : w * 1.08, lo = i ? (w + ws[i - 1]) / 2 : w * 0.93;
+        const sg = w <= wp ? 0.07 : 0.09, q = Math.exp(-((w - wp) ** 2) / (2 * sg * sg * wp * wp));
+        const S = (alpha * G * G) / w ** 5 * Math.exp(-1.25 * (wp / w) ** 4) * Math.pow(2.2, q);
+        return this.flat ? 0 : Math.min(Math.sqrt(2 * S * (hi - lo)), 0.055 * ((2 * Math.PI * f) / c.k0));
+      });
+    };
+    const total = (list) => 4 * Math.sqrt(list.reduce((s, a) => s + (a * a) / 2, 0));
+    let want, peak = wp;
+    if (pick) {                                                  // the visitor's waves: this high in the open, this long from crest to crest, whatever the wind
+      const raised = total(heights(wp, 1)), shared = Math.sqrt(1 + mix.old.reduce((s, m) => s + m[0] * m[0], 0));
+      const T = clamp(C.period ?? YOUNG * Math.sqrt(Math.max(0.05, C.hs)), PERIOD[0], PERIOD[1]), len = lengthOf(T), open = lee?.open ?? 1;
+      let hs = Math.min(C.hs ?? raised, STEEP * len, HIGHEST); hs = Math.sqrt(open * hs * hs + (1 - open) * Math.min(Math.min(0.21 * U * U / G, 0.0016 * Math.sqrt(X) * U * U / G), hs) ** 2) / shared;      // behind land, what the wind can raise there, as for a reported sea
+      const f = Math.max(1, len / LONGEST); this.stretch = blend >= 1 ? f : this.stretch + (f - this.stretch) * Math.min(1, blend * 4);
+      peak = (2 * Math.PI) / T; want = heights(peak, this.stretch);
+      for (let n = 0; n < 3; n++) { const raw = total(want); if (raw > 1e-4) want = want.map((a, i) => Math.min((a * hs) / raw, (0.07 * 2 * Math.PI * this.stretch) / own[i].k0)); }      // twice more, to make up what the steepest waves could not take
+    } else {
+      if (this.stretch !== 1) { this.stretch += (1 - this.stretch) * Math.min(1, blend * 4); if (blend >= 1 || Math.abs(this.stretch - 1) < 0.004) this.stretch = 1; }
+      want = heights(wp, this.stretch);
+    }
+    if (live?.own && !pick) {                                    // as high as reported in the open; behind land, what the wind can raise over the water there is
       const open = lee?.open ?? 1, shut = Math.min(0.21 * U * U / G, 0.0016 * Math.sqrt(X) * U * U / G), hs = Math.sqrt(open * live.own.hs ** 2 + (1 - open) * Math.min(shut, live.own.hs) ** 2), raw = 4 * Math.sqrt(want.reduce((s, a) => s + (a * a) / 2, 0));
       if (raw > 1e-4) want.forEach((a, i) => { want[i] = Math.min((a * hs) / raw, 0.07 * ((2 * Math.PI) / own[i].k)); });
     }
-    own.forEach((c, i) => { c.a += (want[i] - c.a) * blend; this._aim(c, c.k, (this.waveFrom + 180) * DEG + c.off * mix.spread); });
+    own.forEach((c, i) => { c.a += (want[i] - c.a) * blend; this._aim(c, this.stretch === 1 ? c.k0 : c.k0 / this.stretch, (this.waveFrom + 180) * DEG + c.off * mix.spread); });
     const height = (list) => 4 * Math.sqrt(list.reduce((s, c) => s + (c.a * c.a) / 2, 0)), hs = height(own);
-    this.seas = [{ hs, len: (2 * Math.PI * G) / (wp * wp), from: this.waveFrom }];
+    this.seas = [{ hs, len: (2 * Math.PI * G) / (peak * peak), from: this.waveFrom }];
     this.old.forEach((o, j) => {
       const m = mix.old[j], four = this.waves.slice(OWN + j * 4, OWN + j * 4 + 4);
-      if (m) { o.hs = this.flat ? 0 : Math.max(m[0] * hs, m[0] * LEFT[this.sea]); o.from = this.oldFrom + m[2]; o.len = Math.max(8, Math.min(160, m[1] * o.hs)); }
+      if (m) { o.hs = this.flat ? 0 : Math.max(m[0] * hs, pick ? 0 : m[0] * LEFT[this.sea]); o.from = this.oldFrom + m[2]; o.len = Math.max(8, Math.min(160, m[1] * o.hs)); }
       else if (live?.swell && !j) { o.hs = live.swell.hs * Math.sqrt(this.lee?.swell.open ?? 1); o.from = live.swell.from; o.len = Math.max(8, Math.min(450, (G * live.swell.period ** 2) / (2 * Math.PI))); } else o.hs = 0;
       if (m && this.lee) o.hs *= 0.25 + 0.75 * Math.sqrt(this.lee.own.open);
       four.forEach((c, i) => {
@@ -110,7 +142,7 @@ export class Weather {
       });
       const now = height(four); if (now > 0.01) this.seas.push({ hs: now, len: o.len, from: o.from });
     });
-    this.hs = height(this.waves); const big = this.seas.reduce((a, b) => (b.hs > a.hs ? b : a)), to = (big.from + 180) * DEG; this.runTo = [Math.sin(to), -Math.cos(to)];      // the way the biggest are going
+    this.hs = height(this.waves); this.picked = pick; const big = this.seas.reduce((a, b) => (b.hs > a.hs ? b : a)), to = (big.from + 180) * DEG; this.runTo = [Math.sin(to), -Math.cos(to)];      // the way the biggest are going
   }
 
   /** Give a wave its length and the direction it travels, leaving the water where the boat is as it was. */
@@ -119,6 +151,13 @@ export class Weather {
     if (c.kx || c.kz) c.phase = (c.phase + (c.kx - kx) * this.at[0] + (c.kz - kz) * this.at[1] - (c.w - w) * this.t) % (2 * Math.PI);
     c.k = k; c.kx = kx; c.kz = kz; c.w = w; c.felt = Math.exp(-0.4 * k);
   }
+
+  /** The visitor's own waves: hs metres high (significant height) and `period` seconds from crest to crest. Either may be null: as the
+   *  wind raises them (a height alone brings the period a young wind sea of that height has; a period alone keeps the wind's height).
+   *  No sea stands steeper than about one in twenty, so short waves cannot be made high: `hs` and `period` afterwards say what is running. */
+  setWaves(hs, period) { const ok = (v, lo, hi) => (Number.isFinite(v) && v > 0 ? clamp(v, lo, hi) : null); this.chosen = { hs: ok(hs, 0.05, HIGHEST), period: ok(period, PERIOD[0], PERIOD[1]) }; if (this.chosen.hs != null || this.chosen.period != null) this.flat = false; }
+  /** Seconds from crest to crest of the biggest sea running. */
+  get period() { const big = this.seas.reduce((a, b) => (b.hs > a.hs ? b : a)); return Math.sqrt((2 * Math.PI * big.len) / G); }
 
   /** Set how the seas run: 'regular', 'crossing' or 'confused'. */
   setMix(mix) { this.mix = mix; this.oldFrom = this.from; if (mix !== 'regular') this.flat = false; }

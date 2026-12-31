@@ -5,7 +5,7 @@
 // place in the world comes in as wave phases and texture offsets worked out here in double precision.
 
 import * as THREE from 'three';
-import { NOISE, NOISE_N, GUST_TILE, KN, WAVES } from './weather.js';
+import { NOISE, NOISE_N, GUST_TILE, KN, WAVES, breaksAt, breaking } from './weather.js';
 import { AIR } from './sky.js';
 import { BOX } from './skybox.js';
 import { FIELD, RINGS } from './hazards.js';
@@ -16,6 +16,7 @@ import { HEADS, CELL as CORAL, CELLS, TALLEST, LEAVE, grows } from './coral.js';
 const N = WAVES, TAU = Math.PI * 2;
 const RIPPLE = [5.3, 17.9, 61];           // metres per tile of the ripple texture, three layers
 const WAKE_SIZE = 112, WAKE_PX = 512;     // the foam map covers this many metres, wrapping round
+const BREAK_SIZE = 448, BREAK_PX = 768, BREAK_FAR = [150, 212];      // a coarser map of the foam breaking crests leave, wrapping round too; and how far from the boat it is shown, fading out
 export const MAP = { t0: -4.6, s0: -1.2, w: 9.2, h: 18.4, nx: 368, ny: 736 };   // hull map: 2.5 cm texels
 export const LAMPS = 6;                    // lights that show on the water
 const BED = 160, BED_CELL = 8;             // the bottom: a map this many cells across, metres a cell
@@ -73,7 +74,8 @@ const FRAG = /* glsl */ `
   uniform vec2 uRip[3], uGustAt[2], uWakeAt;
   uniform float uRough, uSigma, uCaps, uGust, uDeck, uRain, uTime;
   uniform mat4 uToBoat;
-  uniform sampler2D uRipple, uNoise, uWake, uHull;
+  uniform sampler2D uRipple, uNoise, uWake, uHull, uBroke;
+  uniform vec2 uBrokeAt;
   uniform vec3 uK, uMurk, uBedCol;
   uniform vec2 uCellI, uCellF;
   uniform sampler2D uHeads;
@@ -119,7 +121,10 @@ const FRAG = /* glsl */ `
     float wakeNear = 1.0 - smoothstep(36.0, 52.0, length(vPos.xz));
     float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0; if (trail.w > 0.0) wake += max(0.0, trail.w - ${SLICK.toFixed(2)}) * clamp(0.55 + (r1.z - 0.35) * 1.3 + (r2.z - 0.35) * 1.5, 0.15, 1.5);      // in patches and streaks
     float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
-    float caps = uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);
+    float out_ = length(vPos.xz), mapped = 1.0 - smoothstep(${BREAK_FAR[0].toFixed(1)}, ${BREAK_FAR[1].toFixed(1)}, out_);
+    float caps = (1.0 - mapped) * uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);      // far off, white where the water stands high; nearer, where crests have broken:
+    float broke = mapped > 0.0 ? texture2D(uBroke, fract((vPos.xz + (r2.xy - 0.5) * 3.4 + (r1.yx - 0.5) * 1.3) / ${BREAK_SIZE.toFixed(1)} + uBrokeAt)).r * mapped : 0.0, fresh = smoothstep(0.72, 0.96, broke + (r1.z - 0.5) * 0.25);      // ragged at the edges
+    caps += min(broke, 1.0) * sqrt(min(broke, 1.0)) * (0.6 + 0.6 * (r2.z - 0.35));
     if (uOdd > 0) caps += froth(vPos.xz, uRipple) + ringFroth(vPos.xz);
     float known = bedSeen(vPos.xz), deep = known > 0.0 ? bedAt(vPos.xz).x + uBedTide : 99.0;
     if (known > 0.0 && deep < uHs * 3.0 + 0.5) { // breakers: white down the front of each crest, lace left behind it, and a line along the beach
@@ -128,7 +133,7 @@ const FRAG = /* glsl */ `
     }
     float cover = clamp(wake + caps, 0.0, 1.0);
     float lace = r0.z * 0.62 + texture2D(uRipple, vPos.zx / 2.3 + uRip[0].yx).z * 0.38;
-    float foam = cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12);
+    float foam = max(cover * smoothstep(0.72 - cover * 0.75, 1.02 - cover * 0.6, lace + cover * 0.12), fresh * (0.8 + 0.2 * lace));      // lace where it is thin; the tumbling front of a breaker is all white
     g -= rip * 0.6 * min(1.0, trail.w * ${(1 / SLICK).toFixed(1)});      // churned water lies smoother than the ripples round it
 
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(cameraPosition - vPos);
@@ -261,6 +266,7 @@ export class Sea {
     const { geometry, spacing } = disc(light ? 144 : 224, 0.6, 3100);
     const none = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(DRY)]), 1, 1, THREE.RedFormat, THREE.HalfFloatType); none.needsUpdate = true;
     this.wake = new THREE.WebGLRenderTarget(WAKE_PX, WAKE_PX, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.broke = new THREE.WebGLRenderTarget(light ? BREAK_PX / 2 : BREAK_PX, light ? BREAK_PX / 2 : BREAK_PX, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
     this.wakes = new WakeView(light);
     this.u = {
       ...sky, ...this.wakes.u, uDeep: deep, uRain: { value: 0 },
@@ -270,7 +276,7 @@ export class Sea {
       uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
       uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uHs: { value: 0 }, uRunTo: { value: new THREE.Vector2() }, uHeads: { value: headTexture() }, uBedTide: { value: 0 }, uBed: { value: none },
       uOdd: { value: 0 }, uOddT: { value: 0 }, uBore: { value: new THREE.Vector4() }, uWhirl: { value: new THREE.Vector4(0, 0, 1, 0) }, uRun: { value: new THREE.Vector4() }, uRunIs: { value: new THREE.Vector4(1, 1, 0, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uRingIs: { value: Array.from({ length: RINGS }, () => new THREE.Vector2()) },
-      uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none },
+      uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none }, uBroke: { value: this.broke.texture }, uBrokeAt: { value: new THREE.Vector2() }, uBreak: { value: 0.33 },
     };
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u }));
     this.mesh.name = 'sea'; this.mesh.frustumCulled = false;
@@ -296,6 +302,17 @@ export class Sea {
     fade.frustumCulled = dabs.frustumCulled = false; fade.renderOrder = 0; dabs.renderOrder = 1;
     this.pass = { scene: new THREE.Scene(), camera: new THREE.Camera(), fade, dabs };
     this.pass.scene.add(fade, dabs);
+    // The foam of breaking crests has a map of its own, coarser and wider. Each frame what is there fades (the same `fade`), and every spot
+    // where the waves' sum is steep enough to break just now is white: so a crest lays a strip of foam behind it as it runs, which then thins away.
+    const crests = new THREE.Mesh(fade.geometry, new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: /* glsl */ `precision highp float; uniform vec4 uWaves[${N}]; uniform vec2 uBrokeAt; uniform float uBreak; varying vec2 vUv;
+        void main() { vec2 d = (fract(vUv - uBrokeAt + 0.5) - 0.5) * ${BREAK_SIZE.toFixed(1)}; float b = 0.0;      // metres from the sea's centre, taking the copy of the map nearest it
+          for (int i = 0; i < ${N}; i++) { vec4 c = uWaves[i]; if (c.z < 0.0001) continue; b += c.z * length(c.xy) * cos(dot(c.xy, d) + c.w); }
+          gl_FragColor = vec4(smoothstep(uBreak, uBreak + 0.07, b)); }`,
+      uniforms: { uWaves: this.u.uWaves, uBrokeAt: this.u.uBrokeAt, uBreak: this.u.uBreak }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,      // the whiter of what was there and what breaks now: foam does not pile up
+    }));
+    crests.frustumCulled = false; crests.renderOrder = 1; this.crests = { scene: new THREE.Scene(), mesh: crests, fade: fade.clone() }; this.crests.fade.material = fade.material.clone(); this.crests.fade.frustumCulled = false; this.crests.scene.add(this.crests.fade, crests);
   }
 
   /** stamps: [x, z, width in metres, strength 0..1], places on the drifting water */
@@ -311,6 +328,8 @@ export class Sea {
     const xr = renderer.xr.enabled, target = renderer.getRenderTarget(), clear = renderer.autoClear;
     renderer.xr.enabled = false; renderer.autoClear = false;
     renderer.setRenderTarget(this.wake); renderer.render(scene, camera);
+    this.crests.fade.material.uniforms.k.value = Math.exp(-dt / 3.2);      // foam a breaker leaves is mostly gone in five or six seconds
+    renderer.setRenderTarget(this.broke); renderer.render(this.crests.scene, camera);
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.autoClear = clear;
     this.wakes.draw(renderer, ...this.at);
   }
@@ -343,10 +362,11 @@ export class Sea {
     });
     const gx = (gox - wx.drift[0]) / GUST_TILE, gz = (goz - wx.drift[1]) / GUST_TILE, half = 0.5 / NOISE_N;
     u.uGustAt.value[0].set(mod(gx + half), mod(gz + half)); u.uGustAt.value[1].set(mod(gx * 3.1 + 0.37 + half), mod(gz * 3.1 + 0.71 + half));
-    u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE));
+    u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE)); u.uBrokeAt.value.set(mod(ox / BREAK_SIZE), mod(oz / BREAK_SIZE));
     const U = wx.tws;
     u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust; u.uHs.value = wx.hs; u.uRunTo.value.set(...wx.runTo);
-    u.uCaps.value = wx.flat ? 0 : Math.max(0, Math.min(1, (U / KN - 10) / 20 + (wx.mix === 'confused' ? 0.2 * Math.min(1, wx.hs / 0.6) : 0)));   // crossing crests heap up and break
+    u.uBreak.value = breaksAt(U / KN); this.breaking = wx.flat ? 0 : breaking(wx.waves, U / KN);
+    u.uCaps.value = wx.flat ? 0 : Math.min(1, Math.max(0, (U / KN - 10) / 20 + (wx.mix === 'confused' ? 0.2 * Math.min(1, wx.hs / 0.6) : 0), Math.sqrt(this.breaking) * 4));   // crossing crests heap up and break; so do steep ones in little wind
     u.uToBoat.value.copy(toBoat);
   }
 }

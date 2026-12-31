@@ -266,7 +266,7 @@ The menu also has the choice of sails, wind, gusts, waves, current, engines, boa
 racing and the horizon: *Steady* keeps you upright while the deck heels
 (gentler on the stomach), *Heel with boat* tips you with it. The address takes
 `?boat=<id>&wind=<knots>&from=<degrees>&sea=sheltered|bay|open`,
-`&mix=regular|crossing|confused` `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
+`&mix=regular|crossing|confused`, `&waves=<metres>&period=<seconds>` ([waves of your choosing](#waves-of-your-choosing-and-breaking-crests)), `&tide=<metres>`, and `&at=<latitude>,<longitude>&name=<name>`.
 
 ### Sail shape
 
@@ -899,6 +899,45 @@ the islands have lighthouses and a village, and real shores show lights round
 their towns (the towns are real; each light's position is invented). **H** sounds
 the fog signal, and **L** steps through the light settings. Thunder follows
 lightning as late as the distance makes it.
+
+### Waves of your choosing, and breaking crests
+
+![A yacht in a steep sea, crests breaking white round her and leaving foam behind](docs/screenshots/waves-breaking.jpg)
+
+*2 m waves every 5 seconds in 22 knots: about as steep as a sea stands*
+
+Left alone, the waves are what the wind raises over the water chosen under *Waves* on the
+*Weather* page: *Sheltered*, *Bay* or *Open sea*. Two rows below it set them yourself.
+*Height* is the significant height, in metres: the average of the highest third of the waves, which
+is what a forecast gives and about what a sailor would call their height. *Crest to crest* is
+the time between the biggest waves, in seconds, and the row says how far apart that puts
+them. Either can be left to follow: a height alone comes with the period a wind sea that
+high has, and a period alone keeps the height the wind raises. *As above* and *As the wind*,
+or any choice under *Waves*, give the sea back to the wind. `?waves=2&period=5` in the
+address does the same.
+
+The boat floats on the waves you choose, so she pitches, slams and slows in a short steep sea
+and rides a long swell easily, as the same height at a different period really does.
+The sea grows into a new choice over a minute or so, without a jump under the boat. No sea
+stands steeper than about one in twenty (height to length) before its crests break and the
+height is lost, so short waves cannot be made high: ask for 4 m every 3 seconds and the row
+says how high they come. *Crossing swell* and *Confused* still apply, and share the height
+chosen. Live weather at a real place sets the waves itself, and choosing a height or a
+period turns it off. Sailing together, the waves are the host's choice, like the wind.
+
+Crests break where the water is steep enough, not just where the wind is strong. Each wave
+bends the surface by its height times the square of its wavenumber; where the sum of them
+passes about a third (less in strong wind, which pushes crests over), the water at the crest
+is falling away from under itself and it spills. That spot turns white, so a breaker lays
+a strip of foam behind it as it runs, which thins to lace and is gone in five or six
+seconds, and near the boat it throws spray that the wind carries off. So a steep chop
+breaks in little wind, a gale's sea is streaked with foam, and a long swell twice as high
+goes by unbroken. Beyond about 200 m the whitecaps are drawn as before, by how high the water stands.
+The breakers are for the eye: one landing on the boat does not yet hit her harder than
+the wave under it does. The Vision Pro app's sailing menu has the same two rows, and its
+boat feels the waves chosen, but it does not draw the breaking yet. `tests/run.sh waves.check.js`
+checks the heights and periods against what a buoy would measure, that the boat feels them,
+how much of the sea breaks, and what is sent when sailing together.
 
 ### What the physics does
 
@@ -1658,6 +1697,7 @@ tests/hazards.check.js  how each boat takes each hazard
 tests/landmarks.check.js  every place's landmarks: spans, clearances, open water under bridges
 tests/designs.check.js  places of your own: cleaned, built, started afloat, shared
 tests/wake.check.js     the waves each boat makes
+tests/waves.check.js    waves of your choosing, and where crests break
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet
