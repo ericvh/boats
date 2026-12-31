@@ -2,6 +2,7 @@
 // A page is a list of rows { label, items: [{ text, act, on }] }; `on` marks the choice in force. A row with slide: [one end, the other]
 // is a slider, its items the places it can stand at; a menu that has no sliders shows them (or every other one) as buttons.
 
+import { HEIGHTS, PERIODS, lengthOf } from './weather.js';
 import { REEFS, CREW, wrap } from './boat.js';
 import { settings, changeSettings, heightText, TALES } from '../settings.js';
 import { bestPole } from './aero.js';
@@ -268,7 +269,9 @@ export function rows(page, app) {
     { label: 'Wind, knots', items: [5, 8, 12, 16, 20, 25, 32, 40, 50].map((k) => ({ text: `${k}`, on: near(wx.tws / 0.514444, k, 0.5), act: go(() => app.setWind(k)) })) },
     { label: `From ${Math.round((wx.from + 360) % 360)}°`, items: [['N', 0], ['E', 90], ['S', 180], ['W', 270], ['−15°', null, -15], ['+15°', null, 15]].map(([text, a, d]) => ({ text, on: a != null && near(wrap(wx.from - a), 0, 1), act: go(() => app.setWind(null, a ?? (wx.from + d + 360) % 360)) })) },
     { label: 'Gusts', items: [['None', 0], ['Some', 0.5], ['Squally', 1.1]].map(([text, g]) => ({ text, on: near(wx.gust, g, 0.01), act: go(() => { wx.gust = g; }) })) },
-    { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && wx.sea === s : wx.flat, act: go(() => { if (app.live) app.setLive(false); wx.flat = !s; if (s) wx.sea = s; }) })) },
+    { label: `Waves ${wx.hs.toFixed(1)} m`, items: [['Flat', null], ['Sheltered', 'sheltered'], ['Bay', 'bay'], ['Open sea', 'open']].map(([text, s]) => ({ text, on: s ? !wx.flat && !wx.picked && wx.sea === s : wx.flat, act: go(() => { if (app.live) app.setLive(false); wx.setWaves(null, null); wx.flat = !s; if (s) wx.sea = s; }) })) },
+    { label: wx.picked ? `Height: ${wx.chosen.hs == null ? `${wx.hs.toFixed(1)} m, as the wind raises` : wx.hs < wx.chosen.hs * 0.93 ? `${wx.hs.toFixed(1)} m is as high as waves ${wx.period.toFixed(0)} s apart stand before they break` : `${wx.hs.toFixed(1)} m`}` : 'Or choose their height, metres', items: [['As above', null], ...HEIGHTS.map((h) => [`${h}`, h])].map(([text, h]) => ({ text, on: !wx.flat && wx.chosen.hs === h, act: go(() => { if (app.live) app.setLive(false); wx.setWaves(h, wx.chosen.period); }) })) },
+    { label: `Crest to crest: ${wx.flat || wx.hs < 0.02 ? 'no waves' : `${wx.period.toFixed(1)} s, ${Math.round(lengthOf(wx.period))} m apart`}`, items: [['As the wind', null], ...PERIODS.map((t) => [`${t} s`, t])].map(([text, t]) => ({ text, on: !wx.flat && wx.chosen.period === t, act: go(() => { if (app.live) app.setLive(false); wx.setWaves(wx.chosen.hs, t); }) })) },
     { label: 'How the seas run', items: [['Regular', 'regular'], ['Crossing swell', 'crossing'], ['Confused', 'confused']].map(([text, m]) => ({ text, on: wx.mix === m && !wx.flat, act: go(() => wx.setMix(m)) })) },
     ...tide, current,
   ];

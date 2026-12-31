@@ -97,6 +97,7 @@ scene.add(sea.mesh, chart.group);
 const HELM = { perfcat54: 'wheel', perfcat54l: 'wheel', mono25: 'cockpit' };
 const num = (k, d, a, b) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const wx = new Weather({ tws: num('wind', 14, 2, 45) * KN, from: num('from', 0, 0, 360), gust: 0.5, sea: ['sheltered', 'bay', 'open'].includes(params.get('sea')) ? params.get('sea') : 'sheltered', mix: MIXES[params.get('mix')] ? params.get('mix') : 'regular' });
+if (params.has('waves') || params.has('period')) wx.setWaves(parseFloat(params.get('waves')), parseFloat(params.get('period')));      // waves of the visitor's choosing: metres high, seconds from crest to crest
 
 const app = { renderer, scene, camera, rig, env, sky, sea, chart, rain, spray, materials, lights: null, nav: null, saloonAt: null, sound, wx, boats: BOATS, harbor: [], boat: null, model: null, gear: null, crew: null, hud: null, player: null, screens: null, track: new Track(), ready: false,
   place: null, live: null, places: PLACES, current: { kn: 0, to: 90, tidal: false }, tide: new Tide(),
@@ -340,7 +341,7 @@ async function sailDesign(d, led) {
   if (d.base) return goTo(d.base.lat, d.base.lon, d.name, led, d); if (!led && stays()) return false; goToIslands(true, d); return true;
 }
 function takeLive(L) {
-  app.live = L; app.liveAt = performance.now(); wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open';
+  app.live = L; app.liveAt = performance.now(); wx.live = { own: L.own, swell: L.swell }; wx.flat = false; wx.mix = 'regular'; wx.sea = 'open'; wx.setWaves(null, null);
   wx.tws = Math.max(1, L.wind.kn) * KN; wx.from = L.wind.from; wx.waveFrom = L.own?.from ?? L.wind.from; wx.gust = Math.min(1.1, Math.max(0.1, (L.wind.gust - L.wind.kn) / Math.max(10, L.wind.kn) / 0.45)); if (L.sky) sky.set(L.sky, !app.liveSky); app.liveSky = true; if (L.tide && app.place && !app.tide.on) { app.tide.follow(L.tide); setCurrent(null); }
 }
 /** Follow the real weather at the boat, or keep what there is and change it by hand. */
@@ -686,7 +687,7 @@ const wind = [0, 0, 0];
 /** Lamps, rain and wet decks. */
 function outdoors(dt) {
   const XR = renderer.xr, layer = XR.isPresenting && XR.getBaseLayer?.(), tall = layer ? layer.textureHeight || layer.framebufferHeight || 1800 : renderer.domElement.height, b = app.boat; app.lights.update(dt, tall);
-  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9); spray.update(dt, wind, toBoat, tall);
+  wx.wind(b.p[0], b.p[2], 4, wind); const o = b.out, g = (o.cog * Math.PI) / 180, sp = (o.sog || 0) * KN; rain.update(dt, sky, wind, [sp * Math.sin(g), 0, -sp * Math.cos(g)], toBoat, app.roof, tall); sea.u.uRain.value = Math.min(1, sky.is.rain / 9); spray.crests(dt, wx, sea.u.uBreak.value); spray.update(dt, wind, toBoat, tall);
   const wet = (app.wet = Math.min(1, Math.max(0, (app.wet || 0) + dt * (sky.is.rain > 0.1 ? 0.1 + sky.is.rain * 0.05 : b.wet.slam > 0.1 ? 0.25 * b.wet.slam : -0.012)))); for (const [m, dry, col] of damp) { m.roughness = dry * (1 - 0.6 * wet); m.color.copy(col).multiplyScalar(1 - 0.24 * wet); }
 }
 /**

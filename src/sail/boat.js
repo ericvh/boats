@@ -270,7 +270,7 @@ export class Boat {
     let chop = 0;                                                 // each sea that is running slows her; long swells hardly do
     (wx.seas || []).forEach((sea, i) => {
       const hs = Math.min(sea.hs, 0.09 * S.lwl), into = clamp(0.35 + 0.65 * Math.cos(wrap(this.heading - sea.from) * DEG), 0.12, 1); // head seas stop a boat, following seas do not
-      chop += hs * hs * into * (i ? Math.min(1, (2.5 * S.lwl) / sea.len) ** 2 : 1);
+      chop += hs * hs * into * (i || wx.picked ? Math.min(1, (2.5 * S.lwl) / sea.len) ** 2 : 1);      // a sea of the visitor's choosing (Weather.setWaves) may be a long swell too
     });
     chop *= RHO * G * ((2 * H.bMax) ** 2 / S.lwl) * this.tune.chop * (0.6 + 0.4 * clamp(U / 3, 0, 1));
     for (const sd of H.sides) {
