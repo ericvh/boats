@@ -36,7 +36,8 @@ const PILOT = (stars) => {      // the simple helmsman of race.check.js, at the 
     if (R.penalty) return void (b.c.helm = 'heading', b.c.target = (b.heading + R.penalty.way * 60 + (R.penalty.way ? 0 : 60) + 360) % 360);
     const T = via[0], brg = Math.atan2(T[0] - b.p[0], -(T[1] - b.p[2])) / DEG, w = wrap(b.out.twd - brg), tack = Math.sign(b.out.twa) || 1; calm -= dt;
     const beatTo = (ang, sign) => { if (b.c.helm !== 'wind' || Math.sign(b.c.target) !== sign || Math.abs(Math.abs(b.c.target) - ang) > 2) { b.c.helm = 'wind'; b.c.target = sign * ang; b.auto.i = 0; } };
-    if (Math.abs(w) < up) { if (calm <= 0 && Math.sign(w) !== tack && Math.abs(w) > up - 12) { beatTo(up, -tack); calm = 14; } else if (calm <= 0 || b.c.helm !== 'wind') beatTo(up, calm > 0 ? Math.sign(b.c.target) || tack : tack); }
+    const wd = b.out.twd * DEG, room = !sim.others.seen().some((o) => Math.hypot(o.x - b.p[0], o.z - b.p[2]) < 60 && (o.x - b.p[0]) * Math.sin(wd) - (o.z - b.p[2]) * Math.cos(wd) > 0);      // she looks before she tacks: not into a boat close to windward of her (rule 13). The windward one of two is always free to go
+    if (Math.abs(w) < up) { if (calm <= 0 && Math.sign(w) !== tack && Math.abs(w) > up - 12 && room) { beatTo(up, -tack); calm = 14; } else if (calm <= 0 || b.c.helm !== 'wind') beatTo(up, calm > 0 ? Math.sign(b.c.target) || tack : tack); }
     else if (Math.abs(w) > down) { if (calm <= 0 && Math.sign(w) !== tack && Math.abs(w) < down + 12) { beatTo(down, -tack); calm = 14; } else if (calm <= 0 || b.c.helm !== 'wind') beatTo(down, calm > 0 ? Math.sign(b.c.target) || tack : tack); }
     else { b.c.helm = 'heading'; b.c.target = (brg + 360) % 360; }
   }, 400);
