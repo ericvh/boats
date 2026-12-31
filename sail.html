@@ -55,13 +55,15 @@
   #dials { position: fixed; right: 16px; bottom: 16px; width: min(480px, calc(100vw - 32px)); pointer-events: none; }
   #dials canvas { display: block; width: 100%; height: auto; }
   #note { top: 18px; right: 16px; padding: 9px 16px; max-width: min(420px, calc(100vw - 32px)); }
+  #star { right: 16px; bottom: calc(min(480px, 100vw - 32px) * .51 + 26px); width: max-content; max-width: min(340px, calc(100vw - 32px)); padding: 10px 14px; border-color: #ffc61a; display: grid; gap: 6px; } #star b { color: #ffd65c; font-size: 16px; } #star button { background: #ffc61a; border-color: #ffc61a; color: #2b1c00; font-weight: 650; } #star span { color: var(--dim); font-size: 12.5px; }
+  body.credited #star { bottom: calc(min(480px, 100vw - 32px) * .51 + 44px); } body.office-on #star, body.in-vr #star { display: none; }
   .items button.radio { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .items button.radio.on, #office .items button.radio.on { background: #c62f26; border-color: #c62f26; color: #fff; }
   #tabs button.air:not(.on) { border-color: var(--accent); color: var(--accent); }
   #build { margin: 2px 2px 0; color: rgba(244,246,247,.5); font-size: 11px; } #build button { margin-left: 6px; padding: 2px 8px; font-size: 11px; border-radius: 8px; background: var(--accent); border-color: var(--accent); color: #06241f; font-weight: 600; } #build button[hidden] { display: none; }
   body.compact #hud > :not(header) { display: none; }
   body.compact #hud { width: auto; } body.compact header { margin: 0; }
   body.in-vr #hud > :not(header):not(#vr):not(#vr-note), body.in-vr #dials { display: none; }
-  @media (max-width: 760px) { #hud { top: auto; bottom: 10px; left: 10px; width: calc(100vw - 20px); max-height: 46vh; } #dials { top: 10px; bottom: auto; right: 10px; width: min(330px, calc(100vw - 20px)); } #note { top: 45vh; } }
+  @media (max-width: 760px) { #hud { top: auto; bottom: 10px; left: 10px; width: calc(100vw - 20px); max-height: 46vh; } #dials { top: 10px; bottom: auto; right: 10px; width: min(330px, calc(100vw - 20px)); } #note { top: 45vh; } #star, body.credited #star { top: calc(min(330px, 100vw - 20px) * .51 + 18px); bottom: auto; right: 10px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/", "boats/": "./src/" } }
@@ -107,6 +109,7 @@
   </dl>
 </div>
 <div id="note" class="glass" role="status">Loading&hellip;</div>
+<div id="star" class="glass" hidden></div>
 <div id="dials" aria-hidden="true"></div>
 <p id="credit" hidden></p>
 <script type="module" src="./src/sail/app.js"></script>
