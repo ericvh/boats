@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { PUFF, fingers, NOISE, NOISE_N, KN, WAVES, breaksAt, breaking } from './weather.js';
-const PUFF_PX = 256, PUFF_M = 10, PUFF_SHOW = 8, PUFF_MOST = 400;      // the picture of the puffs of wind (puffTexture): texels across, metres to a texel, how hard it shows (1 for an eighth more wind), the most puffs drawn
+const PUFF_PX = 128, PUFF_M = 20, PUFF_SHOW = 8, PUFF_MOST = 400, PUFF_EVERY = 8;      // the picture of the puffs of wind (puffTexture): texels across, metres to a texel, how hard it shows (1 for an eighth more wind), the most puffs drawn, and how many frames go by between drawings (a drawing is a few hundred thousand sums: at 10 m a texel every fourth frame it took a fifth of a frame's time)
 import { AIR } from './sky.js';
 import { BOX } from './skybox.js';
 import { FIELD, RINGS } from './hazards.js';
@@ -359,10 +359,10 @@ export class Sea {
   }
   setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
 
-  /** Draw the puffs of wind round (gox, goz) into their picture, every few frames (they spread slowly), and say each frame where the picture lies: it blows downwind with them. */
+  /** Draw the puffs of wind round (gox, goz) into their picture, every few frames (they spread slowly, and the picture goes downwind with them meanwhile), and say each frame where the picture lies: it blows downwind with them. */
   _puffs(wx, gox, goz) {
     const P = this.puff, n = PUFF_PX, span = n * PUFF_M;
-    if (P.tick++ % 4 === 0 && (wx.gust || P.drawn)) {
+    if (P.tick++ % PUFF_EVERY === 0 && (wx.gust || P.drawn)) {
       const ax = Math.floor((gox - wx.drift[0]) / PUFF_M) * PUFF_M, az = Math.floor((goz - wx.drift[1]) / PUFF_M) * PUFF_M;      // the picture's middle, in the air
       const count = wx.puffs(ax + wx.drift[0], az + wx.drift[1], span * 0.71, P.list, 0, PUFF_MOST), d = ((wx.from + wx.shift + 180) * Math.PI) / 180, wx_ = Math.sin(d), wz = -Math.cos(d);
       P.g.fill(0); P.x.fill(0); P.z.fill(0); P.at[0] = ax - span / 2; P.at[1] = az - span / 2; P.drawn = count > 0;
