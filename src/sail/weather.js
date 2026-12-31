@@ -16,7 +16,7 @@ function rng(seed) { // mulberry32: the same sea every time
   };
 }
 
-/** Tileable value noise; the sea shader gets this same table as a texture to draw the gusts. */
+/** Tileable value noise: where coral grows (coral.js), and its grain in the sea's shader. The gusts were once read from it. */
 export const NOISE_N = 128;
 export const NOISE = (() => {
   const r = rng(77), n = NOISE_N, out = new Float32Array(n * n);
@@ -36,14 +36,6 @@ export const NOISE = (() => {
   return out;
 })();
 
-function noiseAt(u, v) { // u, v in tiles
-  const n = NOISE_N, x = (u - Math.floor(u)) * n, y = (v - Math.floor(v)) * n;
-  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, i1 = (i + 1) % n, j1 = (j + 1) % n;
-  const a = i % n, b = j % n;
-  return (NOISE[a * n + b] * (1 - f) + NOISE[i1 * n + b] * f) * (1 - g) + (NOISE[a * n + j1] * (1 - f) + NOISE[i1 * n + j1] * f) * g;
-}
-
-export const GUST_TILE = 900;     // metres covered by one noise tile
 export const WAVES = 22;          // the wind's own sea (14 waves) and two older seas crossing it (4 each)
 const OWN = 14, OLD = [[1.35, 0.42, 9], [1.1, 0.6, -14], [0.9, 0.58, 17], [0.7, 0.36, -22]];      // each wave of an older sea: length against the main one, share, degrees off
 const LEFT = { sheltered: 0.12, bay: 0.4, open: 1.2 };      // an older sea outlives the wind that made it: least height, metres
@@ -67,6 +59,59 @@ export function breaking(waves, kn) {
   let v = 0; for (const c of waves) v += (c.a * c.k) ** 2 / 2; if (v < 1e-8) return 0;
   const x = breaksAt(kn) / Math.sqrt(2 * v), t = 1 / (1 + 0.3275911 * x); return 0.5 * t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);      // half of erfc
 }
+
+/**
+ * Gusts. A gust is a parcel of faster air from higher up that comes down onto the water, lands, and spreads: a puff. Each has a place
+ * in the air (which blows downwind: Weather.drift), a moment it lands, and a life over which it fans out and fades. Where it is, the wind is
+ * stronger and blows outward from its middle as well: added to the wind that carries it, that makes a fan, strongest along its
+ * downwind edge, weak at its back, and turned outward to either side, so a boat on its left edge is headed or lifted otherwise than one on
+ * its right. All of it is a pure function of place and time, so the sea can draw exactly the puffs the sails will feel, and
+ * boats sailing together (world.js sends t and drift) get the same ones.
+ *
+ * cell: the air is ruled in squares this many metres across, each with `each` puffs at a time (or fewer). widest: no puff spreads further
+ * than this from its middle (less than a square, so only a square and those round it can reach any place). out: how fast the air runs outward, against
+ * what the puff adds along the wind. lull: what the wind between puffs is short of the mean, for gusts of 1, so that the mean stays the mean.
+ * sink, deep: how fast the air comes down at a height is the rate the surface air spreads times that height, up to `deep` metres, times `sink`.
+ */
+export const PUFF = { cell: 300, widest: 260, each: 2, out: 2.8, strength: 0.32, lull: 0.056, sink: 0.6, deep: 15, lands: 6, lasts: [70, 130], share: 0.85 };
+const fmix = (h) => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return h ^ (h >>> 16); };      // murmur3's last step: integers only, so every engine gets the same puffs
+const mix32 = (a, b, c) => fmix(fmix(fmix(a | 0) + Math.imul(b, 0x9e3779b1)) + Math.imul(c, 0x27d4eb2d)) >>> 0;
+const part = (h, n) => (mix32(h, n, 0x5bd1e995) >>> 8) / 16777216;      // the nth number from 0 to 1 that goes with h
+
+/** The mth puff of one square of the air at time t, into o: x, z (its middle, in the air), a (how far it has spread), e (its strength now), p (which way its fingers point: an angle). False if the square has none just now. */
+function puffOf(i, j, m, t, gust, o) {
+  const c = mix32(i, j, 1 + m), life = PUFF.lasts[0] + (PUFF.lasts[1] - PUFF.lasts[0]) * part(c, 0), T = t + life * part(c, 1), n = Math.floor(T / life), age = T - n * life;
+  const h = mix32(c, n, 2); if (part(h, 0) > PUFF.share) return false;
+  const f = age / life, r = Math.min(1, age / PUFF.lands), rise = r * r * (3 - 2 * r), wide = PUFF.widest * (0.55 + 0.45 * part(h, 3));
+  o.x = (i + part(h, 1)) * PUFF.cell; o.z = (j + part(h, 2)) * PUFF.cell;
+  o.a = wide * (0.3 + 0.7 * Math.sqrt(f));                        // it spreads fast at first
+  o.e = gust * PUFF.strength * (0.55 + 0.45 * part(h, 4)) * rise * (1 - f); o.p = 2 * Math.PI * part(h, 5);
+  return o.e > 1e-4;
+}
+
+/** A puff does not spread evenly: it runs out in fingers, like a cat's paw. How much more or less of it there is (dx, dz) from its middle, s2 the square of how far out that is of its whole spread; p from puffOf. Nothing at its middle, most at its rim. */
+export const fingers = (dx, dz, s2, p) => { const th = Math.atan2(dx, dz); return 1 + Math.sqrt(s2) * (0.45 * Math.sin(5 * th + p) + 0.3 * Math.sin(9 * th + 1.7 * p)); };
+
+/** The air at a place in the world, into o: g, what the puffs add to the wind's speed along its way (a share of the mean; less the lull); x, z: the wind they add blowing outward, east and south (shares of the mean); div: how fast that outward wind is spreading, per metre. */
+function air(wx, x, z, o) {
+  const qx = x - wx.drift[0], qz = z - wx.drift[1], i0 = Math.floor(qx / PUFF.cell), j0 = Math.floor(qz / PUFF.cell);
+  let N = wx._near; if (!N || N.t !== wx.t || N.i !== i0 || N.j !== j0 || N.gust !== wx.gust) {      // the puffs near here just now: a boat asks at every panel of her sails
+    if (!N) { N = { t: 0, i: 0, j: 0, gust: 0, n: 0, list: new Float64Array(45 * PUFF.each) }; if (wx instanceof Weather) wx._near = N; }
+    N.t = wx.t; N.i = i0; N.j = j0; N.gust = wx.gust; N.n = 0;
+    for (let i = i0 - 1; i < i0 + 2; i++) for (let j = j0 - 1; j < j0 + 2; j++) for (let m = 0; m < PUFF.each; m++) {
+      if (puffOf(i, j, m, wx.t, wx.gust, _puff)) { const k = 5 * N.n++; N.list[k] = _puff.x; N.list[k + 1] = _puff.z; N.list[k + 2] = _puff.a; N.list[k + 3] = _puff.e; N.list[k + 4] = _puff.p; }
+    }
+  }
+  let g = -wx.gust * PUFF.lull, ox = 0, oz = 0, div = 0; const L = N.list;
+  for (let k = 0; k < 5 * N.n; k += 5) {
+    const dx = qx - L[k], dz = qz - L[k + 1], a = L[k + 2], s2 = (dx * dx + dz * dz) / (a * a); if (s2 >= 1) continue;
+    const e = L[k + 3], f = (1 - s2) * (1 - s2) * e * fingers(dx, dz, s2, L[k + 4]), out = (f * PUFF.out) / a;
+    g += f; ox += dx * out; oz += dz * out; div += ((e * PUFF.out) / a) * 2 * (1 - s2) * (1 - 3 * s2);      // the fingers left out of this one
+  }
+  o.g = g; o.x = ox; o.z = oz; o.div = div;
+  return o;
+}
+const _puff = { x: 0, z: 0, a: 1, e: 0, p: 0 }, _air = { g: 0, x: 0, z: 0, div: 0 };
 
 export class Weather {
   /** tws in m/s at 10 m; from = direction the wind blows from, degrees clockwise from north. */
@@ -164,24 +209,47 @@ export class Weather {
 
   step(dt) {
     this.t += dt; this.carried[0] += this.flow[0] * dt; this.carried[1] += this.flow[1] * dt;
-    // slow swings of the wind direction, and the gust field blowing downwind
+    // slow swings of the wind direction, and the air the puffs are in blowing downwind
     this.shift = this.gust * (6 * Math.sin(this.t / 71) + 4 * Math.sin(this.t / 29 + 1.3));
     const d = (this.from + 180) * DEG;
     this.drift[0] += Math.sin(d) * this.tws * 0.9 * dt; this.drift[1] += -Math.cos(d) * this.tws * 0.9 * dt;
     this._waves(Math.min(1, dt / 25));
   }
 
-  /** Fractional gust at a place: +0.25 means a quarter more wind. */
+  /** Fractional gust at a place: +0.25 means a quarter more wind than the mean, counting both what a puff brings down and the way it spreads. */
   gustAt(x, z) {
-    const u = (x - this.drift[0]) / GUST_TILE, v = (z - this.drift[1]) / GUST_TILE;
-    return this.gust * 0.2 * (noiseAt(u, v) * 0.8 + noiseAt(u * 3.1 + 0.37, v * 3.1 + 0.71) * 0.45);
+    if (!this.gust) return 0;
+    const P = air(this, x, z, _air), d = (this.from + this.shift + 180) * DEG;
+    return Math.hypot((1 + P.g) * Math.sin(d) + P.x, -(1 + P.g) * Math.cos(d) + P.z) - 1;
   }
 
-  /** True wind velocity over the water (direction it blows towards) at a place and height, with the sea-surface boundary layer. */
+  /**
+   * The puffs on the water round (cx, cz), a place in the world, for whatever draws them (sea.js; the Vision Pro app's Gusts.swift, through
+   * Sim.puffs): five numbers each in `out`, from `at` on: metres east and south of that place, how far the puff has spread (metres), its
+   * strength now, and the angle its fingers are turned by. Only those that reach within `reach` metres. Returns how many. PUFF says how to add them up, as air() does below.
+   */
+  puffs(cx, cz, reach, out, at = 0, most = 1e9) {
+    if (!this.gust) return 0;
+    const qx = cx - this.drift[0], qz = cz - this.drift[1], far = reach + PUFF.widest, i0 = Math.floor((qx - far) / PUFF.cell), i1 = Math.floor((qx + far) / PUFF.cell), j0 = Math.floor((qz - far) / PUFF.cell), j1 = Math.floor((qz + far) / PUFF.cell);
+    let n = 0;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let m = 0; m < PUFF.each && n < most; m++) {
+      if (!puffOf(i, j, m, this.t, this.gust, _puff)) continue;
+      const dx = _puff.x - qx, dz = _puff.z - qz; if (Math.hypot(dx, dz) > reach + _puff.a) continue;
+      const o = at + 5 * n++; out[o] = dx; out[o + 1] = dz; out[o + 2] = _puff.a; out[o + 3] = _puff.e; out[o + 4] = _puff.p;
+    }
+    return n;
+  }
+
+  /** True wind velocity over the water (direction it blows towards) at a place and height, with the sea-surface boundary layer. Where a puff is landing the air also comes down, and it rises again round the puff's edge. */
   wind(x, z, h, out) {
     const prof = Math.log(Math.max(h, 0.3) / 2e-4) / Math.log(10 / 2e-4);
-    const g = this.gustAt(x, z), v = this.tws * (1 + g) * prof, d = (this.from + this.shift + 10 * g + 180) * DEG;
-    out[0] = v * Math.sin(d) - this.flow[0]; out[1] = 0; out[2] = -v * Math.cos(d) - this.flow[1]; this.odd?.wind(x, z, h, out);
+    if (!this.gust) {                                            // a steady wind, as the polars are sailed in
+      const v = this.tws * prof, d = (this.from + this.shift + 180) * DEG;
+      out[0] = v * Math.sin(d) - this.flow[0]; out[1] = 0; out[2] = -v * Math.cos(d) - this.flow[1]; this.odd?.wind(x, z, h, out);
+      return out;
+    }
+    const P = air(this, x, z, _air), g = P.g, v = this.tws * (1 + g) * prof, d = (this.from + this.shift + 10 * g + 180) * DEG, s = this.tws * prof;      // the air a puff brings down is from higher up, where the wind is veered
+    out[0] = v * Math.sin(d) + s * P.x - this.flow[0]; out[1] = -this.tws * P.div * PUFF.sink * Math.min(h, PUFF.deep); out[2] = -v * Math.cos(d) + s * P.z - this.flow[1]; this.odd?.wind(x, z, h, out);
     return out;
   }
 

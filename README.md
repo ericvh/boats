@@ -939,6 +939,27 @@ boat feels the waves chosen, but it does not draw the breaking yet. `tests/run.s
 checks the heights and periods against what a buoy would measure, that the boat feels them,
 how much of the sea breaks, and what is sent when sailing together.
 
+### Gusts that land
+
+A gust is a parcel of faster air from higher up that comes down onto the water: a puff. Each
+one lands in a small patch, fans out over a minute or two to as much as 260 m from its middle,
+weakens as it spreads, and is carried downwind all the while at nine tenths of the wind's
+speed. Its air runs outward from the middle as well as on with the wind, so it blows hardest
+along its downwind side and hardly at all at its back, and the wind is turned outward on
+either side of it: about ten degrees on *Some*, twenty on *Squally*. Sail into the left side
+of one and the right side of the next and you are lifted in one and headed in the other. It
+runs out in fingers, like a cat's paw. In the middle the air is still coming down (half a
+metre a second at 10 m on *Some*, more aloft), and it rises again round the rim.
+
+What you see is what the sails get. The dark, rougher fans on the water are drawn from the
+same list of puffs the wind is worked out from (`weather.js` `PUFF`, `puffs`), so you can read
+one as it comes: which side of it you will meet, and so which way the wind will swing. The
+wind between puffs is a little under the mean, so the mean stays what you set. Everyone
+sailing together has the same puffs. With *Gusts* at *None* the wind is steady, as the
+polars are sailed. `tests/run.sh gusts.check.js` checks all of that. The Vision Pro app
+draws the same fans as a dark veil (`Gusts.swift`); the Quest and Steam Frame app's boats
+feel them but its sea does not show them, as it never showed gusts.
+
 ### What the physics does
 
 The boat is a rigid body free to move in all six directions, and every force
@@ -968,8 +989,8 @@ lifting windward hull and a capsize all come out of the sums.
 - **Sails**: the lift and drag tables of the Offshore Racing Congress velocity
   prediction program (2023), with a trim response of this project's own: ease too
   far and they luff, sheet too hard and they stall.
-- **Wind and sea**: wind stronger aloft, gusts that travel downwind and show as
-  dark patches, and waves from the JONSWAP spectrum. The sea you see is the
+- **Wind and sea**: wind stronger aloft, gusts that land, fan out and show as
+  dark patches (see *Gusts that land*), and waves from the JONSWAP spectrum. The sea you see is the
   sea the boat floats on. *How the seas run* adds older seas to the wind's own:
   one *crossing* from the side, or two from different directions for a
   *confused* sea, which rolls the boat about and slows her.
@@ -1698,6 +1719,7 @@ tests/landmarks.check.js  every place's landmarks: spans, clearances, open water
 tests/designs.check.js  places of your own: cleaned, built, started afloat, shared
 tests/wake.check.js     the waves each boat makes
 tests/waves.check.js    waves of your choosing, and where crests break
+tests/gusts.check.js    gusts that land and fan out: what the sails feel, and that the water shows the same
 tests/net.check.js      sailing together, without a browser
 tests/phrf.check.js     each boat's handicap rating, and the line that estimates one
 tests/meet.check.js     boats that touch, the racing rules between them, a race for the fleet

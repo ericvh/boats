@@ -5,7 +5,8 @@
 // place in the world comes in as wave phases and texture offsets worked out here in double precision.
 
 import * as THREE from 'three';
-import { NOISE, NOISE_N, GUST_TILE, KN, WAVES, breaksAt, breaking } from './weather.js';
+import { PUFF, fingers, NOISE, NOISE_N, KN, WAVES, breaksAt, breaking } from './weather.js';
+const PUFF_PX = 256, PUFF_M = 10, PUFF_SHOW = 8, PUFF_MOST = 400;      // the picture of the puffs of wind (puffTexture): texels across, metres to a texel, how hard it shows (1 for an eighth more wind), the most puffs drawn
 import { AIR } from './sky.js';
 import { BOX } from './skybox.js';
 import { FIELD, RINGS } from './hazards.js';
@@ -71,10 +72,10 @@ const FRAG = /* glsl */ `
   uniform vec3 uLight, uLightCol, uLit, uSkySea, uDeep, uLampC[${LAMPS}], uLampD[${LAMPS}];
   uniform vec4 uLampP[${LAMPS}];            // where, and how strong (0: out)
   uniform vec2 uFog;
-  uniform vec2 uRip[3], uGustAt[2], uWakeAt;
-  uniform float uRough, uSigma, uCaps, uGust, uDeck, uRain, uTime;
+  uniform vec2 uRip[3], uPuffAt, uWakeAt;
+  uniform float uRough, uSigma, uCaps, uDeck, uRain, uTime;
   uniform mat4 uToBoat;
-  uniform sampler2D uRipple, uNoise, uWake, uHull, uBroke;
+  uniform sampler2D uRipple, uNoise, uPuffs, uWake, uHull, uBroke;
   uniform vec2 uBrokeAt;
   uniform vec3 uK, uMurk, uBedCol;
   uniform vec2 uCellI, uCellF;
@@ -106,12 +107,12 @@ const FRAG = /* glsl */ `
       shade = mix(0.42, 1.0, smoothstep(1.2, 3.6, low));              // dark under the bridgedeck
     }
     float dist = length(cameraPosition - vPos);
-    vec2 gp = vPos.xz / ${GUST_TILE.toFixed(1)};
-    float gust = texture2D(uNoise, gp + uGustAt[0]).r * 0.8 + texture2D(uNoise, gp * 3.1 + uGustAt[1]).r * 0.45;   // as in weather.js
+    float gust = texture2D(uPuffs, (vPos.xz - uPuffAt) / ${(PUFF_PX * PUFF_M).toFixed(1)}).r * ${PUFF_SHOW.toFixed(1)};      // the puffs the sails will feel (weather.js), as _puffs below has drawn them: how much more wind there is, 1 for an eighth more
     vec4 r0 = texture2D(uRipple, vPos.xz / ${RIPPLE[0].toFixed(1)} + uRip[0]);
     vec4 r1 = texture2D(uRipple, vPos.zx / ${RIPPLE[1].toFixed(1)} + uRip[1]);
     vec4 r2 = texture2D(uRipple, vPos.xz / ${RIPPLE[2].toFixed(1)} + uRip[2]);
-    float rough = uRough * clamp(1.0 + uGust * gust * 0.55, 0.45, 2.0);
+    if (gust > 0.0) gust *= 0.72 + 0.8 * r1.z;      // ruffled, not smooth-edged
+    float rough = uRough * clamp(1.0 + gust * 0.55, 0.45, 2.0);
     vec2 rip = ((r0.xy - 0.5) * 0.62 + (r1.yx - 0.5) * 0.6 + (r2.xy - 0.5) * 0.5) * 6.0 * rough;
     if (uRain > 0.01) { vec4 hop = texture2D(uRipple, vPos.xz / 0.83 + floor(uTime * 11.0) * vec2(0.371, 0.713)); rip += (hop.xy - 0.5) * uRain * 1.5 / (1.0 + dist * 0.05); rough += uRain * 0.05; }
     vec4 trail = wakeAt(vPos.xz);
@@ -120,7 +121,7 @@ const FRAG = /* glsl */ `
     // foam: whitecaps on the crests, the boats' wakes, and what spray and sea life stir up
     float wakeNear = 1.0 - smoothstep(36.0, 52.0, length(vPos.xz));
     float wake = wakeNear > 0.0 ? texture2D(uWake, fract(vPos.xz / ${WAKE_SIZE.toFixed(1)} + uWakeAt)).r * wakeNear : 0.0; if (trail.w > 0.0) wake += max(0.0, trail.w - ${SLICK.toFixed(2)}) * clamp(0.55 + (r1.z - 0.35) * 1.3 + (r2.z - 0.35) * 1.5, 0.15, 1.5);      // in patches and streaks
-    float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + uGust * gust * 0.5;
+    float crest = vWave.x / max(uSigma, 0.02) + (r2.x - 0.5) * 5.4 + (r1.y - 0.5) * 4.2 + gust * 0.5;
     float out_ = length(vPos.xz), mapped = 1.0 - smoothstep(${BREAK_FAR[0].toFixed(1)}, ${BREAK_FAR[1].toFixed(1)}, out_);
     float caps = (1.0 - mapped) * uCaps * smoothstep(2.9 - uCaps * 1.2, 4.0 - uCaps * 1.2, crest) / (1.0 + dist * 0.0015);      // far off, white where the water stands high; nearer, where crests have broken:
     float broke = mapped > 0.0 ? texture2D(uBroke, fract((vPos.xz + (r2.xy - 0.5) * 3.4 + (r1.yx - 0.5) * 1.3) / ${BREAK_SIZE.toFixed(1)} + uBrokeAt)).r * mapped : 0.0, fresh = smoothstep(0.72, 0.96, broke + (r1.z - 0.5) * 0.25);      // ragged at the edges
@@ -144,7 +145,7 @@ const FRAG = /* glsl */ `
     vec3 sky = (uBoxOn > 0.5 ? boxAir(normalize(vec3(r.x, sqrt(r.y * r.y + 0.014) + s * 0.35, r.z)), clamp(log2(s * 1600.0), 4.0, 8.0)) : air(r, uSkySea)) * mix(1.0, shade, 0.85);
     float sd = max(dot(r, uLight), 0.0);
     float thick = clamp(0.5 - vWave.x * 0.6 / max(uSigma * 2.0, 0.15), 0.0, 1.0);
-    vec3 body = uLit * uDeep * uMurk * (1.0 - 0.16 * uGust * clamp(gust, -1.0, 2.0)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
+    vec3 body = uLit * uDeep * uMurk * (1.0 - 0.24 * clamp(gust, -1.0, 2.5)) + uLit * vec3(0.012, 0.085, 0.09) * (1.0 - thick) * (0.35 + 0.65 * max(dot(v, -uLight) + 0.6, 0.0));
     float seen = known;
     if (deep * uK.b < 2.6 && deep < 60.0) { // the bottom shows: follow the line of sight down to it, bent by the surface
       vec3 rd = refract(-v, normalize(vec3(-(vWave.y + trail.y + rip.x * 0.45), 1.0, -(vWave.z + trail.z + rip.y * 0.45))), 0.75); vec2 run = rd.xz / max(-rd.y, 0.3); float top = vPos.y;
@@ -203,13 +204,20 @@ function rippleTexture(n = 256) {
   return t;
 }
 
-/** The physics' own gust table, so the dark patches on the water are the gusts the sails will feel. */
-function gustTexture() {
+/** A table of smooth noise (weather.js), for the grain of the coral. */
+function noiseTexture() {
   const n = NOISE_N, data = new Uint16Array(n * n);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) data[j * n + i] = THREE.DataUtils.toHalfFloat(NOISE[i * n + j]);
   const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.HalfFloatType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
+}
+
+/** The puffs of wind round the boat, drawn from the physics' own list of them (weather.js puffs), so a dark fan on the water is one the sails will feel: a picture PUFF_PX across, PUFF_M metres to a texel, of how much more wind there is than the mean. */
+function puffTexture() {
+  const n = PUFF_PX, data = new Uint16Array(n * n), t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;      // clamped at its edge, where it is kept bare
+  return { tex: t, data, g: new Float32Array(n * n), x: new Float32Array(n * n), z: new Float32Array(n * n), list: new Float32Array(5 * PUFF_MOST), at: [0, 0], tick: 0 };
 }
 
 /** The table of coral heads (coral.js), two texels to a patch. */
@@ -272,12 +280,13 @@ export class Sea {
       ...sky, ...this.wakes.u, uDeep: deep, uRain: { value: 0 },
       uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uLampD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(0, 0, -1)) }, uSpacing: { value: spacing },
       uWaves: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRip: { value: RIPPLE.map(() => new THREE.Vector2()) },
-      uGustAt: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWakeAt: { value: new THREE.Vector2() },
-      uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uGust: { value: 0.5 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
+      uPuffAt: { value: new THREE.Vector2() }, uWakeAt: { value: new THREE.Vector2() },
+      uRough: { value: 0.05 }, uSigma: { value: 0.1 }, uCaps: { value: 0 }, uDeck: { value: 2 }, uToBoat: { value: new THREE.Matrix4() },
       uK: { value: new THREE.Vector3(...CLARITY.clear.k) }, uMurk: { value: new THREE.Vector3(1, 1, 1) }, uBedCol: { value: new THREE.Vector3(...GROUND.sand) }, uBedAt: { value: new THREE.Vector2() }, uCellI: { value: new THREE.Vector2() }, uCellF: { value: new THREE.Vector2() }, uBedOn: { value: 0 }, uHs: { value: 0 }, uRunTo: { value: new THREE.Vector2() }, uHeads: { value: headTexture() }, uBedTide: { value: 0 }, uBed: { value: none },
       uOdd: { value: 0 }, uOddT: { value: 0 }, uBore: { value: new THREE.Vector4() }, uWhirl: { value: new THREE.Vector4(0, 0, 1, 0) }, uRun: { value: new THREE.Vector4() }, uRunIs: { value: new THREE.Vector4(1, 1, 0, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uRingIs: { value: Array.from({ length: RINGS }, () => new THREE.Vector2()) },
-      uRipple: { value: rippleTexture() }, uNoise: { value: gustTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none }, uBroke: { value: this.broke.texture }, uBrokeAt: { value: new THREE.Vector2() }, uBreak: { value: 0.33 },
+      uRipple: { value: rippleTexture() }, uPuffs: { value: null }, uNoise: { value: noiseTexture() }, uWake: { value: this.wake.texture }, uHull: { value: none }, uBroke: { value: this.broke.texture }, uBrokeAt: { value: new THREE.Vector2() }, uBreak: { value: 0.33 },
     };
+    this.puff = puffTexture(); this.u.uPuffs.value = this.puff.tex;
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u }));
     this.mesh.name = 'sea'; this.mesh.frustumCulled = false;
     this.slide = RIPPLE.map(() => [0, 0]);
@@ -350,6 +359,28 @@ export class Sea {
   }
   setBoat(map, deck) { this.u.uHull.value = map; this.u.uDeck.value = deck; }
 
+  /** Draw the puffs of wind round (gox, goz) into their picture, every few frames (they spread slowly), and say each frame where the picture lies: it blows downwind with them. */
+  _puffs(wx, gox, goz) {
+    const P = this.puff, n = PUFF_PX, span = n * PUFF_M;
+    if (P.tick++ % 4 === 0 && (wx.gust || P.drawn)) {
+      const ax = Math.floor((gox - wx.drift[0]) / PUFF_M) * PUFF_M, az = Math.floor((goz - wx.drift[1]) / PUFF_M) * PUFF_M;      // the picture's middle, in the air
+      const count = wx.puffs(ax + wx.drift[0], az + wx.drift[1], span * 0.71, P.list, 0, PUFF_MOST), d = ((wx.from + wx.shift + 180) * Math.PI) / 180, wx_ = Math.sin(d), wz = -Math.cos(d);
+      P.g.fill(0); P.x.fill(0); P.z.fill(0); P.at[0] = ax - span / 2; P.at[1] = az - span / 2; P.drawn = count > 0;
+      for (let k = 0; k < 5 * count; k += 5) {
+        const px = P.list[k] + span / 2, pz = P.list[k + 1] + span / 2, a = P.list[k + 2], e = P.list[k + 3], turn = P.list[k + 4];
+        const i0 = Math.max(1, Math.floor((px - a) / PUFF_M)), i1 = Math.min(n - 2, Math.ceil((px + a) / PUFF_M)), j0 = Math.max(1, Math.floor((pz - a) / PUFF_M)), j1 = Math.min(n - 2, Math.ceil((pz + a) / PUFF_M));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const dx = (i + 0.5) * PUFF_M - px, dz = (j + 0.5) * PUFF_M - pz, s2 = (dx * dx + dz * dz) / (a * a); if (s2 >= 1) continue;
+          const f = (1 - s2) * (1 - s2) * e * fingers(dx, dz, s2, turn), out = (f * PUFF.out) / a, o = j * n + i; P.g[o] += f; P.x[o] += dx * out; P.z[o] += dz * out;      // as weather.js air()
+        }
+      }
+      const lull = wx.gust * PUFF.lull, bare = THREE.DataUtils.toHalfFloat(-lull), D = P.data;
+      for (let o = 0; o < n * n; o++) { const g = P.g[o]; if (g === 0) { D[o] = bare; continue; } const v = 1 + g - lull; D[o] = THREE.DataUtils.toHalfFloat(Math.hypot(v * wx_ + P.x[o], v * wz + P.z[o]) - 1); }
+      P.tex.needsUpdate = true;
+    }
+    this.u.uPuffAt.value.set(P.at[0] + wx.drift[0] - gox, P.at[1] + wx.drift[1] - goz);
+  }
+
   /** ox, oz: where the scene's origin is in the world. toBoat: scene to boat coordinates. */
   update(wx, gox, goz, toBoat, dt) {
     const ox = gox - wx.carried[0], oz = goz - wx.carried[1];      // everything on the water drifts with the current; the gusts do not
@@ -360,11 +391,10 @@ export class Sea {
       const v = [0.55, 0.95, 1.7][i], s = this.slide[i]; s[0] += dx * v * dt; s[1] += dz * v * dt;
       const a = (ox - s[0]) / tile, b = (oz - s[1]) / tile; u.uRip.value[i].set(mod(i === 1 ? b : a), mod(i === 1 ? a : b));
     });
-    const gx = (gox - wx.drift[0]) / GUST_TILE, gz = (goz - wx.drift[1]) / GUST_TILE, half = 0.5 / NOISE_N;
-    u.uGustAt.value[0].set(mod(gx + half), mod(gz + half)); u.uGustAt.value[1].set(mod(gx * 3.1 + 0.37 + half), mod(gz * 3.1 + 0.71 + half));
+    this._puffs(wx, gox, goz);
     u.uWakeAt.value.set(mod(ox / WAKE_SIZE), mod(oz / WAKE_SIZE)); u.uBrokeAt.value.set(mod(ox / BREAK_SIZE), mod(oz / BREAK_SIZE));
     const U = wx.tws;
-    u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uGust.value = wx.gust; u.uHs.value = wx.hs; u.uRunTo.value.set(...wx.runTo);
+    u.uRough.value = 0.55 * Math.sqrt(0.003 + 0.00512 * U) * 0.62; u.uSigma.value = Math.max(0.03, wx.hs / 4); u.uHs.value = wx.hs; u.uRunTo.value.set(...wx.runTo);
     u.uBreak.value = breaksAt(U / KN); this.breaking = wx.flat ? 0 : breaking(wx.waves, U / KN);
     u.uCaps.value = wx.flat ? 0 : Math.min(1, Math.max(0, (U / KN - 10) / 20 + (wx.mix === 'confused' ? 0.2 * Math.min(1, wx.hs / 0.6) : 0), Math.sqrt(this.breaking) * 4));   // crossing crests heap up and break; so do steep ones in little wind
     u.uToBoat.value.copy(toBoat);
