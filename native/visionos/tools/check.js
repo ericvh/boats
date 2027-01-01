@@ -75,26 +75,26 @@ for (const id of ids) {
   Sim.leaveRoom(); if (Sim.roomStatus() || Sim.isles().length !== 5) fail('together', 'the room is still there');
   Sim.stop();
 }
-{ // the gusts drawn on the water (Gusts.swift's sum, from gustField and gustsAt) are the gusts the sails feel
-  const F = Sim.gustField(), n = F.n;
-  if (F.noise.length !== n * n || !(F.tile > 0) || !F.noise.every(Number.isFinite)) fail('gusts', 'gustField() has no table');
-  const table = (u, v) => {      // as the kernel reads it
-    const x = (u - Math.floor(u)) * n, y = (v - Math.floor(v)) * n, i = Math.floor(x) % n, j = Math.floor(y) % n, f = x - Math.floor(x), g = y - Math.floor(y), i1 = (i + 1) % n, j1 = (j + 1) % n;
-    return (F.noise[i * n + j] * (1 - f) + F.noise[i1 * n + j] * f) * (1 - g) + (F.noise[i * n + j1] * (1 - f) + F.noise[i1 * n + j1] * f) * g;
-  };
+{ // the gusts drawn on the water (Gusts.swift's sum, from puffs) are the gusts the sails feel
   Sim.start(ids[0], 14, 60, 'bay', { from: 200, gust: 1.1 });
   let v; for (let i = 0; i < 300; i++) v = Sim.step(1 / 60);
-  const cx = v[0] + 37, cz = v[2] - 12, G = Sim.gustsAt(cx, cz);
-  if (!G || G[0] !== 1.1) fail('gusts', `gustsAt() gave ${G}`);
+  const cx = v[0] + 37, cz = v[2] - 12, G = Sim.puffs(cx, cz, 560);
+  if (!G || G[0] !== 1.1 || !(G[5] > 3) || !G.slice(0, 6 + 5 * G[5]).every(Number.isFinite) || Math.abs(Math.hypot(G[2], G[3]) - 1) > 1e-9) fail('gusts', `puffs() gave ${G && G.slice(0, 6)}`);
   let most = 0;
-  for (const [px, pz] of [[0, 0], [211, -340], [-555, 90], [30, 559], [-402, -388]]) {
-    const drawn = G[0] * 0.2 * (0.8 * table(G[1] + px / F.tile, G[2] + pz / F.tile) + 0.45 * table(G[3] + px * 3.1 / F.tile, G[4] + pz * 3.1 / F.tile)), felt = Sim.gustAt(cx + px, cz + pz);
+  for (const [px, pz] of [[0, 0], [211, -340], [-355, 90], [30, 359], [-302, -288], [120, 60], [-80, 200], [400, 10], [-33, -150], [260, 270], [15, -420], [-190, -40]]) {
+    let g = -G[1], ox = 0, oz = 0;      // as the kernel adds them
+    for (let i = 6; i < 6 + 5 * G[5]; i += 5) {
+      const dx = px - G[i], dz = pz - G[i + 1], a = G[i + 2], s2 = (dx * dx + dz * dz) / (a * a); if (s2 >= 1) continue;
+      const th = s2 > 1e-8 ? Math.atan2(dx, dz) : 0, k = (1 - s2) * (1 - s2) * G[i + 3] * (1 + Math.sqrt(s2) * (0.45 * Math.sin(5 * th + G[i + 4]) + 0.3 * Math.sin(9 * th + 1.7 * G[i + 4])));
+      g += k; ox += dx * k * G[4] / a; oz += dz * k * G[4] / a;
+    }
+    const drawn = Math.hypot(G[2] * (1 + g) + ox, G[3] * (1 + g) + oz) - 1, felt = Sim.gustAt(cx + px, cz + pz);
     if (!(Math.abs(drawn - felt) < 1e-6)) fail('gusts', `${px}, ${pz} from her the water shows a gust of ${drawn} and the wind has one of ${felt}`);
     most = Math.max(most, Math.abs(felt));
   }
   if (!(most > 0.05)) fail('gusts', `no gusts in a squally wind: ${most}`);
-  Sim.gusts(0); if (Sim.gustsAt(cx, cz)[0] !== 0) fail('gusts', 'still gusty with the gusts turned off');
-  Sim.stop(); if (Sim.gustsAt(0, 0) !== null) fail('gusts', 'gusts with no boat on the water');
+  Sim.gusts(0); if (Sim.puffs(cx, cz)[0] !== 0 || Sim.puffs(cx, cz)[5] !== 0) fail('gusts', 'still gusty with the gusts turned off');
+  Sim.stop(); if (Sim.puffs(0, 0) !== null) fail('gusts', 'gusts with no boat on the water');
 }
 { // spray in a gale and a steep sea, and none on flat water
   const most = () => { let m = 0; for (let i = 0; i < 60 * 40; i++) { Sim.step(1 / 60); const s = Sim.spray(); if (s.length % 4 || !s.length) fail('spray', `gave ${s.length} numbers`); for (let k = 3; k < s.length; k += 4) m = Math.max(m, s[k]); } return m; };

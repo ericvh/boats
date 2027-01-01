@@ -102,7 +102,7 @@ const H = fake(18, 250), G = fake(9, 10); for (let i = 0; i < 600; i++) H.wx.ste
 const sent = JSON.parse(JSON.stringify(packWorld(H, 1000))), W = cleanWorld(sent); followWorld(G, W, 1500);
 ok('the guest takes the host\'s weather', G.wx.tws === H.wx.tws && G.wx.from === 250 && Math.abs(G.wx.t - (H.wx.t + 0.5)) < 1e-6 && G.sky.want.rain === 4 && G.tide.range === 3 && G.current.tidal && Math.abs(G.tide.time - (H.tide.time + 0.5)) < 1e-6 && signature(G) === signature(H));
 G.wx.t += 0.2; followWorld(G, W, 1500); ok('a small error is taken up slowly', Math.abs(G.wx.t - (H.wx.t + 0.5) - 0.14) < 1e-6);
-const gust = (w) => w.gustAt(300, -200); H.wx.step(0); G.wx.step(0); ok('the same gusts', Math.abs(gust(G.wx) - new Weather({}).gustAt.call({ ...H.wx, drift: [H.wx.drift[0] + Math.sin(70 * Math.PI / 180) * H.wx.tws * 0.45, H.wx.drift[1] - Math.cos(70 * Math.PI / 180) * H.wx.tws * 0.45] }, 300, -200)) < 1e-9);
+const gust = (w) => w.gustAt(300, -200); H.wx.step(0); G.wx.step(0); ok('the same gusts', Math.abs(gust(G.wx) - new Weather({}).gustAt.call({ ...H.wx, t: G.wx.t, shift: G.wx.shift, _near: null, drift: [H.wx.drift[0] + Math.sin(70 * Math.PI / 180) * H.wx.tws * 0.45, H.wx.drift[1] - Math.cos(70 * Math.PI / 180) * H.wx.tws * 0.45] }, 300, -200)) < 1e-9);
 ok('a world that is not one', cleanWorld({ k: 'world' }) === null && cleanWorld(null) === null && cleanWorld({ ...sent, wx: { ...sent.wx, tws: 1e9, sea: 'lava' } }).wx.tws === 40 && cleanWorld({ ...sent, wx: { ...sent.wx, sea: 'lava' } }).wx.sea === 'bay');
 ok('charts by name', worldKey(null) === 'isles' && worldKey({ lat: 50.1234, lon: -5.5 }) === '50.1234,-5.5000' && worldTag('isles') !== worldTag('50.1234,-5.5000') && worldTag('isles') < 2 ** 24);
 

@@ -157,9 +157,9 @@ apart (`tools/export.py`, below), in two ways:
   shapes they give the water are in the sea's kernel (`OddWater.swift`). Plainer than the page: colours are by the face, not the point; the
   funnel and the smoke have stand-ins for the page's shaders; rigging lines and the foam of the wave and the whirlpool aren't drawn; nothing
   makes a sound; and nothing breaks, as the app has no way to draw a torn sail or a fallen mast. *Look at it* has the crew say where it is.
-  You can see the gusts coming: the water is darker where there is more wind, out to the edge of the sea, and the patches blow down
-  wind as on the web page. They are read from the table the physics takes its gusts from (`Gusts.swift`, `Sim.gustsAt`), so a dark patch
-  is wind the sails will feel. With *Gusts* at *None* there are none.
+  You can see the gusts coming: the water is darker where there is more wind, out to the edge of the sea. Each is a puff that lands, fans
+  out and blows downwind, as on the web page, with the wind turned outward on either side of it. They are drawn from the physics' own list
+  of puffs (`Gusts.swift`, `Sim.puffs`), so a dark fan is wind the sails will feel. With *Gusts* at *None* there are none.
 - **My harbor**, on the panel under the boat while she lies on the mooring: tick the boats you want, one by one or a group at a time (blue water, keelboats,
   multihulls, centerboards: `src/sail/groups.js`, as on the web pages). The rest stay out of the lists of boats, here and on the *Boat* page, and out of a
   mixture of other boats, from the next time those put to sea. The boat you're on stays in the list until you choose another.

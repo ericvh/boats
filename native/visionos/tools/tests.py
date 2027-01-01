@@ -23,7 +23,7 @@ TESTS = REPO / 'tests'
 # what tests/run.sh is for, of the parts the app is made of. The rest check the page or the polar tools (which are command lines
 # too, and wait for files at their top level, as a plain script cannot), or take minutes to print a table
 ALL = ['physics.test.js', 'ball.check.js', 'broach.check.js', 'coral.check.js', 'crew.check.js', 'moor.check.js', 'pickup.check.js', 'plan.check.js', 'phrf.check.js',
-       'race.check.js', 'meet.check.js', 'wake.check.js', 'waves.check.js', 'wet.check.js', 'storm.check.js', 'stars.check.js', 'polars.check.js', 'coursecard.check.js']
+       'race.check.js', 'meet.check.js', 'wake.check.js', 'waves.check.js', 'gusts.check.js', 'wet.check.js', 'storm.check.js', 'stars.check.js', 'polars.check.js', 'coursecard.check.js']
 BAD = re.compile(r'\bFAIL(ED|S)?\b|^\s*✗|\b[1-9]\d* failed\b', re.M)
 
 
@@ -39,10 +39,10 @@ def script(name, text, had):
     return '\n'.join(out)
 
 
-def run(name, text, had, where):
+def run(name, text, had, where, with_):
     f = Path(where) / name
     f.write_text(script(name, text, had))
-    cmd = [*engine(where), str(f)]
+    cmd = [*with_, str(f)]
     t0 = time.time()
     try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     except subprocess.TimeoutExpired: return name, False, 'took more than 15 minutes', 900
@@ -56,7 +56,8 @@ def main():
     print(f'{len(names)} checks on the bundled physics, in {"JavaScriptCore" if JSC.exists() else "node"}', flush=True)
     bad = 0
     with tempfile.TemporaryDirectory() as where, ThreadPoolExecutor(max_workers=max(1, min(4, os.cpu_count() or 1))) as pool:
-        for name, ok, said, took in pool.map(lambda n: run(n, text, had, where), names):
+        with_ = engine(where)      # once, before any check starts: it writes node's few lines to a file, and a check starting while another wrote them again read an empty file and said nothing
+        for name, ok, said, took in pool.map(lambda n: run(n, text, had, where, with_), names):
             bad += not ok
             if len(names) == 1: print(said)
             lines = [l for l in said.splitlines() if BAD.search(l) or '--threw--' in l] or said.splitlines()[-6:]

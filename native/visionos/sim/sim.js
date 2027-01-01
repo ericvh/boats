@@ -4,7 +4,7 @@
 
 import { SAILING, LIKE, fitted } from '../../../src/sail/specs.js';
 import { Boat } from '../../../src/sail/boat.js';
-import { Weather, KN, WAVES, NOISE, NOISE_N, GUST_TILE } from '../../../src/sail/weather.js';
+import { Weather, KN, WAVES, PUFF } from '../../../src/sail/weather.js';
 import { Crew } from '../../../src/sail/crew.js';
 import { sheetingOf } from '../../../src/sail/sheeting.js';
 import { isLight } from '../../../src/sail/aero.js';
@@ -367,23 +367,24 @@ export function waves(cx, cz) {
 }
 
 /**
- * The gusts, to draw on the water (Gusts.swift) as sail/sea.js's shader does: the table the physics reads them from (weather.js
- * NOISE: n rows of n, the row from x and the column from z), and tile, the metres one tile of it covers.
+ * The gusts, to draw on the water (Gusts.swift) as sail/sea.js does: the puffs of wind that have landed within `reach` metres of (cx, cz), a
+ * place in the world, from the physics' own list of them (weather.js puffs). Six numbers, then five for each puff:
+ *   how gusty it is (weather.js gust); what the wind between puffs is short of the mean (a share of it); the way the mean wind
+ *   blows, east and south (a unit vector); how fast a puff's air runs outward against what it adds along the wind (PUFF.out); how many puffs;
+ *   then for each: metres east and south of that place, how far it has spread (metres), its strength now, the angle its fingers are turned by.
+ * The wind at a point is the mean wind times (1 - the lull + g), plus o: for each puff the point is within, with d the way to the point from
+ * its middle and s the share of its spread that is, k = (1 - s^2)^2 * strength * fingers (weather.js fingers); g is the sum of k, o the sum of d * k * out / spread.
+ * tools/check.js adds them up that way and compares with gustAt below. At most PUFFS of them.
  */
-export function gustField() { return { noise: Array.from(NOISE), n: NOISE_N, tile: GUST_TILE }; }
-/**
- * The gusts round (cx, cz), a place in the world: how gusty it is (weather.js gust), then where that place is in the table, in
- * tiles, for each of the two sizes of gust the physics adds up (weather.js gustAt): x and z for the broad ones, x and z for the
- * fine. A point (x, z) metres from it is that much further on, / tile for the broad ones and * 3.1 / tile for the fine, and
- * the gust there is gust * 0.2 * (0.8 * the table at the first + 0.45 * the table at the second). Worked out here, in double precision.
- */
-export function gustsAt(cx, cz) {
+const PUFFS = 96, _puffs = new Array(6 + 5 * PUFFS).fill(0);
+export function puffs(cx, cz, reach = 560) {
   if (!wx) return null;
-  const u = (cx - wx.drift[0]) / GUST_TILE, v = (cz - wx.drift[1]) / GUST_TILE, part = (a) => a - Math.floor(a);
-  return [wx.gust, part(u), part(v), part(u * 3.1 + 0.37), part(v * 3.1 + 0.71)];
+  const d = (wx.from + wx.shift + 180) * Math.PI / 180;
+  _puffs[0] = wx.gust; _puffs[1] = wx.gust * PUFF.lull; _puffs[2] = Math.sin(d); _puffs[3] = -Math.cos(d); _puffs[4] = PUFF.out; _puffs[5] = wx.puffs(cx, cz, reach, _puffs, 6, PUFFS);
+  return _puffs;
 }
 
-/** The gust the wind has at a place in the world, as the sails feel it (+0.25: a quarter more wind): what gustsAt must agree with (tools/check.js). */
+/** The gust the wind has at a place in the world, as the sails feel it (+0.25: a quarter more wind): what puffs must add up to (tools/check.js). */
 export function gustAt(x, z) { return wx ? wx.gustAt(x, z) : 0; }
 
 const wakes = new Wakes();
